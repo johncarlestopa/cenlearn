@@ -1,0 +1,7 @@
+# Block all PHP execution in the uploads directory
+# Prevents uploaded files from being executed as PHP scripts
+
+Options -ExecCGI -Indexes
+php_flag engine off
+AddHandler cgi-script .php .php3 .php4 .php5 .phtml .pl .py .cgi
+RemoveHandler .php .php3 .php4 .php5 .phtml
