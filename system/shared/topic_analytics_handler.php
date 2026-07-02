@@ -1,0 +1,94 @@
+<?php
+session_start();
+include '../includes/conn.php';
+header('Content-Type: application/json');
+
+if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
+$user = $_SESSION['user'];
+$uc     = $conn->real_escape_string($user['user_code']);
+$role   = strtoupper($user['user_group']);
+$action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+// ── Teacher: Get class topic analytics ────────────────────────────────────
+if($action === 'get_class_analytics' && $role === 'TEACHER'){
+    $class_id = intval($_GET['class_id'] ?? 0);
+    if(!$class_id){ echo json_encode(['success'=>false,'msg'=>'Class ID required']); exit; }
+
+    // Verify teacher owns the class
+    $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+    if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+
+    // Get class-level topic difficulty (hardest topics first)
+    $topic_difficulty = [];
+    $tdq = $conn->query("SELECT topic, avg_score_pct, total_attempts FROM class_topic_difficulty WHERE class_id=$class_id ORDER BY avg_score_pct ASC");
+    while($td = $tdq->fetch_assoc()){
+        $topic_difficulty[] = [
+            'topic' => $td['topic'],
+            'avg_score_pct' => floatval($td['avg_score_pct']),
+            'total_attempts' => intval($td['total_attempts']),
+            'difficulty_level' => $td['avg_score_pct'] < 50 ? 'Hard' : ($td['avg_score_pct'] < 75 ? 'Medium' : 'Easy')
+        ];
+    }
+
+    // Get student-level weak topics
+    $student_weak_topics = [];
+    $stq = $conn->query("SELECT tp.student_code, u.first_name, u.last_name, tp.topic, 
+                                (1 - (tp.total_points_earned / NULLIF(tp.total_points_available, 0))) * 100 AS weakness_score,
+                                tp.total_points_earned, tp.total_points_available, tp.attempts
+                         FROM topic_performance tp
+                         JOIN users u ON tp.student_code = u.user_code
+                         WHERE tp.class_id = $class_id
+                         AND tp.total_points_available > 0
+                         ORDER BY weakness_score DESC");
+    while($st = $stq->fetch_assoc()){
+        $student_weak_topics[] = [
+            'student_code' => $st['student_code'],
+            'student_name' => trim($st['first_name'] . ' ' . $st['last_name']),
+            'topic' => $st['topic'],
+            'weakness_score' => floatval($st['weakness_score']),
+            'total_points_earned' => floatval($st['total_points_earned']),
+            'total_points_available' => floatval($st['total_points_available']),
+            'attempts' => intval($st['attempts'])
+        ];
+    }
+
+    echo json_encode([
+        'success' => true,
+        'topic_difficulty' => $topic_difficulty,
+        'student_weak_topics' => $student_weak_topics
+    ]);
+    exit;
+}
+
+// ── Student: Get my topic performance ──────────────────────────────────────
+if($action === 'get_my_performance' && $role === 'STUDENT'){
+    $class_id = intval($_GET['class_id'] ?? 0);
+    if(!$class_id){ echo json_encode(['success'=>false,'msg'=>'Class ID required']); exit; }
+
+    // Verify student is class member
+    $mem = $conn->query("SELECT id FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
+    if($mem->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Access denied']); exit; }
+
+    $my_topics = [];
+    $mtq = $conn->query("SELECT topic, total_points_earned, total_points_available, attempts, last_attempt
+                         FROM topic_performance
+                         WHERE class_id=$class_id AND student_code='$uc'
+                         ORDER BY (total_points_earned / NULLIF(total_points_available, 0)) ASC");
+    while($mt = $mtq->fetch_assoc()){
+        $pct = $mt['total_points_available'] > 0 ? round(($mt['total_points_earned'] / $mt['total_points_available']) * 100, 2) : 0;
+        $my_topics[] = [
+            'topic' => $mt['topic'],
+            'score_pct' => $pct,
+            'total_points_earned' => floatval($mt['total_points_earned']),
+            'total_points_available' => floatval($mt['total_points_available']),
+            'attempts' => intval($mt['attempts']),
+            'last_attempt' => $mt['last_attempt'],
+            'strength_level' => $pct >= 80 ? 'Strong' : ($pct >= 60 ? 'Okay' : 'Needs Improvement')
+        ];
+    }
+
+    echo json_encode(['success' => true, 'my_topics' => $my_topics]);
+    exit;
+}
+
+echo json_encode(['success'=>false,'msg'=>'Invalid action']);
