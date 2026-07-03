@@ -98,121 +98,14 @@ if($action === 'create'){
             $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$sc2')");
             if($conn->affected_rows > 0){
                 $autoEnrolled++;
-                // Teacher-created class: auto-accept — student does not need to confirm
-                $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status,responded_at)
-                              VALUES ($class_id,'$sc2','accepted',NOW())");
-            }
-        }
-    }
-
-    // Process uploaded Master List (if any)
-    $masterList = json_decode($_POST['master_list'] ?? '[]', true);
-    if(is_array($masterList) && count($masterList) > 0){
-        foreach($masterList as $row){
-            if(is_array($row)){
-                $stuCode  = trim($row['id']          ?? $row[0] ?? '');
-                $stuFName = trim($row['first_name']  ?? $row[1] ?? '');
-                $stuLName = trim($row['last_name']   ?? $row[2] ?? '');
-                $stuMName = trim($row['middle_name'] ?? '');
-                if($stuCode === '') continue;
-
-                // Normalise ID: Excel sometimes stores as scientific notation; round to integer
-                if(preg_match('/^[\d.]+[eE][+\-]?\d+$/i', $stuCode)){
-                    $stuCode = (string) round((float)$stuCode);
-                }
-
-                $stuCode  = $conn->real_escape_string($stuCode);
-                $stuFName = $conn->real_escape_string($stuFName);
-                $stuLName = $conn->real_escape_string($stuLName);
-                $stuMName = $conn->real_escape_string($stuMName);
-
-                // Escape class-level fields to apply to student
-                $stuSection = $conn->real_escape_string($section);
-                $stuProg    = $conn->real_escape_string($program_code);
-                $stuYear    = $year_level > 0 ? intval($year_level) : 0;
-
-                // Check if user exists
-                $q = $conn->query("SELECT user_code, first_name, last_name FROM users WHERE user_code='$stuCode'");
-                if($q->num_rows === 0){
-                    // Create new student — include section, year_level, program_code from class
-                    $defPass = password_hash('password123', PASSWORD_BCRYPT);
-                    $defPass = $conn->real_escape_string($defPass);
-                    $conn->query("INSERT INTO users (user_code,first_name,middle_name,last_name,password_hash,user_group,is_active,section,year_level,program_code)
-                                  VALUES ('$stuCode','$stuFName','$stuMName','$stuLName','$defPass','STUDENT',1,'$stuSection',$stuYear,'$stuProg')");
-                } else {
-                    // Update name if currently blank; always update section/year/program from class
-                    $existing = $q->fetch_assoc();
-                    $nameSet  = '';
-                    if(empty(trim($existing['first_name'])) && empty(trim($existing['last_name']))){
-                        $nameSet = "first_name='$stuFName', middle_name='$stuMName', last_name='$stuLName', ";
-                    }
-                    $conn->query("UPDATE users SET {$nameSet}section='$stuSection', year_level=$stuYear, program_code='$stuProg' WHERE user_code='$stuCode'");
-                }
-                
-                // Enroll student to this class
-                $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$stuCode')");
-                if($conn->affected_rows > 0){
-                    $autoEnrolled++;
-                    // Auto-accept confirmation for master list uploads
-                    $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status,responded_at)
-                                  VALUES ($class_id,'$stuCode','accepted',CURRENT_TIMESTAMP)");
-                }
+                // Create pending confirmation for this student
+                $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status)
+                              VALUES ($class_id,'$sc2','pending')");
             }
         }
     }
 
     echo json_encode(['success'=>true,'class_code'=>$code,'class_name'=>$subject,'auto_enrolled'=>$autoEnrolled]);
-    exit;
-}
-
-// ── Sync Section: backfill section/year/program for all enrolled students ──
-if($action === 'sync_section'){
-    $class_id = intval($_POST['class_id'] ?? 0);
-    $tc = $conn->real_escape_string($user['user_code']);
-
-    if(!$class_id){ echo json_encode(['success'=>false,'msg'=>'Missing class_id']); exit; }
-
-    // Verify teacher owns this class
-    $cq = $conn->query("SELECT section, year_level, program_code FROM classes WHERE id=$class_id AND teacher_code='$tc'");
-    if(!$cq || $cq->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
-    $cls = $cq->fetch_assoc();
-
-    $sec  = $conn->real_escape_string($cls['section']);
-    $yr   = intval($cls['year_level']);
-    $prog = $conn->real_escape_string($cls['program_code']);
-
-    // Update all enrolled students (excluding teacher) that are missing section/year/program
-    $ok = $conn->query("
-        UPDATE users u
-        JOIN class_members cm ON cm.user_code = u.user_code
-        SET
-            u.section      = IF(u.section      = '' OR u.section IS NULL,      '$sec',  u.section),
-            u.year_level   = IF(u.year_level   = 0  OR u.year_level IS NULL,   $yr,     u.year_level),
-            u.program_code = IF(u.program_code = '' OR u.program_code IS NULL, '$prog', u.program_code)
-        WHERE cm.class_id = $class_id
-          AND u.user_code != '$tc'
-          AND u.user_group = 'STUDENT'
-    ");
-
-    // Also auto-accept any students still marked 'pending' in this teacher-created class
-    $conn->query("
-        UPDATE class_confirmations
-        SET status = 'accepted', responded_at = NOW()
-        WHERE class_id = $class_id
-          AND status = 'pending'
-    ");
-    // Create 'accepted' records for enrolled students who have no confirmation row at all
-    $conn->query("
-        INSERT IGNORE INTO class_confirmations (class_id, student_code, status, responded_at)
-        SELECT $class_id, cm.user_code, 'accepted', NOW()
-        FROM class_members cm
-        JOIN users u ON cm.user_code = u.user_code
-        WHERE cm.class_id = $class_id
-          AND u.user_code != '$tc'
-          AND u.user_group = 'STUDENT'
-    ");
-
-    echo json_encode(['success'=>(bool)$ok, 'affected'=>$conn->affected_rows]);
     exit;
 }
 

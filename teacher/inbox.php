@@ -338,19 +338,12 @@ function viewDetail(classId, className){
   document.getElementById('detailTitle').textContent = className + ' — Confirmations';
   document.getElementById('detailBody').innerHTML = '<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   $('#detailModal').modal('show');
-  // Store classId on modal for sync button
-  document.getElementById('detailModal').dataset.classId = classId;
-  loadDetailSummary(classId);
-}
-
-function loadDetailSummary(classId){
   $.get('../shared/confirmation_handler.php', {action:'summary', class_id:classId}, function(r){
     if(!r.success){ document.getElementById('detailBody').innerHTML = '<p style="color:#ef4444;padding:20px;">'+r.msg+'</p>'; return; }
-    var html = '<div style="display:flex;gap:12px;padding:16px 20px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap;align-items:center;">'
+    var html = '<div style="display:flex;gap:12px;padding:16px 20px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap;">'
       + '<span style="background:#dcfce7;color:#166534;padding:5px 14px;border-radius:99px;font-size:12px;font-weight:700;"><i class="fa fa-check"></i> '+r.accepted+' Accepted</span>'
       + '<span style="background:#fee2e2;color:#991b1b;padding:5px 14px;border-radius:99px;font-size:12px;font-weight:700;"><i class="fa fa-times"></i> '+r.declined+' Declined</span>'
       + '<span style="background:#fef3c7;color:#92400e;padding:5px 14px;border-radius:99px;font-size:12px;font-weight:700;"><i class="fa fa-clock-o"></i> '+r.pending+' Pending</span>'
-      + '<button onclick="syncSection('+classId+')" style="margin-left:auto;padding:5px 13px;background:#8b5cf6;color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;" title="Fill in section for students who are missing it"><i class="fa fa-refresh"></i> Sync Section</button>'
       + '</div>';
     html += '<table class="detail-table"><thead><tr><th>Student</th><th>ID</th><th>Section</th><th>Status</th><th>Responded</th></tr></thead><tbody>';
     r.students.forEach(function(s){
@@ -371,17 +364,6 @@ function loadDetailSummary(classId){
     document.getElementById('detailBody').innerHTML = html;
   }, 'json');
 }
-
-function syncSection(classId){
-  $.post('../shared/class_save.php', {action:'sync_section', class_id:classId}, function(res){
-    if(res.success){
-      loadDetailSummary(classId); // reload the modal with updated sections
-    } else {
-      alert('Sync failed: '+(res.msg||'Unknown error'));
-    }
-  }, 'json');
-}
-
 
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }

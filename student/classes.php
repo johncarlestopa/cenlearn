@@ -70,24 +70,6 @@ $user['year_level']   = $user['year_level']   ?? '';
 $user['section']      = $user['section']       ?? '';
 $isGraduated = !empty($user['graduated_at']) || strtoupper($user['user_group'] ?? '') === 'ALUMNI';
 
-// Helper: format schedule_json + room into a readable string
-function formatSchedule($scheduleJson, $room = '') {
-    if(empty($scheduleJson)) return '';
-    $sched = json_decode($scheduleJson, true);
-    if(!is_array($sched) || count($sched) === 0) return '';
-    $parts = [];
-    foreach($sched as $s) {
-        if(empty($s['day'])) continue;
-        $start = !empty($s['start']) ? date('g:i A', strtotime($s['start'])) : '';
-        $end   = !empty($s['end'])   ? date('g:i A', strtotime($s['end']))   : '';
-        $time  = ($start && $end) ? "$start – $end" : '';
-        $parts[] = $s['day'] . ($time ? ' ' . $time : '');
-    }
-    $out = implode(' &bull; ', $parts);
-    if(!empty($room)) $out .= ' &nbsp;<span style="opacity:.7;">&bull; ' . htmlspecialchars($room) . '</span>';
-    return $out;
-}
-
 // Auto-create confirmations table if missing
 $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -534,14 +516,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
               <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
             </div>
             <?php
-            $schedDisplay = formatSchedule($c['schedule_json'] ?? '', $c['schedule_room'] ?? '');
-            if($schedDisplay): ?>
-            <div style="display:flex;align-items:flex-start;gap:7px;margin-top:8px;padding:7px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:11px;color:#92400e;line-height:1.5;">
-              <i class="fa fa-clock-o" style="margin-top:1px;flex-shrink:0;"></i>
-              <span><?php echo $schedDisplay; ?></span>
-            </div>
-            <?php endif; ?>
-            <?php
             $hasGrades = false;
             $gradesHtml = '';
             if (isset($publishedGradesMap[$c['id']])) {
@@ -628,14 +602,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
                 <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
               </div>
-              <?php
-              $schedDisplay2 = formatSchedule($c['schedule_json'] ?? '', $c['schedule_room'] ?? '');
-              if($schedDisplay2): ?>
-              <div style="display:flex;align-items:flex-start;gap:7px;margin-top:8px;padding:7px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:11px;color:#92400e;line-height:1.5;">
-                <i class="fa fa-clock-o" style="margin-top:1px;flex-shrink:0;"></i>
-                <span><?php echo $schedDisplay2; ?></span>
-              </div>
-              <?php endif; ?>
             </div>
             <div class="cc-footer">
               <button class="btn-open btn-join" onclick="quickJoin(<?php echo $c['id']; ?>, this)">
@@ -691,14 +657,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
               <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
               <?php if($c['archived_at']): ?><span class="chip" style="background:#f8fafc;color:#64748b;"><i class="fa fa-archive"></i>Archived <?php echo date('M Y', strtotime($c['archived_at'])); ?></span><?php endif; ?>
             </div>
-            <?php
-            $schedDisplay3 = formatSchedule($c['schedule_json'] ?? '', $c['schedule_room'] ?? '');
-            if($schedDisplay3): ?>
-            <div style="display:flex;align-items:flex-start;gap:7px;margin-top:8px;padding:7px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:11px;color:#92400e;line-height:1.5;">
-              <i class="fa fa-clock-o" style="margin-top:1px;flex-shrink:0;"></i>
-              <span><?php echo $schedDisplay3; ?></span>
-            </div>
-            <?php endif; ?>
           </div>
           <div class="cc-footer">
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-open" style="background:<?php echo $color3; ?>;opacity:.85;">

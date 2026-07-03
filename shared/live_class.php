@@ -272,6 +272,35 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       transition: background .15s;
     }
     .screen-stop-btn:hover { background: rgba(239,68,68,1); }
+    /* Fullscreen button on screen tile */
+    .screen-fs-btn {
+      position: absolute; bottom: 10px; right: 12px; z-index: 3;
+      background: rgba(0,0,0,.65); color: #fff;
+      padding: 5px 11px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      border: none; cursor: pointer; display: flex; align-items: center; gap: 5px;
+      backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,.3);
+      transition: background .15s, opacity .15s;
+    }
+    .screen-fs-btn:hover { background: rgba(0,0,0,.88); }
+    /* Double-click hint overlay */
+    #tile_screen:hover .screen-fs-btn { opacity: 1; }
+    /* Fullscreen: hide controls inside fullscreen element */
+    #tile_screen:fullscreen .screen-badge,
+    #tile_screen:fullscreen .screen-stop-btn,
+    #tile_screen:fullscreen .tile-label { display: none !important; }
+    #tile_screen:-webkit-full-screen .screen-badge,
+    #tile_screen:-webkit-full-screen .screen-stop-btn,
+    #tile_screen:-webkit-full-screen .tile-label { display: none !important; }
+    /* Fullscreen exit button shown only in fullscreen */
+    .screen-fs-exit {
+      display: none;
+      position: fixed; bottom: 24px; right: 24px; z-index: 999999;
+      background: rgba(239,68,68,.92); color: #fff;
+      padding: 10px 22px; border-radius: 99px; font-size: 13px; font-weight: 700;
+      border: none; cursor: pointer; gap: 8px; align-items: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,.5); backdrop-filter: blur(4px);
+    }
+    .screen-fs-exit.show { display: flex; }
 
     /* ── Connecting overlay ── */
     #connectingOverlay {
@@ -441,6 +470,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div id="lcToast"></div>
+<!-- Fullscreen exit button (shown in fullscreen mode) -->
+<button class="screen-fs-exit" id="screenFsExit" onclick="exitScreenFullscreen()">
+  <i class="fa fa-compress"></i> Exit Fullscreen
+</button>
 
 <!-- Sidebar -->
 <aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
@@ -670,7 +703,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 <?php endif; ?>
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../bower_components/peerjs/peerjs.min.js"></script>
 <script>
 /* ── Config ── */
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
@@ -678,6 +711,31 @@ var CLASS_ID   = <?php echo $class_id; ?>;
 var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
+
+// ── ICE config — fast servers first, reliable TURN as fallback ─────────────
+var ICE_SERVERS = [
+    // Google STUN — fast, no relay needed for same-network peers
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'},
+    {urls:'stun:stun2.l.google.com:19302'},
+    // Metered free TURN — only used if STUN fails (different networks/strict NAT)
+    {urls:'turn:openrelay.metered.ca:80',
+     username:'openrelayproject', credential:'openrelayproject'},
+    {urls:'turn:openrelay.metered.ca:443',
+     username:'openrelayproject', credential:'openrelayproject'},
+    {urls:'turn:openrelay.metered.ca:443?transport=tcp',
+     username:'openrelayproject', credential:'openrelayproject'},
+];
+var PEER_CONFIG = {
+    debug: 0,
+    config: {
+        iceServers: ICE_SERVERS,
+        iceTransportPolicy: 'all',
+        iceCandidatePoolSize: 3,    // pre-gather just enough candidates without wasting startup time
+        bundlePolicy: 'max-bundle', // reduces handshake round-trips
+        rtcpMuxPolicy: 'require',
+    }
+};
 
 /* ── State ── */
 var peer, myStream, screenStream;
@@ -845,6 +903,10 @@ function stopCall(){
   statusPollInterval = null;
   clearInterval(_peerCleanupInterval);
   _peerCleanupInterval = null;
+  clearInterval(_peerHeartbeatInterval);
+  _peerHeartbeatInterval = null;
+  clearInterval(_discoveryInterval);
+  _discoveryInterval = null;
 
   if(!IS_TEACHER){
     stopFaceDetection();
@@ -1000,12 +1062,7 @@ function updateGrid(){
 function joinCall(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
-  // Constrained video — 480p, 24fps — optimal for classroom (saves ~60% bandwidth vs 720p)
-  var videoConstraints = {
-    width:  {ideal:854,  max:1280},
-    height: {ideal:480,  max:720},
-    frameRate: {ideal:24, max:30}
-  };
+  var videoConstraints = {width:{ideal:854},height:{ideal:480},frameRate:{ideal:24,max:30}};
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
     audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
@@ -1014,18 +1071,14 @@ function joinCall(sessionId, roomId){
     showCallUI();
     showConnecting(true);
 
-    peer = new Peer(roomId, {
-      debug: 0,
-      config: { iceServers: [
-        {urls:'stun:stun.l.google.com:19302'},
-        {urls:'stun:stun1.l.google.com:19302'},
-        {urls:'turn:openrelay.metered.ca:80',    username:'openrelayproject', credential:'openrelayproject'},
-        {urls:'turn:openrelay.metered.ca:443',   username:'openrelayproject', credential:'openrelayproject'},
-        {urls:'turn:openrelay.metered.ca:443?transport=tcp', username:'openrelayproject', credential:'openrelayproject'}
-      ], iceTransportPolicy:'all'}
-    });
+    peer = new Peer(roomId, PEER_CONFIG);
 
-    peer.on('open', function(){ showConnecting(false); });
+    peer.on('open', function(myPeerId){
+      showConnecting(false);
+      // Register in peer table so students can discover teacher
+      $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
+      _startPeerHeartbeat(sessionId);
+    });
 
     peer.on('call', function(call){
       var name = (call.metadata && call.metadata.name) ? call.metadata.name : 'Student';
@@ -1130,11 +1183,7 @@ function joinCall(sessionId, roomId){
 function joinAsStudent(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
-  var videoConstraints = {
-    width:  {ideal:854,  max:1280},
-    height: {ideal:480,  max:720},
-    frameRate: {ideal:24, max:30}
-  };
+  var videoConstraints = {width:{ideal:854},height:{ideal:480},frameRate:{ideal:24,max:30}};
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
     audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
@@ -1147,56 +1196,68 @@ function joinAsStudent(sessionId, roomId){
     startActivityDetection();
     startConnMonitor();
 
-    peer = new Peer({
-      debug: 0,
-      config: { iceServers: [
-        {urls:'stun:stun.l.google.com:19302'},
-        {urls:'stun:stun1.l.google.com:19302'},
-        {urls:'turn:openrelay.metered.ca:80',    username:'openrelayproject', credential:'openrelayproject'},
-        {urls:'turn:openrelay.metered.ca:443',   username:'openrelayproject', credential:'openrelayproject'},
-        {urls:'turn:openrelay.metered.ca:443?transport=tcp', username:'openrelayproject', credential:'openrelayproject'}
-      ], iceTransportPolicy:'all'}
-    });
+    peer = new Peer(PEER_CONFIG);
 
-    peer.on('open', function(){
-      var call = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE}});
-      if(!call){
+    peer.on('open', function(myPeerId){
+      // Register peer ID so others can call us
+      $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
+      _startPeerHeartbeat(sessionId);
+
+      // ── Call the teacher ──────────────────────────────────────────────
+      var teacherCall = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+      if(!teacherCall){
         showConnecting(false);
         showToast('Could not connect to session.', 'red');
         return;
       }
-      call.on('stream', function(rs){
+      teacherCall.on('stream', function(rs){
         showConnecting(false);
-        /* If teacher tile already exists, just update srcObject */
-        var existingVid = document.querySelector('#tile_' + call.peer + ' video');
-        if(existingVid){
-          existingVid.srcObject = rs;
-          existingVid.play().catch(function(){});
-          return;
-        }
-        peers[call.peer] = call;
-        addTile(rs, 'Teacher', false, call.peer);
-        setupDataChannel(call, call.peer);
-        capBitrate(call.peerConnection);
-        /* Start face detection after connected */
+        var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
+        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+        peers[teacherCall.peer] = teacherCall;
+        addTile(rs, 'Teacher', false, teacherCall.peer);
+        setupDataChannel(teacherCall, teacherCall.peer);
+        capBitrate(teacherCall.peerConnection);
+        // Send initial engagement state to teacher immediately (don't wait 15s)
+        setTimeout(function(){ _broadcastEngagement(); }, 800);
         setTimeout(function(){
           var localVid = document.querySelector('#tile_local video');
           if(localVid) startFaceDetection(localVid);
         }, 1500);
       });
-      /* Teacher ended — show avatar on tile, then reload after delay */
-      call.on('close', function(){
+      teacherCall.on('close', function(){
         showToast('The teacher has ended the class.', 'red');
-        /* Show avatar on teacher tile instead of removing */
-        var av = document.getElementById('avatar_' + call.peer);
-        var vid = document.querySelector('#tile_' + call.peer + ' video');
+        var av = document.getElementById('avatar_' + teacherCall.peer);
+        var vid = document.querySelector('#tile_' + teacherCall.peer + ' video');
         if(av && vid){ vid.style.display = 'none'; av.style.display = 'flex'; }
         setTimeout(function(){ stopCall(); location.reload(); }, 3000);
       });
-      call.on('error', function(e){
-        showConnecting(false);
-        console.warn('[call error]', e);
+      teacherCall.on('error', function(e){ showConnecting(false); console.warn('[teacher call error]', e); });
+
+      // ── Discover and call existing students (mesh) ────────────────────
+      // Wait 1s for our registration to propagate, then fetch peers
+      setTimeout(function(){
+        _discoverAndCallPeers(sessionId);
+      }, 1000);
+    });
+
+    // ── Accept incoming calls from other students ─────────────────────
+    peer.on('call', function(inCall){
+      var name = (inCall.metadata && inCall.metadata.name) ? inCall.metadata.name : 'Student';
+      var code = (inCall.metadata && inCall.metadata.code) ? inCall.metadata.code : null;
+      // Don't re-answer calls from teacher (teacher uses fixed roomId, we already called them)
+      if(inCall.peer === currentRoomId){ return; }
+      inCall.answer(myStream);
+      inCall.on('stream', function(rs){
+        var existingVid = document.querySelector('#tile_' + inCall.peer + ' video');
+        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+        peers[inCall.peer] = inCall;
+        addTile(rs, name, false, inCall.peer, code);
+        setupDataChannel(inCall, inCall.peer);
+        capBitrate(inCall.peerConnection);
       });
+      inCall.on('close', function(){ removeTile(inCall.peer); delete dataChannels[inCall.peer]; });
+      inCall.on('error',  function(){ removeTile(inCall.peer); delete dataChannels[inCall.peer]; });
     });
 
     peer.on('error', function(e){
@@ -1259,34 +1320,37 @@ function showConnecting(show){
 // Teacher (answerer) uses ondatachannel to receive the channel the student created.
 // Student (caller) creates the channel. Both sides share one channel per peer pair.
 function setupDataChannel(call, peerId){
-  if(IS_TEACHER){
-    // Teacher: wait for the student's data channel
+  // Determine who creates the channel by lexicographic peer ID comparison.
+  // This works for both teacher-student AND student-student pairs:
+  // the peer with the LOWER ID creates, the other listens via ondatachannel.
+  // This guarantees exactly one channel per pair regardless of topology.
+  var myPeerId = peer ? peer.id : '';
+  var iCreated = (myPeerId < peerId); // consistent rule: lower ID creates
+
+  if(iCreated){
+    try {
+      var dc = call.peerConnection.createDataChannel('state-' + peerId);
+      dc.onopen = function(){
+        dataChannels[peerId] = dc;
+        if(dc.readyState === 'open'){
+          dc.send(JSON.stringify({type:'mic', muted:!micOn}));
+          dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
+        }
+      };
+      dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+    } catch(e){ console.warn('[setupDataChannel create]', e); }
+  } else {
     call.peerConnection.ondatachannel = function(e){
       var ch = e.channel;
       dataChannels[peerId] = ch;
-      ch.onopen    = function(){
+      ch.onopen = function(){
         if(ch.readyState === 'open'){
-          // Send current mic AND cam state so student tile shows correct initial state
           ch.send(JSON.stringify({type:'mic', muted:!micOn}));
           ch.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
         }
       };
       ch.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
     };
-  } else {
-    // Student: create the data channel and send to teacher
-    try {
-      var dc = call.peerConnection.createDataChannel('state-' + peerId);
-      dc.onopen    = function(){
-        dataChannels[peerId] = dc;
-        if(dc.readyState === 'open'){
-          // Send current mic AND cam state so teacher tile shows correct initial state
-          dc.send(JSON.stringify({type:'mic', muted:!micOn}));
-          dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
-        }
-      };
-      dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
-    } catch(e){ console.warn('[setupDataChannel]', e); }
   }
 }
 
@@ -1459,6 +1523,17 @@ function toggleScreen(){
       stopBtn.onclick = function(){ stopScreen(); };
       tile.appendChild(stopBtn);
 
+      /* Fullscreen button — bottom right, visible to everyone */
+      var fsBtn = document.createElement('button');
+      fsBtn.className = 'screen-fs-btn';
+      fsBtn.id = 'screenFsBtn';
+      fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
+      fsBtn.onclick = function(e){ e.stopPropagation(); enterScreenFullscreen(); };
+      tile.appendChild(fsBtn);
+
+      /* Double-click tile to go fullscreen */
+      tile.addEventListener('dblclick', function(){ enterScreenFullscreen(); });
+
       /* Name label bottom */
       var lbl = document.createElement('div');
       lbl.className = 'tile-label';
@@ -1527,6 +1602,43 @@ function _applyScreenTrackToPeer(call){
   });
   if(sender && sender.track !== screenTrack){
     sender.replaceTrack(screenTrack).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
+  }
+}
+
+/* ── Screen share fullscreen ─────────────────────────────────────────────── */
+function enterScreenFullscreen(){
+  var tile = document.getElementById('tile_screen');
+  if(!tile) return;
+  var req = tile.requestFullscreen || tile.webkitRequestFullscreen
+         || tile.mozRequestFullScreen || tile.msRequestFullscreen;
+  if(req){ req.call(tile); }
+}
+
+function exitScreenFullscreen(){
+  var exit = document.exitFullscreen || document.webkitExitFullscreen
+          || document.mozCancelFullScreen || document.msExitFullscreen;
+  if(exit){ exit.call(document); }
+}
+
+// Show/hide the overlay exit button when fullscreen state changes
+document.addEventListener('fullscreenchange',       _onFsChange);
+document.addEventListener('webkitfullscreenchange', _onFsChange);
+document.addEventListener('mozfullscreenchange',    _onFsChange);
+document.addEventListener('MSFullscreenChange',     _onFsChange);
+
+function _onFsChange(){
+  var fsEl  = document.fullscreenElement || document.webkitFullscreenElement
+           || document.mozFullScreenElement || document.msFullscreenElement;
+  var exitBtn = document.getElementById('screenFsExit');
+  var fsBtn   = document.getElementById('screenFsBtn');
+  if(fsEl && fsEl.id === 'tile_screen'){
+    // Entered fullscreen — show overlay exit button, update fullscreen btn icon
+    if(exitBtn) exitBtn.classList.add('show');
+    if(fsBtn)   fsBtn.innerHTML = '<i class="fa fa-compress"></i> Exit';
+  } else {
+    // Left fullscreen
+    if(exitBtn) exitBtn.classList.remove('show');
+    if(fsBtn)   fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
   }
 }
 
@@ -1629,7 +1741,7 @@ function _startAudioMonitor(stream){
     _audioSource   = _audioCtx.createMediaStreamSource(stream);
     _audioSource.connect(_audioAnalyser);
     var buf = new Uint8Array(_audioAnalyser.frequencyBinCount);
-    var THRESHOLD = 18; // RMS above this = voice/sound detected
+    var THRESHOLD = 35; // RMS above this = voice/sound (raised from 18 to avoid ambient noise false positives)
     _audioCheckTimer = setInterval(function(){
       if(!inCall){ _audioActive = false; return; }
       _audioAnalyser.getByteFrequencyData(buf);
@@ -1657,11 +1769,15 @@ function _computeEngagement(){
   if(secs < 15)      score += 25;
   else if(secs < 30) score += 18;
   else if(secs < 60) score += 10;
-  if(micOn && _audioActive) score += 15;
+  // Audio: mic muted doesn't mean absent — student may be listening actively.
+  // Give partial credit if mic is muted but tab+window are active (likely present).
+  // Only give full audio credit if mic is on and audio is detected.
+  if(micOn && _audioActive)      score += 15;
+  else if(!micOn && _tabVisible && _windowFocused) score += 8; // muted but likely present
   return Math.min(100, Math.max(0, score));
 }
 
-/* ── Broadcast full engagement payload to teacher ── */
+/* ── Broadcast full engagement payload — only to teacher, not to peers ── */
 function _broadcastEngagement(){
   if(!inCall) return;
   var score = _computeEngagement();
@@ -1673,7 +1789,9 @@ function _broadcastEngagement(){
   else if(score >= 40)                level = 'partial';
   else                                level = 'away';
 
+  // Only send to the teacher's peer ID (currentRoomId), not to other students
   Object.keys(dataChannels).forEach(function(peerId){
+    if(peerId !== currentRoomId) return; // skip student-to-student channels
     var dc = dataChannels[peerId];
     if(dc && dc.readyState === 'open'){
       try {
@@ -1744,19 +1862,13 @@ function startActivityDetection(){
   /* Start audio monitor on the student's mic stream */
   if(myStream) _startAudioMonitor(myStream);
 
-  /* Periodic broadcast every 15 s */
+  /* Periodic broadcast every 15 s — also checks idle so we only need ONE interval */
   _engagementTimer = setInterval(function(){
     if(!inCall) return;
     _broadcastEngagement();
   }, 15000);
 
-  /* Idle check every 15 s — broadcast if student went idle */
-  _idleInterval = setInterval(function(){
-    if(!inCall) return;
-    if((Date.now() - _lastInteraction) / 1000 > IDLE_SECS){
-      _broadcastEngagement();
-    }
-  }, 15000);
+  /* _idleInterval removed — merged into _engagementTimer above to avoid double broadcasts */
 }
 
 var _idleInterval = null;
@@ -1833,9 +1945,9 @@ async function checkConn(){
   var level;
   if(pingMs === null || !navigator.onLine){
     level = 'offline';
-  } else if(pingMs > 600){
+  } else if(pingMs > 800){   // >800ms = poor (relaxed from 600ms for school WiFi)
     level = 'poor';
-  } else if(pingMs > 250){
+  } else if(pingMs > 400){   // >400ms = fair (relaxed from 250ms)
     level = 'fair';
   } else {
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -1845,6 +1957,20 @@ async function checkConn(){
       else if(type === '3g') level = 'fair';
       else level = 'good';
     } else {
+      level = 'good';
+    }
+  }
+  updateConnUI(level, pingMs);
+  // Broadcast on ANY change — not just level change — so teacher always has fresh data
+  if(level !== _lastConnLevel){
+    _lastConnLevel = level;
+    broadcastConn(level, pingMs);
+    // If we just recovered from offline/poor, check again quickly
+    if(level === 'good' || level === 'fair'){
+      setTimeout(checkConn, 3000);
+    }
+  }
+}
       level = 'good';
     }
   }
@@ -1961,14 +2087,101 @@ function toggleConnOverlay(){
 }
 </script>
 <script>
-/* ── Bitrate cap — adaptive based on participant count ── */
+/* ── Peer discovery helpers (mesh topology) ─────────────────────────────── */
+var _peerHeartbeatInterval = null;
+var _discoveryInterval     = null;
+
+function _startPeerHeartbeat(sessionId){
+  if(IS_TEACHER) return; // teacher has a fixed room ID — no heartbeat needed
+  clearInterval(_peerHeartbeatInterval);
+  _peerHeartbeatInterval = setInterval(function(){
+    if(!inCall) return;
+    $.post('live_handler.php', {action:'peer_heartbeat', session_id:sessionId});
+  }, 10000); // every 10s
+}
+
+function _discoverAndCallPeers(sessionId){
+  if(!inCall || IS_TEACHER) return;
+  $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+    if(!r.success || !r.peers) return;
+    r.peers.forEach(function(p){
+      // Skip teacher (already connected via fixed roomId)
+      if(p.peer_id === currentRoomId) return;
+      // Skip if we already have a tile or an active call for this peer
+      if(document.getElementById('tile_' + p.peer_id)) return;
+      if(peers[p.peer_id]) return;
+
+      // ── Anti-duplicate race fix ────────────────────────────────────────
+      // When two students both discover each other at the same time, both
+      // would try to call each other → two connections form → duplicate tiles.
+      // Fix: only the peer with the HIGHER peer ID initiates. The other side
+      // will receive the incoming call via peer.on('call') and answer it.
+      var myPeerId = peer ? peer.id : '';
+      if(myPeerId < p.peer_id) return; // let the other side call us
+
+      var outCall = peer.call(p.peer_id, myStream, {
+        metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}
+      });
+      if(!outCall) return;
+
+      outCall.on('stream', function(rs){
+        var existingVid = document.querySelector('#tile_' + outCall.peer + ' video');
+        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+        peers[outCall.peer] = outCall;
+        addTile(rs, p.name, false, outCall.peer, p.user_code);
+        setupDataChannel(outCall, outCall.peer);
+        capBitrate(outCall.peerConnection);
+
+        // ICE state cleanup for student-to-student calls
+        outCall.peerConnection.oniceconnectionstatechange = function(){
+          var state = outCall.peerConnection.iceConnectionState;
+          if(state === 'disconnected' || state === 'failed' || state === 'closed'){
+            setTimeout(function(){
+              var s2 = outCall.peerConnection.iceConnectionState;
+              if(s2 === 'disconnected' || s2 === 'failed' || s2 === 'closed'){
+                removeTile(outCall.peer);
+                delete dataChannels[outCall.peer];
+                delete peers[outCall.peer];
+              }
+            }, 3000);
+          }
+        };
+      });
+      outCall.on('close', function(){ removeTile(outCall.peer); delete dataChannels[outCall.peer]; delete peers[outCall.peer]; });
+      outCall.on('error',  function(){ removeTile(outCall.peer); delete dataChannels[outCall.peer]; delete peers[outCall.peer]; });
+    });
+  }, 'json');
+
+  // Poll for new peers every 8s while in call (only set interval once)
+  if(!_discoveryInterval){
+    _discoveryInterval = setInterval(function(){
+      if(!inCall){ clearInterval(_discoveryInterval); _discoveryInterval = null; return; }
+      _discoverAndCallPeers(sessionId);
+    }, 8000);
+  }
+}
+
+/* ── Bitrate cap — only runs after ICE is fully connected to avoid renegotiation ── */
 async function capBitrate(pc){
+  // Wait until connected — setParameters before this silently fails or causes renegotiation
+  if(pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed'){
+    var waited = 0;
+    await new Promise(function(resolve){
+      var check = setInterval(function(){
+        waited += 200;
+        if(pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed' || waited > 8000){
+          clearInterval(check);
+          resolve();
+        }
+      }, 200);
+    });
+  }
+  if(pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') return;
   try {
-    // Lower bitrate per-stream as more people join (saves bandwidth)
     var peerCount = Object.keys(peers).length;
-    var videoBitrate = peerCount <= 2 ? 500000   // 500 kbps for 1-2 people
-                     : peerCount <= 4 ? 350000   // 350 kbps for 3-4 people
-                     : 200000;                   // 200 kbps for 5+ people
+    var videoBitrate = peerCount <= 2 ? 500000
+                     : peerCount <= 4 ? 350000
+                     : 200000;
     var senders = pc.getSenders();
     for(var i = 0; i < senders.length; i++){
       var sender = senders[i];
@@ -1976,11 +2189,11 @@ async function capBitrate(pc){
       var params = sender.getParameters();
       if(!params.encodings || !params.encodings.length) params.encodings = [{}];
       if(sender.track.kind === 'video'){
-        params.encodings[0].maxBitrate    = videoBitrate;
-        params.encodings[0].maxFramerate  = 24;
-        params.encodings[0].scaleResolutionDownBy = peerCount > 4 ? 2 : 1; // half-res for 5+
+        params.encodings[0].maxBitrate   = videoBitrate;
+        params.encodings[0].maxFramerate = 24;
+        params.encodings[0].scaleResolutionDownBy = peerCount > 4 ? 2 : 1;
       } else if(sender.track.kind === 'audio'){
-        params.encodings[0].maxBitrate = 32000; // 32 kbps — plenty for voice
+        params.encodings[0].maxBitrate = 32000;
       }
       await sender.setParameters(params);
     }
