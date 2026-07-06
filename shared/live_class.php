@@ -1,0 +1,1999 @@
+<?php
+include '../includes/session.php';
+include '../includes/conn.php';
+
+$class_id = intval($_GET['id'] ?? 0);
+$uc       = $conn->real_escape_string($user['user_code']);
+$role     = strtoupper($user['user_group']);
+
+if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
+
+$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc')");
+if($cq->num_rows === 0){ die('Access denied.'); }
+$class     = $cq->fetch_assoc();
+$isTeacher = ($role === 'TEACHER' && $class['teacher_code'] === $user['user_code']);
+
+// Auto-create live tables
+$conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`room_id` varchar(100) NOT NULL,`title` varchar(200) DEFAULT NULL,`scheduled_at` datetime DEFAULT NULL,`started_at` datetime DEFAULT NULL,`ended_at` datetime DEFAULT NULL,`status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// BUG 14+15 FIX: removed unused $roomId and $liveSession variables
+$userName = htmlspecialchars($user['first_name'].' '.$user['last_name']);
+
+// Get sessions
+$sessQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id ORDER BY created_at DESC");
+$sessions = [];
+while($s = $sessQ->fetch_assoc()) $sessions[] = $s;
+
+$accent    = $isTeacher ? '#10b981' : '#1792bb';
+$accentDk  = $isTeacher ? '#059669' : '#0f5f80';
+$accentRgb = $isTeacher ? '16,185,129' : '23,146,187';
+$theme     = $isTeacher ? 'theme-green' : 'theme-blue';
+$dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CenLearn — Live Class</title>
+  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; }
+    body { background: #0a0f1e; overflow: hidden; font-family: 'Inter', sans-serif; }
+
+    /* ── Layout shell ── */
+    .lc-topbar {
+      position: fixed; top: 0; left: 260px; right: 0; height: 58px;
+      background: rgba(10,15,30,.97); border-bottom: 1px solid rgba(255,255,255,.07);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; z-index: 100; backdrop-filter: blur(12px); gap: 12px;
+      transition: left .25s;
+    }
+    .lc-topbar-left  { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .lc-topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .lc-class-name {
+      font-size: 14px; font-weight: 700; color: #f1f5f9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px;
+    }
+    .lc-live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #ef4444; color: #fff; padding: 3px 10px;
+      border-radius: 99px; font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .lc-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: blink 1.4s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Main content area ── */
+    .lc-main {
+      position: fixed; top: 58px; left: 260px; right: 0; bottom: 0;
+      background: #0a0f1e; overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: left .25s;
+    }
+    /* Fullscreen call mode */
+    body.in-call .cl-sidebar { transform: translateX(-260px); pointer-events: none; }
+    body.in-call .lc-topbar  { left: 0; }
+    body.in-call .lc-main    { left: 0; }
+
+    /* ── Dashboard panel ── */
+    #dashPanel {
+      position: absolute; inset: 0;
+      overflow-y: auto; padding: 24px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .lc-card {
+      background: #111827; border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px; overflow: hidden;
+    }
+    .lc-card-hdr {
+      padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,.06);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .lc-card-hdr h3 {
+      font-size: 14px; font-weight: 700; color: #f1f5f9; margin: 0;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .lc-card-hdr h3 i { color: <?php echo $accent; ?>; }
+    .lc-card-body { padding: 16px 20px; }
+
+    /* ── Session cards ── */
+    .sess-card {
+      background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 14px; margin-bottom: 10px;
+      transition: background .15s;
+    }
+    .sess-card:last-child { margin-bottom: 0; }
+    .sess-card:hover { background: rgba(255,255,255,.05); }
+    .sess-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .sess-dot.live { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: blink 1.4s infinite; }
+    .sess-dot.scheduled { background: #f59e0b; }
+    .sess-dot.ended { background: #334155; }
+    .sess-info { flex: 1; min-width: 0; }
+    .sess-title { font-size: 13px; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }
+    .sess-meta { font-size: 11px; color: #64748b; display: flex; gap: 12px; flex-wrap: wrap; }
+    .sess-meta i { margin-right: 3px; }
+    .sess-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+    .empty-state { text-align: center; padding: 32px 16px; color: #475569; font-size: 13px; }
+    .empty-state i { font-size: 32px; margin-bottom: 10px; display: block; opacity: .4; }
+
+    /* ── Buttons ── */
+    .btn-lc {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      border: none; cursor: pointer; font-family: 'Inter', sans-serif;
+      transition: opacity .15s, transform .1s; white-space: nowrap;
+    }
+    .btn-lc:hover { opacity: .85; transform: translateY(-1px); }
+    .btn-lc:active { transform: translateY(0); }
+    .btn-lc.accent { background: linear-gradient(135deg, <?php echo $accent; ?>, <?php echo $accentDk; ?>); color: #fff; }
+    .btn-lc.red    { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .btn-lc.blue   { background: linear-gradient(135deg, #1792bb, #0f5f80); color: #fff; }
+    .btn-lc.ghost  { background: rgba(255,255,255,.07); color: #94a3b8; border: 1px solid rgba(255,255,255,.1); }
+    .btn-lc.sm     { padding: 5px 11px; font-size: 11px; }
+
+    /* ── Attendance table ── */
+    .att-table { width: 100%; border-collapse: collapse; }
+    .att-table th { padding: 8px 12px; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; }
+    .att-table td { padding: 10px 12px; font-size: 12px; color: #cbd5e1; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .att-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ── Video grid ── */
+    #videoGrid {
+      display: none; position: fixed;
+      top: 58px; left: 260px; right: 0; bottom: 72px;
+      gap: 8px; padding: 10px; overflow: hidden;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-auto-rows: 1fr;
+      transition: left .25s;
+    }
+    #videoGrid.in-call { display: grid; }
+    body.in-call #videoGrid { left: 0; }
+    /* 1 person — full */
+    #videoGrid.p1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    /* 2 — side by side */
+    #videoGrid.p2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    /* 3-4 — 2x2 */
+    #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    /* ── Screen share layout ── */
+    #videoGrid.screen-mode {
+      grid-template-columns: 1fr 200px;
+      grid-template-rows: 1fr;
+      grid-auto-rows: unset;
+      align-items: stretch;
+      overflow: hidden;
+    }
+    /* Screen tile — takes the main left column, full height */
+    #videoGrid.screen-mode #tile_screen {
+      grid-row: 1;
+      grid-column: 1;
+      aspect-ratio: unset;
+      height: 100%;
+      border-color: <?php echo $accent; ?>;
+      box-shadow: 0 0 0 2px rgba(<?php echo $accentRgb; ?>,.3);
+    }
+    /* Camera tiles in screen mode stack in right column */
+    #videoGrid.screen-mode .video-tile:not(#tile_screen) {
+      aspect-ratio: 4/3;
+      width: 100%;
+      grid-column: 2;
+    }
+
+    /* ── Video tile ── */
+    .video-tile {
+      position: relative; background: #111827; border-radius: 14px;
+      overflow: hidden; min-height: 0;
+      border: 2px solid transparent; transition: border-color .25s, box-shadow .25s;
+    }
+    .video-tile.speaking {
+      border-color: <?php echo $accent; ?>;
+      box-shadow: 0 0 0 3px rgba(<?php echo $accentRgb; ?>,.25);
+    }
+    .video-tile.screen-tile { aspect-ratio: unset; border-color: rgba(<?php echo $accentRgb; ?>,.4); }
+    .video-tile video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: block;
+    }
+    /* Mirror local preview */
+    #tile_local video { transform: scaleX(-1); }
+    .video-tile.screen-tile video { object-fit: contain; background: #000; transform: none; }
+
+    /* ── Tile overlays ── */
+    .tile-avatar {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      background: #0d1424; z-index: 2;
+    }
+    .tile-avatar .av-ring {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: linear-gradient(135deg, <?php echo $accent; ?>, <?php echo $accentDk; ?>);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 800; color: #fff;
+      box-shadow: 0 4px 20px rgba(<?php echo $accentRgb; ?>,.4);
+    }
+    .tile-avatar .av-name {
+      font-size: 12px; font-weight: 600; color: rgba(255,255,255,.55);
+      max-width: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tile-label {
+      position: absolute; bottom: 9px; left: 10px; z-index: 3;
+      background: rgba(0,0,0,.65); color: #fff; padding: 3px 10px;
+      border-radius: 99px; font-size: 11px; font-weight: 600;
+      backdrop-filter: blur(4px); display: flex; align-items: center; gap: 5px;
+    }
+    .tile-label .role-dot { width: 6px; height: 6px; border-radius: 50%; background: <?php echo $accent; ?>; }
+    .tile-mic-off {
+      position: absolute; bottom: 9px; right: 10px; z-index: 3;
+      background: rgba(239,68,68,.9); color: #fff; padding: 3px 9px;
+      border-radius: 99px; font-size: 10px; font-weight: 700;
+      display: none; align-items: center; gap: 4px; backdrop-filter: blur(4px);
+    }
+    .tile-mic-off.show { display: flex; }
+    .tile-away {
+      position: absolute; top: 8px; left: 10px; z-index: 3;
+      padding: 3px 9px; border-radius: 99px; font-size: 10px; font-weight: 700;
+      color: #fff; display: none; align-items: center; gap: 4px;
+      backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,.15);
+    }
+    .tile-away.show { display: flex; }
+    .tile-away.focused { background: rgba(16,185,129,.85); }
+    .tile-away.away    { background: rgba(239,68,68,.85); animation: blink 1.4s infinite; }
+    .tile-away.partial { background: rgba(245,158,11,.85); }
+    .tile-conn-badge {
+      position: absolute; top: 8px; right: 10px; z-index: 3;
+      display: none; align-items: center; gap: 4px; padding: 3px 8px;
+      border-radius: 99px; font-size: 10px; font-weight: 700; color: #fff;
+      backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.15);
+    }
+    .tile-conn-badge.show { display: flex; }
+    .tile-conn-badge.good    { background: rgba(16,185,129,.85); }
+    .tile-conn-badge.fair    { background: rgba(245,158,11,.85); }
+    .tile-conn-badge.poor    { background: rgba(239,68,68,.85); }
+    .tile-conn-badge.offline { background: rgba(71,85,105,.9); }
+    .screen-badge {
+      position: absolute; top: 10px; left: 12px; z-index: 3;
+      background: rgba(<?php echo $accentRgb; ?>,.9); color: #fff;
+      padding: 5px 12px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; gap: 6px;
+      backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    .screen-stop-btn {
+      position: absolute; top: 10px; right: 12px; z-index: 3;
+      background: rgba(239,68,68,.9); color: #fff;
+      padding: 5px 12px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      border: none; cursor: pointer; display: flex; align-items: center; gap: 5px;
+      backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,.3);
+      transition: background .15s;
+    }
+    .screen-stop-btn:hover { background: rgba(239,68,68,1); }
+
+    /* ── Connecting overlay ── */
+    #connectingOverlay {
+      position: absolute; inset: 0; background: rgba(10,15,30,.92);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; z-index: 50; backdrop-filter: blur(6px);
+    }
+    #connectingOverlay.show { display: flex; }
+    .conn-spinner {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,.1);
+      border-top-color: <?php echo $accent; ?>;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #connectingOverlay p { color: #94a3b8; font-size: 14px; font-weight: 600; margin: 0; }
+
+    /* ── Controls bar ── */
+    #lcControls {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0;
+      height: 72px;
+      background: rgba(10,15,30,.98); border-top: 1px solid rgba(255,255,255,.07);
+      backdrop-filter: blur(12px); z-index: 20;
+    }
+    #lcControls.show { display: flex; align-items: center; justify-content: center; }
+    /* Offset center to account for sidebar width */
+    #lcControls::before {
+      content: ''; display: block; width: 260px; flex-shrink: 0;
+      transition: width .25s;
+    }
+    body.in-call #lcControls::before { width: 0; }
+    .ctrl-btns-wrap {
+      display: flex; flex-direction: row; align-items: center;
+      gap: 10px; flex-wrap: nowrap; flex: 1; justify-content: center;
+    }
+    .ctrl-btn {
+      display: inline-flex; flex-direction: row; align-items: center; gap: 7px;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px; padding: 9px 16px; cursor: pointer; color: #cbd5e1;
+      font-size: 13px; font-weight: 600; transition: background .15s, transform .1s;
+      font-family: 'Inter', sans-serif; white-space: nowrap; height: 44px; flex-shrink: 0;
+    }
+    .ctrl-btn i { font-size: 15px; }
+    .ctrl-btn:hover { background: rgba(255,255,255,.13); transform: translateY(-1px); }
+    .ctrl-btn.on  { background: rgba(<?php echo $accentRgb; ?>,.18); border-color: <?php echo $accent; ?>; color: <?php echo $accent; ?>; }
+    .ctrl-btn.end { background: rgba(239,68,68,.15); border-color: #ef4444; color: #ef4444; }
+    .ctrl-btn.end:hover { background: rgba(239,68,68,.25); }
+
+    /* ── Participant count ── */
+    .part-count { display: flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; font-weight: 600; }
+
+    /* ── Connectivity indicator (student topbar) ── */
+    #connIndicator {
+      display: none; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 8px; font-size: 11px; font-weight: 700;
+    }
+    #connIndicator.good    { background: rgba(16,185,129,.12); color: #10b981; }
+    #connIndicator.fair    { background: rgba(245,158,11,.12); color: #f59e0b; }
+    #connIndicator.poor    { background: rgba(239,68,68,.12); color: #ef4444; }
+    #connIndicator.offline { background: rgba(239,68,68,.2); color: #ef4444; animation: blink 1s infinite; }
+    .conn-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+    .conn-bar  { width: 3px; border-radius: 1px; background: currentColor; opacity: .25; }
+    .conn-bar.lit { opacity: 1; }
+
+    /* ── Teacher connectivity panel ── */
+    #connPanel {
+      display: none; align-items: center; gap: 6px;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+      border-radius: 9px; padding: 4px 10px; cursor: pointer; transition: background .15s;
+    }
+    #connPanel:hover { background: rgba(255,255,255,.1); }
+    #connPanel .cp-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.65); }
+    .cp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .cp-dot.good    { background: #10b981; }
+    .cp-dot.fair    { background: #f59e0b; }
+    .cp-dot.poor    { background: #ef4444; }
+    .cp-dot.offline { background: #475569; }
+
+    /* ── Modal ── */
+    .lc-modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.72);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 300; opacity: 0; pointer-events: none;
+      transition: opacity .2s; backdrop-filter: blur(5px);
+    }
+    .lc-modal-overlay.open { opacity: 1; pointer-events: all; }
+    .lc-modal {
+      background: #111827; border: 1px solid rgba(255,255,255,.1);
+      border-radius: 18px; width: 100%; max-width: 460px; margin: 16px;
+      box-shadow: 0 24px 64px rgba(0,0,0,.6);
+      transform: translateY(24px); transition: transform .2s; overflow: hidden;
+    }
+    .lc-modal-overlay.open .lc-modal { transform: translateY(0); }
+    .lc-modal-head {
+      padding: 18px 22px; border-bottom: 1px solid rgba(255,255,255,.06);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .lc-modal-head h4 { font-size: 15px; font-weight: 700; color: #f1f5f9; margin: 0; }
+    .lc-modal-x {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: rgba(255,255,255,.08); border: none; cursor: pointer;
+      color: #94a3b8; font-size: 16px; display: flex; align-items: center; justify-content: center;
+    }
+    .lc-modal-x:hover { background: rgba(255,255,255,.14); color: #fff; }
+    .lc-modal-body { padding: 20px 22px; }
+    .lc-modal-foot {
+      padding: 14px 22px; border-top: 1px solid rgba(255,255,255,.06);
+      display: flex; justify-content: flex-end; gap: 10px;
+    }
+    .lc-field { margin-bottom: 14px; }
+    .lc-field label { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    .lc-field input {
+      width: 100%; padding: 10px 13px;
+      background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,255,255,.1);
+      border-radius: 9px; font-size: 13px; color: #f1f5f9;
+      font-family: 'Inter', sans-serif; outline: none; transition: border-color .2s;
+    }
+    .lc-field input:focus { border-color: <?php echo $accent; ?>; }
+
+    /* ── Toast ── */
+    #lcToast {
+      position: fixed; bottom: 96px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      padding: 10px 22px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      color: #fff; z-index: 9999; opacity: 0; pointer-events: none;
+      transition: opacity .3s, transform .3s; white-space: nowrap;
+      box-shadow: 0 4px 24px rgba(0,0,0,.5);
+    }
+    #lcToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #lcToast.green { background: rgba(16,185,129,.95); }
+    #lcToast.red   { background: rgba(239,68,68,.95); }
+    #lcToast.blue  { background: rgba(23,146,187,.95); }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .lc-topbar, .lc-main { left: 0; }
+      .lc-topbar { padding: 0 12px; }
+      #lcControls::before { width: 0; }
+      /* Screen share: screen on top, cameras below */
+      #videoGrid.screen-mode {
+        grid-template-columns: 1fr !important;
+        grid-template-rows: 55vw auto !important;
+        overflow-y: auto;
+      }
+      #videoGrid.screen-mode #tile_screen {
+        grid-column: 1; grid-row: 1;
+        height: 55vw; min-height: 200px;
+      }
+      #videoGrid.screen-mode .video-tile:not(#tile_screen) {
+        grid-column: 1; aspect-ratio: 16/9;
+      }
+    }
+    @media (max-width: 600px) {
+      #videoGrid.p2, #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr; }
+      #videoGrid.screen-mode { grid-template-columns: 1fr !important; }
+      #videoGrid.screen-mode #tile_screen { height: 56vw; }
+      .ctrl-btn span { display: none; }
+      .ctrl-btn { padding: 10px 14px; font-size: 12px; gap: 6px; }
+      #lcControls { gap: 8px; }
+      .lc-class-name { max-width: 140px; }
+      .screen-badge { font-size: 10px; padding: 4px 9px; }
+      .screen-stop-btn { font-size: 10px; padding: 4px 9px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div id="lcToast"></div>
+
+<!-- Sidebar -->
+<aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);">
+      <i class="fa fa-graduation-cap"></i>
+    </div>
+    <h2>Cen<span style="color:<?php echo $accent;?>">Learn</span></h2>
+    <p>Learning Management System</p>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Navigation</div>
+    <ul style="list-style:none;margin:0;padding:0;">
+      <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>"><i class="fa fa-folder-open"></i> Materials</a></li>
+      <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork"><i class="fa fa-tasks"></i> Classwork</a></li>
+      <li class="nav-item active"><a href="live_class.php?id=<?php echo $class_id;?>"><i class="fa fa-video-camera"></i> Live Class</a></li>
+      <?php if($isTeacher): ?>
+      <li class="nav-item"><a href="class_record_detail.php?id=<?php echo $class_id;?>"><i class="fa fa-users"></i> Class Record</a></li>
+      <?php endif; ?>
+    </ul>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <div class="user-avatar" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);">
+        <i class="fa fa-user"></i>
+      </div>
+      <div class="user-meta">
+        <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
+        <span><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
+      </div>
+    </div>
+    <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
+  </div>
+</aside>
+
+<!-- Topbar -->
+<div class="lc-topbar">
+  <div class="lc-topbar-left">
+    <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+    <span class="lc-class-name"><?php echo htmlspecialchars($class['class_name']); ?></span>
+    <span class="lc-live-badge" id="liveBadge" style="display:none;">
+      <span class="lc-live-dot"></span> LIVE
+    </span>
+  </div>
+  <div class="lc-topbar-right">
+    <div class="part-count" id="partWrap" style="display:none;">
+      <i class="fa fa-users"></i> <span id="partCount">1</span>
+    </div>
+    <?php if(!$isTeacher): ?>
+    <div id="connIndicator">
+      <div class="conn-bars">
+        <div class="conn-bar" id="cb1" style="height:4px;"></div>
+        <div class="conn-bar" id="cb2" style="height:7px;"></div>
+        <div class="conn-bar" id="cb3" style="height:10px;"></div>
+        <div class="conn-bar" id="cb4" style="height:14px;"></div>
+      </div>
+      <span id="connLabel">--</span>
+    </div>
+    <?php endif; ?>
+    <?php if($isTeacher): ?>
+    <div id="connPanel" onclick="toggleConnOverlay()" title="Student connectivity">
+      <div style="display:flex;gap:4px;align-items:center;" id="cpDots"></div>
+      <span class="cp-label">Connectivity</span>
+    </div>
+    <button class="btn-lc accent sm" onclick="openAttendanceModal()">
+      <i class="fa fa-list"></i> Attendance
+    </button>
+    <?php endif; ?>
+  </div>
+</div>
+
+<!-- Main area -->
+<div class="lc-main" id="lcMain">
+
+  <!-- Dashboard panel -->
+  <div id="dashPanel">
+
+    <!-- Sessions card -->
+    <div class="lc-card">
+      <div class="lc-card-hdr">
+        <h3><i class="fa fa-video-camera"></i> Live Sessions</h3>
+        <?php if($isTeacher): ?>
+        <button class="btn-lc accent sm" onclick="openScheduleModal()">
+          <i class="fa fa-plus"></i> New Session
+        </button>
+        <?php endif; ?>
+      </div>
+      <div class="lc-card-body" id="sessListWrap">
+        <?php if(empty($sessions)): ?>
+        <div class="empty-state">
+          <i class="fa fa-video-camera"></i>
+          <?php echo $isTeacher ? 'No sessions yet. Schedule your first live class.' : 'No live sessions scheduled yet.'; ?>
+        </div>
+        <?php else: ?>
+        <?php foreach($sessions as $s):
+          $statusLabel = ['scheduled'=>'Scheduled','live'=>'LIVE','ended'=>'Ended'][$s['status']];
+          $attQ = $conn->query("SELECT COUNT(*) AS c FROM live_attendance WHERE session_id={$s['id']}");
+          $attCount = $attQ->fetch_assoc()['c'];
+        ?>
+        <div class="sess-card">
+          <div class="sess-dot <?php echo $s['status']; ?>"></div>
+          <div class="sess-info">
+            <div class="sess-title"><?php echo htmlspecialchars($s['title'] ?: 'Live Class'); ?></div>
+            <div class="sess-meta">
+              <span><?php echo $statusLabel; ?></span>
+              <?php if($s['scheduled_at']): ?>
+              <span><i class="fa fa-calendar"></i><?php echo date('M d, Y g:i A', strtotime($s['scheduled_at'])); ?></span>
+              <?php endif; ?>
+              <?php if($s['started_at']): ?>
+              <span><i class="fa fa-play"></i>Started <?php echo date('g:i A', strtotime($s['started_at'])); ?></span>
+              <?php endif; ?>
+              <span><i class="fa fa-users"></i><?php echo $attCount; ?> attended</span>
+            </div>
+          </div>
+          <div class="sess-actions">
+            <?php if($isTeacher): ?>
+              <?php if($s['status']==='scheduled'): ?>
+              <button class="btn-lc accent sm" onclick="startSession(<?php echo $s['id']; ?>)"><i class="fa fa-play"></i> Start</button>
+              <button class="btn-lc ghost sm" onclick="deleteSession(<?php echo $s['id']; ?>)"><i class="fa fa-trash"></i></button>
+              <?php elseif($s['status']==='live'): ?>
+              <button class="btn-lc accent sm" onclick="joinCall(<?php echo $s['id']; ?>,'<?php echo $s['room_id']; ?>')"><i class="fa fa-video-camera"></i> Join</button>
+              <button class="btn-lc red sm" onclick="endSession(<?php echo $s['id']; ?>)"><i class="fa fa-stop"></i> End</button>
+              <?php endif; ?>
+              <?php if($s['status']==='ended' || $s['status']==='live'): ?>
+              <button class="btn-lc blue sm" onclick="viewAttendance(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars(addslashes($s['title']?:'Live Class')); ?>')"><i class="fa fa-list"></i> Attendance</button>
+              <?php endif; ?>
+            <?php else: ?>
+              <?php if($s['status']==='live'): ?>
+              <button class="btn-lc accent sm" onclick="joinAsStudent(<?php echo $s['id']; ?>,'<?php echo $s['room_id']; ?>')"><i class="fa fa-sign-in"></i> Join</button>
+              <?php elseif($s['status']==='scheduled'): ?>
+              <span style="font-size:11px;color:#f59e0b;font-weight:600;"><i class="fa fa-clock-o"></i> Upcoming</span>
+              <?php else: ?>
+              <span style="font-size:11px;color:#475569;font-weight:600;"><i class="fa fa-check"></i> Ended</span>
+              <?php endif; ?>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+        <?php endif; ?>
+      </div>
+    </div>
+
+  </div><!-- /#dashPanel -->
+
+  <!-- Video grid -->
+  <div id="videoGrid">
+    <!-- Connecting overlay -->
+    <div id="connectingOverlay">
+      <div class="conn-spinner"></div>
+      <p>Connecting to session...</p>
+    </div>
+  </div>
+
+  <!-- Controls bar -->
+  <div id="lcControls">
+    <div class="ctrl-btns-wrap">
+      <button class="ctrl-btn on" id="btnMic" onclick="toggleMic()">
+        <i class="fa fa-microphone" id="micIcon"></i><span>Mic</span>
+      </button>
+      <button class="ctrl-btn on" id="btnCam" onclick="toggleCam()">
+        <i class="fa fa-video-camera" id="camIcon"></i><span>Camera</span>
+      </button>
+      <button class="ctrl-btn" id="btnScreen" onclick="toggleScreen()">
+        <i class="fa fa-desktop" id="screenIcon"></i><span>Screen</span>
+      </button>
+      <button class="ctrl-btn end" id="btnLeave" onclick="leaveCall()">
+        <i class="fa fa-phone"></i><span><?php echo $isTeacher ? 'End' : 'Leave'; ?></span>
+      </button>
+    </div>
+  </div>
+
+</div><!-- /.lc-main -->
+
+<!-- ── Modals ── -->
+<?php if($isTeacher): ?>
+<!-- Connectivity overlay -->
+<div class="lc-modal-overlay" id="connOverlay">
+  <div class="lc-modal" style="max-width:480px;">
+    <div class="lc-modal-head">
+      <h4><i class="fa fa-wifi" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Student Connectivity</h4>
+      <button class="lc-modal-x" onclick="closeModal('connOverlay')">&times;</button>
+    </div>
+    <div class="lc-modal-body" id="connOverlayBody" style="max-height:380px;overflow-y:auto;padding:12px 16px;">
+      <p style="color:#64748b;font-size:13px;text-align:center;padding:20px 0;">No students connected yet.</p>
+    </div>
+    <div class="lc-modal-foot">
+      <button class="btn-lc ghost" onclick="closeModal('connOverlay')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule modal -->
+<div class="lc-modal-overlay" id="scheduleModal">
+  <div class="lc-modal">
+    <div class="lc-modal-head">
+      <h4><i class="fa fa-calendar-plus-o" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Schedule Live Class</h4>
+      <button class="lc-modal-x" onclick="closeModal('scheduleModal')">&times;</button>
+    </div>
+    <div class="lc-modal-body">
+      <div class="lc-field"><label>Session Title</label><input type="text" id="sessTitle" placeholder="e.g. Week 3 Lecture"></div>
+      <div class="lc-field"><label>Scheduled Date &amp; Time</label><input type="datetime-local" id="sessDate"></div>
+      <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>
+    </div>
+    <div class="lc-modal-foot">
+      <button class="btn-lc ghost" onclick="closeModal('scheduleModal')">Cancel</button>
+      <button class="btn-lc accent" id="btnSchedule" onclick="scheduleSession()"><i class="fa fa-save"></i> Schedule</button>
+    </div>
+  </div>
+</div>
+
+<!-- Attendance modal -->
+<div class="lc-modal-overlay" id="attendanceModal">
+  <div class="lc-modal" style="max-width:600px;">
+    <div class="lc-modal-head">
+      <h4 id="attModalTitle"><i class="fa fa-list" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Attendance</h4>
+      <button class="lc-modal-x" onclick="closeModal('attendanceModal')">&times;</button>
+    </div>
+    <div class="lc-modal-body" id="attModalBody" style="max-height:400px;overflow-y:auto;">
+      <div style="text-align:center;padding:24px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+    </div>
+    <div class="lc-modal-foot">
+      <button class="btn-lc ghost" onclick="closeModal('attendanceModal')">Close</button>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<script src="../bower_components/jquery/dist/jquery.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* ── Config ── */
+var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
+var CLASS_ID   = <?php echo $class_id; ?>;
+var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
+var MY_NAME    = '<?php echo addslashes($userName); ?>';
+var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
+
+/* ── State ── */
+var peer, myStream, screenStream;
+var peers = {}, dataChannels = {};
+var micOn = true, camOn = true, screenOn = false;
+var currentSessionId = null, currentRoomId = null, inCall = false;
+var statusPollInterval = null, sessRefreshInterval = null;
+var _peerCleanupInterval = null; // stored at module level so stopCall can clear it
+
+/* ── Modals ── */
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.lc-modal-overlay').forEach(function(el){
+  el.addEventListener('click', function(e){ if(e.target === el) el.classList.remove('open'); });
+});
+
+/* ── Toast ── */
+var _toastTimer = null;
+function showToast(msg, color){
+  var t = document.getElementById('lcToast');
+  t.textContent = msg;
+  t.className = 'show ' + (color || 'green');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ t.className = ''; }, 3200);
+}
+
+/* ── Sidebar ── */
+function openSidebar()  { document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
+
+/* ── Attendance (topbar button during live call) ── */
+function openAttendanceModal(){
+  if(currentSessionId){
+    viewAttendance(currentSessionId, 'Live Session');
+  } else {
+    // Find the most recent live session
+    $.get('live_handler.php', {action:'session_status', class_id:CLASS_ID}, function(r){
+      if(r.session_id) viewAttendance(r.session_id, r.title || 'Live Session');
+      else showToast('No active session found.', 'red');
+    }, 'json');
+  }
+}
+
+/* ── Schedule ── */
+function openScheduleModal(){
+  document.getElementById('sessTitle').value = '';
+  document.getElementById('sessDate').value  = '';
+  document.getElementById('scheduleAlert').style.display = 'none';
+  openModal('scheduleModal');
+}
+function scheduleSession(){
+  var title = $('#sessTitle').val().trim();
+  var date  = $('#sessDate').val();
+  if(!date){ showSchedAlert('Please select a date and time.'); return; }
+  $('#btnSchedule').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+  $.post('live_handler.php', {action:'schedule', class_id:CLASS_ID, title:title, scheduled_at:date}, function(r){
+    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-save"></i> Schedule');
+    if(r.success){
+      document.getElementById('scheduleAlert').innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 13px;font-size:12px;color:#166534;display:flex;align-items:center;gap:8px;margin-top:10px;"><i class="fa fa-check-circle"></i><span style="font-weight:700;">Session scheduled!</span></div>';
+      document.getElementById('scheduleAlert').style.display = 'block';
+      setTimeout(function(){ closeModal('scheduleModal'); location.reload(); }, 2000);
+    }
+    else showSchedAlert(r.msg || 'Failed to schedule.');
+  }, 'json').fail(function(){
+    // BUG 8 FIX: re-enable button on network/server error so user is not stuck
+    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-save"></i> Schedule');
+    showSchedAlert('Network error. Please try again.');
+  });
+}
+function showSchedAlert(msg){
+  var el = document.getElementById('scheduleAlert');
+  el.style.cssText = 'display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:8px;font-size:12px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;';
+  el.innerHTML = '<i class="fa fa-exclamation-circle"></i> ' + msg;
+}
+
+/* ── Session management ── */
+function startSession(sessionId){
+  if(!confirm('Start this live session now?')) return;
+  $.post('live_handler.php', {action:'start', session_id:sessionId}, function(r){
+    if(r.success) location.reload();
+    else showToast(r.msg || 'Failed to start.', 'red');
+  }, 'json');
+}
+function endSession(sessionId){
+  if(!confirm('End this live session? Students will be disconnected.')) return;
+  $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
+    if(r.success){ if(inCall) stopCall(); location.reload(); }
+    else showToast(r.msg || 'Failed to end.', 'red');
+  }, 'json');
+}
+function deleteSession(sessionId){
+  if(!confirm('Delete this scheduled session?')) return;
+  $.post('live_handler.php', {action:'delete_session', session_id:sessionId}, function(r){
+    if(r.success) location.reload();
+  }, 'json');
+}
+
+/* ── Attendance ── */
+// BUG 9 FIX: helper to escape HTML and prevent XSS from student names/codes
+function escHtml(str){
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function viewAttendance(sessionId, title){
+  document.getElementById('attModalTitle').innerHTML = '<i class="fa fa-list" style="color:<?php echo $accent;?>;margin-right:7px;"></i> ' + escHtml(title) + ' — Attendance';
+  document.getElementById('attModalBody').innerHTML  = '<div style="text-align:center;padding:24px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
+  openModal('attendanceModal');
+  $.get('live_handler.php', {action:'attendance', session_id:sessionId}, function(r){
+    if(!r.success){ document.getElementById('attModalBody').innerHTML = '<p style="color:#ef4444;padding:16px;">' + escHtml(r.msg) + '</p>'; return; }
+    if(!r.attendance.length){ document.getElementById('attModalBody').innerHTML = '<p style="color:#64748b;text-align:center;padding:24px;">No attendance recorded.</p>'; return; }
+    var html = '<table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Joined</th><th>Left</th></tr></thead><tbody>';
+    r.attendance.forEach(function(a, i){
+      // BUG 9 FIX: all user-supplied values escaped before inserting into innerHTML
+      html += '<tr><td style="color:#475569;">' + (i+1) + '</td>'
+        + '<td style="font-weight:600;color:#f1f5f9;">' + escHtml(a.first_name) + ' ' + escHtml(a.last_name) + '</td>'
+        + '<td><span style="background:rgba(23,146,187,.15);color:#1792bb;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;">' + escHtml(a.student_code) + '</span></td>'
+        + '<td>' + escHtml(new Date(a.joined_at).toLocaleTimeString()) + '</td>'
+        + '<td>' + (a.left_at ? escHtml(new Date(a.left_at).toLocaleTimeString()) : '<span style="color:#10b981;">Still in</span>') + '</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('attModalBody').innerHTML = html;
+  }, 'json');
+}
+
+/* ── Auto-refresh sessions list when NOT in call ── */
+function startSessRefresh(){
+  if(sessRefreshInterval) return;
+  sessRefreshInterval = setInterval(function(){
+    if(inCall) return;
+    $.get('live_handler.php', {action:'sessions_list', class_id:CLASS_ID}, function(r){
+      if(r && r.html) document.getElementById('sessListWrap').innerHTML = r.html;
+    }, 'json');
+  }, 10000);
+}
+startSessRefresh();
+</script>
+<script>
+/* ── Call UI helpers ── */
+function showCallUI(){
+  inCall = true;
+  document.body.classList.add('in-call');
+  clearInterval(sessRefreshInterval);
+  sessRefreshInterval = null;
+  document.getElementById('dashPanel').style.display   = 'none';
+  document.getElementById('videoGrid').classList.add('in-call');
+  document.getElementById('liveBadge').style.display   = 'flex';
+  document.getElementById('partWrap').style.display    = 'flex';
+  document.getElementById('lcControls').classList.add('show');
+  addTile(myStream, MY_NAME + ' (You)', true, 'local');
+  updateGrid();
+}
+function stopCall(){
+  inCall = false;
+
+  if(myStream)     myStream.getTracks().forEach(function(t){ t.stop(); });
+  if(screenStream) screenStream.getTracks().forEach(function(t){ t.stop(); });
+
+  Object.values(peers).forEach(function(call){ try{ call.close(); }catch(e){} });
+  peers = {};
+  dataChannels = {};
+
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+
+  clearInterval(statusPollInterval);
+  statusPollInterval = null;
+  clearInterval(_peerCleanupInterval);
+  _peerCleanupInterval = null;
+
+  if(!IS_TEACHER){
+    stopFaceDetection();
+    stopActivityDetection();
+    stopConnMonitor();
+    // BUG 3 FIX: beacon removed here — leaveCall() already sends the leave request
+    // sendBeacon is only used as a last-resort on page unload (see beforeunload handler)
+    if(currentSessionId && _leavingByUnload){
+      navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
+    }
+  }
+
+  currentSessionId = null;
+  currentRoomId    = null;
+  micOn = true; camOn = true; screenOn = false;
+
+  /* Reset grid */
+  var grid = document.getElementById('videoGrid');
+  grid.innerHTML = '<div id="connectingOverlay"><div class="conn-spinner"></div><p>Connecting to session...</p></div>';
+  grid.classList.remove('in-call', 'screen-mode', 'p1', 'p2', 'p3', 'p4');
+
+  /* Restore dashboard */
+  document.body.classList.remove('in-call');
+  document.getElementById('dashPanel').style.display = '';
+  document.getElementById('liveBadge').style.display = 'none';
+  document.getElementById('partWrap').style.display  = 'none';
+  document.getElementById('lcControls').classList.remove('show');
+
+  /* Reset control buttons */
+  document.getElementById('micIcon').className    = 'fa fa-microphone';
+  document.getElementById('btnMic').className     = 'ctrl-btn on';
+  document.getElementById('camIcon').className    = 'fa fa-video-camera';
+  document.getElementById('btnCam').className     = 'ctrl-btn on';
+  document.getElementById('screenIcon').className = 'fa fa-desktop';
+  document.getElementById('btnScreen').className  = 'ctrl-btn';
+
+  if(IS_TEACHER){
+    _studentConn = {};
+    var dotsEl = document.getElementById('cpDots');
+    var panel  = document.getElementById('connPanel');
+    if(dotsEl) dotsEl.innerHTML = '';
+    if(panel)  panel.style.display = 'none';
+  }
+
+  /* Restart session refresh */
+  startSessRefresh();
+}
+
+/* ── Add video tile ── */
+function addTile(stream, name, isLocal, tileId, studentCode){
+  var existing = document.getElementById('tile_' + tileId);
+  if(existing) existing.remove();
+
+  var grid = document.getElementById('videoGrid');
+  var tile = document.createElement('div');
+  tile.className = 'video-tile';
+  tile.id = 'tile_' + tileId;
+  if(studentCode) tile.dataset.code = studentCode;
+
+  /* Video element */
+  var video = document.createElement('video');
+  video.setAttribute('autoplay', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  if(isLocal){ video.setAttribute('muted', ''); video.muted = true; }
+  tile.appendChild(video);
+
+  /* Avatar (shown when cam off or away) */
+  var avatar = document.createElement('div');
+  avatar.className = 'tile-avatar';
+  avatar.id = 'avatar_' + tileId;
+  avatar.style.display = 'none';
+  var init = name.split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0, 2).toUpperCase();
+  avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + name + '</div>';
+  tile.appendChild(avatar);
+
+  /* Name label */
+  var label = document.createElement('div');
+  label.className = 'tile-label';
+  label.innerHTML = '<span class="role-dot"></span>' + name;
+  tile.appendChild(label);
+
+  /* Mic-off badge */
+  var micBadge = document.createElement('div');
+  micBadge.className = 'tile-mic-off';
+  micBadge.id = 'micoff_' + tileId;
+  micBadge.innerHTML = '<i class="fa fa-microphone-slash"></i> Muted';
+  tile.appendChild(micBadge);
+
+  /* Away badge */
+  var awayBadge = document.createElement('div');
+  awayBadge.className = 'tile-away';
+  awayBadge.id = 'away_' + tileId;
+  tile.appendChild(awayBadge);
+
+  /* Connectivity badge (teacher only, remote tiles) */
+  if(!isLocal && IS_TEACHER){
+    var connBadge = document.createElement('div');
+    connBadge.className = 'tile-conn-badge';
+    connBadge.id = 'conn_' + tileId;
+    tile.appendChild(connBadge);
+  }
+
+  /* Append tile to grid BEFORE setting srcObject */
+  grid.appendChild(tile);
+
+  /* Set srcObject and play AFTER DOM append */
+  video.srcObject = stream;
+  video.play().catch(function(e){ console.warn('[video.play]', e); });
+
+  /* For the LOCAL tile: show avatar immediately if camera is off.
+     For REMOTE tiles: always start with video visible — the remote peer will
+     send a 'cam' message via the data channel to correct the state if their
+     camera is off. Checking track.enabled on a remote stream is unreliable
+     because the receiver always sees enabled=true regardless of sender state. */
+  if(isLocal){
+    var hasVideo = stream.getVideoTracks().length > 0 && stream.getVideoTracks()[0].enabled;
+    if(!hasVideo){
+      video.style.display = 'none';
+      avatar.style.display = 'flex';
+    }
+  }
+
+  updateGrid();
+}
+
+/* ── Remove tile (only on actual disconnect, not tab-away) ── */
+function removeTile(peerId){
+  var t = document.getElementById('tile_' + peerId);
+  if(t) t.remove();
+  delete peers[peerId];
+  if(IS_TEACHER) removeFromConnPanel(peerId);
+  updateGrid();
+}
+
+/* ── Grid layout ── */
+function updateGrid(){
+  var grid  = document.getElementById('videoGrid');
+  var tiles = grid.querySelectorAll('.video-tile:not(#tile_screen)').length;
+  var total = tiles;
+  document.getElementById('partCount').textContent = total;
+
+  grid.classList.remove('p1', 'p2', 'p3', 'p4');
+  if(!grid.classList.contains('screen-mode')){
+    // BUG 13 FIX: only add layout class for valid counts (1-4); p0 doesn't exist
+    if(total >= 1 && total <= 4) grid.classList.add('p' + total);
+    /* 5+ uses auto-fit from CSS default */
+  }
+}
+</script>
+<script>
+/* ── Teacher: Join call ── */
+function joinCall(sessionId, roomId){
+  currentSessionId = sessionId;
+  currentRoomId    = roomId;
+  // Constrained video — 480p, 24fps — optimal for classroom (saves ~60% bandwidth vs 720p)
+  var videoConstraints = {
+    width:  {ideal:854,  max:1280},
+    height: {ideal:480,  max:720},
+    frameRate: {ideal:24, max:30}
+  };
+  navigator.mediaDevices.getUserMedia({
+    video: videoConstraints,
+    audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
+  }).then(function(stream){
+    myStream = stream;
+    showCallUI();
+    showConnecting(true);
+
+    peer = new Peer(roomId, {
+      debug: 0,
+      config: { iceServers: [
+        {urls:'stun:stun.l.google.com:19302'},
+        {urls:'stun:stun1.l.google.com:19302'},
+        {urls:'turn:openrelay.metered.ca:80',    username:'openrelayproject', credential:'openrelayproject'},
+        {urls:'turn:openrelay.metered.ca:443',   username:'openrelayproject', credential:'openrelayproject'},
+        {urls:'turn:openrelay.metered.ca:443?transport=tcp', username:'openrelayproject', credential:'openrelayproject'}
+      ], iceTransportPolicy:'all'}
+    });
+
+    peer.on('open', function(){ showConnecting(false); });
+
+    peer.on('call', function(call){
+      var name = (call.metadata && call.metadata.name) ? call.metadata.name : 'Student';
+      var studentCode = (call.metadata && call.metadata.code) ? call.metadata.code : null;
+      call.answer(myStream);
+
+      // Track if this specific call's tile has been superseded
+      var callSuperseded = false;
+
+      call.on('stream', function(rs){
+        // Guard: only process the first stream event per call
+        if(callSuperseded) return;
+
+        // Remove any existing tile for this exact peer ID
+        var existingById = document.getElementById('tile_' + call.peer);
+        if(existingById){
+          existingById.remove();
+          delete dataChannels[call.peer];
+        }
+        // Remove stale tile from same student (rejoined with new peer ID)
+        document.querySelectorAll('.video-tile').forEach(function(t){
+          if(t.id === 'tile_local' || t.id === 'tile_screen' || t.id === 'tile_' + call.peer) return;
+          var match = false;
+          if(studentCode && t.dataset.code === studentCode) match = true;
+          if(!match){
+            var lbl = t.querySelector('.tile-label');
+            if(lbl && lbl.textContent.trim().indexOf(name) !== -1) match = true;
+          }
+          if(match){
+            var oldPeerId = t.id.replace('tile_', '');
+            // Mark old call as superseded so its close event won't remove the new tile
+            if(peers[oldPeerId]){
+              try{ peers[oldPeerId]._superseded = true; peers[oldPeerId].close(); }catch(e){}
+              delete peers[oldPeerId];
+            }
+            delete dataChannels[oldPeerId];
+            t.remove();
+          }
+        });
+        peers[call.peer] = call;
+        addTile(rs, name, false, call.peer, studentCode);
+        setupDataChannel(call, call.peer);
+        capBitrate(call.peerConnection);
+        // BUG 11 FIX: if screen share is active when a student joins, push the
+        // screen track to their connection immediately
+        _applyScreenTrackToPeer(call);
+
+        // Monitor ICE connection state
+        call.peerConnection.oniceconnectionstatechange = function(){
+          if(callSuperseded) return;
+          var state = call.peerConnection.iceConnectionState;
+          if(state === 'disconnected' || state === 'failed' || state === 'closed'){
+            setTimeout(function(){
+              if(callSuperseded) return;
+              var s = call.peerConnection.iceConnectionState;
+              if(s === 'disconnected' || s === 'failed' || s === 'closed'){
+                removeTile(call.peer);
+                delete dataChannels[call.peer];
+              }
+            }, 3000);
+          }
+        };
+      });
+
+      call.on('close', function(){
+        // Don't remove tile if this call was superseded by a reconnect
+        if(call._superseded) return;
+        callSuperseded = true;
+        removeTile(call.peer);
+        delete dataChannels[call.peer];
+      });
+      call.on('error', function(){
+        if(call._superseded) return;
+        callSuperseded = true;
+        removeTile(call.peer);
+        delete dataChannels[call.peer];
+      });
+    });
+
+    peer.on('error', function(e){ console.warn('[peer error]', e); showConnecting(false); });
+
+    // BUG 5 FIX: moved _peerCleanupInterval INSIDE .then() so it only starts
+    // when getUserMedia succeeds and the call is actually established
+    clearInterval(_peerCleanupInterval);
+    _peerCleanupInterval = setInterval(function(){
+      if(!inCall || !IS_TEACHER) return;
+      Object.keys(peers).forEach(function(peerId){
+        var call = peers[peerId];
+        if(!call || !call.peerConnection) return;
+        var state = call.peerConnection.iceConnectionState;
+        if(state === 'failed' || state === 'closed'){
+          removeTile(peerId);
+          delete dataChannels[peerId];
+        }
+      });
+    }, 15000);
+
+  }).catch(function(e){ alert('Camera/mic access denied: ' + e.message); });
+}
+
+/* ── Student: Join call ── */
+function joinAsStudent(sessionId, roomId){
+  currentSessionId = sessionId;
+  currentRoomId    = roomId;
+  var videoConstraints = {
+    width:  {ideal:854,  max:1280},
+    height: {ideal:480,  max:720},
+    frameRate: {ideal:24, max:30}
+  };
+  navigator.mediaDevices.getUserMedia({
+    video: videoConstraints,
+    audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
+  }).then(function(stream){
+    myStream = stream;
+    showCallUI();
+    showConnecting(true);
+
+    $.post('live_handler.php', {action:'record_attendance', session_id:sessionId});
+    startActivityDetection();
+    startConnMonitor();
+
+    peer = new Peer({
+      debug: 0,
+      config: { iceServers: [
+        {urls:'stun:stun.l.google.com:19302'},
+        {urls:'stun:stun1.l.google.com:19302'},
+        {urls:'turn:openrelay.metered.ca:80',    username:'openrelayproject', credential:'openrelayproject'},
+        {urls:'turn:openrelay.metered.ca:443',   username:'openrelayproject', credential:'openrelayproject'},
+        {urls:'turn:openrelay.metered.ca:443?transport=tcp', username:'openrelayproject', credential:'openrelayproject'}
+      ], iceTransportPolicy:'all'}
+    });
+
+    peer.on('open', function(){
+      var call = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE}});
+      if(!call){
+        showConnecting(false);
+        showToast('Could not connect to session.', 'red');
+        return;
+      }
+      call.on('stream', function(rs){
+        showConnecting(false);
+        /* If teacher tile already exists, just update srcObject */
+        var existingVid = document.querySelector('#tile_' + call.peer + ' video');
+        if(existingVid){
+          existingVid.srcObject = rs;
+          existingVid.play().catch(function(){});
+          return;
+        }
+        peers[call.peer] = call;
+        addTile(rs, 'Teacher', false, call.peer);
+        setupDataChannel(call, call.peer);
+        capBitrate(call.peerConnection);
+        /* Start face detection after connected */
+        setTimeout(function(){
+          var localVid = document.querySelector('#tile_local video');
+          if(localVid) startFaceDetection(localVid);
+        }, 1500);
+      });
+      /* Teacher ended — show avatar on tile, then reload after delay */
+      call.on('close', function(){
+        showToast('The teacher has ended the class.', 'red');
+        /* Show avatar on teacher tile instead of removing */
+        var av = document.getElementById('avatar_' + call.peer);
+        var vid = document.querySelector('#tile_' + call.peer + ' video');
+        if(av && vid){ vid.style.display = 'none'; av.style.display = 'flex'; }
+        setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+      });
+      call.on('error', function(e){
+        showConnecting(false);
+        console.warn('[call error]', e);
+      });
+    });
+
+    peer.on('error', function(e){
+      showConnecting(false);
+      console.warn('[peer error]', e);
+      if(e.type === 'peer-unavailable'){
+        // Teacher not ready yet — retry after 3 seconds
+        showToast('Waiting for teacher... retrying in 3s', 'blue');
+        setTimeout(function(){
+          if(!inCall) return;
+          showConnecting(true);
+          var call = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE}});
+          if(!call){ showConnecting(false); showToast('Could not connect. Please try again.', 'red'); return; }
+          call.on('stream', function(rs){
+            showConnecting(false);
+            // Remove existing teacher tile if any
+            var existingVid = document.querySelector('#tile_' + call.peer + ' video');
+            if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+            peers[call.peer] = call;
+            addTile(rs, 'Teacher', false, call.peer);
+            setupDataChannel(call, call.peer);
+            capBitrate(call.peerConnection);
+          });
+          call.on('close', function(){
+            showToast('The teacher has ended the class.', 'red');
+            setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+          });
+        }, 3000);
+      }
+    });
+
+    /* Poll for session end — staggered with random jitter to avoid thundering herd */
+    var pollDelay = 10000 + Math.floor(Math.random() * 5000); // 10-15s random
+    // BUG 4 FIX: guard flag prevents double stopCall/reload on race condition
+    var _sessionEndHandled = false;
+    statusPollInterval = setInterval(function(){
+      $.get('live_handler.php', {action:'session_status', class_id:CLASS_ID}, function(r){
+        if((r.status === 'ended' || r.status === 'none') && !_sessionEndHandled){
+          _sessionEndHandled = true;
+          clearInterval(statusPollInterval);
+          statusPollInterval = null;
+          showToast('The live session has ended.', 'red');
+          setTimeout(function(){ stopCall(); location.reload(); }, 2500);
+        }
+      }, 'json');
+    }, pollDelay);
+
+  }).catch(function(e){ alert('Camera/mic access denied: ' + e.message); });
+}
+
+/* ── Connecting overlay ── */
+function showConnecting(show){
+  var el = document.getElementById('connectingOverlay');
+  if(el) el.classList.toggle('show', show);
+}
+</script>
+<script>
+/* ── DataChannel for mic/attention/conn state ── */
+// BUG 10 FIX: only ONE side should createDataChannel to avoid 4-channel duplication.
+// Teacher (answerer) uses ondatachannel to receive the channel the student created.
+// Student (caller) creates the channel. Both sides share one channel per peer pair.
+function setupDataChannel(call, peerId){
+  if(IS_TEACHER){
+    // Teacher: wait for the student's data channel
+    call.peerConnection.ondatachannel = function(e){
+      var ch = e.channel;
+      dataChannels[peerId] = ch;
+      ch.onopen    = function(){
+        if(ch.readyState === 'open'){
+          // Send current mic AND cam state so student tile shows correct initial state
+          ch.send(JSON.stringify({type:'mic', muted:!micOn}));
+          ch.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
+        }
+      };
+      ch.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+    };
+  } else {
+    // Student: create the data channel and send to teacher
+    try {
+      var dc = call.peerConnection.createDataChannel('state-' + peerId);
+      dc.onopen    = function(){
+        dataChannels[peerId] = dc;
+        if(dc.readyState === 'open'){
+          // Send current mic AND cam state so teacher tile shows correct initial state
+          dc.send(JSON.stringify({type:'mic', muted:!micOn}));
+          dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
+        }
+      };
+      dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+    } catch(e){ console.warn('[setupDataChannel]', e); }
+  }
+}
+
+function handleDataMsg(raw, peerId){
+  try {
+    var data = JSON.parse(raw);
+
+    if(data.type === 'mic'){
+      var badge = document.getElementById('micoff_' + peerId);
+      if(badge) badge.classList.toggle('show', data.muted);
+    }
+
+    if(data.type === 'cam'){
+      // Show/hide the actual video and avatar on the remote tile when camera toggles
+      var remoteAv  = document.getElementById('avatar_' + peerId);
+      var remoteTile = document.getElementById('tile_' + peerId);
+      var remoteVid = remoteTile ? remoteTile.querySelector('video') : null;
+      if(remoteAv && remoteVid){
+        remoteVid.style.display = data.on ? 'block' : 'none';
+        remoteAv.style.display  = data.on ? 'none'  : 'flex';
+      }
+    }
+
+    if(data.type === 'attention'){
+      var ab = document.getElementById('away_' + peerId);
+      if(ab){
+        ab.classList.remove('show', 'focused', 'away', 'partial');
+
+        // Determine display from the richer engagement payload
+        var lvl   = data.level || (data.focused ? 'focused' : 'away');
+        var score = (typeof data.score === 'number') ? data.score : null;
+
+        if(lvl === 'focused'){
+          // Show score if available, otherwise just "Focused"
+          ab.innerHTML = score !== null
+            ? '&#128065; Focused <span style="opacity:.75;font-size:9px;margin-left:3px;">' + score + '%</span>'
+            : '&#128065; Focused';
+          ab.classList.add('show', 'focused');
+        } else if(lvl === 'partial'){
+          ab.innerHTML = score !== null
+            ? '&#9888; Partial <span style="opacity:.75;font-size:9px;margin-left:3px;">' + score + '%</span>'
+            : '&#9888; Partial';
+          ab.style.background = 'rgba(245,158,11,.85)';
+          ab.classList.add('show', 'away');
+        } else {
+          // Away — show reason
+          var reason = '';
+          if(data.camOff && !data.tabVisible)      reason = 'Cam Off + Away';
+          else if(!data.tabVisible)                reason = 'Tab Hidden';
+          else if(!data.winFocused)                reason = 'Window Blur';
+          else if(data.camOff)                     reason = 'Cam Off';
+          else                                     reason = 'Away';
+          ab.innerHTML = '&#9888; ' + reason;
+          ab.style.background = '';
+          ab.classList.add('show', 'away');
+        }
+      }
+
+      // Also sync video/avatar visibility when camOff state arrives
+      if(typeof data.camOff !== 'undefined'){
+        var remoteAv3   = document.getElementById('avatar_' + peerId);
+        var remoteTile3 = document.getElementById('tile_' + peerId);
+        var remoteVid3  = remoteTile3 ? remoteTile3.querySelector('video') : null;
+        if(remoteAv3 && remoteVid3){
+          remoteVid3.style.display = data.camOff ? 'none'  : 'block';
+          remoteAv3.style.display  = data.camOff ? 'flex'  : 'none';
+        }
+      }
+    }
+
+    if(data.type === 'conn'){
+      var cb = document.getElementById('conn_' + peerId);
+      if(cb){
+        cb.classList.remove('show', 'good', 'fair', 'poor', 'offline');
+        var lvl = data.level;
+        var barCounts = {good:4, fair:3, poor:2, offline:1};
+        var labels    = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
+        var heights   = ['4px','7px','10px','13px'];
+        var bars = '';
+        for(var b = 0; b < 4; b++){
+          bars += '<div style="width:2.5px;height:' + heights[b] + ';border-radius:1px;background:' + (b < (barCounts[lvl]||1) ? '#fff' : 'rgba(255,255,255,.3)') + '"></div>';
+        }
+        cb.innerHTML = '<div style="display:flex;align-items:flex-end;gap:1.5px;height:13px;">' + bars + '</div><span>' + (labels[lvl]||lvl) + '</span>';
+        if(data.ping) cb.innerHTML += '<span style="opacity:.7;font-size:9px;">' + data.ping + 'ms</span>';
+        cb.classList.add('show', lvl);
+      }
+      updateConnPanel(peerId, data.name || peerId, data.level, data.ping);
+    }
+  } catch(err){}
+}
+
+function broadcastMicState(isMicOn){
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open') dc.send(JSON.stringify({type:'mic', muted:!isMicOn}));
+  });
+}
+
+/* ── Controls ── */
+function toggleMic(){
+  if(!myStream) return;
+  micOn = !micOn;
+  myStream.getAudioTracks().forEach(function(t){ t.enabled = micOn; });
+  document.getElementById('micIcon').className = micOn ? 'fa fa-microphone' : 'fa fa-microphone-slash';
+  document.getElementById('btnMic').className  = micOn ? 'ctrl-btn on' : 'ctrl-btn';
+  var badge = document.getElementById('micoff_local');
+  if(badge) badge.classList.toggle('show', !micOn);
+  broadcastMicState(micOn);
+}
+
+function toggleCam(){
+  if(!myStream) return;
+  camOn = !camOn;
+  myStream.getVideoTracks().forEach(function(t){ t.enabled = camOn; });
+  document.getElementById('camIcon').className = camOn ? 'fa fa-video-camera' : 'fa fa-ban';
+  document.getElementById('btnCam').className  = camOn ? 'ctrl-btn on' : 'ctrl-btn';
+
+  // Update own local tile avatar/video visibility
+  var av  = document.getElementById('avatar_local');
+  var vid = document.querySelector('#tile_local video');
+  if(av && vid){
+    av.style.display  = camOn ? 'none'  : 'flex';
+    vid.style.display = camOn ? 'block' : 'none';
+  }
+
+  // Broadcast cam state to ALL peers (teacher and student both need to see it)
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open'){
+      try {
+        // 'cam' message: drives the remote tile video/avatar switch
+        dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
+        // 'attention' message: drives the away badge (students only, but harmless for teacher)
+        dc.send(JSON.stringify({type:'attention', focused:camOn, camOff:!camOn, name:MY_NAME}));
+      } catch(e){}
+    }
+  });
+}
+
+function toggleScreen(){
+  if(!screenOn){
+    navigator.mediaDevices.getDisplayMedia({video:true, audio:false}).then(function(stream){
+      screenStream = stream;
+      screenOn = true;
+      document.getElementById('btnScreen').className  = 'ctrl-btn on';
+      document.getElementById('screenIcon').className = 'fa fa-desktop';
+
+      var grid = document.getElementById('videoGrid');
+      var tile = document.createElement('div');
+      tile.className = 'video-tile screen-tile';
+      tile.id = 'tile_screen';
+
+      var vid = document.createElement('video');
+      vid.setAttribute('autoplay', '');
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('muted', '');
+      vid.muted = true;
+      tile.appendChild(vid);
+
+      /* Who is sharing label — bottom left */
+      var badge = document.createElement('div');
+      badge.className = 'screen-badge';
+      badge.innerHTML = '<i class="fa fa-desktop"></i> ' + MY_NAME + ' is sharing';
+      tile.appendChild(badge);
+
+      /* Stop sharing button — top right (only for the sharer) */
+      var stopBtn = document.createElement('button');
+      stopBtn.className = 'screen-stop-btn';
+      stopBtn.innerHTML = '<i class="fa fa-times"></i> Stop Sharing';
+      stopBtn.onclick = function(){ stopScreen(); };
+      tile.appendChild(stopBtn);
+
+      /* Name label bottom */
+      var lbl = document.createElement('div');
+      lbl.className = 'tile-label';
+      lbl.style.cssText = 'bottom:9px;left:10px;';
+      lbl.innerHTML = '<span class="role-dot"></span> Screen Share';
+      tile.appendChild(lbl);
+
+      grid.insertBefore(tile, grid.firstChild);
+      grid.classList.add('screen-mode');
+
+      /* Set srcObject AFTER appending */
+      vid.srcObject = stream;
+      vid.play().catch(function(){});
+
+      /* Replace video track for all current peers */
+      var screenTrack = stream.getVideoTracks()[0];
+      Object.values(peers).forEach(function(call){
+        var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+        if(sender) sender.replaceTrack(screenTrack);
+      });
+      screenTrack.onended = function(){ stopScreen(); };
+    }).catch(function(e){ screenOn = false; console.warn('[screen share]', e); });
+  } else {
+    stopScreen();
+  }
+}
+
+function stopScreen(){
+  if(!screenStream) return;
+  screenStream.getTracks().forEach(function(t){ t.stop(); });
+  screenStream = null;
+  screenOn = false;
+  document.getElementById('btnScreen').className  = 'ctrl-btn';
+  document.getElementById('screenIcon').className = 'fa fa-desktop';
+  var screenTile = document.getElementById('tile_screen');
+  if(screenTile) screenTile.remove();
+  document.getElementById('videoGrid').classList.remove('screen-mode');
+  // BUG 11 FIX: only replaceTrack on peers whose sender currently holds the screen
+  // track — avoids a no-op replaceTrack on late-joining peers that never got it
+  if(myStream){
+    var camTrack = myStream.getVideoTracks()[0];
+    if(camTrack){
+      Object.values(peers).forEach(function(call){
+        var sender = call.peerConnection.getSenders().find(function(s){
+          return s.track && s.track.kind === 'video';
+        });
+        if(!sender) return;
+        // Only replace if the sender is currently carrying a non-camera track
+        // (i.e. the screen track). If it already has the camera track, skip.
+        if(sender.track !== camTrack){
+          sender.replaceTrack(camTrack).catch(function(e){ console.warn('[stopScreen replaceTrack]', e); });
+        }
+      });
+    }
+  }
+}
+
+/* ── BUG 11 FIX: when a new peer joins while screen share is active,
+   send them the screen track immediately instead of the camera track ── */
+function _applyScreenTrackToPeer(call){
+  if(!screenOn || !screenStream) return;
+  var screenTrack = screenStream.getVideoTracks()[0];
+  if(!screenTrack) return;
+  var sender = call.peerConnection.getSenders().find(function(s){
+    return s.track && s.track.kind === 'video';
+  });
+  if(sender && sender.track !== screenTrack){
+    sender.replaceTrack(screenTrack).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
+  }
+}
+
+function leaveCall(){
+  if(IS_TEACHER){
+    if(!confirm('End the live session for everyone?')) return;
+    if(currentSessionId){
+      // BUG 12 FIX: added .fail() so teacher is not stuck if AJAX fails
+      $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
+        stopCall(); location.reload();
+      }, 'json').fail(function(){
+        showToast('Network error ending session. Please try again.', 'red');
+      });
+    } else {
+      stopCall(); location.reload();
+    }
+  } else {
+    // BUG 3 FIX: only send leave once here; removed duplicate beacon from stopCall path
+    // We pass the session ID before stopCall() nulls it
+    var sid = currentSessionId;
+    if(sid) $.post('live_handler.php', {action:'leave', session_id:sid}, function(){});
+    stopCall();
+    location.reload();
+  }
+}
+
+/* ── beforeunload: confirm dialog only, do NOT stop call ── */
+var _leavingByUnload = false;
+window.addEventListener('beforeunload', function(e){
+  if(inCall){
+    e.preventDefault();
+    e.returnValue = 'You are in a live session. Are you sure you want to leave?';
+    // BUG 3 FIX: set flag so stopCall beacon fires only on actual page unload
+    _leavingByUnload = true;
+    if(!IS_TEACHER && currentSessionId){
+      navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
+    }
+    return e.returnValue;
+  }
+});
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   FOCUS DETECTION — works even when camera is OFF
+   ══════════════════════════════════════════════════════════════════════════
+   Signals used to compute a 0–100 engagement score:
+
+   Signal              Weight   How detected
+   ─────────────────── ──────   ──────────────────────────────────────────
+   Tab visible            40    document.visibilityState / visibilitychange
+   Window focused         20    window blur / focus events
+   Recent interaction     25    mousemove, keydown, click, scroll, touch
+                                (tiered: <15s=25, <30s=18, <60s=10, else 0)
+   Mic audio activity     15    AudioContext RMS analysis on mic stream
+   ─────────────────────────
+   Total possible        100
+
+   Score thresholds:
+     75–100 → Focused  (green)
+     40–74  → Partial  (yellow)
+     0–39   → Away     (red)
+
+   Broadcast: every 15 s + immediately on any state change (debounced 300ms)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+var _awayBroadcastTimer = null;
+// Named handler refs so they can be cleanly removed on stopCall (BUG 6 FIX)
+var _visibilityHandler = null;
+var _blurHandler       = null;
+var _focusHandler      = null;
+var _mousemoveHandler  = null;
+var _mousedownHandler  = null;
+var _keydownHandler    = null;
+var _touchstartHandler = null;
+var _scrollHandler     = null;
+var _clickHandler      = null;
+
+// Engagement state
+var _engagementScore  = 100;
+var _engagementTimer  = null;
+var _lastInteraction  = Date.now();
+var _tabVisible       = true;
+var _windowFocused    = true;
+var IDLE_SECS         = 60;
+
+// Audio monitor state
+var _audioCtx         = null;
+var _audioAnalyser    = null;
+var _audioSource      = null;
+var _audioActive      = false;
+var _audioCheckTimer  = null;
+
+/* ── Audio monitor: detect voice/sound on the student's mic ── */
+function _startAudioMonitor(stream){
+  if(!stream) return;
+  try {
+    _audioCtx      = new (window.AudioContext || window.webkitAudioContext)();
+    _audioAnalyser = _audioCtx.createAnalyser();
+    _audioAnalyser.fftSize = 256;
+    _audioSource   = _audioCtx.createMediaStreamSource(stream);
+    _audioSource.connect(_audioAnalyser);
+    var buf = new Uint8Array(_audioAnalyser.frequencyBinCount);
+    var THRESHOLD = 18; // RMS above this = voice/sound detected
+    _audioCheckTimer = setInterval(function(){
+      if(!inCall){ _audioActive = false; return; }
+      _audioAnalyser.getByteFrequencyData(buf);
+      var sum = 0;
+      for(var i = 0; i < buf.length; i++) sum += buf[i];
+      _audioActive = (sum / buf.length) > THRESHOLD;
+    }, 500);
+  } catch(e){ console.warn('[audioMonitor]', e); }
+}
+
+function _stopAudioMonitor(){
+  _audioActive = false;
+  if(_audioCheckTimer){ clearInterval(_audioCheckTimer); _audioCheckTimer = null; }
+  try { if(_audioSource)  _audioSource.disconnect(); }  catch(e){}
+  try { if(_audioCtx)     _audioCtx.close(); }          catch(e){}
+  _audioCtx = null; _audioAnalyser = null; _audioSource = null;
+}
+
+/* ── Compute 0–100 engagement score from all signals ── */
+function _computeEngagement(){
+  var score = 0;
+  if(_tabVisible)    score += 40;
+  if(_windowFocused) score += 20;
+  var secs = (Date.now() - _lastInteraction) / 1000;
+  if(secs < 15)      score += 25;
+  else if(secs < 30) score += 18;
+  else if(secs < 60) score += 10;
+  if(micOn && _audioActive) score += 15;
+  return Math.min(100, Math.max(0, score));
+}
+
+/* ── Broadcast full engagement payload to teacher ── */
+function _broadcastEngagement(){
+  if(!inCall) return;
+  var score = _computeEngagement();
+  _engagementScore = score;
+
+  var level;
+  if(!_tabVisible || !_windowFocused) level = 'away';
+  else if(score >= 75)                level = 'focused';
+  else if(score >= 40)                level = 'partial';
+  else                                level = 'away';
+
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open'){
+      try {
+        dc.send(JSON.stringify({
+          type       : 'attention',
+          focused    : level !== 'away',
+          level      : level,
+          score      : score,
+          camOff     : !camOn,
+          tabVisible : _tabVisible,
+          winFocused : _windowFocused,
+          audioActive: micOn && _audioActive,
+          name       : MY_NAME
+        }));
+      } catch(e){}
+    }
+  });
+}
+
+function startActivityDetection(){
+  if(IS_TEACHER) return;
+
+  _tabVisible    = !document.hidden;
+  _windowFocused = document.hasFocus();
+  _lastInteraction = Date.now();
+
+  /* State-change handlers — fire immediately on change */
+  _visibilityHandler = function(){
+    if(!inCall) return;
+    _tabVisible = !document.hidden;
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+  };
+  _blurHandler = function(){
+    if(!inCall) return;
+    _windowFocused = false;
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+  };
+  _focusHandler = function(){
+    if(!inCall) return;
+    _windowFocused = true;
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+  };
+
+  /* Interaction handlers — reset the idle timer */
+  function _resetActivity(){
+    _lastInteraction = Date.now();
+  }
+  _mousemoveHandler  = _resetActivity;
+  _mousedownHandler  = _resetActivity;
+  _keydownHandler    = _resetActivity;
+  _touchstartHandler = _resetActivity;
+  _scrollHandler     = _resetActivity;
+  _clickHandler      = _resetActivity;
+
+  document.addEventListener('visibilitychange', _visibilityHandler);
+  window.addEventListener('blur',       _blurHandler);
+  window.addEventListener('focus',      _focusHandler);
+  document.addEventListener('mousemove',  _mousemoveHandler);
+  document.addEventListener('mousedown',  _mousedownHandler);
+  document.addEventListener('keydown',    _keydownHandler);
+  document.addEventListener('touchstart', _touchstartHandler);
+  document.addEventListener('scroll',     _scrollHandler, true);
+  document.addEventListener('click',      _clickHandler);
+
+  /* Start audio monitor on the student's mic stream */
+  if(myStream) _startAudioMonitor(myStream);
+
+  /* Periodic broadcast every 15 s */
+  _engagementTimer = setInterval(function(){
+    if(!inCall) return;
+    _broadcastEngagement();
+  }, 15000);
+
+  /* Idle check every 15 s — broadcast if student went idle */
+  _idleInterval = setInterval(function(){
+    if(!inCall) return;
+    if((Date.now() - _lastInteraction) / 1000 > IDLE_SECS){
+      _broadcastEngagement();
+    }
+  }, 15000);
+}
+
+var _idleInterval = null;
+function stopActivityDetection(){
+  if(_idleInterval)    { clearInterval(_idleInterval);    _idleInterval    = null; }
+  if(_engagementTimer) { clearInterval(_engagementTimer); _engagementTimer = null; }
+  _stopAudioMonitor();
+  if(_visibilityHandler){ document.removeEventListener('visibilitychange', _visibilityHandler); _visibilityHandler = null; }
+  if(_blurHandler)      { window.removeEventListener('blur',  _blurHandler);  _blurHandler  = null; }
+  if(_focusHandler)     { window.removeEventListener('focus', _focusHandler); _focusHandler = null; }
+  if(_mousemoveHandler) { document.removeEventListener('mousemove',  _mousemoveHandler);  _mousemoveHandler  = null; }
+  if(_mousedownHandler) { document.removeEventListener('mousedown',  _mousedownHandler);  _mousedownHandler  = null; }
+  if(_keydownHandler)   { document.removeEventListener('keydown',    _keydownHandler);    _keydownHandler    = null; }
+  if(_touchstartHandler){ document.removeEventListener('touchstart', _touchstartHandler); _touchstartHandler = null; }
+  if(_scrollHandler)    { document.removeEventListener('scroll',     _scrollHandler, true); _scrollHandler   = null; }
+  if(_clickHandler)     { document.removeEventListener('click',      _clickHandler);      _clickHandler      = null; }
+}
+
+/* Legacy wrapper — delegates to full engagement broadcast */
+function broadcastAttention(isFocused){
+  _broadcastEngagement();
+}
+
+/* ── Connectivity monitor (students) ── */
+var _connInterval = null, _lastConnLevel = null;
+// BUG 7 FIX: store named handler references so they can be removed on stopCall
+var _offlineHandler = null;
+var _onlineHandler  = null;
+var _connChangeHandler = null;
+var _connChangeTarget  = null;
+
+function startConnMonitor(){
+  if(IS_TEACHER) return;
+  _offlineHandler = function(){ updateConnUI('offline', null); broadcastConn('offline', null); };
+  _onlineHandler  = function(){ checkConn(); };
+  window.addEventListener('offline', _offlineHandler);
+  window.addEventListener('online',  _onlineHandler);
+  var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if(conn){
+    _connChangeHandler = function(){ checkConn(); };
+    _connChangeTarget  = conn;
+    conn.addEventListener('change', _connChangeHandler);
+  }
+  // Initial check after 2s, then every 12-18s with jitter to spread server load
+  setTimeout(function(){
+    checkConn();
+    var connDelay = 12000 + Math.floor(Math.random() * 6000);
+    _connInterval = setInterval(checkConn, connDelay);
+  }, 2000);
+}
+function stopConnMonitor(){
+  if(_connInterval){ clearInterval(_connInterval); _connInterval = null; }
+  // BUG 7 FIX: remove all registered listeners to prevent accumulation on rejoin
+  if(_offlineHandler){ window.removeEventListener('offline', _offlineHandler); _offlineHandler = null; }
+  if(_onlineHandler) { window.removeEventListener('online',  _onlineHandler);  _onlineHandler  = null; }
+  if(_connChangeHandler && _connChangeTarget){
+    _connChangeTarget.removeEventListener('change', _connChangeHandler);
+    _connChangeHandler = null;
+    _connChangeTarget  = null;
+  }
+}
+
+async function pingServer(){
+  var start = Date.now();
+  try {
+    await fetch('live_handler.php?action=ping&_=' + start, {method:'GET', cache:'no-store'});
+    return Date.now() - start;
+  } catch(e){ return null; }
+}
+
+async function checkConn(){
+  if(!inCall) return;
+  var pingMs = await pingServer();
+  var level;
+  if(pingMs === null || !navigator.onLine){
+    level = 'offline';
+  } else if(pingMs > 600){
+    level = 'poor';
+  } else if(pingMs > 250){
+    level = 'fair';
+  } else {
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if(conn){
+      var type = conn.effectiveType || '';
+      if(type === 'slow-2g' || type === '2g') level = 'poor';
+      else if(type === '3g') level = 'fair';
+      else level = 'good';
+    } else {
+      level = 'good';
+    }
+  }
+  updateConnUI(level, pingMs);
+  // Only broadcast to teacher when level changes — not every ping
+  if(level !== _lastConnLevel){
+    _lastConnLevel = level;
+    broadcastConn(level, pingMs);
+  }
+}
+
+function updateConnUI(level, pingMs){
+  var el = document.getElementById('connIndicator');
+  var lb = document.getElementById('connLabel');
+  if(!el) return;
+  el.style.display = 'flex';
+  // BUG 2 FIX: was el.className = 'id' which set the CSS class to the string "id"
+  // Correct reset is empty string so the new level class applies cleanly
+  el.className = '';
+  el.id = 'connIndicator';
+  el.classList.add(level);
+  var bars = [document.getElementById('cb1'), document.getElementById('cb2'), document.getElementById('cb3'), document.getElementById('cb4')];
+  bars.forEach(function(b){ if(b) b.classList.remove('lit'); });
+  var litCount = {good:4, fair:3, poor:2, offline:1}[level] || 1;
+  for(var i = 0; i < litCount; i++){ if(bars[i]) bars[i].classList.add('lit'); }
+  var labels = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
+  lb.textContent = (labels[level] || level) + (pingMs ? ' (' + pingMs + 'ms)' : '');
+}
+
+function broadcastConn(level, pingMs){
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open'){
+      try { dc.send(JSON.stringify({type:'conn', level:level, name:MY_NAME, ping:pingMs||null})); } catch(e){}
+    }
+  });
+}
+
+/* ── Teacher: connectivity panel ── */
+var _studentConn = {};
+
+function updateConnPanel(peerId, name, level, ping){
+  if(!IS_TEACHER) return;
+  _studentConn[peerId] = {name:name, level:level, ping:ping};
+  var dotsEl = document.getElementById('cpDots');
+  var panel  = document.getElementById('connPanel');
+  if(!dotsEl || !panel) return;
+  panel.style.display = 'flex';
+  dotsEl.innerHTML = '';
+  Object.values(_studentConn).forEach(function(s){
+    var d = document.createElement('div');
+    d.className = 'cp-dot ' + s.level;
+    d.title = s.name + ': ' + s.level + (s.ping ? ' (' + s.ping + 'ms)' : '');
+    dotsEl.appendChild(d);
+  });
+  if(document.getElementById('connOverlay') && document.getElementById('connOverlay').classList.contains('open')){
+    renderConnOverlay();
+  }
+}
+
+function removeFromConnPanel(peerId){
+  delete _studentConn[peerId];
+  var dotsEl = document.getElementById('cpDots');
+  var panel  = document.getElementById('connPanel');
+  if(!dotsEl || !panel) return;
+  if(!Object.keys(_studentConn).length){ panel.style.display = 'none'; dotsEl.innerHTML = ''; return; }
+  dotsEl.innerHTML = '';
+  Object.values(_studentConn).forEach(function(s){
+    var d = document.createElement('div');
+    d.className = 'cp-dot ' + s.level;
+    dotsEl.appendChild(d);
+  });
+}
+
+function renderConnOverlay(){
+  var body = document.getElementById('connOverlayBody');
+  if(!body) return;
+  var keys = Object.keys(_studentConn);
+  if(!keys.length){ body.innerHTML = '<p style="color:#64748b;font-size:13px;text-align:center;padding:20px 0;">No students connected yet.</p>'; return; }
+  var levelOrder = {good:0, fair:1, poor:2, offline:3};
+  var sorted = keys.slice().sort(function(a,b){ return (levelOrder[_studentConn[a].level]||0) - (levelOrder[_studentConn[b].level]||0); });
+  var html = '';
+  sorted.forEach(function(pid){
+    var s = _studentConn[pid];
+    var colors = {good:'#10b981', fair:'#f59e0b', poor:'#ef4444', offline:'#475569'};
+    var labels = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
+    var barCounts = {good:4, fair:3, poor:2, offline:1};
+    var heights = ['4px','7px','10px','13px'];
+    var bars = '';
+    for(var b = 0; b < 4; b++){
+      var lit = b < (barCounts[s.level]||1);
+      bars += '<div style="width:3px;height:' + heights[b] + ';border-radius:1px;background:' + (lit ? '#fff' : 'rgba(255,255,255,.25)') + '"></div>';
+    }
+    var init = s.name.split(' ').map(function(w){ return w[0]||''; }).join('').substring(0,2).toUpperCase();
+    html += '<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);">'
+      + '<div style="width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;">' + init + '</div>'
+      + '<div style="flex:1;min-width:0;">'
+        + '<div style="font-size:13px;font-weight:600;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + s.name + '</div>'
+        + '<div style="font-size:11px;color:#64748b;">' + (s.ping ? s.ping + 'ms ping' : 'No ping data') + '</div>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 10px;">'
+        + '<div style="display:flex;align-items:flex-end;gap:2px;height:13px;">' + bars + '</div>'
+        + '<span style="font-size:11px;font-weight:700;color:' + colors[s.level] + ';">' + labels[s.level] + '</span>'
+      + '</div>'
+      + '</div>';
+  });
+  body.innerHTML = html;
+}
+
+function toggleConnOverlay(){
+  var overlay = document.getElementById('connOverlay');
+  if(overlay.classList.contains('open')){ closeModal('connOverlay'); }
+  else { renderConnOverlay(); openModal('connOverlay'); }
+}
+</script>
+<script>
+/* ── Bitrate cap — adaptive based on participant count ── */
+async function capBitrate(pc){
+  try {
+    // Lower bitrate per-stream as more people join (saves bandwidth)
+    var peerCount = Object.keys(peers).length;
+    var videoBitrate = peerCount <= 2 ? 500000   // 500 kbps for 1-2 people
+                     : peerCount <= 4 ? 350000   // 350 kbps for 3-4 people
+                     : 200000;                   // 200 kbps for 5+ people
+    var senders = pc.getSenders();
+    for(var i = 0; i < senders.length; i++){
+      var sender = senders[i];
+      if(!sender.track) continue;
+      var params = sender.getParameters();
+      if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+      if(sender.track.kind === 'video'){
+        params.encodings[0].maxBitrate    = videoBitrate;
+        params.encodings[0].maxFramerate  = 24;
+        params.encodings[0].scaleResolutionDownBy = peerCount > 4 ? 2 : 1; // half-res for 5+
+      } else if(sender.track.kind === 'audio'){
+        params.encodings[0].maxBitrate = 32000; // 32 kbps — plenty for voice
+      }
+      await sender.setParameters(params);
+    }
+  } catch(e){ console.warn('[capBitrate]', e); }
+}
+
+/* ── Face-api.js attention detection — DISABLED (too CPU-heavy, causes video delay) ── */
+/* Using tab visibility + idle detection instead (see startActivityDetection) */
+async function startFaceDetection(videoEl){ /* disabled */ }
+function stopFaceDetection(){ if(faceInterval){ clearInterval(faceInterval); faceInterval = null; } }
+var faceInterval = null;
+// faceModelsReady removed — was set but never read (dead variable)
+</script>
+</body>
+</html>
+
