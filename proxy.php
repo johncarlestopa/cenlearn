@@ -52,19 +52,15 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
 
 function buildSession($conn, $user_code, $user_group, $data){
     $uc = $conn->real_escape_string($user_code);
-    $eq = $conn->query("SELECT user_group, graduated_at, department, program_description, is_active, first_name, middle_name, last_name FROM users WHERE user_code='$uc'");
+    $eq = $conn->query("SELECT user_group, graduated_at, department, program_description, is_active FROM users WHERE user_code='$uc'");
     $localRole = null; $localGrad = null; $localDept = null; $localProgDesc = null; $isActive = true;
-    $localFirstName = ''; $localMiddleName = ''; $localLastName = '';
     if($eq && $eq->num_rows > 0){
         $er = $eq->fetch_assoc();
-        $localRole       = strtoupper($er['user_group']          ?? '');
-        $localGrad       = $er['graduated_at'];
-        $localDept       = $er['department']          ?? null;
-        $localProgDesc   = $er['program_description'] ?? null;
-        $isActive        = (bool)$er['is_active'];
-        $localFirstName  = $er['first_name']          ?? '';
-        $localMiddleName = $er['middle_name']          ?? '';
-        $localLastName   = $er['last_name']            ?? '';
+        $localRole     = strtoupper($er['user_group']          ?? '');
+        $localGrad     = $er['graduated_at'];
+        $localDept     = $er['department']          ?? null;
+        $localProgDesc = $er['program_description'] ?? null;
+        $isActive      = (bool)$er['is_active'];
     }
     if(in_array($localRole, ['SUPERADMIN','ADMIN'])) $user_group = $localRole;
 
@@ -87,10 +83,6 @@ function buildSession($conn, $user_code, $user_group, $data){
         'graduated_at'  => $graduated_at,
         'session_token' => $token,
     ]);
-    // Fall back to DB-stored names when the incoming data has blanks
-    if(empty($merged['first_name'])  && $localFirstName)  $merged['first_name']  = $localFirstName;
-    if(empty($merged['middle_name']) && $localMiddleName) $merged['middle_name'] = $localMiddleName;
-    if(empty($merged['last_name'])   && $localLastName)   $merged['last_name']   = $localLastName;
     if(in_array($user_group, ['ADMIN','SUPERADMIN'])){
         $merged['department']          = $localDept     ?? ($data['department']          ?? '');
         $merged['program_description'] = $localProgDesc ?? ($data['program_description'] ?? '');

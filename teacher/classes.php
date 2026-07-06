@@ -412,56 +412,48 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
 
           <!-- Room -->
           <div style="margin-top:14px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Room / Location <span style="font-weight:400;color:#94a3b8;font-size:11px;">(optional)</span></label>
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Room / Location <span style="color:#ef4444;">*</span></label>
             <input type="text" id="create_room" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;" placeholder="e.g. Room 201, Online, Lab 3">
           </div>
         </div>
 
-        <!-- Enrollment Target: Course / Year / Section -->
-        <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:16px;">
-          <div style="font-size:10px;font-weight:700;color:#065f46;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-users" style="color:#10b981;font-size:13px;"></i> Enrollment Target <span style="color:#ef4444;font-size:11px;font-weight:700;text-transform:none;letter-spacing:0;">*</span>
+        <!-- Enrollment Restrictions -->
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
+          <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
+            <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Class Restrictions
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
-            <!-- Course / Program -->
             <div>
-              <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Course <span style="color:#ef4444;">*</span></label>
-              <select id="create_program" style="width:100%;padding:9px 11px;border:1.5px solid #bbf7d0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
-                <option value="">— Select course —</option>
+              <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Program <span style="color:#ef4444;">*</span></label>
+              <select id="create_program" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
+                <option value="">— Select program —</option>
                 <?php foreach($BCC_PROGRAMS as $p): ?>
-                <option value="<?php echo htmlspecialchars($p['code']); ?>"><?php echo htmlspecialchars($p['code']); ?> &mdash; <?php echo htmlspecialchars($p['desc']); ?></option>
+                <option value="<?php echo htmlspecialchars($p['code']); ?>"><?php echo htmlspecialchars($p['code']); ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
-            <!-- Year Level -->
             <div>
               <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Year Level <span style="color:#ef4444;">*</span></label>
-              <select id="create_year" style="width:100%;padding:9px 11px;border:1.5px solid #bbf7d0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
+              <select id="create_year" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
                 <option value="">— Select year —</option>
-                <option value="1">Year 1</option>
-                <option value="2">Year 2</option>
-                <option value="3">Year 3</option>
-                <option value="4">Year 4</option>
+                <option value="1">Year 1</option><option value="2">Year 2</option>
+                <option value="3">Year 3</option><option value="4">Year 4</option>
               </select>
             </div>
-            <!-- Section -->
             <div>
               <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Section <span style="color:#ef4444;">*</span></label>
-              <input type="text" id="create_section" list="sectionSuggestions"
-                style="width:100%;padding:9px 11px;border:1.5px solid #bbf7d0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;text-transform:uppercase;"
-                placeholder="e.g. A, B, 1A, BSED-A" autocomplete="off">
-              <datalist id="sectionSuggestions">
+              <select id="create_section" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
+                <option value="">— Select section —</option>
                 <?php foreach($sections as $sec): ?>
-                <option value="<?php echo htmlspecialchars($sec); ?>">
+                <option value="<?php echo htmlspecialchars($sec); ?>"><?php echo htmlspecialchars($sec); ?></option>
                 <?php endforeach; ?>
-              </datalist>
+              </select>
             </div>
           </div>
-          <div style="margin-top:10px;padding:8px 11px;background:#dcfce7;border:1px solid #86efac;border-radius:8px;font-size:11px;color:#166534;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-info-circle"></i> Students matching <strong>all three</strong> criteria will be auto-enrolled into this class.
+          <div style="margin-top:10px;padding:8px 11px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;color:#1d4ed8;display:flex;align-items:center;gap:6px;">
+            <i class="fa fa-info-circle"></i> Only students matching all three criteria will be auto-enrolled and allowed to join.
           </div>
         </div>
-
 
         <div id="createAlert" style="display:none;margin-top:12px;"></div>
       </div>
@@ -577,10 +569,10 @@ $('#btnCreate').on('click',function(){
   if(!subject){showAlert('#createAlert','danger','Subject name is required.');return;}
   var program=$('#create_program').val();
   var year=$('#create_year').val();
-  var section=$('#create_section').val().trim().toUpperCase();
-  if(!program){showAlert('#createAlert','danger','Course is required.');return;}
+  var section=$('#create_section').val();
+  if(!program){showAlert('#createAlert','danger','Program is required.');return;}
   if(!year){showAlert('#createAlert','danger','Year level is required.');return;}
-  if(!section){showAlert('#createAlert','danger','Section is required (e.g. A, B, 1A).');return;}
+  if(!section){showAlert('#createAlert','danger','Section is required.');return;}
   // Collect per-day schedule
   var schedRows=document.querySelectorAll('.day-time-row');
   if(schedRows.length===0){showAlert('#createAlert','danger','Please select at least one day.');return;}
@@ -597,6 +589,7 @@ $('#btnCreate').on('click',function(){
   });
   if(!valid)return;
   var room=$('#create_room').val().trim();
+  if(!room){showAlert('#createAlert','danger','Room / Location is required.');return;}
   $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
   $.post('../shared/class_save.php',{
     action:'create',subject:subject,
@@ -610,7 +603,6 @@ $('#btnCreate').on('click',function(){
   },'json');
 });
 function showAlert(el,type,msg){$(el).attr('class','m-alert '+type).html('<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>').show();}
-
 
 // Day checkbox toggle — adds/removes a per-day time row
 var DAY_ORDER=['Mon','Tue','Wed','Thu','Fri','Sat'];

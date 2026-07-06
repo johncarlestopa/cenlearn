@@ -213,12 +213,74 @@ if($action === 'leave' && $role === 'STUDENT'){
 }
 
 // ── Ping (connectivity check) ─────────────────────────────────────────────
+// Ping (connectivity check)
 if($action === 'ping'){
     echo json_encode(['ok'=>true,'ts'=>time()]);
     exit;
 }
 
-// ── Sessions list HTML (for auto-refresh) ─────────────────────────────────
+// Peer registry: register this user's PeerJS ID
+if($action === 'register_peer'){
+    $session_id = intval($_POST['session_id'] ?? 0);
+    $peer_id    = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
+    $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
+    if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
+    $conn->query("CREATE TABLE IF NOT EXISTS live_peers (
+        id int(11) NOT NULL AUTO_INCREMENT,
+        session_id int(11) NOT NULL,
+        user_code varchar(50) NOT NULL,
+        peer_id varchar(120) NOT NULL,
+        name varchar(120) NOT NULL,
+        role varchar(20) NOT NULL DEFAULT 'STUDENT',
+        registered_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY session_user (session_id,user_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $r = $conn->real_escape_string($role);
+    $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role)
+                  VALUES ($session_id,'$uc','$peer_id','$name','$r')
+                  ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', last_seen=NOW()");
+    echo json_encode(['success'=>true]);
+    exit;
+}
+
+// Peer registry: get all active peers in a session
+if($action === 'get_peers'){
+    $session_id = intval($_GET['session_id'] ?? 0);
+    if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
+    $conn->query("CREATE TABLE IF NOT EXISTS live_peers (
+        id int(11) NOT NULL AUTO_INCREMENT,
+        session_id int(11) NOT NULL,
+        user_code varchar(50) NOT NULL,
+        peer_id varchar(120) NOT NULL,
+        name varchar(120) NOT NULL,
+        role varchar(20) NOT NULL DEFAULT 'STUDENT',
+        registered_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY session_user (session_id,user_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $res = $conn->query("SELECT peer_id, name, role, user_code FROM live_peers
+                         WHERE session_id=$session_id
+                           AND last_seen > DATE_SUB(NOW(), INTERVAL 30 SECOND)
+                           AND user_code != '$uc'");
+    $peerList = [];
+    while($row = $res->fetch_assoc()) $peerList[] = $row;
+    echo json_encode(['success'=>true,'peers'=>$peerList]);
+    exit;
+}
+
+// Peer registry: heartbeat to keep registration fresh
+if($action === 'peer_heartbeat'){
+    $session_id = intval($_POST['session_id'] ?? 0);
+    if($session_id){
+        $conn->query("UPDATE live_peers SET last_seen=NOW()
+                      WHERE session_id=$session_id AND user_code='$uc'");
+    }
+    echo json_encode(['ok'=>true]);
+    exit;
+}
 if($action === 'sessions_list'){
     $class_id = intval($_GET['class_id'] ?? 0);
     // BUG 17 FIX: use $role already set at top — don't re-declare and shadow it
