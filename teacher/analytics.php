@@ -23,7 +23,7 @@ while($c = $classesQ->fetch_assoc()) $classes[] = $c;
 // Selected class
 $selectedId = intval($_GET['class_id'] ?? ($classes[0]['id'] ?? 0));
 $selectedClass = null;
-foreach($classes as $c) { if($c['id'] === $selectedId) { $selectedClass = $c; break; } }
+foreach($classes as $c) { if((int)$c['id'] === $selectedId) { $selectedClass = $c; break; } }
 
 // Compute analytics for selected class
 $students = $selectedId ? cenlearn_class_analytics($conn, $selectedId) : [];
@@ -232,7 +232,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <label><i class="fa fa-book" style="color:#10b981;margin-right:5px;"></i> Select Class</label>
       <select onchange="location.href='analytics.php?class_id='+this.value">
         <?php foreach($classes as $c): ?>
-        <option value="<?php echo $c['id']; ?>" <?php echo $c['id']===$selectedId?'selected':''; ?>>
+        <option value="<?php echo $c['id']; ?>" <?php echo (int)$c['id']===$selectedId?'selected':''; ?>>
           <?php echo htmlspecialchars($c['class_name']); ?>
           <?php if($c['subject']): ?> — <?php echo htmlspecialchars($c['subject']); ?><?php endif; ?>
           (<?php echo $c['student_count']; ?> students)
@@ -263,17 +263,17 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <div class="sum-card">
         <div class="sc-num" style="color:#f59e0b;"><?php echo $attention; ?></div>
         <div class="sc-lbl">Needs Attention</div>
-        <div class="sc-bar" style="background:#f59e0b;"></div>
+        <div class="sc-bar" style="background:#f59e0b;width:<?php echo $total>0?round($attention/$total*100):0; ?>%;"></div>
       </div>
       <div class="sum-card">
         <div class="sc-num" style="color:#f97316;"><?php echo $atRisk; ?></div>
         <div class="sc-lbl">At Risk</div>
-        <div class="sc-bar" style="background:#f97316;"></div>
+        <div class="sc-bar" style="background:#f97316;width:<?php echo $total>0?round($atRisk/$total*100):0; ?>%;"></div>
       </div>
       <div class="sum-card">
         <div class="sc-num" style="color:#ef4444;"><?php echo $highRisk; ?></div>
         <div class="sc-lbl">High Risk</div>
-        <div class="sc-bar" style="background:#ef4444;"></div>
+        <div class="sc-bar" style="background:#ef4444;width:<?php echo $total>0?round($highRisk/$total*100):0; ?>%;"></div>
       </div>
     </div>
 
@@ -341,7 +341,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
             </td>
           </tr>
           <tr id="bd-<?php echo $idx; ?>" style="display:none;">
-            <td colspan="4" style="padding:0;">
+            <td colspan="5" style="padding:0;">
               <div class="breakdown-panel open">
                 <?php foreach($s['breakdown'] as $key => $bd): ?>
                 <?php

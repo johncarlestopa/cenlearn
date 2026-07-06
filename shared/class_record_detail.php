@@ -6,7 +6,10 @@ $class_id = intval($_GET['id'] ?? 0);
 $tc       = $conn->real_escape_string($user['user_code']);
 $role     = strtoupper($user['user_group']);
 
-if($role !== 'TEACHER'){ header('location: ../teacher/dashboard.php'); exit; }
+if($role !== 'TEACHER'){
+    // Bug 11 fix: was incorrectly redirecting to teacher dashboard for non-teachers
+    header('location: ../student/dashboard.php'); exit;
+}
 if(!$class_id){ header('location: ../teacher/dashboard.php'); exit; }
 
 $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND c.teacher_code='$tc'");
@@ -119,6 +122,16 @@ function computeGrade($studentCode, $colsByComp, $scores, $weights) {
             $wWeight += $weights[$key];
         }
     }
+    // Bug 4 fix: extra_weights were silently ignored — their percentage was missing
+    // from the denominator, inflating grades when extra components have no score columns.
+    if(!empty($weights['extra_weights'])){
+        $extraArr = json_decode($weights['extra_weights'], true);
+        if(is_array($extraArr)){
+            foreach($extraArr as $ew){
+                $wWeight += intval($ew['pct'] ?? 0);
+            }
+        }
+    }
     $final = $wWeight > 0 ? round($wTotal / $wWeight, 2) : null;
     return ['components'=>$compAvg,'final'=>$final];
 }
@@ -161,7 +174,9 @@ function gradeStatus($grade) {
     return ['Failed','#991b1b','#fee2e2'];
 }
 
-$finals   = array_filter(array_map(fn($g) => $g['final'], $studentGrades), fn($v) => $v !== null);
+// Bug 5 fix: KPI cards were using term-specific grades ($studentGrades)
+// but the table shows Overall Grade — KPIs must match what the table displays.
+$finals   = array_filter($studentOverallGrades, fn($v) => $v !== null);
 $classAvg = count($finals) ? round(array_sum($finals)/count($finals),1) : null;
 $passing  = count(array_filter($finals, fn($v) => $v >= 75));
 $failing  = count(array_filter($finals, fn($v) => $v < 75));
@@ -590,9 +605,17 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   $sc = $scores[$col['id']][$uc] ?? '';
                 ?>
                 <td style="background:#f8fbff;">
-                  <span style="font-weight:700;color:<?php echo ($sc !== '' && $sc == 1) ? '#166534' : '#94a3b8'; ?>;">
-                    <?php echo ($sc !== '' && $sc == 1) ? '✓' : '—'; ?>
-                  </span>
+                  <?php
+                    // Bug 9 fix: distinguish absent (score=0) from unrecorded (score='')
+                    // Previously both showed '—' making it impossible to tell them apart
+                    if($sc !== '' && $sc == 1):
+                  ?>
+                    <span style="font-weight:700;color:#166534;">&#10003;</span>
+                  <?php elseif($sc !== '' && $sc == 0): ?>
+                    <span style="font-weight:700;color:#991b1b;" title="Absent">&#10007;</span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;">—</span>
+                  <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
                 <?php if(!empty($allAttCols)): ?>
@@ -800,6 +823,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   </div>
                 </td>
                 <?php foreach($quizList as $qz):
+                  // Bug 3 fix: reset variables each iteration so a student with no
+                  // submission doesn't accidentally inherit the previous quiz's values.
+                  $sub = null; $pct = null; $cls = null; $display = null;
                   $sub = $quizScores[$qz['id']][$uc] ?? null;
                   if($sub) {
                     $pct = $sub['total_points'] > 0 ? round($sub['score']/$sub['total_points']*100,1) : 0;
@@ -908,14 +934,16 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
                   <div style="display:flex;align-items:center;gap:7px;">
-                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($s['last_name'].', '.$s['first_name']); ?></div>
-                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
-                    </div>
+                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
+                     <div>
+                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($s['last_name'].', '.$s['first_name']); ?></div>
+                       <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
+                     </div>
                   </div>
                 </td>
                 <?php foreach($assignList as $as):
+                  // Bug 3 fix: reset variables each iteration
+                  $grade = null; $pct = null; $cls = null;
                   $grade = $assignScores[$as['id']][$uc] ?? null;
                   if($grade !== null) {
                     $pct = $as['points'] > 0 ? round($grade/$as['points']*100,1) : 0;
@@ -994,8 +1022,9 @@ function switchTab(tabId, btn) {
   btn.classList.add('active');
   // Show/hide topbar add-column buttons only on record tab
   var isRecord = tabId === 'tab-record';
+  // Bug 6 fix: querySelector only found first .btn-green; use querySelectorAll for both
   document.querySelectorAll('.cr-topbar-actions .btn-ghost-sm').forEach(function(b){ b.style.display = isRecord ? '' : 'none'; });
-  document.querySelector('.cr-topbar-actions .btn-green').style.display = isRecord ? '' : 'none';
+  document.querySelectorAll('.cr-topbar-actions .btn-green').forEach(function(b){ b.style.display = isRecord ? '' : 'none'; });
 }
 
 // Modal helpers
@@ -1037,15 +1066,27 @@ function deleteCol(colId){
   },'json');
 }
 
+// Bug 1 fix: saveScore previously called location.reload() after every save,
+// interrupting the teacher mid-typing in another cell.
+// Now: only reload when ALL pending saves have completed (no pending timers).
 var _saveTimer = {};
 function saveScore(colId, stuCode, val){
-  var key = colId+'_'+stuCode;
+  var key = colId + '_' + stuCode;
   clearTimeout(_saveTimer[key]);
   _saveTimer[key] = setTimeout(function(){
-    $.post('class_record_handler.php',{action:'save_score',class_id:CLASS_ID,col_id:colId,student_code:stuCode,score:val},function(r){
-      if(r.success) location.reload();
-    },'json');
-  }, 800);
+    delete _saveTimer[key]; // Remove from pending map before AJAX
+    $.post('class_record_handler.php',{
+      action:'save_score', class_id:CLASS_ID,
+      col_id:colId, student_code:stuCode, score:val
+    }, function(r){
+      if(r.success){
+        // Only reload when there are no other saves still queued
+        if(Object.keys(_saveTimer).length === 0){
+          location.reload();
+        }
+      }
+    }, 'json');
+  }, 1000); // 1s debounce — slightly longer than before to let teacher move between cells
 }
 
 function updateWeightTotal(){
@@ -1120,7 +1161,8 @@ function saveWeights(){
   },'json');
 }
 
-// CSV Export
+// Bug 10 fix: exportCSV used col.innerText which returns empty for <input> elements.
+// Now reads input.value when available so score cells export correctly.
 function exportCSV(tableId, filename) {
   var table = document.getElementById(tableId);
   if(!table) return;
@@ -1130,15 +1172,19 @@ function exportCSV(tableId, filename) {
     var cols = row.querySelectorAll('th, td');
     var rowData = [];
     cols.forEach(function(col) {
-      var text = col.innerText.replace(/\n/g,' ').replace(/,/g,';').trim();
-      rowData.push('"'+text+'"');
+      var inp = col.querySelector('input.score-input');
+      var text = inp
+        ? (inp.value !== '' ? inp.value : '')
+        : col.innerText.replace(/\n/g,' ').trim();
+      text = text.replace(/,/g,';');
+      rowData.push('"' + text + '"');
     });
     csv.push(rowData.join(','));
   });
   var blob = new Blob([csv.join('\n')], {type:'text/csv'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = filename+'_<?php echo $class_id; ?>.csv';
+  a.download = filename + '_<?php echo $class_id; ?>.csv';
   a.click();
 }
 

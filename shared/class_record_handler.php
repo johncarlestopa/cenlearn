@@ -38,6 +38,7 @@ if($action === 'add_column'){
     $comp      = $conn->real_escape_string($_POST['component'] ?? 'written');
     $title     = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     $max_score = floatval($_POST['max_score'] ?? 100);
+    if($max_score <= 0) $max_score = 100; // Bug 8 fix: prevent division-by-zero in grade calculation
     $term      = $conn->real_escape_string($_POST['term'] ?? 'midterm');
     if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
     if(!$title){ echo json_encode(['success'=>false,'msg'=>'Title required']); exit; }
@@ -60,7 +61,8 @@ if($action === 'save_score'){
     $col_id  = intval($_POST['col_id'] ?? 0);
     $stu     = $conn->real_escape_string($_POST['student_code'] ?? '');
     $score   = $_POST['score'] === '' ? 'NULL' : floatval($_POST['score']);
-    $conn->query("INSERT INTO class_record_scores (column_id,student_code,score) VALUES ($col_id,'$stu',$score)
+    // Bug 2 fix: class_id was missing — caused silent INSERT failure since column is NOT NULL
+    $conn->query("INSERT INTO class_record_scores (column_id,class_id,student_code,score) VALUES ($col_id,$class_id,'$stu',$score)
                   ON DUPLICATE KEY UPDATE score=$score");
     echo json_encode(['success'=>true]);
     exit;
@@ -170,6 +172,17 @@ if($action === 'publish_grades'){
             if(isset($compAvg[$comp]) && $compAvg[$comp] !== null && isset($weights[$key])) {
                 $wTotal  += $compAvg[$comp] * $weights[$key];
                 $wWeight += $weights[$key];
+            }
+        }
+        // Bug 4 fix: extra_weights were ignored in denominator — caused grade inflation
+        // Extra weight categories have no score columns so they contribute 0 to numerator
+        // but their percentage must be included in the denominator to prevent inflation
+        if(!empty($weights['extra_weights'])){
+            $extraArr = json_decode($weights['extra_weights'], true);
+            if(is_array($extraArr)){
+                foreach($extraArr as $ew){
+                    $wWeight += intval($ew['pct'] ?? 0);
+                }
             }
         }
         return $wWeight > 0 ? round($wTotal / $wWeight, 2) : null;

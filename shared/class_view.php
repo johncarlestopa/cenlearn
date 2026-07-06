@@ -5,6 +5,9 @@ include '../shared/analytics_engine.php';
 
 $class_id = intval($_GET['id'] ?? 0);
 $tab      = $_GET['tab'] ?? 'materials';
+if($tab === 'topic_analytics') {
+    $tab = 'performance';
+}
 $uc       = $conn->real_escape_string($user['user_code']);
 $role     = strtoupper($user['user_group']);
 
@@ -363,8 +366,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item <?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork"><i class="fa fa-tasks"></i> Classwork</a></li>
       <li class="nav-item"><a href="live_class.php?id=<?php echo $class_id;?>"><i class="fa fa-video-camera"></i> Live Class</a></li>
       <?php if($isTeacher): ?>
-      <li class="nav-item <?php echo $tab==='performance'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance"><i class="fa fa-line-chart"></i> Performance</a></li>
-      <li class="nav-item <?php echo $tab==='topic_analytics'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=topic_analytics"><i class="fa fa-lightbulb-o"></i> Topic Analytics</a></li>
+      <li class="nav-item <?php echo $tab==='performance'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li class="nav-item"><a href="class_record_detail.php?id=<?php echo $class_id;?>"><i class="fa fa-book"></i> Class Record</a></li>
       <?php endif; ?>    </ul>
   </nav>
@@ -414,7 +416,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       </a>
       <?php if($isTeacher): ?>
       <a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" class="cv-tab <?php echo $tab==='performance'?'active':''; ?>">
-        <i class="fa fa-line-chart"></i> Performance
+        <i class="fa fa-line-chart"></i> Performance &amp; Analytics
       </a>
 
       <a href="class_record_detail.php?id=<?php echo $class_id;?>" class="cv-tab"><i class="fa fa-book"></i> Class Record</a>
@@ -588,75 +590,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
-
-  <?php elseif($tab === 'topic_analytics' && $isTeacher): ?>
-  <!-- ═══════════════ TOPIC ANALYTICS TAB ═══════════════ -->
-    <div class="an-hero" style="background:linear-gradient(135deg,#7c3aed 0%,#8b5cf6 100%);">
-      <div class="an-hero-text">
-        <h2>Topic Performance Analytics</h2>
-        <p>Identify which topics students are struggling with the most.</p>
-      </div>
-      <div class="an-hero-icon"><i class="fa fa-lightbulb-o"></i></div>
-    </div>
-
-    <div class="an-grid" style="margin-top:20px;">
-      <div class="an-card">
-        <div class="an-card-hdr">
-          <h4><i class="fa fa-exclamation-triangle" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
-        </div>
-        <div id="classTopicsArea" style="padding:14px 20px;">
-          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
-        </div>
-      </div>
-      <div class="an-card">
-        <div class="an-card-hdr">
-          <h4><i class="fa fa-user" style="color:#10b981;"></i> Student Weak Topics</h4>
-        </div>
-        <div id="studentTopicsArea" style="padding:14px 20px;">
-          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
-        </div>
-      </div>
-    </div>
-
-  <script>
-  $(document).ready(function(){
-    $.get('topic_analytics_handler.php',{ action:'get_class_analytics', class_id:<?php echo $class_id; ?> },function(r){
-      if(!r.success) {
-        $('#classTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
-        $('#studentTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
-        return;
-      }
-
-      // Render class topic difficulty
-      if(r.topic_difficulty.length) {
-        var html = '<table class="stu-table"><thead><tr><th>Topic</th><th>Avg %</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
-        r.topic_difficulty.forEach(function(t){
-          var color = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct <75 ? '#f59e0b' : '#10b981');
-          html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+color+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:#f8fafc;border:1px solid #e2e8f0;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;color:'+color+';">'+t.difficulty_level+'</span></td></tr>';
-        });
-        html += '</tbody></table>';
-        $('#classTopicsArea').html(html);
-      } else {
-        $('#classTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No topic data yet. Create a quiz with topic tags!</p></div>');
-      }
-
-      // Render student weak topics
-      if(r.student_weak_topics.length) {
-        var html = '<table class="stu-table"><thead><tr><th>Student</th><th>Topic</th><th>Weakness Score</th><th>Attempts</th></tr></thead><tbody>';
-        r.student_weak_topics.forEach(function(t){
-          var color = t.weakness_score > 60 ? '#ef4444' : (t.weakness_score >40 ? '#f59e0b' : '#10b981');
-          html += '<tr><td><strong>'+t.student_name+'</strong><div class="stu-id">'+t.student_code+'</div></td><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+color+';">'+t.weakness_score+'%</span></td><td>'+t.attempts+'</td></tr>';
-        });
-        html += '</tbody></table>';
-        $('#studentTopicsArea').html(html);
-      } else {
-        $('#studentTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No student weak topics data yet.</p></div>');
-      }
-
-    },'json');
-  });
-  </script>
-
   <?php elseif($tab === 'performance' && $isTeacher): ?>
   <!-- ═══════════════ PERFORMANCE TAB (FULL ANALYTICS) ═══════════════ -->
 
@@ -698,17 +631,17 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <div class="sum-card">
         <div class="sc-num" style="color:#f59e0b;"><?php echo $attention; ?></div>
         <div class="sc-lbl">Needs Attention</div>
-        <div class="sc-bar" style="background:#f59e0b;"></div>
+        <div class="sc-bar" style="background:#f59e0b;width:<?php echo $total>0?round($attention/$total*100):0;?>%;"></div>
       </div>
       <div class="sum-card">
         <div class="sc-num" style="color:#f97316;"><?php echo $atRisk; ?></div>
         <div class="sc-lbl">At Risk</div>
-        <div class="sc-bar" style="background:#f97316;"></div>
+        <div class="sc-bar" style="background:#f97316;width:<?php echo $total>0?round($atRisk/$total*100):0;?>%;"></div>
       </div>
       <div class="sum-card">
         <div class="sc-num" style="color:#ef4444;"><?php echo $highRisk; ?></div>
         <div class="sc-lbl">High Risk</div>
-        <div class="sc-bar" style="background:#ef4444;"></div>
+        <div class="sc-bar" style="background:#ef4444;width:<?php echo $total>0?round($highRisk/$total*100):0;?>%;"></div>
       </div>
     </div>
 
@@ -850,6 +783,33 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         </div>
       </div>
     </div>
+
+    <!-- Topic Performance Analytics Section -->
+    <hr style="border:none;border-top:1px solid #e2e8f0;margin:40px 0 28px;">
+    
+    <div class="cv-section-hdr" style="margin-bottom:16px;">
+      <h2><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h2>
+      <span style="font-size:12px;color:#94a3b8;font-weight:500;">Class-wide difficulty &amp; individual student weaknesses</span>
+    </div>
+
+    <div class="an-grid">
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h4><i class="fa fa-exclamation-triangle" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
+        </div>
+        <div id="classTopicsArea" style="padding:14px 20px;">
+          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+        </div>
+      </div>
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h4><i class="fa fa-user" style="color:#10b981;"></i> Student Weak Topics</h4>
+        </div>
+        <div id="studentTopicsArea" style="padding:14px 20px;">
+          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+        </div>
+      </div>
+    </div>
   <?php endif; ?>
   </div><!-- /.cv-content -->
   <footer class="cl-footer">CenLearn &mdash; Powered by TechnoPal</footer>
@@ -938,18 +898,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       </div>
 
       <hr style="border:none;border-top:1px solid #f1f5f9;margin:4px 0 16px;">
-
-      <!-- ── Mode Switcher ── -->
-      <div style="display:flex;gap:6px;margin-bottom:16px;background:#f1f5f9;padding:4px;border-radius:10px;width:fit-content;">
-        <button id="btnModeRaw" onclick="switchQuizMode('raw')"
-          style="padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 2px 8px rgba(109,40,217,.3);transition:all .2s;">
-          <i class="fa fa-code"></i> Raw Paste
-        </button>
-        <button id="btnModeTable" onclick="switchQuizMode('table')"
-          style="padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;background:transparent;color:#64748b;transition:all .2s;">
-          <i class="fa fa-table"></i> Table Mode
-        </button>
-      </div>
 
       <!-- SMART IMPORT MODE -->
       <div id="modeImport">
@@ -1086,56 +1034,6 @@ Points: 10"></textarea>
         </div>
         <div id="importAlert" style="display:none;margin-top:10px;"></div>
       </div><!-- /#modeImport -->
-
-      <!-- ══ TABLE MODE ══════════════════════════════════════════════════ -->
-      <div id="modeTable" style="display:none;">
-        <div style="background:#fafafa;border:1px solid #e2e8f0;border-radius:12px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:10px;">
-          <i class="fa fa-info-circle" style="color:#8b5cf6;font-size:16px;flex-shrink:0;"></i>
-          <div style="font-size:12px;color:#374151;line-height:1.6;">
-            Fill in the table below — one question per row. Choose the <strong>Type</strong>, write the <strong>Question</strong>, enter the <strong>Answer</strong> (for MC use the exact option text), set <strong>Points</strong>, and optionally add <strong>Options</strong> (comma-separated, for MC only).
-            <br>You can also <strong>paste from Excel/Sheets</strong> — select cells and paste directly into the table.
-          </div>
-        </div>
-
-        <!-- Table -->
-        <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:12px;">
-          <table id="qTableInput" style="width:100%;border-collapse:collapse;font-family:'Inter',sans-serif;">
-            <thead>
-              <tr style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.7);text-align:left;white-space:nowrap;width:36px;">#</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);text-align:left;white-space:nowrap;width:120px;">Type</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);text-align:left;">Question</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);text-align:left;white-space:nowrap;width:180px;">Options (MC only, comma-sep)</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);text-align:left;white-space:nowrap;width:150px;">Answer / Key</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.9);text-align:left;white-space:nowrap;width:70px;">Pts</th>
-                <th style="padding:10px 12px;font-size:11px;font-weight:700;color:rgba(255,255,255,.7);text-align:left;white-space:nowrap;width:130px;">Topic (opt.)</th>
-                <th style="padding:10px 12px;width:36px;"></th>
-              </tr>
-            </thead>
-            <tbody id="qTableBody">
-              <!-- rows injected by JS -->
-            </tbody>
-          </table>
-        </div>
-
-        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
-          <button type="button" onclick="addTableRow()"
-            style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1.5px dashed #c4b5fd;background:#faf5ff;color:#6d28d9;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;transition:background .15s;">
-            <i class="fa fa-plus"></i> Add Row
-          </button>
-          <button type="button" onclick="buildFromTable()"
-            style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,.3);">
-            <i class="fa fa-magic"></i> Preview Questions
-          </button>
-          <span id="tableRowCount" style="font-size:12px;color:#94a3b8;font-weight:600;"></span>
-        </div>
-
-        <div id="tablePreview" style="display:none;margin-top:14px;">
-          <div id="tablePreviewCount" style="font-size:12px;font-weight:700;color:#374151;margin-bottom:8px;"></div>
-          <div id="tablePreviewList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;"></div>
-        </div>
-        <div id="tableAlert" style="display:none;margin-top:10px;"></div>
-      </div><!-- /#modeTable -->
 
       <div id="quizAlert" style="display:none;margin-top:12px;"></div>
     </div>
@@ -1531,189 +1429,6 @@ function showImportAlert(type, msg){
   el.style.display='flex';
 }
 
-// ── Table Mode ─────────────────────────────────────────────────────────────
-var _tableRowCount = 0;
-
-function switchQuizMode(mode){
-  var isRaw = (mode === 'raw');
-  document.getElementById('modeImport').style.display  = isRaw ? '' : 'none';
-  document.getElementById('modeTable').style.display   = isRaw ? 'none' : '';
-  // Button styles
-  document.getElementById('btnModeRaw').style.cssText   = isRaw
-    ? 'padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 2px 8px rgba(109,40,217,.3);transition:all .2s;'
-    : 'padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;background:transparent;color:#64748b;transition:all .2s;';
-  document.getElementById('btnModeTable').style.cssText = isRaw
-    ? 'padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;background:transparent;color:#64748b;transition:all .2s;'
-    : 'padding:7px 18px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 2px 8px rgba(109,40,217,.3);transition:all .2s;';
-  // Init table rows if switching to table mode and empty
-  if(!isRaw && document.getElementById('qTableBody').children.length === 0){
-    for(var i=0;i<5;i++) addTableRow();
-  }
-}
-
-function addTableRow(){
-  _tableRowCount++;
-  var n = _tableRowCount;
-  var tbody = document.getElementById('qTableBody');
-  var types = [
-    ['multiple_choice','MC','#ede9fe','#5b21b6'],
-    ['true_false','T/F','#dcfce7','#166534'],
-    ['identification','ID','#fef3c7','#92400e'],
-    ['enumeration','ENUM','#dbeafe','#1d4ed8'],
-    ['modified_true_false','MTF','#fee2e2','#991b1b'],
-    ['essay','Essay','#f3f4f6','#374151']
-  ];
-  var typeOpts = types.map(function(t){
-    return '<option value="'+t[0]+'">'+t[1]+'</option>';
-  }).join('');
-
-  var tr = document.createElement('tr');
-  tr.id = 'qtr-'+n;
-  tr.style.cssText = 'border-bottom:1px solid #f1f5f9;transition:background .1s;';
-  tr.innerHTML =
-    '<td style="padding:8px 12px;font-size:12px;font-weight:700;color:#94a3b8;text-align:center;">'+n+'</td>'
-    +'<td style="padding:6px 8px;">'
-      +'<select data-col="type" style="width:100%;padding:7px 8px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:\'Inter\',sans-serif;background:#fafafa;cursor:pointer;" oninput="updateTableCount()">'
-      +typeOpts+'</select></td>'
-    +'<td style="padding:6px 8px;">'
-      +'<textarea data-col="question" rows="2" placeholder="Type question here..." oninput="updateTableCount()"'
-      +' style="width:100%;padding:8px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;font-family:\'Inter\',sans-serif;resize:vertical;min-height:52px;box-sizing:border-box;"></textarea></td>'
-    +'<td style="padding:6px 8px;">'
-      +'<input data-col="options" type="text" placeholder="e.g. Yes, No, Maybe, All of the above"'
-      +' style="width:100%;padding:7px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:\'Inter\',sans-serif;"></td>'
-    +'<td style="padding:6px 8px;">'
-      +'<input data-col="answer" type="text" placeholder="Answer / key" oninput="updateTableCount()"'
-      +' style="width:100%;padding:7px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:\'Inter\',sans-serif;"></td>'
-    +'<td style="padding:6px 8px;">'
-      +'<input data-col="points" type="number" value="1" min="1" max="100"'
-      +' style="width:100%;padding:7px 8px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;text-align:center;"></td>'
-    +'<td style="padding:6px 8px;">'
-      +'<input data-col="topic" type="text" placeholder="optional"'
-      +' style="width:100%;padding:7px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:\'Inter\',sans-serif;"></td>'
-    +'<td style="padding:6px 8px;text-align:center;">'
-      +'<button type="button" onclick="removeTableRow(\'qtr-'+n+'\')"'
-      +' style="width:28px;height:28px;border-radius:7px;background:#fef2f2;color:#dc2626;border:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:background .15s;" title="Remove">'
-      +'<i class="fa fa-times"></i></button></td>';
-  tbody.appendChild(tr);
-  updateTableCount();
-}
-
-function removeTableRow(id){
-  var el = document.getElementById(id);
-  if(el) el.remove();
-  updateTableCount();
-}
-
-function updateTableCount(){
-  var rows = document.getElementById('qTableBody').querySelectorAll('tr');
-  var filled = 0;
-  rows.forEach(function(r){
-    var q = r.querySelector('[data-col="question"]');
-    if(q && q.value.trim()) filled++;
-  });
-  document.getElementById('tableRowCount').textContent = filled ? filled+' question'+(filled!==1?'s':'')+' filled' : '';
-}
-
-function buildFromTable(){
-  var rows = document.getElementById('qTableBody').querySelectorAll('tr');
-  var questions = [];
-  var errors = [];
-
-  rows.forEach(function(r, idx){
-    var typeEl   = r.querySelector('[data-col="type"]');
-    var qEl      = r.querySelector('[data-col="question"]');
-    var optsEl   = r.querySelector('[data-col="options"]');
-    var ansEl    = r.querySelector('[data-col="answer"]');
-    var ptsEl    = r.querySelector('[data-col="points"]');
-    var topicEl  = r.querySelector('[data-col="topic"]');
-    if(!typeEl||!qEl) return;
-    var qText = qEl.value.trim();
-    if(!qText) return; // skip empty rows
-
-    var type    = typeEl.value;
-    var optsRaw = optsEl ? optsEl.value.trim() : '';
-    var ans     = ansEl  ? ansEl.value.trim()  : '';
-    var pts     = Math.max(1, parseInt(ptsEl ? ptsEl.value : 1)||1);
-    var topic   = topicEl ? topicEl.value.trim() : '';
-
-    // Validate
-    if(type !== 'essay' && !ans){
-      errors.push('Row '+(idx+1)+': Answer is required for '+type+' questions.');
-      return;
-    }
-
-    // Parse MC options
-    var options = [];
-    if(type === 'multiple_choice'){
-      options = optsRaw.split(',').map(function(o){ return o.trim(); }).filter(Boolean);
-      if(options.length < 2){
-        errors.push('Row '+(idx+1)+': MC questions need at least 2 options (comma-separated).');
-        return;
-      }
-    }
-
-    // Normalise T/F answer
-    if(type === 'true_false'){
-      if(/^t(rue)?$/i.test(ans)) ans = 'true';
-      else if(/^f(alse)?$/i.test(ans)) ans = 'false';
-    }
-
-    questions.push({ question_text:qText, question_type:type, options:options, correct_answer:ans, points:pts, topic:topic });
-  });
-
-  if(errors.length){
-    showTableAlert('danger', errors.join('<br>'));
-    return;
-  }
-  if(!questions.length){
-    showTableAlert('danger','Fill in at least one question row.');
-    return;
-  }
-
-  // Store in _parsedQuestions so the Create button works for both modes
-  _parsedQuestions = questions;
-
-  document.getElementById('tableAlert').style.display = 'none';
-
-  // Render preview identical to raw mode
-  var totalPts = questions.reduce(function(s,q){ return s+(q.points||1); },0);
-  document.getElementById('tablePreviewCount').innerHTML =
-    questions.length+' question'+(questions.length!==1?'s':'')+' ready'
-    +' &mdash; <span style="color:#8b5cf6;font-weight:700;">'+totalPts+' pt'+(totalPts!==1?'s':'')+' total</span>';
-
-  var typeMap = {multiple_choice:['MC','#dbeafe','#1d4ed8'],true_false:['T/F','#dcfce7','#166534'],identification:['ID','#fef3c7','#92400e'],enumeration:['ENUM','#dbeafe','#1d4ed8'],modified_true_false:['MTF','#fee2e2','#991b1b'],essay:['Essay','#f3f4f6','#374151']};
-  var html = '';
-  questions.forEach(function(q,i){
-    var tm = typeMap[q.question_type]||['?','#f1f5f9','#374151'];
-    html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;">'
-      +'<div style="display:flex;align-items:flex-start;gap:10px;">'
-      +'<span style="background:'+tm[1]+';color:'+tm[2]+';padding:2px 8px;border-radius:5px;font-size:10px;font-weight:700;flex-shrink:0;">'+tm[0]+'</span>'
-      +'<div style="flex:1;">'
-      +'<div style="font-size:13px;font-weight:600;color:#0f172a;margin-bottom:4px;">'+(i+1)+'. '+q.question_text+'</div>';
-    if(q.options.length){
-      q.options.forEach(function(opt){
-        var isCrct = opt.toLowerCase()===q.correct_answer.toLowerCase();
-        html+='<div style="font-size:12px;color:'+(isCrct?'#166534':'#64748b')+';padding:1px 0;">'+(isCrct?'✅ ':'○ ')+opt+'</div>';
-      });
-    } else {
-      html+='<div style="font-size:12px;color:#64748b;font-style:italic;">✏️ '+(q.question_type==='essay'?'Teacher grades manually':'Answer: '+q.correct_answer)+'</div>';
-    }
-    html+='</div>'
-      +'<div style="font-size:12px;font-weight:700;color:#8b5cf6;flex-shrink:0;white-space:nowrap;">'+q.points+' pt'+(q.points!==1?'s':'')+'</div>'
-      +'</div></div>';
-  });
-  document.getElementById('tablePreviewList').innerHTML = html;
-  document.getElementById('tablePreview').style.display = '';
-  showTableAlert('success', questions.length+' question'+(questions.length!==1?'s':'')+' parsed successfully. Click <strong>Create Quiz</strong> to save.');
-}
-
-function showTableAlert(type, msg){
-  var el = document.getElementById('tableAlert');
-  el.style.cssText='padding:10px 13px;border-radius:9px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:10px;'
-    +(type==='success'?'background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;':'background:#fef2f2;color:#991b1b;border:1px solid #fecaca;');
-  el.innerHTML='<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>';
-  el.style.display='flex';
-}
 document.getElementById('btnCreateQuiz').addEventListener('click', function(){
   var title = document.getElementById('qTitle').value.trim();
   if(!title){ showAlert('quizAlert','danger','Title is required.'); return; }
@@ -2196,7 +1911,6 @@ document.getElementById('btnSubmitQuiz').addEventListener('click', function(){
   }
 })();
 <?php endif; ?>
-
 function toggleBreakdown(idx){
   var row = document.getElementById('bd-'+idx);
   var chev = document.getElementById('chevron-'+idx);
@@ -2206,6 +1920,43 @@ function toggleBreakdown(idx){
     if(chev) chev.className = open ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
   }
 }
+
+$(document).ready(function(){
+  $.get('topic_analytics_handler.php',{ action:'get_class_analytics', class_id:<?php echo $class_id; ?> },function(r){
+    if(!r.success) {
+      $('#classTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
+      $('#studentTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
+      return;
+    }
+
+    // Render class topic difficulty
+    if(r.topic_difficulty.length) {
+      var html = '<table class="stu-table"><thead><tr><th>Topic</th><th>Avg %</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
+      r.topic_difficulty.forEach(function(t){
+        var color = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct <75 ? '#f59e0b' : '#10b981');
+        html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+color+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:#f8fafc;border:1px solid #e2e8f0;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;color:'+color+';">'+t.difficulty_level+'</span></td></tr>';
+      });
+      html += '</tbody></table>';
+      $('#classTopicsArea').html(html);
+    } else {
+      $('#classTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No topic data yet. Create a quiz with topic tags!</p></div>');
+    }
+
+    // Render student weak topics
+    if(r.student_weak_topics.length) {
+      var html = '<table class="stu-table"><thead><tr><th>Student</th><th>Topic</th><th>Weakness Score</th><th>Attempts</th></tr></thead><tbody>';
+      r.student_weak_topics.forEach(function(t){
+        var color = t.weakness_score > 60 ? '#ef4444' : (t.weakness_score >40 ? '#f59e0b' : '#10b981');
+        html += '<tr><td><strong>'+t.student_name+'</strong><div class="stu-id">'+t.student_code+'</div></td><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+color+';">'+t.weakness_score+'%</span></td><td>'+t.attempts+'</td></tr>';
+      });
+      html += '</tbody></table>';
+      $('#studentTopicsArea').html(html);
+    } else {
+      $('#studentTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No student weak topics data yet.</p></div>');
+    }
+
+  },'json');
+});
 <?php endif; ?>
 </script>
 </body>

@@ -36,7 +36,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CenLearn — Live Class</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
@@ -200,8 +200,12 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; display: block;
     }
+    /* Vertical/portrait camera streams should use contain to avoid clipping */
+    .video-tile video.portrait { object-fit: contain; background: #000; }
     /* Mirror local preview */
     #tile_local video { transform: scaleX(-1); }
+    /* Mirrored portrait tile still uses contain */
+    #tile_local video.portrait { object-fit: contain; background: #000; transform: scaleX(-1); }
     .video-tile.screen-tile video { object-fit: contain; background: #000; transform: none; }
 
     /* ── Tile overlays ── */
@@ -426,7 +430,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       transform: translateX(-50%) translateY(16px);
       padding: 10px 22px; border-radius: 10px; font-size: 13px; font-weight: 600;
       color: #fff; z-index: 9999; opacity: 0; pointer-events: none;
-      transition: opacity .3s, transform .3s; white-space: nowrap;
+      transition: opacity .3s, transform .3s;
+      /* Fix: allow wrapping on narrow phones instead of overflowing */
+      white-space: normal; text-align: center;
+      max-width: calc(100vw - 32px);
       box-shadow: 0 4px 24px rgba(0,0,0,.5);
     }
     #lcToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -434,7 +441,34 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #lcToast.red   { background: rgba(239,68,68,.95); }
     #lcToast.blue  { background: rgba(23,146,187,.95); }
 
-    /* ── Responsive ── */
+    /* ── Safe area support for notched phones (iPhone X+, Android notch) ── */
+    #lcControls {
+      /* Extend bar height to cover home indicator on notched phones */
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      height: calc(72px + env(safe-area-inset-bottom, 0px));
+    }
+    #videoGrid {
+      /* Video grid must not overlap the taller notch-adjusted controls bar */
+      bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* ── Video tile: disable double-tap zoom on iOS (causes accidental zooms during call) ── */
+    .video-tile { touch-action: manipulation; }
+
+    /* ── Modal: cap height on small screens so it doesn't exceed viewport ── */
+    .lc-modal {
+      max-height: calc(100vh - 32px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .lc-modal-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* ── Responsive: Tablet / small laptop ── */
     @media (max-width: 900px) {
       .lc-topbar, .lc-main { left: 0; }
       .lc-topbar { padding: 0 12px; }
@@ -453,16 +487,54 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         grid-column: 1; aspect-ratio: 16/9;
       }
     }
+
+    /* ── Responsive: Phone (≤600px) ── */
     @media (max-width: 600px) {
+      /* Stack all video tiles in single column on phones */
       #videoGrid.p2, #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr; }
       #videoGrid.screen-mode { grid-template-columns: 1fr !important; }
       #videoGrid.screen-mode #tile_screen { height: 56vw; }
+
+      /* Fix: minmax(280px) is too wide for 360px phones — use smaller min */
+      #videoGrid {
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 6px; padding: 6px;
+      }
+
+      /* Controls bar: icon-only on small phones, bigger touch targets */
       .ctrl-btn span { display: none; }
-      .ctrl-btn { padding: 10px 14px; font-size: 12px; gap: 6px; }
-      #lcControls { gap: 8px; }
-      .lc-class-name { max-width: 140px; }
+      .ctrl-btn { padding: 10px 14px; font-size: 14px; gap: 6px; min-width: 44px; min-height: 44px; }
+      .ctrl-btn i { font-size: 17px; }
+      #lcControls { gap: 6px; padding-left: 6px; padding-right: 6px; }
+
+      /* Topbar: trim class name and hide connectivity text label */
+      .lc-class-name { max-width: 120px; font-size: 12px; }
+      .cp-label { display: none; } /* Hide "Connectivity" text, keep dots */
+
+      /* Screen share badge labels */
       .screen-badge { font-size: 10px; padding: 4px 9px; }
       .screen-stop-btn { font-size: 10px; padding: 4px 9px; }
+
+      /* Toast position: raised above taller controls bar on phones */
+      #lcToast { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); font-size: 12px; }
+
+      /* Session cards on dashboard: stack actions vertically */
+      .sess-card { flex-wrap: wrap; gap: 10px; }
+      .sess-actions { width: 100%; justify-content: flex-end; }
+
+      /* Modal: near-fullscreen on phones */
+      .lc-modal { border-radius: 12px; margin: 10px; max-height: calc(100vh - 20px); }
+      .lc-modal-head { padding: 14px 16px; }
+      .lc-modal-body { padding: 14px 16px; }
+      .lc-modal-foot { padding: 10px 16px; }
+    }
+
+    /* ── Responsive: Very small phones (≤380px) ── */
+    @media (max-width: 380px) {
+      .lc-class-name { max-width: 90px; }
+      .ctrl-btn { padding: 8px 10px; min-width: 40px; min-height: 40px; }
+      /* Hide part-count on tiny screens to save topbar space */
+      .part-count span { display: none; }
     }
   </style>
 </head>
@@ -717,7 +789,6 @@ var ICE_SERVERS = [
     // Google STUN — fast, no relay needed for same-network peers
     {urls:'stun:stun.l.google.com:19302'},
     {urls:'stun:stun1.l.google.com:19302'},
-    {urls:'stun:stun2.l.google.com:19302'},
     // Metered free TURN — only used if STUN fails (different networks/strict NAT)
     {urls:'turn:openrelay.metered.ca:80',
      username:'openrelayproject', credential:'openrelayproject'},
@@ -731,11 +802,112 @@ var PEER_CONFIG = {
     config: {
         iceServers: ICE_SERVERS,
         iceTransportPolicy: 'all',
-        iceCandidatePoolSize: 3,    // pre-gather just enough candidates without wasting startup time
+        iceCandidatePoolSize: 2,    // reduced: pre-gather only 2 to shorten startup delay
         bundlePolicy: 'max-bundle', // reduces handshake round-trips
         rtcpMuxPolicy: 'require',
     }
 };
+
+// ── Adaptive quality helpers ─────────────────────────────────────────────────
+// Detects if the user is on a slow connection at startup
+function _getInitialVideoConstraints(){
+  var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var effectiveType = conn ? (conn.effectiveType || '4g') : '4g';
+  var isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+
+  // Tier 1: Slow connection (2G / slow-2G) or mobile — start at lowest quality
+  if(effectiveType === 'slow-2g' || effectiveType === '2g'){
+    return {width:{ideal:320},height:{ideal:240},frameRate:{ideal:10,max:15}};
+  }
+  // Tier 2: 3G or mobile on 4G — start at medium quality
+  if(effectiveType === '3g' || isMobile){
+    return {width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}};
+  }
+  // Tier 3: Good connection (4G / WiFi desktop) — start at standard quality
+  return {width:{ideal:640},height:{ideal:480},frameRate:{ideal:20,max:24}};
+}
+
+// Current quality tier: 0=low, 1=medium, 2=high
+var _qualityTier = 1;
+var _adaptiveInterval = null;
+
+// Bitrate table per tier and peer count
+var BITRATE_TABLE = {
+  // [tier][peerCount bucket] => {video, audio}
+  0: { few: 120000, some: 80000,  many: 60000  }, // low
+  1: { few: 280000, some: 180000, many: 120000 }, // medium
+  2: { few: 500000, some: 320000, many: 200000 }, // high
+};
+
+function _getPeerBucket(){
+  var n = Object.keys(peers).length;
+  if(n <= 2) return 'few';
+  if(n <= 5) return 'some';
+  return 'many';
+}
+
+// Apply bitrate + resolution scaling to ALL active peer connections
+async function _applyQualityToPeers(tier){
+  var bucket  = _getPeerBucket();
+  var vbr = BITRATE_TABLE[tier][bucket];
+  var abr = 48000; // 48kbps audio — clear voice, not choppy
+  var scaleDown = tier === 0 ? 2 : 1; // halve resolution on low tier
+  var maxFps    = tier === 0 ? 15 : (tier === 1 ? 20 : 24);
+
+  var pcList = Object.values(peers).map(function(c){ return c.peerConnection; }).filter(Boolean);
+
+  for(var i = 0; i < pcList.length; i++){
+    var pc = pcList[i];
+    if(!pc || pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') continue;
+    try {
+      var senders = pc.getSenders();
+      for(var j = 0; j < senders.length; j++){
+        var sender = senders[j];
+        if(!sender.track) continue;
+        var params = sender.getParameters();
+        if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+        var enc = params.encodings[0];
+        if(sender.track.kind === 'video'){
+          enc.maxBitrate            = vbr;
+          enc.maxFramerate          = maxFps;
+          enc.scaleResolutionDownBy = scaleDown;
+          // Tell browser to prefer dropping resolution before framerate
+          enc.degradationPreference = 'maintain-framerate';
+        } else if(sender.track.kind === 'audio'){
+          enc.maxBitrate = abr;
+        }
+        await sender.setParameters(params);
+      }
+    } catch(e){ console.warn('[applyQuality]', e); }
+  }
+}
+
+// Called whenever connectivity level changes — adjusts quality tier dynamically
+function adaptQualityToSignal(level){
+  var newTier;
+  if(level === 'good')       newTier = 2;
+  else if(level === 'fair')  newTier = 1;
+  else                       newTier = 0; // poor or offline
+
+  if(newTier === _qualityTier) return; // no change
+  _qualityTier = newTier;
+  console.log('[adaptive] quality tier ->', newTier, '(' + level + ')');
+  _applyQualityToPeers(newTier);
+}
+
+// Start periodic adaptive quality check (runs every 20s while in call)
+function _startAdaptiveQuality(){
+  if(_adaptiveInterval) return;
+  _adaptiveInterval = setInterval(function(){
+    if(!inCall){ clearInterval(_adaptiveInterval); _adaptiveInterval = null; return; }
+    // Re-apply current tier to handle any newly joined peers
+    _applyQualityToPeers(_qualityTier);
+  }, 20000);
+}
+function _stopAdaptiveQuality(){
+  if(_adaptiveInterval){ clearInterval(_adaptiveInterval); _adaptiveInterval = null; }
+  _qualityTier = 1; // reset to medium for next call
+}
 
 /* ── State ── */
 var peer, myStream, screenStream;
@@ -918,6 +1090,8 @@ function stopCall(){
       navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
     }
   }
+  // Stop adaptive quality loop on call end (both teacher and student)
+  _stopAdaptiveQuality();
 
   currentSessionId = null;
   currentRoomId    = null;
@@ -973,6 +1147,15 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   video.setAttribute('webkit-playsinline', '');
   if(isLocal){ video.setAttribute('muted', ''); video.muted = true; }
   tile.appendChild(video);
+
+  /* Detect portrait/vertical streams and apply contain to prevent cropping */
+  video.addEventListener('loadedmetadata', function(){
+    if(video.videoWidth > 0 && video.videoHeight > video.videoWidth){
+      video.classList.add('portrait');
+    } else {
+      video.classList.remove('portrait');
+    }
+  });
 
   /* Avatar (shown when cam off or away) */
   var avatar = document.createElement('div');
@@ -1062,7 +1245,7 @@ function updateGrid(){
 function joinCall(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
-  var videoConstraints = {width:{ideal:854},height:{ideal:480},frameRate:{ideal:24,max:30}};
+  var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
     audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
@@ -1078,6 +1261,7 @@ function joinCall(sessionId, roomId){
       // Register in peer table so students can discover teacher
       $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
       _startPeerHeartbeat(sessionId);
+      _startAdaptiveQuality();
     });
 
     peer.on('call', function(call){
@@ -1183,7 +1367,7 @@ function joinCall(sessionId, roomId){
 function joinAsStudent(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
-  var videoConstraints = {width:{ideal:854},height:{ideal:480},frameRate:{ideal:24,max:30}};
+  var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
     audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
@@ -1202,6 +1386,7 @@ function joinAsStudent(sessionId, roomId){
       // Register peer ID so others can call us
       $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
       _startPeerHeartbeat(sessionId);
+      _startAdaptiveQuality();
 
       // ── Call the teacher ──────────────────────────────────────────────
       var teacherCall = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
@@ -1242,22 +1427,24 @@ function joinAsStudent(sessionId, roomId){
     });
 
     // ── Accept incoming calls from other students ─────────────────────
-    peer.on('call', function(inCall){
-      var name = (inCall.metadata && inCall.metadata.name) ? inCall.metadata.name : 'Student';
-      var code = (inCall.metadata && inCall.metadata.code) ? inCall.metadata.code : null;
+    // BUG FIX: renamed parameter from 'inCall' to 'incomingCall' to avoid
+    // shadowing the outer global 'inCall' boolean state variable
+    peer.on('call', function(incomingCall){
+      var name = (incomingCall.metadata && incomingCall.metadata.name) ? incomingCall.metadata.name : 'Student';
+      var code = (incomingCall.metadata && incomingCall.metadata.code) ? incomingCall.metadata.code : null;
       // Don't re-answer calls from teacher (teacher uses fixed roomId, we already called them)
-      if(inCall.peer === currentRoomId){ return; }
-      inCall.answer(myStream);
-      inCall.on('stream', function(rs){
-        var existingVid = document.querySelector('#tile_' + inCall.peer + ' video');
+      if(incomingCall.peer === currentRoomId){ return; }
+      incomingCall.answer(myStream);
+      incomingCall.on('stream', function(rs){
+        var existingVid = document.querySelector('#tile_' + incomingCall.peer + ' video');
         if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
-        peers[inCall.peer] = inCall;
-        addTile(rs, name, false, inCall.peer, code);
-        setupDataChannel(inCall, inCall.peer);
-        capBitrate(inCall.peerConnection);
+        peers[incomingCall.peer] = incomingCall;
+        addTile(rs, name, false, incomingCall.peer, code);
+        setupDataChannel(incomingCall, incomingCall.peer);
+        capBitrate(incomingCall.peerConnection);
       });
-      inCall.on('close', function(){ removeTile(inCall.peer); delete dataChannels[inCall.peer]; });
-      inCall.on('error',  function(){ removeTile(inCall.peer); delete dataChannels[inCall.peer]; });
+      incomingCall.on('close', function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
+      incomingCall.on('error',  function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
     });
 
     peer.on('error', function(e){
@@ -1393,8 +1580,8 @@ function handleDataMsg(raw, peerId){
           ab.innerHTML = score !== null
             ? '&#9888; Partial <span style="opacity:.75;font-size:9px;margin-left:3px;">' + score + '%</span>'
             : '&#9888; Partial';
-          ab.style.background = 'rgba(245,158,11,.85)';
-          ab.classList.add('show', 'away');
+          ab.style.background = '';
+          ab.classList.add('show', 'partial'); // BUG FIX: was 'away', must be 'partial'
         } else {
           // Away — show reason
           var reason = '';
@@ -1722,7 +1909,9 @@ var _engagementTimer  = null;
 var _lastInteraction  = Date.now();
 var _tabVisible       = true;
 var _windowFocused    = true;
-var IDLE_SECS         = 60;
+// IDLE_SECS: seconds of no mouse/key/touch before marking as idle
+// Used consistently in _computeEngagement — was declared but not referenced before
+var IDLE_SECS         = 45; // 45s idle = start losing idle score
 
 // Audio monitor state
 var _audioCtx         = null;
@@ -1761,23 +1950,40 @@ function _stopAudioMonitor(){
 }
 
 /* ── Compute 0–100 engagement score from all signals ── */
+/* Score breakdown (total possible = 100):
+   Tab visible   : 35 pts  (was 40 — reduced to give audio & interaction more weight)
+   Window focused: 15 pts  (was 20 — many students use fullscreen, blur doesn’t mean absent)
+   Interaction   : 30 pts  (was 25 — most reliable active-presence signal)
+   Audio/voice   : 20 pts  (was 15 — speaking = strong presence signal)
+
+   Interaction tiers use IDLE_SECS:
+     < 15s : 30 pts (very active)
+     < IDLE_SECS/2 (22s): 20 pts (recently active)
+     < IDLE_SECS (45s): 10 pts (somewhat idle)
+     ≥ IDLE_SECS : 0 pts (idle)
+
+   A fully-present student (tab visible, window focused, recent interaction, mic active)
+   scores 35+15+30+20 = 100 → Focused (green).
+   A quiet-but-present student (tab+window, no interaction, muted) scores 35+15+0+8 = 58 → Partial (yellow).
+   A tabbed-away student scores ≤0+0+0+0 = 0 → Away (red).
+*/
 function _computeEngagement(){
   var score = 0;
-  if(_tabVisible)    score += 40;
-  if(_windowFocused) score += 20;
+  if(_tabVisible)    score += 35; // was 40
+  if(_windowFocused) score += 15; // was 20
   var secs = (Date.now() - _lastInteraction) / 1000;
-  if(secs < 15)      score += 25;
-  else if(secs < 30) score += 18;
-  else if(secs < 60) score += 10;
-  // Audio: mic muted doesn't mean absent — student may be listening actively.
-  // Give partial credit if mic is muted but tab+window are active (likely present).
-  // Only give full audio credit if mic is on and audio is detected.
-  if(micOn && _audioActive)      score += 15;
-  else if(!micOn && _tabVisible && _windowFocused) score += 8; // muted but likely present
+  if(secs < 15)               score += 30;
+  else if(secs < IDLE_SECS/2) score += 20;
+  else if(secs < IDLE_SECS)   score += 10;
+  // else: >= IDLE_SECS — no interaction credit
+  // Audio: mic muted doesn’t mean absent — student may be listening.
+  // Full credit only if mic on + sound detected.
+  if(micOn && _audioActive)                                  score += 20;
+  else if(!micOn && _tabVisible && _windowFocused)           score += 8;  // muted but likely present
   return Math.min(100, Math.max(0, score));
 }
 
-/* ── Broadcast full engagement payload — only to teacher, not to peers ── */
+/* ── Broadcast full engagement payload — to teacher data channel only ── */
 function _broadcastEngagement(){
   if(!inCall) return;
   var score = _computeEngagement();
@@ -1789,26 +1995,24 @@ function _broadcastEngagement(){
   else if(score >= 40)                level = 'partial';
   else                                level = 'away';
 
-  // Only send to the teacher's peer ID (currentRoomId), not to other students
-  Object.keys(dataChannels).forEach(function(peerId){
-    if(peerId !== currentRoomId) return; // skip student-to-student channels
-    var dc = dataChannels[peerId];
-    if(dc && dc.readyState === 'open'){
-      try {
-        dc.send(JSON.stringify({
-          type       : 'attention',
-          focused    : level !== 'away',
-          level      : level,
-          score      : score,
-          camOff     : !camOn,
-          tabVisible : _tabVisible,
-          winFocused : _windowFocused,
-          audioActive: micOn && _audioActive,
-          name       : MY_NAME
-        }));
-      } catch(e){}
-    }
-  });
+  // BUG FIX: only send to the teacher peer (currentRoomId), not to all peers.
+  // Previously iterated all dataChannels including student→student channels.
+  var dc = dataChannels[currentRoomId];
+  if(dc && dc.readyState === 'open'){
+    try {
+      dc.send(JSON.stringify({
+        type       : 'attention',
+        focused    : level !== 'away',
+        level      : level,
+        score      : score,
+        camOff     : !camOn,
+        tabVisible : _tabVisible,
+        winFocused : _windowFocused,
+        audioActive: micOn && _audioActive,
+        name       : MY_NAME
+      }));
+    } catch(e){}
+  }
 }
 
 function startActivityDetection(){
@@ -1931,12 +2135,32 @@ function stopConnMonitor(){
   }
 }
 
+/* ── Ping server — averaged over N samples to reduce noise spikes ── */
 async function pingServer(){
-  var start = Date.now();
-  try {
-    await fetch('live_handler.php?action=ping&_=' + start, {method:'GET', cache:'no-store'});
-    return Date.now() - start;
-  } catch(e){ return null; }
+  var SAMPLES = 3;   // average 3 pings to smooth out transient spikes
+  var TIMEOUT = 5000; // 5s hard timeout per request
+  var total = 0;
+  var count = 0;
+  for(var i = 0; i < SAMPLES; i++){
+    var controller = new AbortController();
+    var tid = setTimeout(function(){ controller.abort(); }, TIMEOUT);
+    try {
+      var start = Date.now();
+      await fetch('live_handler.php?action=ping&_=' + start, {
+        method: 'GET', cache: 'no-store', signal: controller.signal
+      });
+      total += Date.now() - start;
+      count++;
+    } catch(e){
+      // aborted or network error — count as a miss
+    } finally {
+      clearTimeout(tid);
+    }
+    // Small gap between samples so they don’t fire as one burst
+    if(i < SAMPLES - 1) await new Promise(function(r){ setTimeout(r, 200); });
+  }
+  if(count === 0) return null;  // all samples failed — offline
+  return Math.round(total / count); // return average ms
 }
 
 async function checkConn(){
@@ -1965,20 +2189,12 @@ async function checkConn(){
   if(level !== _lastConnLevel){
     _lastConnLevel = level;
     broadcastConn(level, pingMs);
+    // Adaptive quality: reduce/increase video bitrate+resolution based on signal change
+    adaptQualityToSignal(level);
     // If we just recovered from offline/poor, check again quickly
     if(level === 'good' || level === 'fair'){
       setTimeout(checkConn, 3000);
     }
-  }
-}
-      level = 'good';
-    }
-  }
-  updateConnUI(level, pingMs);
-  // Only broadcast to teacher when level changes — not every ping
-  if(level !== _lastConnLevel){
-    _lastConnLevel = level;
-    broadcastConn(level, pingMs);
   }
 }
 
@@ -2001,12 +2217,12 @@ function updateConnUI(level, pingMs){
 }
 
 function broadcastConn(level, pingMs){
-  Object.keys(dataChannels).forEach(function(peerId){
-    var dc = dataChannels[peerId];
-    if(dc && dc.readyState === 'open'){
-      try { dc.send(JSON.stringify({type:'conn', level:level, name:MY_NAME, ping:pingMs||null})); } catch(e){}
-    }
-  });
+  // BUG FIX: only send to the teacher peer (currentRoomId), not to all peers.
+  // Sending conn state to other students is unnecessary and wastes bandwidth.
+  var dc = dataChannels[currentRoomId];
+  if(dc && dc.readyState === 'open'){
+    try { dc.send(JSON.stringify({type:'conn', level:level, name:MY_NAME, ping:pingMs||null})); } catch(e){}
+  }
 }
 
 /* ── Teacher: connectivity panel ── */
@@ -2161,7 +2377,7 @@ function _discoverAndCallPeers(sessionId){
   }
 }
 
-/* ── Bitrate cap — only runs after ICE is fully connected to avoid renegotiation ── */
+/* ── Bitrate cap — runs once after ICE connects; ongoing adaptation handled by _applyQualityToPeers ── */
 async function capBitrate(pc){
   // Wait until connected — setParameters before this silently fails or causes renegotiation
   if(pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed'){
@@ -2178,22 +2394,27 @@ async function capBitrate(pc){
   }
   if(pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') return;
   try {
-    var peerCount = Object.keys(peers).length;
-    var videoBitrate = peerCount <= 2 ? 500000
-                     : peerCount <= 4 ? 350000
-                     : 200000;
+    // Use current adaptive quality tier instead of fixed values
+    var bucket = _getPeerBucket();
+    var vbr    = BITRATE_TABLE[_qualityTier][bucket];
+    var abr    = 48000; // 48kbps — clear, not choppy
+    var scaleDown = _qualityTier === 0 ? 2 : 1;
+    var maxFps    = _qualityTier === 0 ? 15 : (_qualityTier === 1 ? 20 : 24);
+
     var senders = pc.getSenders();
     for(var i = 0; i < senders.length; i++){
       var sender = senders[i];
       if(!sender.track) continue;
       var params = sender.getParameters();
       if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+      var enc = params.encodings[0];
       if(sender.track.kind === 'video'){
-        params.encodings[0].maxBitrate   = videoBitrate;
-        params.encodings[0].maxFramerate = 24;
-        params.encodings[0].scaleResolutionDownBy = peerCount > 4 ? 2 : 1;
+        enc.maxBitrate            = vbr;
+        enc.maxFramerate          = maxFps;
+        enc.scaleResolutionDownBy = scaleDown;
+        enc.degradationPreference = 'maintain-framerate'; // drop resolution before fps
       } else if(sender.track.kind === 'audio'){
-        params.encodings[0].maxBitrate = 32000;
+        enc.maxBitrate = abr;
       }
       await sender.setParameters(params);
     }
