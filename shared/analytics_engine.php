@@ -651,30 +651,122 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         ];
     }
 
-    $all_topics    = [];
-    $ml_payload    = [];
+    $all_topics = [];
+    $ml_payload = [];
     while($r = $res->fetch_assoc()){
         $pct = floatval($r['score_pct']);
         $all_topics[] = [
-            'topic'      => $r['topic'],
-            'class_id'   => intval($r['class_id']),
-            'class_name' => $r['class_name'],
-            'subject'    => $r['subject'] ?: $r['class_name'],
-            'score_pct'  => $pct,
-            'attempts'   => intval($r['attempts']),
+            'topic'       => $r['topic'],
+            'class_id'    => intval($r['class_id']),
+            'class_name'  => $r['class_name'],
+            'subject'     => $r['subject'] ?: $r['class_name'],
+            'score_pct'   => $pct,
+            'attempts'    => intval($r['attempts']),
             'last_attempt'=> $r['last_attempt'],
         ];
         $ml_payload[] = [
-            'topic'    => $r['topic'],
-            'score_pct'=> $pct,
-            'attempts' => intval($r['attempts']),
+            'topic'     => $r['topic'],
+            'score_pct' => $pct,
+            'attempts'  => intval($r['attempts']),
         ];
     }
 
+    // ── Fetch ALL accessible modules, indexed by lower-cased topic ─────────────
+    $modRes = $conn->query("
+        SELECT cm.id, cm.title AS mod_title, cm.original_name, cm.class_id,
+               c.class_name AS mod_class_name,
+               LOWER(TRIM(cm.topic)) AS topic_key
+        FROM class_modules cm
+        JOIN classes c ON cm.class_id = c.id
+        JOIN class_members mem ON mem.class_id = c.id AND mem.user_code = '$uc'
+        WHERE cm.topic IS NOT NULL AND cm.topic != ''
+        ORDER BY cm.topic, cm.uploaded_at DESC
+    ");
+    $modulesByTopic = [];
+    if($modRes){
+        while($mr = $modRes->fetch_assoc()){
+            $key = $mr['topic_key'];
+            if(!isset($modulesByTopic[$key])) $modulesByTopic[$key] = [];
+            $modulesByTopic[$key][] = [
+                'id'            => intval($mr['id']),
+                'title'         => $mr['mod_title'],
+                'original_name' => $mr['original_name'],
+                'class_id'      => intval($mr['class_id']),
+                'class_name'    => $mr['mod_class_name'],
+            ];
+        }
+    }
+
+    // ── Fetch quiz-level context per topic (which quiz lowered the score) ──────
+    $quizCtxRes = $conn->query("
+        SELECT q.id AS quiz_id,
+               q.title AS quiz_title,
+               c.class_name,
+               qs.score AS earned,
+               qs.total_points AS total,
+               LOWER(TRIM(qq.topic)) AS topic_key,
+               ROUND(qs.score / NULLIF(qs.total_points,0) * 100, 1) AS overall_pct
+        FROM quiz_submissions qs
+        JOIN quizzes q ON qs.quiz_id = q.id
+        JOIN classes c ON q.class_id = c.id
+        JOIN (
+            SELECT DISTINCT quiz_id, LOWER(TRIM(topic)) AS topic
+            FROM quiz_questions
+            WHERE topic IS NOT NULL AND topic != ''
+        ) qq ON qq.quiz_id = q.id
+        WHERE qs.student_code = '$uc'
+        ORDER BY qs.submitted_at DESC
+    ");
+    $quizCtxByTopic = [];
+    if($quizCtxRes){
+        while($qr = $quizCtxRes->fetch_assoc()){
+            $key = $qr['topic_key'];
+            if(!isset($quizCtxByTopic[$key])) $quizCtxByTopic[$key] = [];
+            foreach($quizCtxByTopic[$key] as $existing){
+                if($existing['quiz_id'] == $qr['quiz_id']) continue 2;
+            }
+            $quizCtxByTopic[$key][] = [
+                'quiz_id'     => intval($qr['quiz_id']),
+                'quiz_title'  => $qr['quiz_title'],
+                'class_name'  => $qr['class_name'],
+                'earned'      => $qr['earned'],
+                'total'       => $qr['total'],
+                'overall_pct' => $qr['overall_pct'],
+            ];
+        }
+    }
+
+    // ── Attach modules + quiz context to every topic entry ────────────────────
+    foreach($all_topics as &$t){
+        $key = strtolower(trim($t['topic']));
+        $t['modules']      = $modulesByTopic[$key] ?? [];
+        $t['quiz_context'] = array_slice($quizCtxByTopic[$key] ?? [], 0, 3);
+    }
+    unset($t);
+
     // ── Call ML /topic_analytics ──────────────────────────────────────────
+    // Format modules list to send to Flask
+    $avail_mods = [];
+    if($modRes && $modRes->num_rows > 0) {
+        $modRes->data_seek(0);
+        while($mr = $modRes->fetch_assoc()) {
+            $avail_mods[] = [
+                'id'            => intval($mr['id']),
+                'title'         => $mr['mod_title'],
+                'original_name' => $mr['original_name'],
+                'class_id'      => intval($mr['class_id']),
+                'class_name'    => $mr['mod_class_name'],
+                'topic'         => $mr['topic_key'] // raw key
+            ];
+        }
+    }
+
     $ml_result = null;
     $ml_active = false;
-    $payload   = json_encode(['student_topics' => $ml_payload]);
+    $payload   = json_encode([
+        'student_topics'    => $ml_payload,
+        'available_modules' => $avail_mods
+    ]);
     $ctx = stream_context_create([
         'http' => [
             'method'        => 'POST',
@@ -700,44 +792,43 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
     usort($strong_topics, fn($a,$b) => $b['score_pct'] <=> $a['score_pct']);
 
     // ── Generate recommendations ──────────────────────────────────────────
-    // Prefer ML output; fall back to rule-based
     $recommendations = [];
 
-    if($ml_active && !empty($ml_result['weak_topics'])){
-        // Map ML weak topics back to our full topic data
-        foreach($ml_result['weak_topics'] as $wt){
-            $topic_name = $wt['topic'];
-            // Find matching topic in all_topics
+    if($ml_active && !empty($ml_result['recommendations'])){
+        foreach($ml_result['recommendations'] as $rec){
+            $topic_name = $rec['topic'];
             $matched = null;
             foreach($all_topics as $t){
                 if(strcasecmp($t['topic'], $topic_name) === 0){ $matched = $t; break; }
             }
-            $class_ref  = $matched ? ' in <strong>'.htmlspecialchars($matched['subject']).'</strong>' : '';
-            $pct        = $wt['score_pct'];
-            $priority   = $wt['priority'] ?? ($pct < 40 ? 'High' : 'Medium');
-            $attempts   = $wt['attempts'] ?? 0;
+            $class_ref = $matched ? ' in <strong>'.htmlspecialchars($matched['subject']).'</strong>' : '';
+            $pct       = $rec['score_pct'] ?? 0;
+            $priority  = $rec['priority'] ?? ($pct < 40 ? 'High' : 'Medium');
+            $modules   = $rec['modules'] ?? [];
+            $quiz_ctx  = $matched['quiz_context'] ?? [];
 
             if($priority === 'High'){
                 $type = 'danger'; $icon = 'fa-exclamation-circle';
-                $action = 'Your score on this topic is critically low (<strong>'.$pct.'%</strong>). Re-read the module, then attempt practice questions again before the next quiz.';
+                $action = 'Your score on this topic is critically low (<strong>'.$pct.'%</strong>). Re-read the module materials below, then attempt practice questions again before the next quiz.';
             } else {
                 $type = 'warning'; $icon = 'fa-pencil';
-                $action = 'You scored <strong>'.$pct.'%</strong> on this topic'.$class_ref.'. Try reviewing related materials and retaking the quiz to improve.';
+                $action = 'You scored <strong>'.$pct.'%</strong> on this topic'.$class_ref.'. Review the study materials below and retake related quizzes to improve.';
             }
 
             $recommendations[] = [
-                'type'       => $type,
-                'icon'       => $icon,
-                'title'      => 'Improve: '.htmlspecialchars($topic_name).$class_ref,
-                'desc'       => $action,
-                'score_pct'  => $pct,
-                'topic'      => $topic_name,
-                'priority'   => $priority,
-                'ml_driven'  => true,
+                'type'        => $type,
+                'icon'        => $icon,
+                'title'       => 'Improve: '.htmlspecialchars($topic_name).$class_ref,
+                'desc'        => $action,
+                'score_pct'   => $pct,
+                'topic'       => $topic_name,
+                'priority'    => $priority,
+                'ml_driven'   => true,
+                'modules'     => $modules,
+                'quiz_context'=> $quiz_ctx,
             ];
         }
     } else {
-        // Rule-based fallback — top 3 weakest topics
         foreach(array_slice($weak_topics, 0, 3) as $wt){
             $pct      = $wt['score_pct'];
             $priority = $pct < 40 ? 'High' : 'Medium';
@@ -746,31 +837,34 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
             $attempts = $wt['attempts'];
 
             $recommendations[] = [
-                'type'      => $type,
-                'icon'      => $icon,
-                'title'     => 'Improve: '.htmlspecialchars($wt['topic']).' in <strong>'.htmlspecialchars($wt['subject']).'</strong>',
-                'desc'      => 'You scored <strong>'.$pct.'%</strong> on this topic after '.$attempts.' attempt'.($attempts!==1?'s':'').'. Review the class materials for this topic and retake related quizzes.',
-                'score_pct' => $pct,
-                'topic'     => $wt['topic'],
-                'priority'  => $priority,
-                'ml_driven' => false,
+                'type'        => $type,
+                'icon'        => $icon,
+                'title'       => 'Improve: '.htmlspecialchars($wt['topic']).' in <strong>'.htmlspecialchars($wt['subject']).'</strong>',
+                'desc'        => 'You scored <strong>'.$pct.'%</strong> on this topic after '.$attempts.' attempt'.($attempts!==1?'s':'').'. Review the study materials below and retake related quizzes.',
+                'score_pct'   => $pct,
+                'topic'       => $wt['topic'],
+                'priority'    => $priority,
+                'ml_driven'   => false,
+                'modules'     => $wt['modules'],
+                'quiz_context'=> $wt['quiz_context'],
             ];
         }
     }
 
-    // Add a positive note for strong topics (encouragement)
     if(!empty($strong_topics)){
-        $top = array_slice($strong_topics, 0, 2);
+        $top   = array_slice($strong_topics, 0, 2);
         $names = implode(' & ', array_map(fn($t) => '<strong>'.htmlspecialchars($t['topic']).'</strong>', $top));
         $recommendations[] = [
-            'type'      => 'success',
-            'icon'      => 'fa-star',
-            'title'     => 'Keep it up!',
-            'desc'      => 'You are performing well in '.$names.'. Maintain this momentum in upcoming quizzes.',
-            'score_pct' => null,
-            'topic'     => null,
-            'priority'  => 'Low',
-            'ml_driven' => $ml_active,
+            'type'        => 'success',
+            'icon'        => 'fa-star',
+            'title'       => 'Keep it up!',
+            'desc'        => 'You are performing well in '.$names.'. Maintain this momentum in upcoming quizzes.',
+            'score_pct'   => null,
+            'topic'       => null,
+            'priority'    => 'Low',
+            'ml_driven'   => $ml_active,
+            'modules'     => [],
+            'quiz_context'=> [],
         ];
     }
 

@@ -823,8 +823,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <button class="cv-modal-x" onclick="closeModal('uplModal')">&times;</button>
     </div>
     <div class="cv-modal-body">
-      <div class="cv-field"><label>Module Title <span class="req">*</span></label><input type="text" id="modTitle" class="cv-fc" placeholder="e.g. Week 1 — Introduction"></div>
-      <div class="cv-field"><label>Topic</label><input type="text" id="modTopic" class="cv-fc" placeholder="e.g. Algebra, Introduction, etc."></div>
+
       <div class="cv-field" style="margin-bottom:0;">
         <label>File <span class="req">*</span></label>
         <div class="upl-drop" id="uplDrop" onclick="document.getElementById('fileInput').click()" style="border:2px dashed #d1d5db;border-radius:12px;padding:28px 20px;text-align:center;cursor:pointer;background:#f9fafb;transition:border-color .2s,background .2s;">
@@ -890,10 +889,9 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="cv-modal-body">
 
       <!-- Quiz settings (shared) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:14px;margin-bottom:4px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px;margin-bottom:4px;">
         <div class="cv-field"><label>Quiz Title <span class="req">*</span></label><input type="text" id="qTitle" class="cv-fc" placeholder="e.g. Chapter 1 Quiz"></div>
         <div class="cv-field"><label>Time Limit (min)</label><input type="number" id="qTimeLimit" class="cv-fc" placeholder="0 = no limit" value="0" min="0"></div>
-        <div class="cv-field"><label>Default Topic</label><input type="text" id="qDefaultTopic" class="cv-fc" placeholder="e.g. Algebra, Introduction, etc."></div>
         <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="qDueDate" class="cv-fc"></div>
         <div class="cv-field">
           <label style="display:flex;align-items:center;gap:5px;">
@@ -1167,12 +1165,10 @@ Points: 10"></textarea>
   function setFile(f){ sel=f; document.getElementById('uplChosenName').textContent=f.name+' ('+fmt(f.size)+')'; document.getElementById('uplChosen').style.display='block'; }
   function fmt(b){ if(b>=1048576) return (b/1048576).toFixed(1)+' MB'; if(b>=1024) return (b/1024).toFixed(1)+' KB'; return b+' B'; }
   document.getElementById('btnUpload').addEventListener('click', function(){
-    var title = document.getElementById('modTitle').value.trim();
-    var topic = document.getElementById('modTopic').value.trim();
     var file  = sel||(fi.files.length?fi.files[0]:null);
-    if(!title){ showAlert('uplAlert','danger','Please enter a title.'); return; }
     if(!file) { showAlert('uplAlert','danger','Please select a file.'); return; }
-    var fd = new FormData(); fd.append('class_id',CLASS_ID); fd.append('title',title); fd.append('topic',topic); fd.append('file',file);
+    var title = file.name.replace(/\.[^/.]+$/, ''); // use filename (no extension) as title
+    var fd = new FormData(); fd.append('class_id',CLASS_ID); fd.append('title',title); fd.append('file',file);
     document.getElementById('uplProg').style.display='block'; document.getElementById('uplAlert').style.display='none'; this.disabled=true;
     var xhr = new XMLHttpRequest(); xhr.open('POST','module_upload.php');
     xhr.upload.onprogress=function(e){ if(e.lengthComputable){ var p=Math.round(e.loaded/e.total*100); document.getElementById('uplFill').style.width=p+'%'; document.getElementById('uplPct').textContent=p+'%'; } };
@@ -1454,7 +1450,6 @@ function showImportAlert(type, msg){
 document.getElementById('btnCreateQuiz').addEventListener('click', function(){
   var title = document.getElementById('qTitle').value.trim();
   if(!title){ showAlert('quizAlert','danger','Title is required.'); return; }
-  var defaultTopic = document.getElementById('qDefaultTopic').value.trim();
 
   var questions = _parsedQuestions;
   if(!questions.length){
@@ -1462,10 +1457,6 @@ document.getElementById('btnCreateQuiz').addEventListener('click', function(){
     if(!text){ showAlert('quizAlert','danger','Please paste your questions first.'); return; }
     questions = parseQuizText(text);
   }
-  // Fill in default topic for questions with empty topic
-  questions.forEach(function(q){
-    if(!q.topic) q.topic = defaultTopic;
-  });
   if(!questions.length){ showAlert('quizAlert','danger','Could not parse any questions. Check the format.'); return; }
 
   this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Saving...';

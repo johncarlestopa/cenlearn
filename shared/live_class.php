@@ -759,8 +759,17 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <button class="lc-modal-x" onclick="closeModal('scheduleModal')">&times;</button>
     </div>
     <div class="lc-modal-body">
-      <div class="lc-field"><label>Session Title</label><input type="text" id="sessTitle" placeholder="e.g. Week 3 Lecture"></div>
       <div class="lc-field"><label>Scheduled Date &amp; Time</label><input type="datetime-local" id="sessDate"></div>
+      <div class="lc-field">
+        <label style="display:flex;align-items:center;gap:6px;">
+          <i class="fa fa-book" style="color:<?php echo $accent;?>;font-size:11px;"></i>
+          Class Record Term
+        </label>
+        <select id="sessTerm" style="width:100%;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:inherit;background:#fff;color:#1e293b;cursor:pointer;transition:border-color .2s;">
+          <option value="midterm">&#128337; Midterm</option>
+          <option value="final">&#128338; Final Term</option>
+        </select>
+      </div>
       <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>
     </div>
     <div class="lc-modal-foot">
@@ -967,17 +976,23 @@ function openAttendanceModal(){
 
 /* ── Schedule ── */
 function openScheduleModal(){
-  document.getElementById('sessTitle').value = '';
   document.getElementById('sessDate').value  = '';
+  document.getElementById('sessTerm').value  = 'midterm';
   document.getElementById('scheduleAlert').style.display = 'none';
   openModal('scheduleModal');
 }
 function scheduleSession(){
-  var title = $('#sessTitle').val().trim();
   var date  = $('#sessDate').val();
+  var term  = $('#sessTerm').val();
   if(!date){ showSchedAlert('Please select a date and time.'); return; }
+  
+  // Automatically generate a title based on the scheduled date/time (e.g. "Class: Jul 10, 02:30 PM")
+  var d = new Date(date);
+  var options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true };
+  var title = "Live Class: " + d.toLocaleString('en-US', options);
+
   $('#btnSchedule').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
-  $.post('live_handler.php', {action:'schedule', class_id:CLASS_ID, title:title, scheduled_at:date}, function(r){
+  $.post('live_handler.php', {action:'schedule', class_id:CLASS_ID, title:title, scheduled_at:date, term:term}, function(r){
     $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-save"></i> Schedule');
     if(r.success){
       document.getElementById('scheduleAlert').innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 13px;font-size:12px;color:#166534;display:flex;align-items:center;gap:8px;margin-top:10px;"><i class="fa fa-check-circle"></i><span style="font-weight:700;">Session scheduled!</span></div>';

@@ -4,6 +4,27 @@ include '../includes/conn.php';
 include '../shared/analytics_engine.php';
 
 $uc = $conn->real_escape_string($user['user_code']);
+
+// AJAX check for live sessions
+if (($_GET['action'] ?? '') === 'get_live_sessions') {
+    header('Content-Type: application/json');
+    $liveSessions = $conn->query("
+        SELECT ls.*, c.class_name, c.id AS class_id
+        FROM live_sessions ls JOIN classes c ON ls.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
+        WHERE cm.user_code='$uc' AND ls.status='live' LIMIT 3
+    ");
+    $sessions = [];
+    while($ls = $liveSessions->fetch_assoc()){
+        $sessions[] = [
+            'class_id' => $ls['class_id'],
+            'class_name' => $ls['class_name'],
+            'title' => $ls['title'] ?: 'Live Class'
+        ];
+    }
+    echo json_encode($sessions);
+    exit;
+}
+
 $student_analytics = cenlearn_student_recommendations($conn, $uc);
 $topic_recs        = cenlearn_topic_recommendations($conn, $uc);
 $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
@@ -429,6 +450,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     </div>
     <?php endif; ?>
 
+    <div id="liveBannerContainer">
     <?php if($liveSessions->num_rows > 0): ?>
     <?php while($ls = $liveSessions->fetch_assoc()): ?>
     <div class="live-banner">
@@ -443,6 +465,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     </div>
     <?php endwhile; ?>
     <?php endif; ?>
+    </div>
 
     <!-- Profile Hero -->
     <div class="profile-hero">
@@ -536,28 +559,94 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
 
       <?php if($topic_recs['weak_count'] > 0): ?>
-      <!-- Weak topic bars -->
+      <!-- Weak topic bars with module links -->
       <div style="margin-bottom:16px;">
         <div class="ai-recs-title" style="margin-bottom:10px;">
           <i class="fa fa-exclamation-triangle" style="color:#ef4444;font-size:13px;"></i>
           Weak Topics (<?php echo $topic_recs['weak_count']; ?> need improvement)
         </div>
-        <?php foreach(array_slice($topic_recs['weak_topics'], 0, 5) as $wt):
-          $wpct = $wt['score_pct'];
-          $wclr = $wpct < 40 ? '#ef4444' : '#f97316';
-          $wbg  = $wpct < 40 ? '#fee2e2' : '#ffedd5';
+        <?php foreach(array_slice($topic_recs['weak_topics'], 0, 5) as $wt_idx => $wt):
+          $wpct  = $wt['score_pct'];
+          $wclr  = $wpct < 40 ? '#ef4444' : '#f97316';
+          $wbg   = $wpct < 40 ? '#fee2e2' : '#ffedd5';
+          $wtxt  = $wpct < 40 ? '#991b1b' : '#9a3412';
+          $badge = $wpct < 40 ? '🔴 Critical' : '🟡 Needs Review';
+          $uid   = 'wt_'.$wt_idx;
         ?>
-        <div style="margin-bottom:10px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-            <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($wt['topic']); ?></div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-size:11px;color:#94a3b8;"><?php echo htmlspecialchars($wt['subject']); ?></span>
-              <span style="background:<?php echo $wbg;?>;color:<?php echo $wclr;?>;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;"><?php echo $wpct; ?>%</span>
+        <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+          <!-- Topic header row -->
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fafafa;cursor:pointer;" onclick="toggleWtPanel('<?php echo $uid; ?>')">
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                <span style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($wt['topic']); ?></span>
+                <span style="background:<?php echo $wbg;?>;color:<?php echo $wtxt;?>;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;"><?php echo $badge; ?></span>
+                <span style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($wt['subject']); ?></span>
+              </div>
+              <div style="height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;">
+                <div style="height:100%;width:<?php echo $wpct;?>%;background:<?php echo $wclr;?>;border-radius:99px;transition:width .5s;"></div>
+              </div>
             </div>
+            <span style="background:<?php echo $wbg;?>;color:<?php echo $wclr;?>;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:800;flex-shrink:0;"><?php echo $wpct; ?>%</span>
+            <i class="fa fa-chevron-down" id="<?php echo $uid;?>_arrow" style="color:#94a3b8;font-size:11px;transition:transform .2s;flex-shrink:0;"></i>
           </div>
-          <div style="height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;">
-            <div style="height:100%;width:<?php echo $wpct;?>%;background:<?php echo $wclr;?>;border-radius:99px;transition:width .4s;"></div>
-          </div>
+
+          <!-- Expandable detail panel -->
+          <div id="<?php echo $uid;?>_panel" style="display:none;border-top:1px solid #f1f5f9;">
+
+            <!-- Quiz context -->
+            <?php if(!empty($wt['quiz_context'])): ?>
+            <div style="padding:10px 14px;background:#fffbeb;border-bottom:1px solid #fef3c7;">
+              <div style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;">
+                <i class="fa fa-question-circle" style="margin-right:4px;"></i>Quiz Performance on this Topic
+              </div>
+              <?php foreach($wt['quiz_context'] as $qc):
+                $qpct = $qc['total'] > 0 ? round(($qc['earned'] / $qc['total']) * 100) : 0;
+                $qclr = $qpct >= 75 ? '#10b981' : ($qpct >= 50 ? '#f59e0b' : '#ef4444');
+              ?>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;padding:6px 8px;background:#fff;border-radius:7px;border:1px solid #fde68a;">
+                <i class="fa fa-file-text-o" style="color:#f59e0b;font-size:11px;flex-shrink:0;"></i>
+                <div style="flex:1;min-width:0;">
+                  <span style="font-size:12px;font-weight:600;color:#0f172a;"><?php echo htmlspecialchars($qc['quiz_title']); ?></span>
+                  <span style="font-size:10px;color:#94a3b8;margin-left:6px;"><?php echo htmlspecialchars($qc['class_name']); ?></span>
+                </div>
+                <span style="font-size:12px;font-weight:800;color:<?php echo $qclr;?>;flex-shrink:0;"><?php echo $qc['earned']; ?>/<?php echo $qc['total']; ?> pts</span>
+              </div>
+              <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+
+            <!-- Study materials -->
+            <div style="padding:10px 14px;">
+              <div style="font-size:10px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;">
+                <i class="fa fa-book" style="margin-right:4px;"></i>Study Materials for this Topic
+              </div>
+              <?php if(!empty($wt['modules'])): ?>
+                <?php foreach($wt['modules'] as $mod):
+                  $ext = strtolower(pathinfo($mod['original_name'], PATHINFO_EXTENSION));
+                  $modIco = in_array($ext,['pdf']) ? 'fa-file-pdf-o' : (in_array($ext,['doc','docx']) ? 'fa-file-word-o' : (in_array($ext,['ppt','pptx']) ? 'fa-file-powerpoint-o' : 'fa-file-o'));
+                  $modClr = in_array($ext,['pdf']) ? '#ef4444' : (in_array($ext,['doc','docx']) ? '#1d4ed8' : (in_array($ext,['ppt','pptx']) ? '#ea580c' : '#64748b'));
+                ?>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;padding:8px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+                  <i class="fa <?php echo $modIco;?>" style="color:<?php echo $modClr;?>;font-size:16px;flex-shrink:0;"></i>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo htmlspecialchars($mod['title']); ?></div>
+                    <div style="font-size:10px;color:#64748b;"><?php echo htmlspecialchars($mod['original_name']); ?> &bull; <?php echo htmlspecialchars($mod['class_name']); ?></div>
+                  </div>
+                  <a href="../shared/module_download.php?id=<?php echo $mod['id']; ?>" target="_blank"
+                     style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;flex-shrink:0;transition:opacity .2s;"
+                     onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+                    <i class="fa fa-download"></i> Download
+                  </a>
+                </div>
+                <?php endforeach; ?>
+              <?php else: ?>
+              <div style="display:flex;align-items:center;gap:8px;padding:10px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">
+                <i class="fa fa-info-circle" style="color:#94a3b8;font-size:13px;"></i>
+                <span style="font-size:12px;color:#64748b;">No study materials tagged for this topic yet. Ask your teacher to upload materials tagged <strong>"<?php echo htmlspecialchars($wt['topic']); ?>"</strong>.</span>
+              </div>
+              <?php endif; ?>
+            </div>
+          </div><!-- /panel -->
         </div>
         <?php endforeach; ?>
       </div>
@@ -603,7 +692,95 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <?php endforeach; ?>
       </div>
     </div>
+
+    <!-- ── Suggested Study Plan card ── -->
+    <?php
+    $planItems = array_filter($topic_recs['recommendations'], fn($r) => !empty($r['modules']) || $r['score_pct'] !== null);
+    $criticalRecs = array_filter($planItems, fn($r) => ($r['priority'] ?? '') === 'High');
+    $reviewRecs   = array_filter($planItems, fn($r) => ($r['priority'] ?? '') === 'Medium');
+    if(!empty($planItems)):
+    ?>
+    <div class="ai-assistant-card" style="margin-bottom:24px;border-top:4px solid #8b5cf6;">
+      <div class="ai-hdr" style="margin-bottom:14px;">
+        <div class="ai-title">
+          <i class="fa fa-map" style="color:#8b5cf6;"></i> Suggested Study Plan
+        </div>
+        <span class="ai-badge" style="background:#ede9fe;color:#5b21b6;">
+          <?php echo count($planItems); ?> topic<?php echo count($planItems)!==1?'s':''; ?> to review
+        </span>
+      </div>
+
+      <?php if(!empty($criticalRecs)): ?>
+      <div style="margin-bottom:16px;">
+        <div style="font-size:11px;font-weight:700;color:#991b1b;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;flex-shrink:0;"></span>
+          🔴 Critical Priority — Review First
+        </div>
+        <?php foreach($criticalRecs as $ci => $rec): ?>
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff5f5;border:1px solid #fecaca;border-radius:10px;margin-bottom:8px;">
+          <div style="width:28px;height:28px;background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="color:#fff;font-size:11px;font-weight:800;"><?php echo $ci+1; ?></span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:3px;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Score: <strong style="color:#ef4444;"><?php echo $rec['score_pct']; ?>%</strong> — needs immediate attention</div>
+            <?php if(!empty($rec['modules'])): ?>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              <?php foreach(array_slice($rec['modules'],0,3) as $m): ?>
+              <a href="../shared/module_download.php?id=<?php echo $m['id']; ?>" target="_blank"
+                 style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;"
+                 onmouseover="this.style.background='#fecaca'" onmouseout="this.style.background='#fee2e2'">
+                <i class="fa fa-download" style="font-size:9px;"></i> <?php echo htmlspecialchars($m['title']); ?>
+              </a>
+              <?php endforeach; ?>
+            </div>
+            <?php else: ?>
+            <span style="font-size:11px;color:#94a3b8;font-style:italic;">No materials tagged yet — ask your teacher</span>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
+      <?php if(!empty($reviewRecs)): ?>
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;flex-shrink:0;"></span>
+          🟡 Needs Review
+        </div>
+        <?php foreach($reviewRecs as $ri => $rec): ?>
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;margin-bottom:8px;">
+          <div style="width:28px;height:28px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="color:#fff;font-size:11px;font-weight:800;"><?php echo $ri+1; ?></span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:3px;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Score: <strong style="color:#f59e0b;"><?php echo $rec['score_pct']; ?>%</strong></div>
+            <?php if(!empty($rec['modules'])): ?>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              <?php foreach(array_slice($rec['modules'],0,3) as $m): ?>
+              <a href="../shared/module_download.php?id=<?php echo $m['id']; ?>" target="_blank"
+                 style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;"
+                 onmouseover="this.style.background='#fde68a'" onmouseout="this.style.background='#fef3c7'">
+                <i class="fa fa-download" style="font-size:9px;"></i> <?php echo htmlspecialchars($m['title']); ?>
+              </a>
+              <?php endforeach; ?>
+            </div>
+            <?php else: ?>
+            <span style="font-size:11px;color:#94a3b8;font-style:italic;">No materials tagged yet</span>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+    </div>
     <?php endif; ?>
+    <?php endif; ?>
+
+
+
 
     <!-- Main grid -->
     <div class="sd-grid">
@@ -746,6 +923,36 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 <script>
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
+function toggleWtPanel(uid){
+  var panel = document.getElementById(uid+'_panel');
+  var arrow = document.getElementById(uid+'_arrow');
+  if(!panel) return;
+  var open = panel.style.display !== 'none';
+  panel.style.display = open ? 'none' : 'block';
+  if(arrow) arrow.style.transform = open ? '' : 'rotate(180deg)';
+}
+
+// Real-time Live Class Banner Check
+setInterval(function(){
+  $.getJSON('dashboard.php', {action: 'get_live_sessions'}, function(sessions){
+    var html = '';
+    if(sessions && sessions.length > 0){
+      sessions.forEach(function(ls){
+        html += '<div class="live-banner">'
+             +  '  <div class="live-dot"></div>'
+             +  '  <div style="flex:1;">'
+             +  '    <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Class Now</div>'
+             +  '    <div style="font-size:12px;color:rgba(255,255,255,.85);">' + ls.title + ' &mdash; ' + ls.class_name + '</div>'
+             +  '  </div>'
+             +  '  <a href="../shared/live_class.php?id=' + ls.class_id + '" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">'
+             +  '    <i class="fa fa-sign-in"></i> Join Now'
+             +  '  </a>'
+             +  '</div>';
+      });
+    }
+    $('#liveBannerContainer').html(html);
+  });
+}, 10000);
 </script>
 </body>
 </html>

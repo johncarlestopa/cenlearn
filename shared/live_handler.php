@@ -18,6 +18,8 @@ $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 $conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`room_id` varchar(100) NOT NULL,`title` varchar(200) DEFAULT NULL,`scheduled_at` datetime DEFAULT NULL,`started_at` datetime DEFAULT NULL,`ended_at` datetime DEFAULT NULL,`status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+// Migration: add term column to live_sessions (stores which term the session belongs to)
+$conn->query("ALTER TABLE `live_sessions` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
@@ -27,6 +29,8 @@ if($action === 'schedule' && $role === 'TEACHER'){
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     $scheduled   = trim($_POST['scheduled_at'] ?? '');
     $room_id     = $conn->real_escape_string('cenlearn_'.md5($uc.'_'.$class_id));
+    $term        = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
+    if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 
     $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
     if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
@@ -34,8 +38,8 @@ if($action === 'schedule' && $role === 'TEACHER'){
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
 
-    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status)
-                  VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled')");
+    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term)
+                  VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term')");
     echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
     exit;
 }
@@ -87,10 +91,10 @@ if($action === 'delete_session' && $role === 'TEACHER'){
 if($action === 'record_attendance' && $role === 'STUDENT'){
     $session_id = intval($_POST['session_id'] ?? 0);
 
-    // Verify session is live and get class_id
-    $sq = $conn->query("SELECT ls.id, ls.class_id, ls.title, ls.started_at
+    // Verify session is scheduled or live and get class_id
+    $sq = $conn->query("SELECT ls.id, ls.class_id, ls.title, COALESCE(ls.started_at, ls.scheduled_at, NOW()) AS started_at
                         FROM live_sessions ls
-                        WHERE ls.id=$session_id AND ls.status='live'");
+                        WHERE ls.id=$session_id AND ls.status IN ('live','scheduled')");
     if($sq->num_rows === 0){ echo json_encode(['success'=>true]); exit; }
     $sess = $sq->fetch_assoc();
     $class_id = intval($sess['class_id']);
@@ -128,12 +132,10 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
     $colQ = $conn->query("SELECT id FROM class_record_columns
                           WHERE class_id=$class_id AND session_id=$session_id LIMIT 1");
     if($colQ->num_rows === 0){
-        // Auto-detect the current active term based on the latest column used for this class
-        $latestTermQ = $conn->query("SELECT term FROM class_record_columns WHERE class_id=$class_id ORDER BY id DESC LIMIT 1");
-        $termToUse = 'midterm';
-        if($latestTermQ && $latestTermQ->num_rows > 0) {
-            $termToUse = $latestTermQ->fetch_assoc()['term'];
-        }
+        // Reliably read the term from the live_sessions row (set by the teacher when scheduling)
+        $termRow = $conn->query("SELECT term FROM live_sessions WHERE id=$session_id LIMIT 1");
+        $termToUse = ($termRow && $termRow->num_rows > 0) ? $termRow->fetch_assoc()['term'] : 'midterm';
+        if(!in_array($termToUse, ['midterm', 'final'])) $termToUse = 'midterm';
         // Create the attendance column for this session
         $conn->query("INSERT INTO class_record_columns
                       (class_id, component, title, max_score, sort_order, session_id, term)
