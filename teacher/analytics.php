@@ -163,9 +163,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li class="active"><a href="analytics.php"><i class="fa fa-line-chart"></i> Analytics</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox
-        <?php if($pendingBadgeCount > 0): ?><span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:auto;"><?php echo $pendingBadgeCount; ?></span><?php endif; ?>
-      </a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">

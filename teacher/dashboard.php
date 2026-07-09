@@ -139,6 +139,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       .td-topbar{padding:0 14px;}
       .td-content{padding:16px 14px 40px;}
       .act-row{padding:10px 14px;}
+      .hide-mobile{display:none !important;}
     }
   </style>
 </head>
@@ -156,19 +157,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox <?php
-        // Show pending confirmation count badge
-        $tc2 = $conn->real_escape_string($user['user_code']);
-        $pendingBadge2 = $conn->query("
-            SELECT COUNT(*) AS c FROM class_confirmations cc
-            JOIN classes c ON cc.class_id=c.id
-            WHERE c.teacher_code='$tc2' AND cc.status='pending'
-              AND (c.is_archived=0 OR c.is_archived IS NULL)
-        ");
-        $pendingBadgeCount2 = $pendingBadge2 ? (int)$pendingBadge2->fetch_assoc()['c'] : 0;
-        if($pendingBadgeCount2 > 0): ?>
-        <span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;"><?php echo $pendingBadgeCount2; ?></span>
-        <?php endif; ?></a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">
@@ -192,7 +181,22 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="classes.php" class="btn-green-sm"><i class="fa fa-book"></i> My Classes</a>
+      <?php
+      $tcTopbar = $conn->real_escape_string($user['user_code']);
+      $pendingBadgeTopbar = $conn->query("
+          SELECT COUNT(*) AS c FROM class_confirmations cc
+          JOIN classes c ON cc.class_id=c.id
+          WHERE c.teacher_code='$tcTopbar' AND cc.status='pending'
+            AND (c.is_archived=0 OR c.is_archived IS NULL)
+      ");
+      $pendingCountTopbar = $pendingBadgeTopbar ? (int)$pendingBadgeTopbar->fetch_assoc()['c'] : 0;
+      ?>
+      <a href="inbox.php" class="btn-green-sm" style="background:#fff;color:#059669;border:1.5px solid #10b981;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
+        <i class="fa fa-bell" style="font-size:14px;color:#059669;"></i>
+        <?php if($pendingCountTopbar > 0): ?>
+        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingCountTopbar; ?></span>
+        <?php endif; ?>
+      </a>
     </div>
   </header>
   <div class="td-content">

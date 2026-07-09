@@ -5,8 +5,13 @@ header('Content-Type: application/json');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
-$conn->query("CREATE TABLE IF NOT EXISTS `assignments` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`points` int(11) DEFAULT 100,`due_date` datetime DEFAULT NULL,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `assignments` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`points` int(11) DEFAULT 100,`due_date` datetime DEFAULT NULL,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`term` varchar(20) NOT NULL DEFAULT 'midterm',PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
 $conn->query("CREATE TABLE IF NOT EXISTS `assignment_submissions` (`id` int(11) NOT NULL AUTO_INCREMENT,`assignment_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`file_name` varchar(255) DEFAULT NULL,`original_name` varchar(255) DEFAULT NULL,`file_size` int(11) DEFAULT NULL,`remarks` text DEFAULT NULL,`grade` decimal(5,2) DEFAULT NULL,`submitted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),UNIQUE KEY `assign_student` (`assignment_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,`assignment_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `assignment_id` int(11) DEFAULT NULL");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+$conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
@@ -28,10 +33,25 @@ if($action === 'create' && $role === 'TEACHER'){
     $t  = $conn->real_escape_string($title);
     $ins= $conn->real_escape_string($instructions);
     $dd = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
+    $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
+    if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
-    $conn->query("INSERT INTO assignments (class_id,teacher_code,title,instructions,points,due_date)
-                  VALUES ($class_id,'$uc','$t','$ins',$points,$dd)");
-    echo json_encode(['success'=>true,'msg'=>'Assignment created','id'=>$conn->insert_id]);
+    $conn->query("INSERT INTO assignments (class_id,teacher_code,title,instructions,points,due_date,term)
+                  VALUES ($class_id,'$uc','$t','$ins',$points,$dd,'$term')");
+    $assignment_id = $conn->insert_id;
+
+    // Auto-create a class_record_columns entry for this assignment (if term is not 'none')
+    // Component = 'performance' (assignments are performance tasks)
+    if($term !== 'none'){
+        $asColTitle = $conn->real_escape_string($title);
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND assignment_id=$assignment_id LIMIT 1");
+        if(!$colCheck || $colCheck->num_rows === 0){
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, assignment_id)
+                          VALUES ($class_id, 'performance', '$asColTitle', $points, 0, '$term', $assignment_id)");
+        }
+    }
+
+    echo json_encode(['success'=>true,'msg'=>'Assignment created','id'=>$assignment_id]);
     exit;
 }
 
@@ -46,6 +66,15 @@ if($action === 'delete' && $role === 'TEACHER'){
         if($s['file_name']) @unlink(__DIR__.'/../uploads/submissions/'.$s['file_name']);
     }
     $conn->query("DELETE FROM assignment_submissions WHERE assignment_id=$id");
+    
+    // Clean up class record columns and scores
+    $colQ = $conn->query("SELECT id FROM class_record_columns WHERE assignment_id=$id");
+    if($colQ && $colQ->num_rows > 0) {
+        $colId = intval($colQ->fetch_assoc()['id']);
+        $conn->query("DELETE FROM class_record_scores WHERE column_id=$colId");
+        $conn->query("DELETE FROM class_record_columns WHERE id=$colId");
+    }
+
     $conn->query("DELETE FROM assignments WHERE id=$id");
     echo json_encode(['success'=>true]);
     exit;
@@ -56,6 +85,34 @@ if($action === 'grade' && $role === 'TEACHER'){
     $sub_id = intval($_POST['sub_id'] ?? 0);
     $grade  = floatval($_POST['grade'] ?? 0);
     $conn->query("UPDATE assignment_submissions SET grade=$grade WHERE id=$sub_id");
+
+    // Auto-sync assignment score into class_record_scores
+    // Get assignment details
+    $subQ = $conn->query("SELECT s.student_code, s.assignment_id, a.class_id, a.points FROM assignment_submissions s JOIN assignments a ON s.assignment_id = a.id WHERE s.id = $sub_id LIMIT 1");
+    if($subQ && $subQ->num_rows > 0){
+        $subRow = $subQ->fetch_assoc();
+        $student_code = $conn->real_escape_string($subRow['student_code']);
+        $assignment_id = intval($subRow['assignment_id']);
+        $class_id = intval($subRow['class_id']);
+        $points = floatval($subRow['points']);
+
+        $syncQ = $conn->query("SELECT col.id, col.max_score FROM class_record_columns col WHERE col.assignment_id = $assignment_id AND col.class_id = $class_id LIMIT 1");
+        if($syncQ && $syncQ->num_rows > 0){
+            $syncRow = $syncQ->fetch_assoc();
+            $col_id = intval($syncRow['id']);
+            $maxScore = floatval($syncRow['max_score']);
+
+            // Scale score to the column's max_score if needed
+            $scaledScore = ($points > 0 && $maxScore > 0)
+                ? round(($grade / $points) * $maxScore, 2)
+                : $grade;
+
+            $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                          VALUES ($col_id, $class_id, '$student_code', $scaledScore)
+                          ON DUPLICATE KEY UPDATE score = $scaledScore");
+        }
+    }
+
     echo json_encode(['success'=>true]);
     exit;
 }

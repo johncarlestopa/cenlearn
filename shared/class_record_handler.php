@@ -4,6 +4,7 @@ include '../includes/conn.php';
 
 // Run migrations
 $conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `is_f2f` tinyint(1) NOT NULL DEFAULT 0");
 $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `class_id` int(11) NOT NULL,
@@ -47,6 +48,21 @@ if($action === 'add_column'){
     exit;
 }
 
+// ── Add F2F column ────────────────────────────────────────────────────────
+if($action === 'add_f2f_column'){
+    $title     = $conn->real_escape_string(trim($_POST['title'] ?? ''));
+    $term      = $conn->real_escape_string($_POST['term'] ?? 'midterm');
+    $date      = $conn->real_escape_string($_POST['date'] ?? date('Y-m-d'));
+    if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+    if(!$title){ echo json_encode(['success'=>false,'msg'=>'Title required']); exit; }
+    
+    $created_at = $date . ' ' . date('H:i:s');
+    
+    $conn->query("INSERT INTO class_record_columns (class_id,component,title,max_score,term,is_f2f,created_at) VALUES ($class_id,'written','$title',1.00,'$term',1,'$created_at')");
+    echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
+    exit;
+}
+
 // ── Delete column ─────────────────────────────────────────────────────────
 if($action === 'delete_column'){
     $col_id = intval($_POST['col_id'] ?? 0);
@@ -60,7 +76,7 @@ if($action === 'delete_column'){
 if($action === 'save_score'){
     $col_id  = intval($_POST['col_id'] ?? 0);
     $stu     = $conn->real_escape_string($_POST['student_code'] ?? '');
-    $score   = $_POST['score'] === '' ? 'NULL' : floatval($_POST['score']);
+    $score   = ($_POST['score'] ?? '') === '' ? 'NULL' : floatval($_POST['score'] ?? 0);
     // Bug 2 fix: class_id was missing — caused silent INSERT failure since column is NOT NULL
     $conn->query("INSERT INTO class_record_scores (column_id,class_id,student_code,score) VALUES ($col_id,$class_id,'$stu',$score)
                   ON DUPLICATE KEY UPDATE score=$score");
@@ -132,7 +148,7 @@ if($action === 'publish_grades'){
         $compAvg = [];
         foreach(['written','performance','exam'] as $comp) {
             $cols = $colsByComp[$comp];
-            $regularCols = array_filter($cols, fn($c) => empty($c['session_id']));
+            $regularCols = array_filter($cols, fn($c) => empty($c['session_id']) && empty($c['is_f2f']));
             if(empty($regularCols)){ $compAvg[$comp] = null; }
             else {
                 $total = 0; $max = 0; $hasAny = false;
@@ -147,7 +163,7 @@ if($action === 'publish_grades'){
 
         $attCols = [];
         foreach($colsByComp as $comp => $cols) {
-            foreach($cols as $col) { if(!empty($col['session_id'])) $attCols[] = $col; }
+            foreach($cols as $col) { if(!empty($col['session_id']) || !empty($col['is_f2f'])) $attCols[] = $col; }
         }
         if(!empty($attCols)) {
             $attTotal = 0; $attMax = 0; $attHas = false;

@@ -374,6 +374,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     .cc.archived{opacity:.85;}
     .cc.archived .cc-banner{filter:grayscale(25%);}
     .chip-archive{background:#fef3c7;color:#92400e;}
+    @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
 </head>
 <body>
@@ -390,8 +391,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox <?php if($pendingConfirmCount > 0): ?><span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;"><?php echo $pendingConfirmCount; ?></span><?php endif; ?></a></li>
+
+
     </ul>
   </nav>
   <div class="s-footer">
@@ -414,6 +415,27 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         <h3>My Classes</h3>
         <p><?php echo $classCount; ?> class<?php echo $classCount!==1?'es':''; ?> enrolled<?php echo $pendingConfirmCount>0?' &bull; '.$pendingConfirmCount.' pending':''; ?><?php echo $availCount>0?' &bull; '.$availCount.' available':''; ?></p>
       </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
+        <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
+      </a>
+      <?php
+      $pendingBadge = $conn->query("
+          SELECT COUNT(*) AS c FROM class_confirmations cc
+          JOIN classes c ON cc.class_id=c.id
+          WHERE cc.student_code='$uc' AND cc.status='pending'
+            AND (c.is_archived=0 OR c.is_archived IS NULL)
+      ");
+      $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
+      ?>
+      <a href="inbox.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
+        <i class="fa fa-bell" style="font-size:14px;color:#1792bb;"></i>
+        <?php if($pendingBadgeCount > 0): ?>
+        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingBadgeCount; ?></span>
+        <?php endif; ?>
+      </a>
+      <a href="dashboard.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;display:inline-flex;align-items:center;gap:6px;" title="Go to Dashboard"><i class="fa fa-th-large"></i> <span class="hide-mobile">Dashboard</span></a>
     </div>
   </header>
 
@@ -503,7 +525,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           <div class="cc-body">
             <?php if($isPending): ?>
             <div style="display:flex;align-items:center;gap:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:6px 10px;margin-bottom:10px;font-size:11px;font-weight:600;color:#c2410c;">
-              <i class="fa fa-clock-o"></i> Schedule pending — <a href="inbox.php" style="color:#c2410c;text-decoration:underline;">Review in Inbox</a>
+              <i class="fa fa-clock-o"></i> Schedule pending — <a href="inbox.php" style="color:#c2410c;text-decoration:underline;">Review in Notifications</a>
             </div>
             <?php endif; ?>
             <?php if($c['subject']): ?>

@@ -9,6 +9,12 @@ $conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_I
 // Add shuffle columns if missing (migration)
 $conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_questions tinyint(1) DEFAULT 0");
 $conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_answers tinyint(1) DEFAULT 0");
+$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
+// Create class_record tables if missing (needed for auto-sync)
+$conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+$conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `quiz_questions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`question_text` text NOT NULL,`topic` varchar(255) DEFAULT NULL,`question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',`options` text DEFAULT NULL,`correct_answer` text DEFAULT NULL,`points` int(11) DEFAULT 1,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS topic VARCHAR(255) DEFAULT NULL AFTER question_text");
 
@@ -54,10 +60,29 @@ if($action === 'create' && $role === 'TEACHER'){
     $dd  = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
     $sq  = intval($_POST['shuffle_questions'] ?? 0);
     $sa  = intval($_POST['shuffle_answers']   ?? 0);
+    $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
+    if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
-    $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,due_date,shuffle_questions,shuffle_answers)
-                  VALUES ($class_id,'$uc','$t','$ins',$tl,$dd,$sq,$sa)");
+    $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,due_date,shuffle_questions,shuffle_answers,term)
+                  VALUES ($class_id,'$uc','$t','$ins',$tl,$dd,$sq,$sa,'$term')");
     $quiz_id = $conn->insert_id;
+
+    // Auto-create a class_record_columns entry for this quiz (if term is not 'none')
+    // Component = 'written' (quiz scores go to Written Works by default)
+    // max_score = total points of the quiz (computed from questions below)
+    $quiz_max_score = 0;
+    foreach($questions as $qitem){ $quiz_max_score += intval($qitem['points'] ?? 1); }
+    if($quiz_max_score <= 0) $quiz_max_score = 100;
+
+    if($term !== 'none'){
+        $qColTitle = $conn->real_escape_string($title);
+        // Check if a class_record_columns row for this quiz already exists
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$quiz_id LIMIT 1");
+        if(!$colCheck || $colCheck->num_rows === 0){
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
+                          VALUES ($class_id, 'written', '$qColTitle', $quiz_max_score, 0, '$term', $quiz_id)");
+        }
+    }
 
     foreach($questions as $qitem){
         $qt  = $conn->real_escape_string(trim($qitem['question_text'] ?? ''));
@@ -94,6 +119,15 @@ if($action === 'delete' && $role === 'TEACHER'){
     if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Not found']); exit; }
     $conn->query("DELETE FROM quiz_submissions WHERE quiz_id=$id");
     $conn->query("DELETE FROM quiz_questions WHERE quiz_id=$id");
+    
+    // Clean up class record columns and scores
+    $colQ = $conn->query("SELECT id FROM class_record_columns WHERE quiz_id=$id");
+    if($colQ && $colQ->num_rows > 0) {
+        $colId = intval($colQ->fetch_assoc()['id']);
+        $conn->query("DELETE FROM class_record_scores WHERE column_id=$colId");
+        $conn->query("DELETE FROM class_record_columns WHERE id=$colId");
+    }
+
     $conn->query("DELETE FROM quizzes WHERE id=$id");
     echo json_encode(['success'=>true]);
     exit;
@@ -302,6 +336,28 @@ if($action === 'submit' && $role === 'STUDENT'){
     $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS fullscreen_exits int(11) DEFAULT 0");
     $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
                   VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits)");
+
+    // ── Auto-sync quiz score into class_record_scores ────────────────────
+    // Find the class_record_columns entry linked to this quiz
+    $syncQ = $conn->query("SELECT col.id, col.max_score, q.term FROM class_record_columns col
+                           JOIN quizzes q ON col.quiz_id = q.id
+                           WHERE col.quiz_id = $quiz_id
+                             AND col.class_id = $class_id
+                           LIMIT 1");
+    if($syncQ && $syncQ->num_rows > 0){
+        $syncRow = $syncQ->fetch_assoc();
+        $col_id   = intval($syncRow['id']);
+        $maxScore = floatval($syncRow['max_score']);
+        // Scale score to the column's max_score if needed
+        $scaledScore = ($total > 0 && $maxScore > 0)
+            ? round(($score / $total) * $maxScore, 2)
+            : $score;
+        $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                      VALUES ($col_id, $class_id, '$uc', $scaledScore)
+                      ON DUPLICATE KEY UPDATE score = $scaledScore");
+    }
+    // ────────────────────────────────────────────────────────────────────
+
     echo json_encode(['success'=>true,'score'=>$score,'total'=>$total,'msg'=>"Score: $score / $total"]);
     exit;
 }

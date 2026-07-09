@@ -50,7 +50,7 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn — Inbox</title>
+  <title>CenLearn — Notifications</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -115,6 +115,7 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
     .stat-card.pending-card { border-top: 3px solid #f59e0b; }
     .stat-card.accepted-card { border-top: 3px solid #10b981; }
     .stat-card.declined-card { border-top: 3px solid #ef4444; }
+    @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
   <style>
     /* ── Filter tabs ── */
@@ -213,13 +214,8 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
-      <li class="active"><a href="inbox.php">
-        <i class="fa fa-inbox"></i> Inbox
-        <?php if($pendingCount > 0): ?>
-        <span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:auto;"><?php echo $pendingCount; ?></span>
-        <?php endif; ?>
-      </a></li>
+
+
     </ul>
   </nav>
   <div class="s-footer">
@@ -239,15 +235,23 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
     <div class="ib-topbar-left">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div>
-        <h3>Inbox</h3>
+        <h3>Notifications</h3>
         <p><?php echo $totalCount; ?> notification<?php echo $totalCount !== 1 ? 's' : ''; ?><?php echo $pendingCount > 0 ? ' &bull; '.$pendingCount.' need your response' : ''; ?></p>
       </div>
     </div>
-    <?php if($pendingCount > 0): ?>
-    <button class="filter-btn active" id="acceptAllBtn" onclick="acceptAll()" style="background:linear-gradient(135deg,#10b981,#059669);border-color:#10b981;color:#fff;border-radius:10px;padding:9px 18px;">
-      <i class="fa fa-check-double"></i> Accept All Pending
-    </button>
-    <?php endif; ?>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
+        <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
+      </a>
+      <a href="classes.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Classes">
+        <i class="fa fa-book" style="font-size:14px;color:#1792bb;"></i>
+      </a>
+      <?php if($pendingCount > 0): ?>
+      <button class="filter-btn active" id="acceptAllBtn" onclick="acceptAll()" style="background:linear-gradient(135deg,#10b981,#059669);border-color:#10b981;color:#fff;border-radius:10px;padding:9px 18px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11px;font-weight:700;border:none;">
+        <i class="fa fa-check-double"></i> <span class="hide-mobile">Accept All</span>
+      </button>
+      <?php endif; ?>
+    </div>
   </header>
 
   <div class="ib-content">
@@ -255,11 +259,11 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
     <!-- Hero banner -->
     <div class="ib-hero">
       <div class="ib-hero-text">
-        <h2>Class Schedule Confirmations</h2>
+        <h2>Class Schedule Notifications</h2>
         <p>Review and respond to class schedules assigned by your teachers.</p>
       </div>
       <div class="ib-hero-icon" style="position:relative;">
-        <i class="fa fa-inbox"></i>
+        <i class="fa fa-bell"></i>
         <?php if($pendingCount > 0): ?>
         <div class="ib-hero-badge"><?php echo $pendingCount; ?></div>
         <?php endif; ?>
@@ -268,21 +272,21 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
 
     <!-- Stats row -->
     <div class="stats-row">
-      <div class="stat-card pending-card">
+      <div class="stat-card pending-card" onclick="filterByCard('pending')" style="cursor:pointer;">
         <div class="sc-icon" style="background:#fef3c7;"><i class="fa fa-clock-o" style="color:#d97706;"></i></div>
         <div>
           <div class="sc-val"><?php echo $pendingCount; ?></div>
           <div class="sc-lbl">Pending</div>
         </div>
       </div>
-      <div class="stat-card accepted-card">
+      <div class="stat-card accepted-card" onclick="filterByCard('accepted')" style="cursor:pointer;">
         <div class="sc-icon" style="background:#dcfce7;"><i class="fa fa-check-circle" style="color:#16a34a;"></i></div>
         <div>
           <div class="sc-val"><?php echo $acceptedCount; ?></div>
           <div class="sc-lbl">Accepted</div>
         </div>
       </div>
-      <div class="stat-card declined-card">
+      <div class="stat-card declined-card" onclick="filterByCard('declined')" style="cursor:pointer;">
         <div class="sc-icon" style="background:#fee2e2;"><i class="fa fa-times-circle" style="color:#dc2626;"></i></div>
         <div>
           <div class="sc-val"><?php echo $declinedCount; ?></div>
@@ -297,7 +301,7 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
     <div class="empty-state">
       <div class="empty-icon"><i class="fa fa-inbox"></i></div>
       <h5>Your inbox is empty</h5>
-      <p>When a teacher creates a class for you, the schedule confirmation will appear here.</p>
+      <p>When a teacher creates a class for you, the notification will appear here.</p>
     </div>
     <?php else: ?>
 
@@ -510,11 +514,17 @@ function acceptAll(){
 
 // ── Filter tabs ───────────────────────────────────────────────────────────
 function filterItems(status, btn){
+  if(!btn) return;
   document.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.remove('active'); });
   btn.classList.add('active');
   document.querySelectorAll('.notif-item').forEach(function(el){
     el.style.display = (status === 'all' || el.dataset.status === status) ? '' : 'none';
   });
+}
+function filterByCard(status) {
+  var btnIndex = {all: 1, pending: 2, accepted: 3, declined: 4}[status];
+  var btn = document.querySelector('.filter-btn:nth-child(' + btnIndex + ')');
+  if(btn) filterItems(status, btn);
 }
 
 // ── Sidebar ───────────────────────────────────────────────────────────────

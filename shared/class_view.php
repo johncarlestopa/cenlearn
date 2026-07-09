@@ -856,9 +856,20 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="cv-modal-body">
       <div class="cv-field"><label>Title <span class="req">*</span></label><input type="text" id="aTitle" class="cv-fc" placeholder="e.g. Lab Exercise 1"></div>
       <div class="cv-field"><label>Instructions</label><textarea id="aInstructions" class="cv-fc" placeholder="Describe what students need to do..."></textarea></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
         <div class="cv-field"><label>Points</label><input type="number" id="aPoints" class="cv-fc" value="100" min="1"></div>
         <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="aDueDate" class="cv-fc"></div>
+        <div class="cv-field">
+          <label style="display:flex;align-items:center;gap:5px;">
+            <i class="fa fa-book" style="color:#f59e0b;font-size:11px;"></i>
+            Class Record Term
+          </label>
+          <select id="aTerm" class="cv-fc" style="cursor:pointer;">
+            <option value="midterm">&#128337; Midterm</option>
+            <option value="final">&#128338; Final</option>
+            <option value="none">&#8212; None (no record)</option>
+          </select>
+        </div>
       </div>
       <div id="assignAlert" style="display:none;"></div>
     </div>
@@ -879,11 +890,22 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="cv-modal-body">
 
       <!-- Quiz settings (shared) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px;margin-bottom:4px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:14px;margin-bottom:4px;">
         <div class="cv-field"><label>Quiz Title <span class="req">*</span></label><input type="text" id="qTitle" class="cv-fc" placeholder="e.g. Chapter 1 Quiz"></div>
         <div class="cv-field"><label>Time Limit (min)</label><input type="number" id="qTimeLimit" class="cv-fc" placeholder="0 = no limit" value="0" min="0"></div>
         <div class="cv-field"><label>Default Topic</label><input type="text" id="qDefaultTopic" class="cv-fc" placeholder="e.g. Algebra, Introduction, etc."></div>
         <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="qDueDate" class="cv-fc"></div>
+        <div class="cv-field">
+          <label style="display:flex;align-items:center;gap:5px;">
+            <i class="fa fa-book" style="color:#8b5cf6;font-size:11px;"></i>
+            Class Record Term
+          </label>
+          <select id="qTerm" class="cv-fc" style="cursor:pointer;">
+            <option value="midterm">&#128337; Midterm</option>
+            <option value="final">&#128338; Final</option>
+            <option value="none">&#8212; None (no record)</option>
+          </select>
+        </div>
       </div>
       <!-- Shuffle options -->
       <div style="display:flex;gap:20px;margin-bottom:4px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
@@ -1167,7 +1189,7 @@ document.getElementById('btnCreateAssign').addEventListener('click', function(){
   if(!title){ showAlert('assignAlert','danger','Title is required.'); return; }
   this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Saving...';
   var btn = this;
-  $.post('assignment_handler.php',{ action:'create', class_id:CLASS_ID, title:title, instructions:$('#aInstructions').val(), points:$('#aPoints').val(), due_date:$('#aDueDate').val() },function(r){
+  $.post('assignment_handler.php',{ action:'create', class_id:CLASS_ID, title:title, instructions:$('#aInstructions').val(), points:$('#aPoints').val(), due_date:$('#aDueDate').val(), term:$('#aTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create';
     if(r.success){ showAlert('assignAlert','success','Assignment created!'); setTimeout(function(){ location.href='class_view.php?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('assignAlert','danger',r.msg||'Failed');
@@ -1448,7 +1470,7 @@ document.getElementById('btnCreateQuiz').addEventListener('click', function(){
 
   this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Saving...';
   var btn=this;
-  $.post('quiz_handler.php',{ action:'create', class_id:CLASS_ID, title:title, time_limit:$('#qTimeLimit').val(), due_date:$('#qDueDate').val(), shuffle_questions:$('#qShuffleQ').is(':checked')?1:0, shuffle_answers:$('#qShuffleA').is(':checked')?1:0, questions:JSON.stringify(questions) },function(r){
+  $.post('quiz_handler.php',{ action:'create', class_id:CLASS_ID, title:title, time_limit:$('#qTimeLimit').val(), due_date:$('#qDueDate').val(), shuffle_questions:$('#qShuffleQ').is(':checked')?1:0, shuffle_answers:$('#qShuffleA').is(':checked')?1:0, questions:JSON.stringify(questions), term:$('#qTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create Quiz';
     if(r.success){ showAlert('quizAlert','success','Quiz created!'); setTimeout(function(){ location.href='class_view.php?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('quizAlert','danger',r.msg||'Failed');

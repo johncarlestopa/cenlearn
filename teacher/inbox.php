@@ -73,7 +73,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn — Teacher Inbox</title>
+  <title>CenLearn — Teacher Notifications</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -172,7 +172,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li class="active"><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox <?php if($totalPending>0): ?><span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;"><?php echo $totalPending; ?></span><?php endif; ?></a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">
@@ -192,7 +192,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div>
-        <h3>Inbox</h3>
+        <h3>Notifications</h3>
         <p>Student schedule confirmations</p>
       </div>
     </div>
@@ -207,19 +207,19 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 
     <!-- Stats -->
     <div class="stats-strip">
-      <div class="stat-pill">
+      <div class="stat-pill" onclick="filterRecent('pending')" style="cursor:pointer;">
         <div class="sp-icon" style="background:#fef3c7;"><i class="fa fa-clock-o" style="color:#92400e;"></i></div>
         <div><strong><?php echo $totalPending; ?></strong><span>Pending</span></div>
       </div>
-      <div class="stat-pill">
+      <div class="stat-pill" onclick="filterRecent('accepted')" style="cursor:pointer;">
         <div class="sp-icon" style="background:#dcfce7;"><i class="fa fa-check" style="color:#166534;"></i></div>
         <div><strong><?php echo $totalAccepted; ?></strong><span>Accepted</span></div>
       </div>
-      <div class="stat-pill">
+      <div class="stat-pill" onclick="filterRecent('declined')" style="cursor:pointer;">
         <div class="sp-icon" style="background:#fee2e2;"><i class="fa fa-times" style="color:#991b1b;"></i></div>
         <div><strong><?php echo $totalDeclined; ?></strong><span>Declined</span></div>
       </div>
-      <div class="stat-pill">
+      <div class="stat-pill" onclick="filterRecent('all')" style="cursor:pointer;">
         <div class="sp-icon" style="background:#eff6ff;"><i class="fa fa-book" style="color:#1792bb;"></i></div>
         <div><strong><?php echo count($classRows); ?></strong><span>Classes</span></div>
       </div>
@@ -332,6 +332,28 @@ function switchTab(tabId, btn){
   document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
   document.getElementById(tabId).classList.add('active');
   btn.classList.add('active');
+  if(tabId === 'tab-recent'){
+    document.querySelectorAll('.resp-row').forEach(function(row){
+      row.style.display = '';
+    });
+  }
+}
+
+function filterRecent(status){
+  if(status === 'all') {
+    switchTab('tab-classes', document.querySelector('.tab-btn:nth-child(1)'));
+    return;
+  }
+  
+  switchTab('tab-recent', document.querySelector('.tab-btn:nth-child(2)'));
+  
+  document.querySelectorAll('.resp-row').forEach(function(row){
+    var badge = row.querySelector('.resp-badge');
+    if(badge){
+      var isMatch = badge.classList.contains(status);
+      row.style.display = isMatch ? '' : 'none';
+    }
+  });
 }
 
 function viewDetail(classId, className){

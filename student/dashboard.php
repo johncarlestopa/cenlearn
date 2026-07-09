@@ -352,6 +352,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     footer.sd-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
  
     @media(max-width:960px){.sd-grid{grid-template-columns:1fr;}}
+    @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
 </head>
 <body>
@@ -369,19 +370,8 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     <ul>
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox <?php
-        // Show pending confirmation count badge
-        $pendingBadge = $conn->query("
-            SELECT COUNT(*) AS c FROM class_confirmations cc
-            JOIN classes c ON cc.class_id=c.id
-            WHERE cc.student_code='$uc' AND cc.status='pending'
-              AND (c.is_archived=0 OR c.is_archived IS NULL)
-        ");
-        $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
-        if($pendingBadgeCount > 0): ?>
-        <span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;"><?php echo $pendingBadgeCount; ?></span>
-        <?php endif; ?></a></li>
+
+
     </ul>
   </nav>
   <div class="sb-footer">
@@ -405,7 +395,26 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <p><?php echo date('l, F j, Y'); ?></p>
       </div>
     </div>
-    <a href="classes.php" class="btn-primary-sm"><i class="fa fa-book"></i> My Classes</a>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
+        <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
+      </a>
+      <?php
+      $pendingBadge = $conn->query("
+          SELECT COUNT(*) AS c FROM class_confirmations cc
+          JOIN classes c ON cc.class_id=c.id
+          WHERE cc.student_code='$uc' AND cc.status='pending'
+            AND (c.is_archived=0 OR c.is_archived IS NULL)
+      ");
+      $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
+      ?>
+      <a href="inbox.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
+        <i class="fa fa-bell" style="font-size:14px;color:#1792bb;"></i>
+        <?php if($pendingBadgeCount > 0): ?>
+        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingBadgeCount; ?></span>
+        <?php endif; ?>
+      </a>
+    </div>
   </header>
 
   <div class="sd-content">

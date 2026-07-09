@@ -187,11 +187,7 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li class="active"><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox
-        <?php if($pendingCount > 0): ?>
-        <span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px;"><?php echo $pendingCount; ?></span>
-        <?php endif; ?>
-      </a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">

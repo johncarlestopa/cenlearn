@@ -258,7 +258,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox</a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">

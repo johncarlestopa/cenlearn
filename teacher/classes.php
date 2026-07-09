@@ -195,7 +195,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="inbox.php"><i class="fa fa-inbox"></i> Inbox</a></li>
+
     </ul>
   </nav>
   <div class="sb-footer">
