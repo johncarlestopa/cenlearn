@@ -786,7 +786,7 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
     }
 
     // ── Build weak / strong topic lists ──────────────────────────────────
-    $weak_topics   = array_filter($all_topics, fn($t) => $t['score_pct'] < 60);
+    $weak_topics   = array_filter($all_topics, fn($t) => $t['score_pct'] < 75);
     $strong_topics = array_filter($all_topics, fn($t) => $t['score_pct'] >= 75);
     usort($weak_topics,   fn($a,$b) => $a['score_pct'] <=> $b['score_pct']);
     usort($strong_topics, fn($a,$b) => $b['score_pct'] <=> $a['score_pct']);
@@ -803,7 +803,7 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
             }
             $class_ref = $matched ? ' in <strong>'.htmlspecialchars($matched['subject']).'</strong>' : '';
             $pct       = $rec['score_pct'] ?? 0;
-            $priority  = $rec['priority'] ?? ($pct < 40 ? 'High' : 'Medium');
+            $priority  = $rec['priority'] ?? ($pct < 50 ? 'High' : 'Medium');
             $modules   = $rec['modules'] ?? [];
             $quiz_ctx  = $matched['quiz_context'] ?? [];
 
@@ -831,9 +831,9 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
     } else {
         foreach(array_slice($weak_topics, 0, 3) as $wt){
             $pct      = $wt['score_pct'];
-            $priority = $pct < 40 ? 'High' : 'Medium';
-            $type     = $pct < 40 ? 'danger' : 'warning';
-            $icon     = $pct < 40 ? 'fa-exclamation-circle' : 'fa-pencil';
+            $priority = $pct < 50 ? 'High' : 'Medium';
+            $type     = $pct < 50 ? 'danger' : 'warning';
+            $icon     = $pct < 50 ? 'fa-exclamation-circle' : 'fa-pencil';
             $attempts = $wt['attempts'];
 
             $recommendations[] = [

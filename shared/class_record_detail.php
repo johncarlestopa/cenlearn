@@ -42,6 +42,116 @@ $students = $conn->query("SELECT u.user_code, u.first_name, u.middle_name, u.las
 $studentRows = [];
 while($s = $students->fetch_assoc()) $studentRows[] = $s;
 
+// ── Automatic Sync: Reconcile Quizzes, Assignments, Live Class Attendance ──
+// 1. Sync Quizzes
+$qzList = $conn->query("SELECT id, title, term FROM quizzes WHERE class_id=$class_id AND term != 'none'");
+if ($qzList) {
+    while ($qz = $qzList->fetch_assoc()) {
+        $qid = intval($qz['id']);
+        $qtitle = $conn->real_escape_string($qz['title']);
+        $qterm = $conn->real_escape_string($qz['term']);
+        
+        // Compute max points
+        $qptsQ = $conn->query("SELECT SUM(points) AS total FROM quiz_questions WHERE quiz_id=$qid");
+        $qptsRow = $qptsQ ? $qptsQ->fetch_assoc() : null;
+        $qmax = floatval($qptsRow['total'] ?? 0);
+        if ($qmax <= 0) $qmax = 100;
+        
+        // Ensure column exists
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$qid LIMIT 1");
+        if (!$colCheck || $colCheck->num_rows === 0) {
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
+                          VALUES ($class_id, 'written', '$qtitle', $qmax, 0, '$qterm', $qid)");
+            $col_id = $conn->insert_id;
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET max_score=$qmax, title='$qtitle', term='$qterm' WHERE id=$col_id");
+        }
+        
+        // Sync student submissions for this quiz
+        $subsQ = $conn->query("SELECT student_code, score, total_points FROM quiz_submissions WHERE quiz_id=$qid");
+        if ($subsQ) {
+            while ($sub = $subsQ->fetch_assoc()) {
+                $sub_uc = $conn->real_escape_string($sub['student_code']);
+                $sub_score = floatval($sub['score']);
+                $sub_total = floatval($sub['total_points']);
+                $scaledScore = ($sub_total > 0 && $qmax > 0) ? round(($sub_score / $sub_total) * $qmax, 2) : $sub_score;
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$sub_uc', $scaledScore)
+                              ON DUPLICATE KEY UPDATE score = $scaledScore");
+            }
+        }
+    }
+}
+
+// 2. Sync Assignments
+$asList = $conn->query("SELECT id, title, points, term FROM assignments WHERE class_id=$class_id AND term != 'none'");
+if ($asList) {
+    while ($as = $asList->fetch_assoc()) {
+        $aid = intval($as['id']);
+        $atitle = $conn->real_escape_string($as['title']);
+        $aterm = $conn->real_escape_string($as['term']);
+        $amax = floatval($as['points']);
+        if ($amax <= 0) $amax = 100;
+        
+        // Ensure column exists
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND assignment_id=$aid LIMIT 1");
+        if (!$colCheck || $colCheck->num_rows === 0) {
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, assignment_id)
+                          VALUES ($class_id, 'performance', '$atitle', $amax, 0, '$aterm', $aid)");
+            $col_id = $conn->insert_id;
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET max_score=$amax, title='$atitle', term='$aterm' WHERE id=$col_id");
+        }
+        
+        // Sync student submissions for this assignment (graded only)
+        $subsQ = $conn->query("SELECT student_code, grade FROM assignment_submissions WHERE assignment_id=$aid AND grade IS NOT NULL");
+        if ($subsQ) {
+            while ($sub = $subsQ->fetch_assoc()) {
+                $sub_uc = $conn->real_escape_string($sub['student_code']);
+                $sub_grade = floatval($sub['grade']);
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$sub_uc', $sub_grade)
+                              ON DUPLICATE KEY UPDATE score = $sub_grade");
+            }
+        }
+    }
+}
+
+// 3. Sync Live Sessions
+$lsList = $conn->query("SELECT id, title, term, started_at, scheduled_at FROM live_sessions WHERE class_id=$class_id");
+if ($lsList) {
+    while ($ls = $lsList->fetch_assoc()) {
+        $sid = intval($ls['id']);
+        $lsterm = $conn->real_escape_string($ls['term'] ?: 'midterm');
+        $dateStr = date('M d', strtotime($ls['started_at'] ?: $ls['scheduled_at'] ?: 'now'));
+        $lstitle = $conn->real_escape_string($dateStr);
+        
+        // Ensure column exists
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND session_id=$sid LIMIT 1");
+        if (!$colCheck || $colCheck->num_rows === 0) {
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id)
+                          VALUES ($class_id, 'written', '$lstitle', 1.00, 0, '$lsterm', $sid)");
+            $col_id = $conn->insert_id;
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET title='$lstitle', term='$lsterm' WHERE id=$col_id");
+        }
+        
+        // Sync student attendance
+        $attQ = $conn->query("SELECT student_code FROM live_attendance WHERE session_id=$sid");
+        if ($attQ) {
+            while ($att = $attQ->fetch_assoc()) {
+                $att_uc = $conn->real_escape_string($att['student_code']);
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$att_uc', 1.00)
+                              ON DUPLICATE KEY UPDATE score = 1.00");
+            }
+        }
+    }
+}
+
 $term = $_GET['term'] ?? 'midterm';
 if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 
@@ -629,7 +739,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <span style="display:inline-flex;align-items:center;gap:2px;background:#f3f4f6;color:#374151;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">LIVE</span>
                   <?php endif; ?><br>
                   <?php echo htmlspecialchars($col['title']); ?><br>
-                  <?php if($colDate): ?>
+                  <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
                   <?php if(!empty($col['is_f2f'])): ?>

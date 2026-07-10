@@ -123,11 +123,8 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
                   ADD COLUMN IF NOT EXISTS `session_id` int(11) DEFAULT NULL AFTER `sort_order`");
 
     // Find or create the attendance column for this specific session
-    // BUG 19 FIX: $sess['started_at'] is always set for a live session,
-    // removed the unreachable ?? 'now' fallback
-    $attTitle = $conn->real_escape_string(
-        'Att: ' . ($sess['title'] ?: date('M d', strtotime($sess['started_at'])))
-    );
+    $dateStr = date('M d', strtotime($sess['started_at'] ?: 'now'));
+    $attTitle = $conn->real_escape_string($dateStr);
 
     $colQ = $conn->query("SELECT id FROM class_record_columns
                           WHERE class_id=$class_id AND session_id=$session_id LIMIT 1");

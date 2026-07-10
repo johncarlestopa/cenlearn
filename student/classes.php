@@ -435,7 +435,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingBadgeCount; ?></span>
         <?php endif; ?>
       </a>
-      <a href="dashboard.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;display:inline-flex;align-items:center;gap:6px;" title="Go to Dashboard"><i class="fa fa-th-large"></i> <span class="hide-mobile">Dashboard</span></a>
     </div>
   </header>
 
