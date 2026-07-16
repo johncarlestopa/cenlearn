@@ -30,7 +30,7 @@ $token = $_SESSION['user']['session_token'] ?? '';
 
 if($uc && $token){
     // Auto-migrate: add session_token column if missing
-    $conn->query("ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `session_token` varchar(64) DEFAULT NULL");
+    safeAddColumns($conn, 'users', ['session_token' => 'varchar(64) DEFAULT NULL']);
 
     $tq = $conn->query("SELECT session_token FROM users WHERE user_code='$uc' LIMIT 1");
     if($tq && $tq->num_rows > 0){
