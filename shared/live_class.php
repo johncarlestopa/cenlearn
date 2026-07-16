@@ -1925,43 +1925,23 @@ function toggleScreen(){
       tile.className = 'video-tile screen-tile';
       tile.id = 'tile_screen';
 
+      // Local video stream element is kept hidden to prevent the infinite hall-of-mirrors effect
       var vid = document.createElement('video');
       vid.setAttribute('autoplay', '');
       vid.setAttribute('playsinline', '');
       vid.setAttribute('muted', '');
       vid.muted = true;
+      vid.style.display = 'none';
       tile.appendChild(vid);
 
-      /* Who is sharing label — bottom left */
-      var badge = document.createElement('div');
-      badge.className = 'screen-badge';
-      badge.innerHTML = '<i class="fa fa-desktop"></i> ' + MY_NAME + ' is sharing';
-      tile.appendChild(badge);
-
-      /* Stop sharing button — top right (only for the sharer) */
-      var stopBtn = document.createElement('button');
-      stopBtn.className = 'screen-stop-btn';
-      stopBtn.innerHTML = '<i class="fa fa-times"></i> Stop Sharing';
-      stopBtn.onclick = function(){ stopScreen(); };
-      tile.appendChild(stopBtn);
-
-      /* Fullscreen button — bottom right, visible to everyone */
-      var fsBtn = document.createElement('button');
-      fsBtn.className = 'screen-fs-btn';
-      fsBtn.id = 'screenFsBtn';
-      fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
-      fsBtn.onclick = function(e){ e.stopPropagation(); enterScreenFullscreen(tile); };
-      tile.appendChild(fsBtn);
-
-      /* Double-click tile to go fullscreen */
-      tile.addEventListener('dblclick', function(){ enterScreenFullscreen(tile); });
-
-      /* Name label bottom */
-      var lbl = document.createElement('div');
-      lbl.className = 'tile-label';
-      lbl.style.cssText = 'bottom:9px;left:10px;';
-      lbl.innerHTML = '<span class="role-dot"></span> Screen Share';
-      tile.appendChild(lbl);
+      // Presenter placeholder card
+      var placeholder = document.createElement('div');
+      placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:#0b0f19;color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
+      placeholder.innerHTML = '<div style="width:48px;height:48px;border-radius:50%;background:rgba(56,189,248,.12);display:flex;align-items:center;justify-content:center;color:#38bdf8;font-size:20px;margin-bottom:4px;"><i class="fa fa-desktop"></i></div>'
+                            + '<h4 style="margin:0;font-size:14px;font-weight:700;">You are presenting to everyone</h4>'
+                            + '<p style="margin:0;font-size:11px;color:#94a3b8;max-width:260px;line-height:1.4;">To prevent an infinite screen loop, your own preview is hidden here. All other participants can see your screen.</p>'
+                            + '<button class="btn-lc red sm" onclick="stopScreen()" style="margin-top:6px;padding:5px 12px;font-size:11px;border-radius:6px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>';
+      tile.appendChild(placeholder);
 
       grid.insertBefore(tile, grid.firstChild);
       grid.classList.add('screen-mode');
