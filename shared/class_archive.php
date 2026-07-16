@@ -11,10 +11,11 @@ $role = strtoupper($user['user_group']);
 if($role !== 'TEACHER'){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
 // Auto-migrate
-$conn->query("ALTER TABLE `classes`
-    ADD COLUMN IF NOT EXISTS `school_year` varchar(20) DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `is_archived` tinyint(1) NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS `archived_at` datetime DEFAULT NULL");
+safeAddColumns($conn, 'classes', [
+    'school_year' => 'varchar(20) DEFAULT NULL',
+    'is_archived' => 'tinyint(1) NOT NULL DEFAULT 0',
+    'archived_at' => 'datetime DEFAULT NULL'
+]);
 
 $action   = $_POST['action'] ?? '';
 $class_id = intval($_POST['class_id'] ?? 0);

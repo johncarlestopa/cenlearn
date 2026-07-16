@@ -15,12 +15,13 @@ if(!$username || !$password){
 include 'includes/conn.php';
 
 // Auto-migrate columns
-$conn->query("ALTER TABLE `users`
-    ADD COLUMN IF NOT EXISTS `graduated_at`   datetime     DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `user_status`    varchar(20)  DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `session_token`  varchar(64)  DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `api_cached_at`  datetime     DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `admin_override` tinyint(1)   DEFAULT 0");
+safeAddColumns($conn, 'users', [
+    'graduated_at'   => 'datetime DEFAULT NULL',
+    'user_status'    => 'varchar(20) DEFAULT NULL',
+    'session_token'  => 'varchar(64) DEFAULT NULL',
+    'api_cached_at'  => 'datetime DEFAULT NULL',
+    'admin_override' => 'tinyint(1) DEFAULT 0'
+]);
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function normalizeRole($raw){

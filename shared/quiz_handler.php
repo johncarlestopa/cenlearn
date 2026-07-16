@@ -7,16 +7,20 @@ if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not log
 $user = $_SESSION['user'];
 $conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`time_limit` int(11) DEFAULT NULL,`due_date` datetime DEFAULT NULL,`is_active` tinyint(1) DEFAULT 1,`shuffle_questions` tinyint(1) DEFAULT 0,`shuffle_answers` tinyint(1) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 // Add shuffle columns if missing (migration)
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_questions tinyint(1) DEFAULT 0");
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_answers tinyint(1) DEFAULT 0");
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
+safeAddColumns($conn, 'quizzes', [
+    'shuffle_questions' => 'tinyint(1) DEFAULT 0',
+    'shuffle_answers'   => 'tinyint(1) DEFAULT 0',
+    'term'              => "varchar(20) NOT NULL DEFAULT 'midterm'"
+]);
 // Create class_record tables if missing (needed for auto-sync)
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+safeAddColumns($conn, 'class_record_columns', [
+    'quiz_id' => 'int(11) DEFAULT NULL',
+    'term'    => "varchar(20) NOT NULL DEFAULT 'midterm'"
+]);
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `quiz_questions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`question_text` text NOT NULL,`topic` varchar(255) DEFAULT NULL,`question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',`options` text DEFAULT NULL,`correct_answer` text DEFAULT NULL,`points` int(11) DEFAULT 1,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS topic VARCHAR(255) DEFAULT NULL AFTER question_text");
+safeAddColumns($conn, 'quiz_questions', ['topic' => 'VARCHAR(255) DEFAULT NULL AFTER question_text']);
 
 // Create topic performance tables if not exists
 $conn->query("CREATE TABLE IF NOT EXISTS topic_performance (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,student_code VARCHAR(50) NOT NULL,topic VARCHAR(255) NOT NULL,total_points_earned DECIMAL(7,2) DEFAULT 0,total_points_available DECIMAL(7,2) DEFAULT 0,attempts INT(11) DEFAULT 0,last_attempt DATETIME DEFAULT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_student_topic (class_id, student_code, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -332,8 +336,10 @@ if($action === 'submit' && $role === 'STUDENT'){
     $tab_sw   = intval($_POST['tab_switches'] ?? 0);
     $fs_exits = intval($_POST['fullscreen_exits'] ?? 0);
     // Add violation columns if missing
-    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS tab_switches int(11) DEFAULT 0");
-    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS fullscreen_exits int(11) DEFAULT 0");
+    safeAddColumns($conn, 'quiz_submissions', [
+        'tab_switches'     => 'int(11) DEFAULT 0',
+        'fullscreen_exits' => 'int(11) DEFAULT 0'
+    ]);
     $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
                   VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits)");
 

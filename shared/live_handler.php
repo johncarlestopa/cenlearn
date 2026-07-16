@@ -19,7 +19,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL 
 $conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 // Migration: add term column to live_sessions (stores which term the session belongs to)
-$conn->query("ALTER TABLE `live_sessions` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+safeAddColumns($conn, 'live_sessions', ['term' => "varchar(20) NOT NULL DEFAULT 'midterm'"]);
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
@@ -119,8 +119,7 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
          KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     // Add session_id column if it doesn't exist yet (migration)
-    $conn->query("ALTER TABLE `class_record_columns`
-                  ADD COLUMN IF NOT EXISTS `session_id` int(11) DEFAULT NULL AFTER `sort_order`");
+    safeAddColumns($conn, 'class_record_columns', ['session_id' => 'int(11) DEFAULT NULL AFTER `sort_order`']);
 
     // Find or create the attendance column for this specific session
     $dateStr = date('M d', strtotime($sess['started_at'] ?: 'now'));

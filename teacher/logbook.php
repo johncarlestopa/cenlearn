@@ -23,7 +23,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS `subject_logbook` (
   CONSTRAINT `fk_logbook_class` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-$conn->query("ALTER TABLE `classes` ADD COLUMN IF NOT EXISTS `is_subject_only` tinyint(1) NOT NULL DEFAULT 0;");
+safeAddColumns($conn, 'classes', ['is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0']);
 
 // 2. Fetch selected class (if any)
 $class_id = isset($_GET['class_id']) ? intval($_GET['class_id']) : 0;

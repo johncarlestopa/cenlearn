@@ -3,12 +3,16 @@ session_start();
 include '../includes/conn.php';
 
 // Run migrations
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `is_f2f` tinyint(1) NOT NULL DEFAULT 0");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `grading_method` varchar(20) NOT NULL DEFAULT 'sum_of_points'");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `base_grade` int(11) NOT NULL DEFAULT 0");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `midterm_weight` int(11) NOT NULL DEFAULT 40");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `final_weight` int(11) NOT NULL DEFAULT 60");
+safeAddColumns($conn, 'class_record_columns', [
+    'term' => "varchar(20) NOT NULL DEFAULT 'midterm'",
+    'is_f2f' => 'tinyint(1) NOT NULL DEFAULT 0'
+]);
+safeAddColumns($conn, 'class_record_weights', [
+    'grading_method' => "varchar(20) NOT NULL DEFAULT 'sum_of_points'",
+    'base_grade' => 'int(11) NOT NULL DEFAULT 0',
+    'midterm_weight' => 'int(11) NOT NULL DEFAULT 40',
+    'final_weight' => 'int(11) NOT NULL DEFAULT 60'
+]);
 $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `class_id` int(11) NOT NULL,

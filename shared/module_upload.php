@@ -28,7 +28,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_modules` (
     KEY `class_id` (`class_id`),
     KEY `topic` (`topic`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_modules` ADD COLUMN IF NOT EXISTS `topic` varchar(200) DEFAULT NULL AFTER `original_name`");
+safeAddColumns($conn, 'class_modules', ['topic' => 'varchar(200) DEFAULT NULL AFTER `original_name`']);
 
 $class_id = intval($_POST['class_id'] ?? 0);
 $title    = trim($_POST['title'] ?? '');

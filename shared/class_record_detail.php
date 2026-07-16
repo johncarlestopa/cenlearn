@@ -17,18 +17,22 @@ if($cq->num_rows === 0){ die('Access denied.'); }
 $class = $cq->fetch_assoc();
 
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `session_id` int(11) DEFAULT NULL AFTER `sort_order`");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `assignment_id` int(11) DEFAULT NULL");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `is_f2f` tinyint(1) NOT NULL DEFAULT 0");
+safeAddColumns($conn, 'class_record_columns', [
+    'session_id' => 'int(11) DEFAULT NULL AFTER `sort_order`',
+    'term' => "varchar(20) NOT NULL DEFAULT 'midterm'",
+    'quiz_id' => 'int(11) DEFAULT NULL',
+    'assignment_id' => 'int(11) DEFAULT NULL',
+    'is_f2f' => 'tinyint(1) NOT NULL DEFAULT 0'
+]);
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_weights` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`written_pct` int(11) NOT NULL DEFAULT 20,`performance_pct` int(11) NOT NULL DEFAULT 40,`exam_pct` int(11) NOT NULL DEFAULT 30,`attendance_pct` int(11) NOT NULL DEFAULT 10,PRIMARY KEY (`id`),UNIQUE KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `attendance_pct` int(11) NOT NULL DEFAULT 10 AFTER `exam_pct`");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `grading_method` varchar(20) NOT NULL DEFAULT 'sum_of_points'");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `base_grade` int(11) NOT NULL DEFAULT 0");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `midterm_weight` int(11) NOT NULL DEFAULT 40");
-$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `final_weight` int(11) NOT NULL DEFAULT 60");
+safeAddColumns($conn, 'class_record_weights', [
+    'attendance_pct' => 'int(11) NOT NULL DEFAULT 10 AFTER `exam_pct`',
+    'grading_method' => "varchar(20) NOT NULL DEFAULT 'sum_of_points'",
+    'base_grade' => 'int(11) NOT NULL DEFAULT 0',
+    'midterm_weight' => 'int(11) NOT NULL DEFAULT 40',
+    'final_weight' => 'int(11) NOT NULL DEFAULT 60'
+]);
 $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `class_id` int(11) NOT NULL,

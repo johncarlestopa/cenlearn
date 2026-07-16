@@ -1,5 +1,11 @@
 <?php
 if(!defined('DB_HOST')){
+    if(file_exists(__DIR__ . '/db_config.php')){
+        include_once __DIR__ . '/db_config.php';
+    }
+}
+
+if(!defined('DB_HOST')){
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $isLocal = strpos($host,'localhost')!==false || strpos($host,'127.0.0.1')!==false;
 
@@ -11,9 +17,11 @@ if(!defined('DB_HOST')){
         define('DB_NAME', 'cenlearn_db');
     } else {
         // ── LIVE SERVER — load from .env file outside webroot ─────────────
-        // Create /home/<user>/.cenlearn.env with key=value pairs.
-        // Fallback to environment variables (set in Hostinger's PHP config).
-        $envFile = dirname(__DIR__, 3) . '/.cenlearn.env'; // 3 levels above /system
+        // Try both 3 levels and 2 levels above /system
+        $envFile = dirname(__DIR__, 3) . '/.cenlearn.env';
+        if(!file_exists($envFile)) {
+            $envFile = dirname(__DIR__, 2) . '/.cenlearn.env';
+        }
         if(file_exists($envFile)){
             foreach(file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line){
                 if(strpos(trim($line),'#') === 0) continue; // skip comments
@@ -41,3 +49,16 @@ if(!isset($conn)){
     }
     $conn->set_charset('utf8mb4');
 }
+
+// ── Global Helper for safe dynamic column addition ────────────────────────
+if (!function_exists('safeAddColumns')) {
+    function safeAddColumns($conn, $table, $columns) {
+        foreach ($columns as $column => $definition) {
+            $check = $conn->query("SHOW COLUMNS FROM `$table` LIKE '$column'");
+            if ($check && $check->num_rows === 0) {
+                $conn->query("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+            }
+        }
+    }
+}
+

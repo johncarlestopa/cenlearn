@@ -11,10 +11,11 @@ while($r = $pg_res->fetch_assoc()) {
 }
 
 // Auto-migrate history columns
-$conn->query("ALTER TABLE `classes`
-    ADD COLUMN IF NOT EXISTS `school_year` varchar(20) DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `is_archived` tinyint(1) NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS `archived_at` datetime DEFAULT NULL");
+safeAddColumns($conn, 'classes', [
+    'school_year' => 'varchar(20) DEFAULT NULL',
+    'is_archived' => 'tinyint(1) NOT NULL DEFAULT 0',
+    'archived_at' => 'datetime DEFAULT NULL'
+]);
 
 $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
 if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());

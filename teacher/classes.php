@@ -5,13 +5,14 @@ include '../includes/conn.php';
 $tc = $conn->real_escape_string($user['user_code']);
 
 // Auto-migrate history columns
-$conn->query("ALTER TABLE `classes`
-    ADD COLUMN IF NOT EXISTS `schedule_json` text        DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `schedule_room` varchar(50) DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `school_year`   varchar(20) DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `is_archived`   tinyint(1)  NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS `archived_at`   datetime    DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS `is_subject_only` tinyint(1) NOT NULL DEFAULT 0");
+safeAddColumns($conn, 'classes', [
+    'schedule_json' => 'text DEFAULT NULL',
+    'schedule_room' => 'varchar(50) DEFAULT NULL',
+    'school_year'   => 'varchar(20) DEFAULT NULL',
+    'is_archived'   => 'tinyint(1) NOT NULL DEFAULT 0',
+    'archived_at'   => 'datetime DEFAULT NULL',
+    'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0'
+]);
 
 // Active classes
 $classes = $conn->query("

@@ -85,8 +85,10 @@ $user['cp_number']           = $user['cp_number']           ?? '';
 $user['email_address']       = $user['email_address']       ?? '';
 $user['middle_name']         = $user['middle_name']         ?? '';
 
-$conn->query("ALTER TABLE users ADD COLUMN IF NOT EXISTS `graduated_at` datetime DEFAULT NULL");
-$conn->query("ALTER TABLE users ADD COLUMN IF NOT EXISTS `user_status` varchar(20) DEFAULT 'enrolled'");
+safeAddColumns($conn, 'users', [
+    'graduated_at' => 'datetime DEFAULT NULL',
+    'user_status'  => "varchar(20) DEFAULT 'enrolled'"
+]);
 
 $isGraduated = !empty($user['graduated_at']) || strtoupper($user['user_group'] ?? '') === 'ALUMNI';
 $graduatedAt = $user['graduated_at'] ?? null;

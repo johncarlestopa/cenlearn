@@ -50,7 +50,7 @@ if($action === 'create_admin'){
     }
 
     // Ensure department column exists (auto-migrate)
-    $conn->query("ALTER TABLE users ADD COLUMN IF NOT EXISTS department varchar(20) DEFAULT NULL");
+safeAddColumns($conn, 'users', ['department' => 'varchar(20) DEFAULT NULL']);
 
     // Enforce: only 1 admin per department
     $deptEsc   = $conn->real_escape_string($department_raw);

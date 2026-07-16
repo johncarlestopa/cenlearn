@@ -34,9 +34,10 @@ if($action === 'create'){
     $created_codes = [];
 
     // Ensure schedule columns exist (auto-migrate)
-    $conn->query("ALTER TABLE `classes`
-        ADD COLUMN IF NOT EXISTS `schedule_json` text         DEFAULT NULL,
-        ADD COLUMN IF NOT EXISTS `schedule_room` varchar(50)  DEFAULT NULL");
+    safeAddColumns($conn, 'classes', [
+        'schedule_json' => 'text DEFAULT NULL',
+        'schedule_room' => 'varchar(50) DEFAULT NULL'
+    ]);
 
     // Auto-create confirmations table if needed
     $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
