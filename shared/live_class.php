@@ -170,9 +170,12 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       grid-row: 1 / span 99;
       grid-column: 1;
       aspect-ratio: unset;
-      height: 100%;
+      height: 100% !important;
+      position: sticky !important;
+      top: 0 !important;
       border-color: <?php echo $accent; ?>;
       box-shadow: 0 0 0 2px rgba(<?php echo $accentRgb; ?>,.3);
+      z-index: 10;
     }
     /* Camera tiles in screen mode stack in right column */
     #videoGrid.screen-mode .video-tile:not(.screen-tile) {
