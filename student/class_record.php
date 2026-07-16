@@ -109,7 +109,11 @@ function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
 
     $attCols = [];
     foreach($colsByComp as $comp => $cols) {
-        foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
+        foreach($cols as $col) {
+            if(!empty($col['is_f2f']) || !empty($col['session_id'])) {
+                $attCols[] = $col;
+            }
+        }
     }
     if(!empty($attCols)) {
         if ($method === 'avg_of_pct') {
@@ -210,8 +214,20 @@ $sessQ = $conn->query("
 $sessions = [];
 while($r = $sessQ->fetch_assoc()) $sessions[] = $r;
 $totalSessions = count($sessions);
-$presentSessions = count(array_filter($sessions, fn($s) => !empty($s['joined_at'])));
-$attPct = $totalSessions > 0 ? round($presentSessions / $totalSessions * 100, 1) : null;
+$totalAttPoints = 0;
+foreach ($sessions as $s) {
+    if (!empty($s['joined_at'])) {
+        $startedTime = strtotime($s['started_at']);
+        $joinedTime = strtotime($s['joined_at']);
+        $diffMinutes = ($joinedTime - $startedTime) / 60;
+        if ($diffMinutes >= 15) {
+            $totalAttPoints += 1.00;
+        } else {
+            $totalAttPoints += 2.00;
+        }
+    }
+}
+$attPct = $totalSessions > 0 ? round(($totalAttPoints / ($totalSessions * 2)) * 100, 1) : null;
 
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
@@ -655,17 +671,25 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               <?php if(empty($sessions)): ?>
               <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No live session attendance logs recorded yet.</td></tr>
               <?php else: ?>
-              <?php foreach($sessions as $sess): ?>
+              <?php foreach($sessions as $sess): 
+                $statusHtml = '<span class="status-badge badge-fail"><i class="fa fa-times"></i> Absent</span>';
+                if(!empty($sess['joined_at'])) {
+                    $startedTime = strtotime($sess['started_at']);
+                    $joinedTime = strtotime($sess['joined_at']);
+                    $diffMinutes = ($joinedTime - $startedTime) / 60;
+                    if($diffMinutes >= 15) {
+                        $statusHtml = '<span class="status-badge badge-pending" style="background:#fff3cd; color:#856404;"><i class="fa fa-exclamation-triangle"></i> Late (1 pt)</span>';
+                    } else {
+                        $statusHtml = '<span class="status-badge badge-pass"><i class="fa fa-check"></i> Present (2 pts)</span>';
+                    }
+                }
+              ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($sess['title'] ?: 'Live Session'); ?></strong></td>
                 <td><?php echo date('M d, Y g:i A', strtotime($sess['started_at'])); ?></td>
                 <td><?php echo $sess['joined_at'] ? date('g:i A', strtotime($sess['joined_at'])) : '—'; ?></td>
                 <td>
-                  <?php if($sess['joined_at']): ?>
-                    <span class="status-badge badge-pass"><i class="fa fa-check"></i> Present</span>
-                  <?php else: ?>
-                    <span class="status-badge badge-fail"><i class="fa fa-times"></i> Absent</span>
-                  <?php endif; ?>
+                  <?php echo $statusHtml; ?>
                 </td>
               </tr>
               <?php endforeach; ?>

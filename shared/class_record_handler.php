@@ -212,7 +212,11 @@ if($action === 'publish_grades'){
 
         $attCols = [];
         foreach($colsByComp as $comp => $cols) {
-            foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
+            foreach($cols as $col) {
+                if(!empty($col['is_f2f']) || !empty($col['session_id'])) {
+                    $attCols[] = $col;
+                }
+            }
         }
         if(!empty($attCols)) {
             if ($method === 'avg_of_pct') {

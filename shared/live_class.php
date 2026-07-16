@@ -508,13 +508,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     @media (max-width: 600px) {
       #videoGrid.screen-mode {
         grid-template-columns: 1fr 1fr !important;
-        grid-template-rows: 55vw auto !important;
+        grid-template-rows: 62vh auto !important;
         overflow-y: auto !important;
       }
       #videoGrid.screen-mode .screen-tile {
         grid-column: 1 / span 2 !important;
         grid-row: 1 !important;
-        height: 55vw !important;
+        height: 62vh !important;
       }
       #videoGrid.screen-mode .video-tile:not(.screen-tile) {
         grid-column: auto !important;
@@ -525,6 +525,16 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       #videoGrid {
         gap: 6px; padding: 6px;
       }
+
+      /* Scale down initials ring and hide duplicate name inside avatar */
+      .tile-avatar .av-ring { width: 44px; height: 44px; font-size: 16px; box-shadow: 0 2px 10px rgba(<?php echo $accentRgb; ?>,.3); }
+      .tile-avatar .av-name { display: none !important; }
+
+      /* Scale down tile overlays and badges */
+      .tile-label { font-size: 9px; padding: 2px 7px; bottom: 6px; left: 6px; }
+      .tile-mic-off { font-size: 8.5px; padding: 2px 7px; bottom: 6px; right: 6px; }
+      .tile-away { font-size: 8.5px; padding: 2px 7px; top: 6px; left: 6px; }
+      .tile-conn-badge { font-size: 8.5px; padding: 2px 6px; top: 6px; right: 6px; }
 
       /* Controls bar: icon-only on small phones, bigger touch targets */
       .ctrl-btn span { display: none; }
@@ -1186,6 +1196,32 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   var existing = document.getElementById('tile_' + tileId);
   if(existing) existing.remove();
 
+  // Clean up duplicate/stale tiles of the same student (rejoined/reconnected)
+  if(!isLocal){
+    document.querySelectorAll('.video-tile').forEach(function(t){
+      if(t.id === 'tile_local' || t.id === 'tile_screen' || t.id === 'tile_' + tileId) return;
+      var match = false;
+      if(studentCode && t.dataset.code === studentCode) match = true;
+      if(!match && name){
+        var lbl = t.querySelector('.tile-label');
+        if(lbl && lbl.textContent.trim().replace(/\(You\)/g, '').trim() === name.replace(/\(You\)/g, '').trim()) match = true;
+      }
+      if(match){
+        var oldPeerId = t.id.replace('tile_', '');
+        console.log("Removing duplicate tile and closing old connection for peer:", oldPeerId);
+        if(peers[oldPeerId]){
+          try {
+            peers[oldPeerId]._superseded = true;
+            peers[oldPeerId].close();
+          } catch(e){}
+          delete peers[oldPeerId];
+        }
+        delete dataChannels[oldPeerId];
+        t.remove();
+      }
+    });
+  }
+
   var grid = document.getElementById('videoGrid');
   var tile = document.createElement('div');
   tile.className = 'video-tile tile-entering';
@@ -1573,6 +1609,7 @@ function joinAsStudent(sessionId, roomId){
       // Don't re-answer calls from teacher (teacher uses fixed roomId, we already called them)
       if(incomingCall.peer === currentRoomId){ return; }
       incomingCall.answer(myStream);
+      _applyScreenTrackToPeer(incomingCall);
       incomingCall.on('stream', function(rs){
         var existingVid = document.querySelector('#tile_' + incomingCall.peer + ' video');
         if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
@@ -1767,7 +1804,7 @@ function handleDataMsg(raw, peerId){
           bars += '<div style="width:2.5px;height:' + heights[b] + ';border-radius:1px;background:' + (b < (barCounts[lvl]||1) ? '#fff' : 'rgba(255,255,255,.3)') + '"></div>';
         }
         cb.innerHTML = '<div style="display:flex;align-items:flex-end;gap:1.5px;height:13px;">' + bars + '</div><span>' + (labels[lvl]||lvl) + '</span>';
-        if(data.ping) cb.innerHTML += '<span style="opacity:.7;font-size:9px;">' + data.ping + 'ms</span>';
+        if(data.ping) cb.innerHTML += '<span style="opacity:.7;font-size:9px;margin-left:4px;">' + data.ping + 'ms</span>';
         cb.classList.add('show', lvl);
       }
       updateConnPanel(peerId, data.name || peerId, data.level, data.ping);
@@ -2637,6 +2674,7 @@ function _discoverAndCallPeers(sessionId){
         metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}
       });
       if(!outCall) return;
+      _applyScreenTrackToPeer(outCall);
 
       outCall.on('stream', function(rs){
         var existingVid = document.querySelector('#tile_' + outCall.peer + ' video');

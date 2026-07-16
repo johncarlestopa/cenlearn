@@ -271,7 +271,11 @@ function computeGrade($studentCode, $colsByComp, $scores, $weights) {
     // Deportment component — only columns with is_f2f (excluding attendance sessions with session_id)
     $attCols = [];
     foreach($colsByComp as $comp => $cols) {
-        foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
+        foreach($cols as $col) {
+            if(!empty($col['is_f2f']) || !empty($col['session_id'])) {
+                $attCols[] = $col;
+            }
+        }
     }
     if(!empty($attCols)) {
         if ($method === 'avg_of_pct') {
@@ -920,27 +924,30 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
                 <!-- Attendance Values -->
                 <?php 
-                $attPresent = 0;
-                $attCount = 0;
+                $attTotalPoints = 0;
+                $attMaxPoints = 0;
                 foreach($termAttendanceCols as $col):
                   $sc = $scores[$col['id']][$uc] ?? '';
-                  if ($sc !== '') {
-                      $attCount++;
-                      if ($sc == 1) $attPresent++;
+                  $scVal = ($sc !== '') ? floatval($sc) : null;
+                  if ($scVal !== null) {
+                      $attTotalPoints += $scVal;
+                      $attMaxPoints += floatval($col['max_score'] ?: 2.00);
                   }
                 ?>
                 <td>
-                  <?php if($sc !== '' && $sc == 1): ?>
-                    <span style="font-weight:700;color:#166534;">&#10003; Present</span>
-                  <?php elseif($sc !== '' && $sc == 0): ?>
-                    <span style="font-weight:700;color:#991b1b;">&#10007; Absent</span>
+                  <?php if($scVal !== null && $scVal >= 2.0): ?>
+                    <span style="font-weight:700;color:#166534;"><i class="fa fa-check"></i> Present (2 pts)</span>
+                  <?php elseif($scVal !== null && $scVal >= 1.0 && $scVal < 2.0): ?>
+                    <span style="font-weight:700;color:#d97706;"><i class="fa fa-exclamation-triangle"></i> Late (1 pt)</span>
+                  <?php elseif($scVal !== null && $scVal < 1.0): ?>
+                    <span style="font-weight:700;color:#991b1b;"><i class="fa fa-times"></i> Absent</span>
                   <?php else: ?>
                     <span style="color:#cbd5e1;">—</span>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
                 <td style="background:#f8fafc; font-weight: 600; color:#475569;">
-                  <?php echo $attCount > 0 ? round(($attPresent / $attCount) * 100) . '%' : '—'; ?>
+                  <?php echo $attMaxPoints > 0 ? round(($attTotalPoints / $attMaxPoints) * 100) . '%' : '—'; ?>
                 </td>
 
                 <!-- Deportment Values -->
