@@ -156,32 +156,32 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #videoGrid.in-call { display: grid; }
     body.in-call #videoGrid { left: 0; }
     /* ── Screen share layout ── */
+    /* ── Screen share layout ── */
     #videoGrid.screen-mode {
-      grid-template-columns: 1fr 220px;
-      grid-template-rows: repeat(auto-fill, minmax(135px, 1fr));
-      grid-auto-rows: unset;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+      grid-template-rows: 65vh auto !important;
+      grid-auto-rows: minmax(135px, auto) !important;
       align-items: stretch;
       align-content: stretch;
       justify-content: stretch;
       overflow-y: auto;
     }
-    /* Screen tile — takes the main left column, full height */
+    /* Screen tile — takes the main top row, full width */
     #videoGrid.screen-mode .screen-tile {
-      grid-row: 1 / span 99;
-      grid-column: 1;
+      grid-row: 1 !important;
+      grid-column: 1 / -1 !important;
       aspect-ratio: unset;
-      height: 100% !important;
-      position: sticky !important;
-      top: 0 !important;
+      height: 65vh !important;
       border-color: <?php echo $accent; ?>;
       box-shadow: 0 0 0 2px rgba(<?php echo $accentRgb; ?>,.3);
       z-index: 10;
     }
-    /* Camera tiles in screen mode stack in right column */
+    /* Camera tiles in screen mode flow below */
     #videoGrid.screen-mode .video-tile:not(.screen-tile) {
-      aspect-ratio: 4/3;
-      width: 100%;
-      grid-column: 2;
+      aspect-ratio: 16/9 !important;
+      width: auto !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
     }
 
     /* ── Video tile ── */
@@ -492,37 +492,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       .lc-topbar, .lc-main { left: 0; }
       .lc-topbar { padding: 0 12px; }
       #lcControls::before { width: 0; }
-      /* Screen share: screen on top, cameras below */
-      #videoGrid.screen-mode {
-        grid-template-columns: 1fr !important;
-        grid-template-rows: 55vw auto !important;
-        overflow-y: auto;
-      }
-      #videoGrid.screen-mode .screen-tile {
-        grid-column: 1; grid-row: 1;
-        height: 55vw; min-height: 200px;
-      }
-      #videoGrid.screen-mode .video-tile:not(.screen-tile) {
-        grid-column: 1; aspect-ratio: 16/9;
-      }
     }
 
     /* ── Responsive: Phone (≤600px) ── */
     @media (max-width: 600px) {
-      #videoGrid.screen-mode {
-        grid-template-columns: 1fr 1fr !important;
-        grid-template-rows: 62vh auto !important;
-        overflow-y: auto !important;
-      }
-      #videoGrid.screen-mode .screen-tile {
-        grid-column: 1 / span 2 !important;
-        grid-row: 1 !important;
-        height: 62vh !important;
-      }
-      #videoGrid.screen-mode .video-tile:not(.screen-tile) {
-        grid-column: auto !important;
-        aspect-ratio: 4/3 !important;
-      }
 
       /* Fix: reduce gap and padding on narrow phones */
       #videoGrid {
