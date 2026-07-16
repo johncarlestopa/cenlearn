@@ -121,6 +121,16 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
     // Add session_id column if it doesn't exist yet (migration)
     safeAddColumns($conn, 'class_record_columns', ['session_id' => 'int(11) DEFAULT NULL AFTER `sort_order`']);
 
+    // Calculate score: 2 points if present on time, 1 point if late by 15 mins
+    $startedTime = strtotime($sess['started_at']);
+    $currentTime = time();
+    $diffMinutes = ($currentTime - $startedTime) / 60;
+
+    $score = 2.00;
+    if ($diffMinutes >= 15) {
+        $score = 1.00;
+    }
+
     // Find or create the attendance column for this specific session
     $dateStr = date('M d', strtotime($sess['started_at'] ?: 'now'));
     $attTitle = $conn->real_escape_string($dateStr);
@@ -132,16 +142,18 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
         $termRow = $conn->query("SELECT term FROM live_sessions WHERE id=$session_id LIMIT 1");
         $termToUse = ($termRow && $termRow->num_rows > 0) ? $termRow->fetch_assoc()['term'] : 'midterm';
         if(!in_array($termToUse, ['midterm', 'final'])) $termToUse = 'midterm';
-        // Create the attendance column for this session
+        // Create the attendance column for this session with max_score = 2.00
         $conn->query("INSERT INTO class_record_columns
                       (class_id, component, title, max_score, sort_order, session_id, term)
-                      VALUES ($class_id, 'written', '$attTitle', 1, 0, $session_id, '$termToUse')");
+                      VALUES ($class_id, 'written', '$attTitle', 2.00, 0, $session_id, '$termToUse')");
         $col_id = $conn->insert_id;
     } else {
         $col_id = intval($colQ->fetch_assoc()['id']);
+        // Ensure max_score is updated to 2.00 for live class attendance
+        $conn->query("UPDATE class_record_columns SET max_score = 2.00 WHERE id = $col_id");
     }
 
-    // Insert score = 1 (present) for this student
+    // Insert score for this student
     $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores`
         (`id` int(11) NOT NULL AUTO_INCREMENT,
          `column_id` int(11) NOT NULL,
@@ -152,8 +164,8 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
          UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
-                  VALUES ($col_id, $class_id, '$uc', 1)
-                  ON DUPLICATE KEY UPDATE score=1");
+                  VALUES ($col_id, $class_id, '$uc', $score)
+                  ON DUPLICATE KEY UPDATE score = GREATEST(COALESCE(score, 0), $score)");
 
     echo json_encode(['success'=>true]);
     exit;

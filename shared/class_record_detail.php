@@ -140,21 +140,32 @@ if ($lsList) {
         $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND session_id=$sid LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id)
-                          VALUES ($class_id, 'written', '$lstitle', 1.00, 0, '$lsterm', $sid)");
+                          VALUES ($class_id, 'written', '$lstitle', 2.00, 0, '$lsterm', $sid)");
             $col_id = $conn->insert_id;
         } else {
             $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET title='$lstitle', term='$lsterm' WHERE id=$col_id");
+            $conn->query("UPDATE class_record_columns SET title='$lstitle', term='$lsterm', max_score = 2.00 WHERE id=$col_id");
         }
         
         // Sync student attendance
-        $attQ = $conn->query("SELECT student_code FROM live_attendance WHERE session_id=$sid");
+        $attQ = $conn->query("SELECT student_code, joined_at FROM live_attendance WHERE session_id=$sid");
         if ($attQ) {
+            $sessStart = $ls['started_at'] ?: $ls['scheduled_at'] ?: 'now';
+            $startedTime = strtotime($sessStart);
             while ($att = $attQ->fetch_assoc()) {
                 $att_uc = $conn->real_escape_string($att['student_code']);
+                
+                $joinedTime = strtotime($att['joined_at']);
+                $diffMinutes = ($joinedTime - $startedTime) / 60;
+                
+                $score = 2.00;
+                if ($diffMinutes >= 15) {
+                    $score = 1.00;
+                }
+                
                 $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
-                              VALUES ($col_id, $class_id, '$att_uc', 1.00)
-                              ON DUPLICATE KEY UPDATE score = 1.00");
+                              VALUES ($col_id, $class_id, '$att_uc', $score)
+                              ON DUPLICATE KEY UPDATE score = GREATEST(COALESCE(score, 0), $score)");
             }
         }
     }

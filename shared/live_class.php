@@ -148,20 +148,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #videoGrid {
       display: none; position: fixed;
       top: 58px; left: 260px; right: 0; bottom: 72px;
-      gap: 12px; padding: 16px; overflow-y: auto;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px; padding: 16px; overflow: hidden;
       align-content: center;
       justify-content: center;
       transition: left .25s;
     }
     #videoGrid.in-call { display: grid; }
     body.in-call #videoGrid { left: 0; }
-    /* 1 person — centered, landscape card */
-    #videoGrid.p1 { grid-template-columns: minmax(320px, 960px); }
-    /* 2 — side by side */
-    #videoGrid.p2 { grid-template-columns: repeat(2, minmax(280px, 680px)); }
-    /* 3-4 — 2x2 grid */
-    #videoGrid.p3, #videoGrid.p4 { grid-template-columns: repeat(2, minmax(280px, 600px)); }
     /* ── Screen share layout ── */
     #videoGrid.screen-mode {
       grid-template-columns: 1fr 220px;
@@ -190,11 +183,29 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
     /* ── Video tile ── */
     .video-tile {
-      position: relative; background: #111827; border-radius: 14px;
-      overflow: hidden; min-height: 0;
-      aspect-ratio: 16/9;
-      width: 100%;
-      border: 2px solid transparent; transition: border-color .25s, box-shadow .25s;
+      position: relative;
+      background: #111827;
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 0;
+      border: 2px solid transparent;
+      transform: scale(1);
+      opacity: 1;
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                  height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                  transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                  opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                  border-color .25s,
+                  box-shadow .25s;
+    }
+    .video-tile.tile-entering {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    .video-tile.tile-leaving {
+      transform: scale(0.6);
+      opacity: 0;
+      pointer-events: none;
     }
     .video-tile.speaking {
       border-color: <?php echo $accent; ?>;
@@ -495,8 +506,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
     /* ── Responsive: Phone (≤600px) ── */
     @media (max-width: 600px) {
-      /* Stack all video tiles in single column on phones */
-      #videoGrid.p1, #videoGrid.p2, #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr !important; }
       #videoGrid.screen-mode {
         grid-template-columns: 1fr 1fr !important;
         grid-template-rows: 55vw auto !important;
@@ -512,9 +521,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         aspect-ratio: 4/3 !important;
       }
 
-      /* Fix: minmax(280px) is too wide for 360px phones — use smaller min */
+      /* Fix: reduce gap and padding on narrow phones */
       #videoGrid {
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
         gap: 6px; padding: 6px;
       }
 
@@ -1110,6 +1118,7 @@ function stopCall(){
 
   Object.values(peers).forEach(function(call){ try{ call.close(); }catch(e){} });
   peers = {};
+  _prevStats = {};
   dataChannels = {};
 
   if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
@@ -1179,7 +1188,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 
   var grid = document.getElementById('videoGrid');
   var tile = document.createElement('div');
-  tile.className = 'video-tile';
+  tile.className = 'video-tile tile-entering';
   tile.id = 'tile_' + tileId;
   if(studentCode) tile.dataset.code = studentCode;
 
@@ -1246,7 +1255,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   video.play().catch(function(e){ console.warn('[video.play]', e); });
 
   /* For the LOCAL tile: show avatar immediately if camera is off.
-     For REMOTE tiles: always start with video visible — the remote peer will
+     For REMOTE tiles: always start with video visible ── the remote peer will
      send a 'cam' message via the data channel to correct the state if their
      camera is off. Checking track.enabled on a remote stream is unreliable
      because the receiver always sees enabled=true regardless of sender state. */
@@ -1259,31 +1268,115 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   }
 
   updateGrid();
+  
+  // Remove entering class in the next frames to trigger transition
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      tile.classList.remove('tile-entering');
+    });
+  });
 }
 
 /* ── Remove tile (only on actual disconnect, not tab-away) ── */
 function removeTile(peerId){
-  var t = document.getElementById('tile_' + peerId);
-  if(t) t.remove();
   delete peers[peerId];
   if(IS_TEACHER) removeFromConnPanel(peerId);
-  updateGrid();
+  
+  var t = document.getElementById('tile_' + peerId);
+  if(t) {
+    t.classList.add('tile-leaving');
+    // Recalculate layout without this tile immediately so other tiles animate nicely
+    updateGrid();
+    setTimeout(function(){
+      t.remove();
+    }, 350);
+  } else {
+    updateGrid();
+  }
 }
 
 /* ── Grid layout ── */
 function updateGrid(){
   var grid  = document.getElementById('videoGrid');
-  var tiles = grid.querySelectorAll('.video-tile:not(.screen-tile)').length;
-  var total = tiles;
-  document.getElementById('partCount').textContent = total;
+  if(!grid) return;
+  
+  var isScreenMode = grid.classList.contains('screen-mode');
+  
+  // Count active video tiles, ignoring leaving animations
+  var tiles = Array.from(grid.querySelectorAll('.video-tile:not(.screen-tile):not(.tile-leaving)'));
+  var total = tiles.length;
+  
+  // Include screensharing tiles in participant count
+  var screens = grid.querySelectorAll('.screen-tile:not(.tile-leaving)').length;
+  document.getElementById('partCount').textContent = total + screens;
 
-  grid.classList.remove('p1', 'p2', 'p3', 'p4');
-  if(!grid.classList.contains('screen-mode')){
-    // BUG 13 FIX: only add layout class for valid counts (1-4); p0 doesn't exist
-    if(total >= 1 && total <= 4) grid.classList.add('p' + total);
-    /* 5+ uses auto-fit from CSS default */
+  if (isScreenMode) {
+    grid.style.gridTemplateColumns = '';
+    grid.style.gridAutoRows = '';
+    grid.style.justifyContent = '';
+    grid.style.alignContent = '';
+    
+    grid.querySelectorAll('.video-tile').forEach(function(tile) {
+      tile.style.width = '';
+      tile.style.height = '';
+    });
+    return;
   }
+  
+  var containerWidth = grid.clientWidth - 32; // padding offset
+  var containerHeight = grid.clientHeight - 32;
+  
+  if (total === 0 || containerWidth <= 0 || containerHeight <= 0) return;
+  
+  var bestCols = 1;
+  var bestRows = 1;
+  var bestWidth = 0;
+  var bestHeight = 0;
+  var maxArea = 0;
+  var aspectRatio = 16 / 9;
+  
+  // Test layouts to find the best matching dimensions for the grid viewport
+  for (var cols = 1; cols <= total; cols++) {
+    var rows = Math.ceil(total / cols);
+    var gapX = (cols - 1) * 12;
+    var gapY = (rows - 1) * 12;
+    var maxW = (containerWidth - gapX) / cols;
+    var maxH = (containerHeight - gapY) / rows;
+    
+    if (maxW <= 0 || maxH <= 0) continue;
+    
+    var w = maxW;
+    var h = maxW / aspectRatio;
+    
+    if (h > maxH) {
+      h = maxH;
+      w = maxH * aspectRatio;
+    }
+    
+    var area = w * h * total;
+    if (area > maxArea) {
+      maxArea = area;
+      bestCols = cols;
+      bestRows = rows;
+      bestWidth = w;
+      bestHeight = h;
+    }
+  }
+  
+  grid.style.display = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(' + bestCols + ', ' + Math.floor(bestWidth) + 'px)';
+  grid.style.gridAutoRows = Math.floor(bestHeight) + 'px';
+  grid.style.justifyContent = 'center';
+  grid.style.alignContent = 'center';
+  
+  tiles.forEach(function(tile){
+    tile.style.width = Math.floor(bestWidth) + 'px';
+    tile.style.height = Math.floor(bestHeight) + 'px';
+  });
 }
+
+// Watch window resize events to update tile dimensions
+window.addEventListener('resize', updateGrid);
 </script>
 <script>
 /* ── Teacher: Join call ── */
@@ -2281,13 +2374,16 @@ async function getWebRTCStats(){
   var pcList = Object.values(peers).map(function(c){ return c.peerConnection; }).filter(Boolean);
   if(!pcList.length) return null;
   
-  var totalLoss = 0;
-  var totalPackets = 0;
+  var totalLossDelta = 0;
+  var totalPacketsDelta = 0;
   var totalRtt = 0;
   var rttCount = 0;
   
   for(var i = 0; i < pcList.length; i++){
     var pc = pcList[i];
+    var peerId = Object.keys(peers).find(function(key){ return peers[key].peerConnection === pc; });
+    if(!peerId) continue;
+    
     try {
       var stats = await pc.getStats();
       stats.forEach(function(report){
@@ -2299,8 +2395,17 @@ async function getWebRTCStats(){
         }
         if(report.type === 'inbound-rtp' && report.kind === 'video'){
           if(typeof report.packetsLost === 'number' && typeof report.packetsReceived === 'number'){
-            totalLoss += report.packetsLost;
-            totalPackets += (report.packetsReceived + report.packetsLost);
+            var key = peerId + '_' + report.ssrc;
+            var prev = _prevStats[key] || { lost: 0, received: 0 };
+            
+            var lostDelta = Math.max(0, report.packetsLost - prev.lost);
+            var recDelta = Math.max(0, report.packetsReceived - prev.received);
+            
+            totalLossDelta += lostDelta;
+            totalPacketsDelta += (recDelta + lostDelta);
+            
+            // Cache current values for delta calculation on the next interval check
+            _prevStats[key] = { lost: report.packetsLost, received: report.packetsReceived };
           }
         }
       });
@@ -2309,7 +2414,7 @@ async function getWebRTCStats(){
   
   return {
     rtt: rttCount > 0 ? Math.round(totalRtt / rttCount) : null,
-    lossRate: totalPackets > 0 ? (totalLoss / totalPackets) : 0
+    lossRate: totalPacketsDelta > 0 ? (totalLossDelta / totalPacketsDelta) : 0
   };
 }
 
@@ -2343,18 +2448,22 @@ async function pingServer(){
 
 async function checkConn(){
   if(!inCall) return;
-  var pingMs = await pingServer();
+  
   var rtcStats = await getWebRTCStats();
+  var pingMs = null;
+  
+  // Prefer WebRTC round-trip time since it is computed locally.
+  // This bypasses the heavy HTTP ping requests during active calls.
+  if(rtcStats && rtcStats.rtt !== null){
+    pingMs = rtcStats.rtt;
+  } else {
+    // Only fall back to PHP server ping if WebRTC connections are not yet active
+    pingMs = await pingServer();
+  }
   
   var level = 'good';
   var displayPing = pingMs;
   var effectivePing = pingMs;
-  
-  if(rtcStats && rtcStats.rtt !== null){
-    effectivePing = rtcStats.rtt;
-    displayPing = rtcStats.rtt;
-  }
-  
   var lossRate = rtcStats ? rtcStats.lossRate : 0;
   
   if(effectivePing === null || !navigator.onLine){
@@ -2374,11 +2483,13 @@ async function checkConn(){
       level = 'good';
     }
   }
+  
   updateConnUI(level, displayPing);
-  // Broadcast on ANY change — not just level change — so teacher always has fresh data
+  // Send status update directly to the teacher via data channel on every interval
+  broadcastConn(level, displayPing);
+  
   if(level !== _lastConnLevel){
     _lastConnLevel = level;
-    broadcastConn(level, pingMs);
     // Adaptive quality: reduce/increase video bitrate+resolution based on signal change
     adaptQualityToSignal(level);
     // If we just recovered from offline/poor, check again quickly
@@ -2393,8 +2504,6 @@ function updateConnUI(level, pingMs){
   var lb = document.getElementById('connLabel');
   if(!el) return;
   el.style.display = 'flex';
-  // BUG 2 FIX: was el.className = 'id' which set the CSS class to the string "id"
-  // Correct reset is empty string so the new level class applies cleanly
   el.className = '';
   el.id = 'connIndicator';
   el.classList.add(level);
@@ -2407,8 +2516,7 @@ function updateConnUI(level, pingMs){
 }
 
 function broadcastConn(level, pingMs){
-  // BUG FIX: only send to the teacher peer (currentRoomId), not to all peers.
-  // Sending conn state to other students is unnecessary and wastes bandwidth.
+  // Only send to the teacher peer (currentRoomId) to save student-to-student bandwidth
   var dc = dataChannels[currentRoomId];
   if(dc && dc.readyState === 'open'){
     try { dc.send(JSON.stringify({type:'conn', level:level, name:MY_NAME, ping:pingMs||null})); } catch(e){}
@@ -2624,10 +2732,12 @@ async function capBitrate(pc){
 /* ── Face-api.js attention detection — Optimized (Throttled to 4s to fix CPU delay/lag) ── */
 var faceModelsReady = false;
 var faceLoading = false;
+var _faceDetectionHistory = [];
 
 async function startFaceDetection(videoEl){
   if(IS_TEACHER) return;
   if(faceInterval) clearInterval(faceInterval);
+  _faceDetectionHistory = [];
   
   if(!faceModelsReady && !faceLoading){
     faceLoading = true;
@@ -2648,6 +2758,10 @@ async function startFaceDetection(videoEl){
   // This reduces CPU load by 95% and completely fixes the video/audio delays.
   faceInterval = setInterval(async function(){
     if(!inCall || !camOn || !faceModelsReady || !videoEl) return;
+    
+    // CPU Optimization: skip face-api detection if the tab is hidden or window is blurred,
+    // since visibility state change event will handle setting the student to 'Away' anyway.
+    if(!_tabVisible || !_windowFocused) return;
     
     try {
       var detection = await faceapi.detectSingleFace(videoEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
@@ -2681,8 +2795,35 @@ async function startFaceDetection(videoEl){
         reason = 'No Face Detected';
       }
       
-      _lastFaceDetected = isLooking;
-      _faceReason = reason;
+      // Sliding window smoothing: store latest status and keep history length <= 3
+      _faceDetectionHistory.push({ success: isLooking, reason: reason });
+      if(_faceDetectionHistory.length > 3){
+        _faceDetectionHistory.shift();
+      }
+      
+      // Determine smoothed attention status via majority vote (at least 2 of last 3 checks are positive)
+      var successCount = _faceDetectionHistory.filter(function(h){ return h.success; }).length;
+      var smoothedIsLooking = successCount >= 2;
+      
+      var smoothedReason = '';
+      if(!smoothedIsLooking){
+        // Compute the most common reason for being away in history
+        var counts = {};
+        _faceDetectionHistory.forEach(function(h){
+          if(!h.success) counts[h.reason] = (counts[h.reason] || 0) + 1;
+        });
+        var maxCount = 0;
+        for(var r in counts){
+          if(counts[r] > maxCount){
+            maxCount = counts[r];
+            smoothedReason = r;
+          }
+        }
+        if(!smoothedReason) smoothedReason = 'Away';
+      }
+      
+      _lastFaceDetected = smoothedIsLooking;
+      _faceReason = smoothedIsLooking ? '' : smoothedReason;
       
       _broadcastEngagement();
     } catch(e){
@@ -2693,6 +2834,7 @@ async function startFaceDetection(videoEl){
 
 function stopFaceDetection(){
   if(faceInterval){ clearInterval(faceInterval); faceInterval = null; }
+  _faceDetectionHistory = [];
   _lastFaceDetected = true;
   _faceReason = '';
 }
