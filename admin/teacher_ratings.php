@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 $role = strtoupper($user['user_group']);
-if(!in_array($role, ['ADMIN','SUPERADMIN'])){ header('location: ../index.php'); exit; }
+if(!in_array($role, ['ADMIN','SUPERADMIN'])){ header('location: ../index.php?role_mismatch=admin'); exit; }
 
 // ── Dept theme (same logic as dashboard) ─────────────────────────────────
 $dept = strtoupper(trim($user['department'] ?? ''));

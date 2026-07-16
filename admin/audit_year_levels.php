@@ -3,7 +3,7 @@ if(session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 
 if(empty($_SESSION['user']) || !in_array($_SESSION['user']['user_group'], ['ADMIN','SUPERADMIN'])){
-    header('Location: ../index.php'); exit;
+    header('Location: ../index.php?role_mismatch=admin'); exit;
 }
 
 $students = [];

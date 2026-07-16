@@ -27,85 +27,86 @@ if($action === 'create'){
     if(!$program_code){ echo json_encode(['success'=>false,'msg'=>'Program is required']); exit; }
     if(!$year_level){ echo json_encode(['success'=>false,'msg'=>'Year level is required']); exit; }
     if(!$section){ echo json_encode(['success'=>false,'msg'=>'Section is required']); exit; }
-    if(!$schedule_json){ echo json_encode(['success'=>false,'msg'=>'Schedule is required']); exit; }
-    if(!$schedule_room){ echo json_encode(['success'=>false,'msg'=>'Room / Location is required']); exit; }
 
-    // Validate schedule JSON
-    $schedArr = json_decode($schedule_json, true);
-    if(!is_array($schedArr) || count($schedArr) === 0){
-        echo json_encode(['success'=>false,'msg'=>'At least one day schedule is required']); exit;
-    }
-    foreach($schedArr as $s){
-        if(empty($s['day']) || empty($s['start']) || empty($s['end'])){
-            echo json_encode(['success'=>false,'msg'=>'Each day must have a start and end time']); exit;
-        }
-        if($s['end'] <= $s['start']){
-            echo json_encode(['success'=>false,'msg'=>$s['day'].': End time must be after start time']); exit;
-        }
-    }
 
-    // Generate unique 6-char code
-    do {
-        $code  = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
-        $check = $conn->query("SELECT id FROM classes WHERE class_code='$code'");
-    } while($check->num_rows > 0);
-
-    $tc   = $conn->real_escape_string($user['user_code']);
-    $sb   = $conn->real_escape_string($subject);
-    $cr   = $conn->real_escape_string($course);
-    $sc   = $conn->real_escape_string($section);
-    $yl   = $year_level > 0 ? $year_level : 'NULL';
-    $pc   = $conn->real_escape_string($program_code);
-    $sjson = $conn->real_escape_string($schedule_json);
-    $srm  = $conn->real_escape_string($schedule_room);
+    $sec_parts = explode(',', $section);
+    $autoEnrolledTotal = 0;
+    $created_codes = [];
 
     // Ensure schedule columns exist (auto-migrate)
     $conn->query("ALTER TABLE `classes`
         ADD COLUMN IF NOT EXISTS `schedule_json` text         DEFAULT NULL,
         ADD COLUMN IF NOT EXISTS `schedule_room` varchar(50)  DEFAULT NULL");
 
-    $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
-                  VALUES ('$code','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
-    $class_id = $conn->insert_id;
+    // Auto-create confirmations table if needed
+    $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `class_id` int(11) NOT NULL,
+      `student_code` varchar(50) NOT NULL,
+      `status` enum('pending','accepted','declined') NOT NULL DEFAULT 'pending',
+      `responded_at` datetime DEFAULT NULL,
+      `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `class_student` (`class_id`,`student_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    // Auto-add teacher as member
-    $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$tc')");
+    foreach ($sec_parts as $sec_part) {
+        $sec_part = trim($sec_part);
+        if ($sec_part === '') continue;
 
-    // Auto-enroll all matching students
-    $autoEnrolled = 0;
-    if($program_code || $year_level > 0 || $section){
-        $where = ["user_group='STUDENT'", "user_code != '$tc'", "(graduated_at IS NULL OR graduated_at = '')", "is_active = 1"];
-        if($program_code) $where[] = "UPPER(program_code) = '".strtoupper($conn->real_escape_string($program_code))."'";
-        if($year_level > 0) $where[] = "year_level = $year_level";
-        if($section)     $where[] = "UPPER(section) = '".strtoupper($conn->real_escape_string($section))."'";
+        // Generate unique 6-char code
+        do {
+            $code  = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
+            $check = $conn->query("SELECT id FROM classes WHERE class_code='$code'");
+        } while($check->num_rows > 0);
 
-        $students = $conn->query("SELECT user_code FROM users WHERE ".implode(' AND ', $where));
+        $tc   = $conn->real_escape_string($user['user_code']);
+        $sb   = $conn->real_escape_string($subject);
+        $cr   = $conn->real_escape_string($course);
+        $sc   = $conn->real_escape_string($sec_part);
+        $yl   = $year_level > 0 ? $year_level : 'NULL';
+        $pc   = $conn->real_escape_string($program_code);
+        $sjson = $conn->real_escape_string($schedule_json);
+        $srm  = $conn->real_escape_string($schedule_room);
 
-        // Auto-create confirmations table if needed
-        $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
-          `id` int(11) NOT NULL AUTO_INCREMENT,
-          `class_id` int(11) NOT NULL,
-          `student_code` varchar(50) NOT NULL,
-          `status` enum('pending','accepted','declined') NOT NULL DEFAULT 'pending',
-          `responded_at` datetime DEFAULT NULL,
-          `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY (`id`),
-          UNIQUE KEY `class_student` (`class_id`,`student_code`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
+                      VALUES ('$code','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+        $class_id = $conn->insert_id;
 
-        while($s = $students->fetch_assoc()){
-            $sc2 = $conn->real_escape_string($s['user_code']);
-            $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$sc2')");
-            if($conn->affected_rows > 0){
-                $autoEnrolled++;
-                // Create pending confirmation for this student
-                $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status)
-                              VALUES ($class_id,'$sc2','pending')");
+        // Auto-add teacher as member
+        $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$tc')");
+
+        // Auto-enroll students for this section only
+        $autoEnrolled = 0;
+        if($program_code || $year_level > 0 || $sec_part){
+            $where = ["user_group='STUDENT'", "user_code != '$tc'", "(graduated_at IS NULL OR graduated_at = '')", "is_active = 1"];
+            if($program_code) $where[] = "UPPER(program_code) = '".strtoupper($conn->real_escape_string($program_code))."'";
+            if($year_level > 0) $where[] = "year_level = $year_level";
+            if($sec_part) $where[] = "UPPER(section) = '".strtoupper($conn->real_escape_string($sec_part))."'";
+
+            $students = $conn->query("SELECT user_code FROM users WHERE ".implode(' AND ', $where));
+
+            while($s = $students->fetch_assoc()){
+                $sc2 = $conn->real_escape_string($s['user_code']);
+                $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$sc2')");
+                if($conn->affected_rows > 0){
+                    $autoEnrolled++;
+                    // Create pending confirmation for this student
+                    $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status)
+                                  VALUES ($class_id,'$sc2','pending')");
+                }
             }
         }
+        $autoEnrolledTotal += $autoEnrolled;
+        $created_codes[] = $code;
     }
 
-    echo json_encode(['success'=>true,'class_code'=>$code,'class_name'=>$subject,'auto_enrolled'=>$autoEnrolled]);
+    echo json_encode([
+        'success' => true,
+        'class_code' => implode(', ', $created_codes),
+        'class_name' => $subject,
+        'auto_enrolled' => $autoEnrolledTotal
+    ]);
     exit;
 }
 

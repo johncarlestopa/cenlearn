@@ -5,26 +5,26 @@ include '../includes/programs.php';
 
 $tc = $conn->real_escape_string($user['user_code']);
 
-$totalClasses  = $conn->query("SELECT COUNT(*) AS c FROM classes WHERE teacher_code='$tc'")->fetch_assoc()['c'];
-$totalStudents = $conn->query("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE c.teacher_code='$tc' AND cm.user_code!='$tc'")->fetch_assoc()['c'];
-$totalAssign   = $conn->query("SELECT COUNT(*) AS c FROM assignments a JOIN classes c ON a.class_id=c.id WHERE c.teacher_code='$tc'")->fetch_assoc()['c'];
-$totalQuizzes  = $conn->query("SELECT COUNT(*) AS c FROM quizzes q JOIN classes c ON q.class_id=c.id WHERE c.teacher_code='$tc'")->fetch_assoc()['c'];
+$totalClasses  = $conn->query("SELECT COUNT(*) AS c FROM classes WHERE teacher_code='$tc' AND (is_subject_only=0 OR is_subject_only IS NULL)")->fetch_assoc()['c'];
+$totalStudents = $conn->query("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE c.teacher_code='$tc' AND cm.user_code!='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'];
+$totalAssign   = $conn->query("SELECT COUNT(*) AS c FROM assignments a JOIN classes c ON a.class_id=c.id WHERE c.teacher_code='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'];
+$totalQuizzes  = $conn->query("SELECT COUNT(*) AS c FROM quizzes q JOIN classes c ON q.class_id=c.id WHERE c.teacher_code='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'];
 
 $recentSubs = $conn->query("
     SELECT s.submitted_at, u.first_name, u.last_name, a.title AS assign_title, c.class_name
     FROM assignment_submissions s JOIN assignments a ON s.assignment_id=a.id
     JOIN classes c ON a.class_id=c.id JOIN users u ON s.student_code=u.user_code
-    WHERE c.teacher_code='$tc' ORDER BY s.submitted_at DESC LIMIT 6
+    WHERE c.teacher_code='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) ORDER BY s.submitted_at DESC LIMIT 6
 ");
 $recentQuizSubs = $conn->query("
     SELECT qs.submitted_at, qs.score, qs.total_points, u.first_name, u.last_name, q.title AS quiz_title, c.class_name
     FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id=q.id
     JOIN classes c ON q.class_id=c.id JOIN users u ON qs.student_code=u.user_code
-    WHERE c.teacher_code='$tc' ORDER BY qs.submitted_at DESC LIMIT 6
+    WHERE c.teacher_code='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) ORDER BY qs.submitted_at DESC LIMIT 6
 ");
 $liveSession = $conn->query("
     SELECT ls.*, c.class_name FROM live_sessions ls JOIN classes c ON ls.class_id=c.id
-    WHERE c.teacher_code='$tc' AND ls.status='live' LIMIT 1
+    WHERE c.teacher_code='$tc' AND ls.status='live' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) LIMIT 1
 ")->fetch_assoc();
 
 $sectionsQ = $conn->query("SELECT DISTINCT section FROM users WHERE section!='' AND section IS NOT NULL AND user_group='STUDENT' ORDER BY section");
@@ -155,7 +155,8 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <div class="sb-section">Teacher Menu</div>
     <ul>
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 
     </ul>
@@ -188,6 +189,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
           JOIN classes c ON cc.class_id=c.id
           WHERE c.teacher_code='$tcTopbar' AND cc.status='pending'
             AND (c.is_archived=0 OR c.is_archived IS NULL)
+            AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
       ");
       $pendingCountTopbar = $pendingBadgeTopbar ? (int)$pendingBadgeTopbar->fetch_assoc()['c'] : 0;
       ?>
@@ -241,7 +243,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <div class="td-card">
         <div class="td-card-hdr"><h4><i class="fa fa-bolt" style="color:#f59e0b;"></i> Quick Actions</h4></div>
         <div class="qa-grid">
-          <a href="classes.php" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> My Classes</a>
+          <a href="classes.php" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> Classes</a>
         </div>
       </div>
 

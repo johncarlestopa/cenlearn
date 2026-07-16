@@ -5,6 +5,10 @@ include '../includes/conn.php';
 // Run migrations
 $conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
 $conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `is_f2f` tinyint(1) NOT NULL DEFAULT 0");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `grading_method` varchar(20) NOT NULL DEFAULT 'sum_of_points'");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `base_grade` int(11) NOT NULL DEFAULT 0");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `midterm_weight` int(11) NOT NULL DEFAULT 40");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `final_weight` int(11) NOT NULL DEFAULT 60");
 $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `class_id` int(11) NOT NULL,
@@ -90,17 +94,22 @@ if($action === 'save_weights'){
     $p  = intval($_POST['performance_pct'] ?? 40);
     $e  = intval($_POST['exam_pct']        ?? 30);
     $a  = intval($_POST['attendance_pct']  ?? 10);
+    $method = $conn->real_escape_string($_POST['grading_method'] ?? 'sum_of_points');
+    $base   = intval($_POST['base_grade'] ?? 0);
+    $mid    = intval($_POST['midterm_weight'] ?? 40);
+    $fin    = intval($_POST['final_weight'] ?? 60);
+
     $extraRaw = $_POST['extra_weights'] ?? '[]';
     $extras = json_decode($extraRaw, true);
     if(!is_array($extras)) $extras = [];
     $extraSum = array_sum(array_column($extras, 'pct'));
     if($w+$p+$e+$a+$extraSum !== 100){ echo json_encode(['success'=>false,'msg'=>'Weights must total 100%']); exit; }
+    if($mid + $fin !== 100){ echo json_encode(['success'=>false,'msg'=>'Term weights must total 100%']); exit; }
+
     $extraJson = $conn->real_escape_string(json_encode($extras));
-    $conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `attendance_pct` int(11) NOT NULL DEFAULT 10 AFTER `exam_pct`");
-    $conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `extra_weights` text DEFAULT NULL");
-    $conn->query("INSERT INTO class_record_weights (class_id,written_pct,performance_pct,exam_pct,attendance_pct,extra_weights)
-                  VALUES ($class_id,$w,$p,$e,$a,'$extraJson')
-                  ON DUPLICATE KEY UPDATE written_pct=$w,performance_pct=$p,exam_pct=$e,attendance_pct=$a,extra_weights='$extraJson'");
+    $conn->query("INSERT INTO class_record_weights (class_id,written_pct,performance_pct,exam_pct,attendance_pct,extra_weights,grading_method,base_grade,midterm_weight,final_weight)
+                  VALUES ($class_id,$w,$p,$e,$a,'$extraJson','$method',$base,$mid,$fin)
+                  ON DUPLICATE KEY UPDATE written_pct=$w,performance_pct=$p,exam_pct=$e,attendance_pct=$a,extra_weights='$extraJson',grading_method='$method',base_grade=$base,midterm_weight=$mid,final_weight=$fin");
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -112,7 +121,22 @@ if($action === 'publish_grades'){
 
     // Fetch weights
     $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
-    $weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : ['written_pct'=>20,'performance_pct'=>40,'exam_pct'=>30,'attendance_pct'=>10];
+    $weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : [
+        'written_pct'=>20,
+        'performance_pct'=>40,
+        'exam_pct'=>30,
+        'attendance_pct'=>10,
+        'grading_method'=>'sum_of_points',
+        'base_grade'=>0,
+        'midterm_weight'=>40,
+        'final_weight'=>60,
+        'extra_weights'=>'[]'
+    ];
+    if(!isset($weights['grading_method'])) $weights['grading_method'] = 'sum_of_points';
+    if(!isset($weights['base_grade'])) $weights['base_grade'] = 0;
+    if(!isset($weights['midterm_weight'])) $weights['midterm_weight'] = 40;
+    if(!isset($weights['final_weight'])) $weights['final_weight'] = 60;
+    if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
 
     // Fetch all columns
     $colsQ = $conn->query("SELECT * FROM class_record_columns WHERE class_id=$class_id ORDER BY component,sort_order,id");
@@ -145,34 +169,72 @@ if($action === 'publish_grades'){
     }
 
     function _computeGrade($studentCode, $colsByComp, $scores, $weights) {
+        $method = $weights['grading_method'] ?? 'sum_of_points';
+        $base = (int)($weights['base_grade'] ?? 0);
+        if ($base < 0 || $base >= 100) $base = 0;
+
         $compAvg = [];
         foreach(['written','performance','exam'] as $comp) {
             $cols = $colsByComp[$comp];
             $regularCols = array_filter($cols, fn($c) => empty($c['session_id']) && empty($c['is_f2f']));
             if(empty($regularCols)){ $compAvg[$comp] = null; }
             else {
-                $total = 0; $max = 0; $hasAny = false;
-                foreach($regularCols as $col) {
-                    $sc = $scores[$col['id']][$studentCode] ?? null;
-                    if($sc !== null){ $total += $sc; $hasAny = true; }
-                    $max += $col['max_score'];
+                if ($method === 'avg_of_pct') {
+                    $pcts = [];
+                    foreach($regularCols as $col) {
+                        $sc = $scores[$col['id']][$studentCode] ?? null;
+                        if($sc !== null && $col['max_score'] > 0){
+                            $pcts[] = ($sc / $col['max_score']) * 100;
+                        }
+                    }
+                    $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+                } else {
+                    $total = 0; $max = 0; $hasAny = false;
+                    foreach($regularCols as $col) {
+                        $sc = $scores[$col['id']][$studentCode] ?? null;
+                        if($sc !== null){ $total += $sc; $hasAny = true; }
+                        $max += $col['max_score'];
+                    }
+                    $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
                 }
-                $compAvg[$comp] = ($hasAny && $max > 0) ? round(($total/$max)*100, 2) : null;
+
+                if ($raw !== null) {
+                    $compAvg[$comp] = round($raw * (100 - $base) / 100 + $base, 2);
+                } else {
+                    $compAvg[$comp] = null;
+                }
             }
         }
 
         $attCols = [];
         foreach($colsByComp as $comp => $cols) {
-            foreach($cols as $col) { if(!empty($col['session_id']) || !empty($col['is_f2f'])) $attCols[] = $col; }
+            foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
         }
         if(!empty($attCols)) {
-            $attTotal = 0; $attMax = 0; $attHas = false;
-            foreach($attCols as $col) {
-                $sc = $scores[$col['id']][$studentCode] ?? null;
-                if($sc !== null){ $attTotal += $sc; $attHas = true; }
-                $attMax += $col['max_score'];
+            if ($method === 'avg_of_pct') {
+                $pcts = [];
+                foreach($attCols as $col) {
+                    $sc = $scores[$col['id']][$studentCode] ?? null;
+                    if($sc !== null && $col['max_score'] > 0){
+                        $pcts[] = ($sc / $col['max_score']) * 100;
+                    }
+                }
+                $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+            } else {
+                $attTotal = 0; $attMax = 0; $attHas = false;
+                foreach($attCols as $col) {
+                    $sc = $scores[$col['id']][$studentCode] ?? null;
+                    if($sc !== null){ $attTotal += $sc; $attHas = true; }
+                    $attMax += $col['max_score'];
+                }
+                $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
             }
-            $compAvg['attendance'] = ($attHas && $attMax > 0) ? round(($attTotal/$attMax)*100, 2) : null;
+
+            if ($raw !== null) {
+                $compAvg['attendance'] = round($raw * (100 - $base) / 100 + $base, 2);
+            } else {
+                $compAvg['attendance'] = null;
+            }
         } else {
             $compAvg['attendance'] = null;
         }
@@ -190,9 +252,6 @@ if($action === 'publish_grades'){
                 $wWeight += $weights[$key];
             }
         }
-        // Bug 4 fix: extra_weights were ignored in denominator — caused grade inflation
-        // Extra weight categories have no score columns so they contribute 0 to numerator
-        // but their percentage must be included in the denominator to prevent inflation
         if(!empty($weights['extra_weights'])){
             $extraArr = json_decode($weights['extra_weights'], true);
             if(is_array($extraArr)){
@@ -204,6 +263,9 @@ if($action === 'publish_grades'){
         return $wWeight > 0 ? round($wTotal / $wWeight, 2) : null;
     }
 
+    $midPct = floatval($weights['midterm_weight'] ?? 40) / 100;
+    $finPct = floatval($weights['final_weight'] ?? 60) / 100;
+
     while($s = $students->fetch_assoc()){
         $sc = $s['user_code'];
         $midVal = _computeGrade($sc, $midtermColsByComp, $scores, $weights);
@@ -213,7 +275,7 @@ if($action === 'publish_grades'){
             $gradeVal = $midVal;
         } else {
             if ($midVal !== null && $finVal !== null) {
-                $gradeVal = round(($midVal * 0.40) + ($finVal * 0.60), 2);
+                $gradeVal = round(($midVal * $midPct) + ($finVal * $finPct), 2);
             } elseif ($midVal !== null) {
                 $gradeVal = $midVal;
             } elseif ($finVal !== null) {

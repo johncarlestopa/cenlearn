@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../includes/session.php';
 
 if(empty($user) || $user['user_group'] !== 'ADMIN'){
-    header('Location: ../index.php'); exit;
+    header('Location: ../index.php?role_mismatch=admin'); exit;
 }
 
 // ── Department theme (mirrors dashboard.php) ──────────────────────────────

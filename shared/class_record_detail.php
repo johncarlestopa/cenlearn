@@ -25,6 +25,10 @@ $conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `is_f2
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_weights` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`written_pct` int(11) NOT NULL DEFAULT 20,`performance_pct` int(11) NOT NULL DEFAULT 40,`exam_pct` int(11) NOT NULL DEFAULT 30,`attendance_pct` int(11) NOT NULL DEFAULT 10,PRIMARY KEY (`id`),UNIQUE KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `attendance_pct` int(11) NOT NULL DEFAULT 10 AFTER `exam_pct`");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `grading_method` varchar(20) NOT NULL DEFAULT 'sum_of_points'");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `base_grade` int(11) NOT NULL DEFAULT 0");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `midterm_weight` int(11) NOT NULL DEFAULT 40");
+$conn->query("ALTER TABLE `class_record_weights` ADD COLUMN IF NOT EXISTS `final_weight` int(11) NOT NULL DEFAULT 60");
 $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `class_id` int(11) NOT NULL,
@@ -179,7 +183,22 @@ $scores = [];
 while($r = $scoresQ->fetch_assoc()) $scores[$r['column_id']][$r['student_code']] = $r['score'];
 
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
-$weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : ['written_pct'=>20,'performance_pct'=>40,'exam_pct'=>30,'attendance_pct'=>10];
+$weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : [
+    'written_pct'=>20,
+    'performance_pct'=>40,
+    'exam_pct'=>30,
+    'attendance_pct'=>10,
+    'grading_method'=>'sum_of_points',
+    'base_grade'=>0,
+    'midterm_weight'=>40,
+    'final_weight'=>60,
+    'extra_weights'=>'[]'
+];
+if(!isset($weights['grading_method'])) $weights['grading_method'] = 'sum_of_points';
+if(!isset($weights['base_grade'])) $weights['base_grade'] = 0;
+if(!isset($weights['midterm_weight'])) $weights['midterm_weight'] = 40;
+if(!isset($weights['final_weight'])) $weights['final_weight'] = 60;
+if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
 // Normalize column name differences between old and new schema
 if(!isset($weights['written_pct']) && isset($weights['written_works_pct']))   $weights['written_pct'] = $weights['written_works_pct'];
 if(!isset($weights['exam_pct'])    && isset($weights['term_exam_pct']))        $weights['exam_pct']    = $weights['term_exam_pct'];
@@ -197,36 +216,73 @@ foreach($finalCols as $col) $finalColsByComp[$col['component']][] = $col;
 
 if(!function_exists('computeGrade')):
 function computeGrade($studentCode, $colsByComp, $scores, $weights) {
+    $method = $weights['grading_method'] ?? 'sum_of_points';
+    $base = (int)($weights['base_grade'] ?? 0);
+    if ($base < 0 || $base >= 100) $base = 0;
+
     $compAvg = [];
     foreach(['written','performance','exam'] as $comp) {
         $cols = $colsByComp[$comp];
-        // Separate attendance columns (session_id set or is_f2f set) from regular columns
         $regularCols = array_filter($cols, fn($c) => empty($c['session_id']) && empty($c['is_f2f']));
         if(empty($regularCols)){ $compAvg[$comp] = null; }
         else {
-            $total = 0; $max = 0; $hasAny = false;
-            foreach($regularCols as $col) {
-                $sc = $scores[$col['id']][$studentCode] ?? null;
-                if($sc !== null){ $total += $sc; $hasAny = true; }
-                $max += $col['max_score'];
+            if ($method === 'avg_of_pct') {
+                $pcts = [];
+                foreach($regularCols as $col) {
+                    $sc = $scores[$col['id']][$studentCode] ?? null;
+                    if($sc !== null && $col['max_score'] > 0){
+                        $pcts[] = ($sc / $col['max_score']) * 100;
+                    }
+                }
+                $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+            } else {
+                $total = 0; $max = 0; $hasAny = false;
+                foreach($regularCols as $col) {
+                    $sc = $scores[$col['id']][$studentCode] ?? null;
+                    if($sc !== null){ $total += $sc; $hasAny = true; }
+                    $max += $col['max_score'];
+                }
+                $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
             }
-            $compAvg[$comp] = ($hasAny && $max > 0) ? round(($total/$max)*100, 2) : null;
+
+            if ($raw !== null) {
+                $compAvg[$comp] = round($raw * (100 - $base) / 100 + $base, 2);
+            } else {
+                $compAvg[$comp] = null;
+            }
         }
     }
 
-    // Attendance component — all columns with session_id or is_f2f
+    // Deportment component — only columns with is_f2f (excluding attendance sessions with session_id)
     $attCols = [];
     foreach($colsByComp as $comp => $cols) {
-        foreach($cols as $col) { if(!empty($col['session_id']) || !empty($col['is_f2f'])) $attCols[] = $col; }
+        foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
     }
     if(!empty($attCols)) {
-        $attTotal = 0; $attMax = 0; $attHas = false;
-        foreach($attCols as $col) {
-            $sc = $scores[$col['id']][$studentCode] ?? null;
-            if($sc !== null){ $attTotal += $sc; $attHas = true; }
-            $attMax += $col['max_score'];
+        if ($method === 'avg_of_pct') {
+            $pcts = [];
+            foreach($attCols as $col) {
+                $sc = $scores[$col['id']][$studentCode] ?? null;
+                if($sc !== null && $col['max_score'] > 0){
+                    $pcts[] = ($sc / $col['max_score']) * 100;
+                }
+            }
+            $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+        } else {
+            $attTotal = 0; $attMax = 0; $attHas = false;
+            foreach($attCols as $col) {
+                $sc = $scores[$col['id']][$studentCode] ?? null;
+                if($sc !== null){ $attTotal += $sc; $attHas = true; }
+                $attMax += $col['max_score'];
+            }
+            $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
         }
-        $compAvg['attendance'] = ($attHas && $attMax > 0) ? round(($attTotal/$attMax)*100, 2) : null;
+
+        if ($raw !== null) {
+            $compAvg['attendance'] = round($raw * (100 - $base) / 100 + $base, 2);
+        } else {
+            $compAvg['attendance'] = null;
+        }
     } else {
         $compAvg['attendance'] = null;
     }
@@ -245,8 +301,6 @@ function computeGrade($studentCode, $colsByComp, $scores, $weights) {
             $wWeight += $weights[$key];
         }
     }
-    // Bug 4 fix: extra_weights were silently ignored — their percentage was missing
-    // from the denominator, inflating grades when extra components have no score columns.
     if(!empty($weights['extra_weights'])){
         $extraArr = json_decode($weights['extra_weights'], true);
         if(is_array($extraArr)){
@@ -265,17 +319,20 @@ $studentMidtermGrades = [];
 $studentFinalGrades = [];
 $studentOverallGrades = [];
 
+$midPct = floatval($weights['midterm_weight'] ?? 40) / 100;
+$finPct = floatval($weights['final_weight'] ?? 60) / 100;
+
 foreach($studentRows as $s) {
     $studentGrades[$s['user_code']] = computeGrade($s['user_code'], $colsByComp, $scores, $weights);
     $studentMidtermGrades[$s['user_code']] = computeGrade($s['user_code'], $midtermColsByComp, $scores, $weights);
     $studentFinalGrades[$s['user_code']] = computeGrade($s['user_code'], $finalColsByComp, $scores, $weights);
     
-    // Calculate overall grade: 40% midterm + 60% final
+    // Calculate overall grade using custom term weights
     $midVal = $studentMidtermGrades[$s['user_code']]['final'];
     $finVal = $studentFinalGrades[$s['user_code']]['final'];
     
     if ($midVal !== null && $finVal !== null) {
-        $studentOverallGrades[$s['user_code']] = round(($midVal * 0.40) + ($finVal * 0.60), 2);
+        $studentOverallGrades[$s['user_code']] = round(($midVal * $midPct) + ($finVal * $finPct), 2);
     } elseif ($midVal !== null) {
         $studentOverallGrades[$s['user_code']] = $midVal;
     } elseif ($finVal !== null) {
@@ -342,13 +399,16 @@ foreach($assignList as $as) {
 }
 
 // Categorize columns for active term
-$termAttCols = [];
+$termDeportmentCols = [];
+$termAttendanceCols = [];
 $termQuizCols = [];
 $termAssignCols = [];
 $termExamCols = [];
 foreach($columns as $col) {
-    if(!empty($col['session_id']) || !empty($col['is_f2f'])) {
-        $termAttCols[] = $col;
+    if(!empty($col['is_f2f'])) {
+        $termDeportmentCols[] = $col;
+    } elseif(!empty($col['session_id'])) {
+        $termAttendanceCols[] = $col;
     } elseif($col['component'] === 'written') {
         $termQuizCols[] = $col;
     } elseif($col['component'] === 'performance') {
@@ -358,8 +418,8 @@ foreach($columns as $col) {
     }
 }
 
-// Pre-compute attendance KPIs based on active term attendance columns (Live + F2F)
-$totalSessions = count($termAttCols);
+// Pre-compute Deportment KPIs based on active term deportment columns (only F2F behavior)
+$totalSessions = count($termDeportmentCols);
 $attPcts = [];
 $perfectAtt = 0;
 foreach($studentRows as $s) {
@@ -655,35 +715,17 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div class="weights-bar">
         <i class="fa fa-sliders" style="color:#10b981;font-size:15px;"></i>
         <strong style="font-size:12px;color:#0f172a;">Grade Weights:</strong>
-        <label>Written Works <input type="number" id="wWritten" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">%</label>
-        <label>Performance Tasks <input type="number" id="wPerformance" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">%</label>
-        <label>Quarterly Exam <input type="number" id="wExam" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">%</label>
-        <label><i class="fa fa-calendar-check-o" style="color:#1d4ed8;"></i> Attendance <input type="number" id="wAttendance" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">%</label>
-        <!-- Extra custom grade weights -->
-        <div id="extraWeights" style="display:contents;">
-          <?php
-          $extraWeights = !empty($weights['extra_weights']) ? json_decode($weights['extra_weights'], true) : [];
-          if(is_array($extraWeights)) foreach($extraWeights as $idx => $ew): ?>
-          <label class="extra-weight-label" style="display:flex;align-items:center;gap:4px;">
-            <input type="text" class="extra-name" placeholder="Grade name" value="<?php echo htmlspecialchars($ew['name']); ?>"
-              style="width:90px;padding:5px 7px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:12px;">
-            <input type="number" class="extra-pct" value="<?php echo (int)$ew['pct']; ?>" min="0" max="100"
-              style="width:56px;padding:5px 7px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;text-align:center;">%
-            <button type="button" onclick="removeExtraWeight(this)" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:13px;padding:2px 4px;" title="Remove"><i class="fa fa-times"></i></button>
-          </label>
-          <?php endforeach; ?>
-        </div>
-        <button type="button" onclick="addExtraWeight()" style="display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1.5px dashed #10b981;background:transparent;color:#10b981;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">
-          <i class="fa fa-plus"></i> Add Grade
-        </button>
+        <label>Quiz <input type="number" id="wWritten" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">%</label>
+        <label>Performance Task <input type="number" id="wPerformance" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">%</label>
+        <label>Exam <input type="number" id="wExam" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">%</label>
+        <label><i class="fa fa-smile-o" style="color:#1d4ed8;"></i> Deportment <input type="number" id="wAttendance" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">%</label>
         <span id="weightTotal" style="font-size:12px;font-weight:700;color:#10b981;">= <?php
-          $extraSum = 0;
-          if(!empty($weights['extra_weights'])){
-            $ew = json_decode($weights['extra_weights'], true);
-            if(is_array($ew)) foreach($ew as $e) $extraSum += (int)($e['pct'] ?? 0);
-          }
-          echo ($weights['written_pct']+$weights['performance_pct']+$weights['exam_pct']+($weights['attendance_pct']??10)+$extraSum);
+          echo ($weights['written_pct']+$weights['performance_pct']+$weights['exam_pct']+($weights['attendance_pct']??10));
         ?>%</span>
+
+        <button type="button" class="btn-ghost-sm" onclick="openFormulaModal()" style="border: 1.5px solid #10b981; color: #10b981; background: transparent; padding: 5px 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; font-weight: 600; cursor: pointer; margin-left: auto; font-family: 'Inter', sans-serif;">
+          <i class="fa fa-calculator"></i> Configure Grading Formula
+        </button>
       </div>
 
       <!-- Consolidated Spreadsheet Table Section -->
@@ -716,15 +758,16 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
               <tr>
                 <th rowspan="2" class="col-no">#</th>
                 <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
-                <th colspan="<?php echo count($termAttCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">Attendance (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
-                <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">Quizzes &amp; Written Works (<?php echo $weights['written_pct']; ?>%)</th>
-                <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">Performance Tasks &amp; Assignments (<?php echo $weights['performance_pct']; ?>%)</th>
-                <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">Quarterly Exams (<?php echo $weights['exam_pct']; ?>%)</th>
+                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#f1f5f9;color:#475569;border-bottom:2px solid #94a3b8;font-weight:700;">Attendance Log (Record)</th>
+                <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">Deportment (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
+                <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">Quiz (<?php echo $weights['written_pct']; ?>%)</th>
+                <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">Performance Task (<?php echo $weights['performance_pct']; ?>%)</th>
+                <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">Exam (<?php echo $weights['exam_pct']; ?>%)</th>
                 <th colspan="4" style="background:#fef3c7;color:#92400e;border-bottom:2px solid #fbbf24;font-weight:700;">Final Grades</th>
               </tr>
               <tr>
                 <!-- Attendance Header Columns -->
-                <?php foreach($termAttCols as $col): 
+                <?php foreach($termAttendanceCols as $col): 
                    $colDate = '';
                    if(!empty($col['session_id']) && !empty($col['session_started'])){
                        $colDate = date('M d', strtotime($col['session_started']));
@@ -732,19 +775,30 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                        $colDate = date('M d', strtotime($col['created_at']));
                    }
                 ?>
-                <th style="min-width:90px;background:#f8fbff;">
-                  <?php if(!empty($col['is_f2f'])): ?>
-                    <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span>
-                  <?php else: ?>
-                    <span style="display:inline-flex;align-items:center;gap:2px;background:#f3f4f6;color:#374151;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">LIVE</span>
-                  <?php endif; ?><br>
+                <th style="min-width:90px;background:#f8fafc;">
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:#e2e8f0;color:#475569;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">LIVE</span><br>
                   <?php echo htmlspecialchars($col['title']); ?><br>
                   <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
-                  <?php if(!empty($col['is_f2f'])): ?>
-                    <button class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                </th>
+                <?php endforeach; ?>
+                <th style="min-width:65px;background:#f1f5f9;color:#475569;font-weight:700;">Att %</th>
+
+                <!-- Deportment Header Columns -->
+                <?php foreach($termDeportmentCols as $col): 
+                   $colDate = '';
+                   if(!empty($col['created_at'])){
+                       $colDate = date('M d', strtotime($col['created_at']));
+                   }
+                ?>
+                <th style="min-width:90px;background:#f8fbff;">
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span><br>
+                  <?php echo htmlspecialchars($col['title']); ?><br>
+                  <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <button class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Avg %</th>
@@ -850,26 +904,41 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </td>
 
                 <!-- Attendance Values -->
-                <?php foreach($termAttCols as $col):
+                <?php 
+                $attPresent = 0;
+                $attCount = 0;
+                foreach($termAttendanceCols as $col):
+                  $sc = $scores[$col['id']][$uc] ?? '';
+                  if ($sc !== '') {
+                      $attCount++;
+                      if ($sc == 1) $attPresent++;
+                  }
+                ?>
+                <td>
+                  <?php if($sc !== '' && $sc == 1): ?>
+                    <span style="font-weight:700;color:#166534;">&#10003; Present</span>
+                  <?php elseif($sc !== '' && $sc == 0): ?>
+                    <span style="font-weight:700;color:#991b1b;">&#10007; Absent</span>
+                  <?php else: ?>
+                    <span style="color:#cbd5e1;">—</span>
+                  <?php endif; ?>
+                </td>
+                <?php endforeach; ?>
+                <td style="background:#f8fafc; font-weight: 600; color:#475569;">
+                  <?php echo $attCount > 0 ? round(($attPresent / $attCount) * 100) . '%' : '—'; ?>
+                </td>
+
+                <!-- Deportment Values -->
+                <?php foreach($termDeportmentCols as $col):
                   $sc = $scores[$col['id']][$uc] ?? '';
                 ?>
                 <td>
-                  <?php if(!empty($col['is_f2f'])): ?>
-                    <?php if($sc !== '' && $sc == 1): ?>
-                      <button class="btn-f2f present" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
-                    <?php elseif($sc !== '' && $sc == 0): ?>
-                      <button class="btn-f2f absent" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
-                    <?php else: ?>
-                      <button class="btn-f2f unrecorded" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> Unrecorded</button>
-                    <?php endif; ?>
+                  <?php if($sc !== '' && $sc == 1): ?>
+                    <button class="btn-f2f present" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
+                  <?php elseif($sc !== '' && $sc == 0): ?>
+                    <button class="btn-f2f absent" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
                   <?php else: ?>
-                    <?php if($sc !== '' && $sc == 1): ?>
-                      <span style="font-weight:700;color:#166534;">&#10003; Present</span>
-                    <?php elseif($sc !== '' && $sc == 0): ?>
-                      <span style="font-weight:700;color:#991b1b;">&#10007; Absent</span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
-                    <?php endif; ?>
+                    <button class="btn-f2f unrecorded" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> Unrecorded</button>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
@@ -966,13 +1035,13 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     <div class="tab-panel" id="tab-attendance">
       <!-- Section 1: Attendance Table -->
       <div class="cr-section-title">
-        <span><i class="fa fa-calendar-check-o" style="color:#3b82f6;"></i> Attendance Record (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</span>
+        <span><i class="fa fa-smile-o" style="color:#3b82f6;"></i> Deportment Record (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</span>
         <button type="button" class="btn-add-col" style="border-color:#3b82f6;color:#3b82f6;" onclick="openModal('addF2FModal')">
-          <i class="fa fa-plus"></i> Add F2F Attendance
+          <i class="fa fa-plus"></i> Add F2F Deportment
         </button>
       </div>
-      <?php if(empty($termAttCols)): ?>
-      <div class="empty-state"><i class="fa fa-calendar-check-o"></i><p>No attendance sessions recorded yet.</p></div>
+      <?php if(empty($termDeportmentCols)): ?>
+      <div class="empty-state"><i class="fa fa-smile-o"></i><p>No deportment sessions recorded yet.</p></div>
       <?php else: ?>
       <div class="cr-table-wrap" style="margin-bottom: 24px;">
         <div class="cr-table-scroll">
@@ -981,20 +1050,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
               <tr>
                 <th class="col-no">#</th>
                 <th class="col-name" style="text-align:left;">Student Name</th>
-                <?php foreach($termAttCols as $col): 
-                   $colDate = '';
-                   if(!empty($col['session_id']) && !empty($col['session_started'])){
-                       $colDate = date('M d', strtotime($col['session_started']));
-                   } elseif(!empty($col['created_at'])){
-                       $colDate = date('M d', strtotime($col['created_at']));
-                   }
+                <?php foreach($termDeportmentCols as $col): 
+                   $colDate = !empty($col['created_at']) ? date('M d', strtotime($col['created_at'])) : '';
                 ?>
                 <th style="min-width:90px;">
-                  <?php if(!empty($col['is_f2f'])): ?>
-                    <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span>
-                  <?php else: ?>
-                    <span style="display:inline-flex;align-items:center;gap:2px;background:#f3f4f6;color:#374151;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">LIVE</span>
-                  <?php endif; ?><br>
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span><br>
                   <?php echo htmlspecialchars($col['title']); ?><br>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
@@ -1002,16 +1062,20 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:55px;">Present</th>
-                <th style="min-width:60px;">Att %</th>
+                <th style="min-width:60px;">Avg %</th>
               </tr>
             </thead>
             <tbody>
               <?php foreach($studentRows as $i => $s):
                 $uc = $s['user_code'];
                 $presentCount = 0;
-                foreach($termAttCols as $col) {
+                $totalDeportment = 0;
+                foreach($termDeportmentCols as $col) {
                   $sc = $scores[$col['id']][$uc] ?? '';
-                  if($sc !== '' && $sc == 1) $presentCount++;
+                  if($sc !== '') {
+                      $totalDeportment++;
+                      if($sc == 1) $presentCount++;
+                  }
                 }
                 $attPct = $studentGrades[$uc]['components']['attendance'];
                 $initials = strtoupper(substr($s['first_name'],0,1).substr($s['last_name'],0,1));
@@ -1027,31 +1091,21 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     </div>
                   </div>
                 </td>
-                <?php foreach($termAttCols as $col): ?>
+                <?php foreach($termDeportmentCols as $col): ?>
                 <?php $sc = $scores[$col['id']][$uc] ?? ''; ?>
                 <td>
-                  <?php if(!empty($col['is_f2f'])): ?>
-                    <?php if($sc !== '' && $sc == 1): ?>
-                      <button class="btn-f2f present" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
-                    <?php elseif($sc !== '' && $sc == 0): ?>
-                      <button class="btn-f2f absent" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
-                    <?php else: ?>
-                      <button class="btn-f2f unrecorded" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> Unrecorded</button>
-                    <?php endif; ?>
+                  <?php if($sc !== '' && $sc == 1): ?>
+                    <button class="btn-f2f present" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
+                  <?php elseif($sc !== '' && $sc == 0): ?>
+                    <button class="btn-f2f absent" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
                   <?php else: ?>
-                    <?php if($sc !== '' && $sc == 1): ?>
-                      <span style="font-weight:700;color:#166534;">&#10003;</span>
-                    <?php elseif($sc !== '' && $sc == 0): ?>
-                      <span style="font-weight:700;color:#991b1b;" title="Absent">&#10007;</span>
-                    <?php else: ?>
-                      <span style="color:#cbd5e1;">—</span>
-                    <?php endif; ?>
+                    <button class="btn-f2f unrecorded" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> Unrecorded</button>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
-                <td style="font-weight:700;color:#0f172a;"><?php echo $presentCount; ?>/<?php echo $totalSessions; ?></td>
+                <td style="font-weight:700;color:#0f172a;"><?php echo $presentCount; ?>/<?php echo $totalDeportment; ?></td>
                 <td class="<?php echo $attPct >= 75 ? 'att-pct-high' : 'att-pct-low'; ?>">
-                  <?php echo $attPct !== null ? $attPct.'%' : '0%'; ?>
+                  <?php echo $attPct !== null ? $attPct.'%' : '—'; ?>
                 </td>
               </tr>
               <?php endforeach; ?>
@@ -1335,17 +1389,17 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
   </div>
 </div>
 
-<!-- Add F2F Attendance Modal -->
+<!-- Add F2F Deportment Modal -->
 <div class="cr-modal-overlay" id="addF2FModal">
   <div class="cr-modal">
     <div class="cr-modal-head" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);">
-      <h4><i class="fa fa-calendar-plus-o"></i> Add F2F Attendance</h4>
+      <h4><i class="fa fa-smile-o"></i> Add F2F Deportment</h4>
       <button class="cr-modal-x" onclick="closeModal('addF2FModal')">&times;</button>
     </div>
     <div class="cr-modal-body">
       <div class="cr-field">
-        <label>Attendance Title <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="addF2FTitle" class="cr-fc" placeholder="e.g. F2F July 07">
+        <label>Deportment Title <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="addF2FTitle" class="cr-fc" placeholder="e.g. Participation Week 1">
       </div>
       <div class="cr-field">
         <label>Term</label>
@@ -1355,14 +1409,93 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
         </select>
       </div>
       <div class="cr-field">
-        <label>Attendance Date</label>
+        <label>Deportment Date</label>
         <input type="date" id="addF2FDate" class="cr-fc" value="<?php echo date('Y-m-d'); ?>">
       </div>
       <div id="addF2FAlert" style="display:none;padding:8px 11px;border-radius:8px;font-size:12px;margin-top:8px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;"></div>
     </div>
     <div class="cr-modal-foot">
       <button class="btn-ghost-sm" onclick="closeModal('addF2FModal')">Cancel</button>
-      <button class="btn-green" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);" id="btnSubmitF2F" onclick="submitAddF2F()"><i class="fa fa-save"></i> Add Attendance</button>
+      <button class="btn-green" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);" id="btnSubmitF2F" onclick="submitAddF2F()"><i class="fa fa-save"></i> Add Deportment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Grading Formula Modal -->
+<div class="cr-modal-overlay" id="gradingFormulaModal">
+  <div class="cr-modal" style="max-width: 500px;">
+    <div class="cr-modal-head" style="background: linear-gradient(135deg, #10b981, #059669);">
+      <h4><i class="fa fa-calculator"></i> Grading Formula & Weights</h4>
+      <button class="cr-modal-x" onclick="closeModal('gradingFormulaModal')">&times;</button>
+    </div>
+    <div class="cr-modal-body" style="max-height: 70vh; overflow-y: auto;">
+      
+      <!-- Weights Config -->
+      <h5 style="font-weight:700; font-size:13px; color:#0f172a; margin-top:0; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">1. Component Weights</h5>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+        <div class="cr-field">
+          <label>Quiz Weight (%)</label>
+          <input type="number" id="modalWWritten" class="cr-fc" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label>Performance Task (%)</label>
+          <input type="number" id="modalWPerformance" class="cr-fc" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label>Exam Weight (%)</label>
+          <input type="number" id="modalWExam" class="cr-fc" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label>Deportment Weight (%)</label>
+          <input type="number" id="modalWAttendance" class="cr-fc" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">
+        </div>
+      </div>
+
+
+
+      <!-- Grading Base -->
+      <h5 style="font-weight:700; font-size:13px; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:20px;">2. Grading Base (Passing Score Formula)</h5>
+      <div class="cr-field" style="margin-bottom:16px;">
+        <label>Base Grade Formula</label>
+        <select id="modalBaseGradeSelect" class="cr-fc" onchange="toggleModalCustomBase(this.value)">
+          <option value="0" <?php echo (int)$weights['base_grade'] === 0 ? 'selected' : ''; ?>>Standard (Base 0) — (raw score / total items) x 100</option>
+          <option value="50" <?php echo (int)$weights['base_grade'] === 50 ? 'selected' : ''; ?>>Adjusted Grade (Base 50) — (raw score / total items) x 50 + 50</option>
+          <option value="60" <?php echo (int)$weights['base_grade'] === 60 ? 'selected' : ''; ?>>Base 60 — (raw score / total items) x 40 + 60</option>
+          <option value="custom" <?php echo !in_array((int)$weights['base_grade'], [0, 50, 60]) ? 'selected' : ''; ?>>Custom Base Grade</option>
+        </select>
+      </div>
+      <div class="cr-field" id="modalCustomBaseWrapper" style="display: <?php echo !in_array((int)$weights['base_grade'], [0, 50, 60]) ? 'block' : 'none'; ?>; margin-bottom:16px;">
+        <label>Custom Base Grade value (0 - 99)</label>
+        <input type="number" id="modalBaseGradeVal" class="cr-fc" value="<?php echo $weights['base_grade']; ?>" min="0" max="99">
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; font-size:11px; color:#475569; margin-bottom:16px; line-height:1.4;">
+        <i class="fa fa-info-circle" style="color:#3b82f6;"></i> Math Formula: <code id="formulaExplanation">Grade = (raw score / total items) x 100</code>
+      </div>
+
+      <!-- Term Weights -->
+      <h5 style="font-weight:700; font-size:13px; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:20px;">3. Term Weighting (Overall Grade)</h5>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+        <div class="cr-field">
+          <label>Midterm Weight (%)</label>
+          <input type="number" id="modalTermMidterm" class="cr-fc" value="<?php echo $weights['midterm_weight'] ?? 40; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label>Final Weight (%)</label>
+          <input type="number" id="modalTermFinal" class="cr-fc" value="<?php echo $weights['final_weight'] ?? 60; ?>" min="0" max="100">
+        </div>
+      </div>
+      
+      <!-- Total display -->
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px; font-size:12px; font-weight:700; color:#166534; margin-top:20px;">
+        <span>Combined Weights Total:</span>
+        <span id="modalWeightsTotalLabel">100%</span>
+      </div>
+      <div id="modalWeightsAlert" style="display:none; padding:8px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:8px; font-size:11px; margin-top:8px; font-weight:600;"></div>
+
+    </div>
+    <div class="cr-modal-foot">
+      <button class="btn-ghost-sm" onclick="closeModal('gradingFormulaModal')">Cancel</button>
+      <button class="btn-green" id="btnSaveModalWeights" onclick="submitModalWeights()"><i class="fa fa-save"></i> Save Configuration</button>
     </div>
   </div>
 </div>
@@ -1430,7 +1563,7 @@ document.querySelectorAll('.cr-modal-overlay').forEach(function(el){
 });
 
 function openAddCol(comp){
-  var labels = {written:'Written Works',performance:'Performance Tasks',exam:'Quarterly Exam'};
+  var labels = {written:'Quiz',performance:'Performance Task',exam:'Exam'};
   document.getElementById('addColComp').value = comp;
   document.getElementById('addColModalTitle').innerHTML = '<i class="fa fa-plus-circle"></i> Add '+labels[comp];
   document.getElementById('addColTitle').value = '';
@@ -1489,32 +1622,12 @@ function updateWeightTotal(){
   var p = Math.min(100, Math.max(0, parseInt(document.getElementById('wPerformance').value)||0));
   var e = Math.min(100, Math.max(0, parseInt(document.getElementById('wExam').value)||0));
   var a = Math.min(100, Math.max(0, parseInt(document.getElementById('wAttendance').value)||0));
-  var extra = 0;
-  document.querySelectorAll('.extra-pct').forEach(function(inp){ extra += parseInt(inp.value)||0; });
-  var total = w+p+e+a+extra;
+  var total = w+p+e+a;
   var el = document.getElementById('weightTotal');
   el.textContent = '= '+total+'%';
   el.style.color = total===100 ? '#10b981' : '#ef4444';
   var saveBtn = document.getElementById('btnSaveWeights');
   if(saveBtn) saveBtn.disabled = (total !== 100);
-}
-
-function addExtraWeight(){
-  var container = document.getElementById('extraWeights');
-  var label = document.createElement('label');
-  label.className = 'extra-weight-label';
-  label.style.cssText = 'display:flex;align-items:center;gap:4px;';
-  label.innerHTML = '<input type="text" class="extra-name" placeholder="Grade name" style="width:90px;padding:5px 7px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:12px;">'
-    +'<input type="number" class="extra-pct" value="0" min="0" max="100" style="width:56px;padding:5px 7px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;text-align:center;">%'
-    +'<button type="button" onclick="removeExtraWeight(this)" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:13px;padding:2px 4px;" title="Remove"><i class="fa fa-times"></i></button>';
-  container.appendChild(label);
-  label.querySelector('.extra-pct').addEventListener('input', updateWeightTotal);
-  updateWeightTotal();
-}
-
-function removeExtraWeight(btn){
-  btn.closest('.extra-weight-label').remove();
-  updateWeightTotal();
 }
 
 ['wWritten','wPerformance','wExam','wAttendance'].forEach(function(id){
@@ -1525,35 +1638,141 @@ function removeExtraWeight(btn){
     updateWeightTotal();
   });
 });
-// Bind existing extra inputs
-document.querySelectorAll('.extra-pct').forEach(function(inp){
-  inp.addEventListener('input', updateWeightTotal);
-});
 
 function saveWeights(){
   var w = document.getElementById('wWritten').value;
   var p = document.getElementById('wPerformance').value;
   var e = document.getElementById('wExam').value;
   var a = document.getElementById('wAttendance').value;
-  // Collect extra weights
-  var extras = [];
-  document.querySelectorAll('.extra-weight-label').forEach(function(label){
-    var name = label.querySelector('.extra-name').value.trim();
-    var pct  = parseInt(label.querySelector('.extra-pct').value)||0;
-    if(name) extras.push({name:name, pct:pct});
-  });
-  var extraSum = extras.reduce(function(s,x){ return s+x.pct; }, 0);
-  if(parseInt(w)+parseInt(p)+parseInt(e)+parseInt(a)+extraSum !== 100){
+  if(parseInt(w)+parseInt(p)+parseInt(e)+parseInt(a) !== 100){
     alert('Weights must total exactly 100%.'); return;
   }
   $.post('class_record_handler.php',{
     action:'save_weights', class_id:CLASS_ID,
     written_pct:w, performance_pct:p, exam_pct:e, attendance_pct:a,
-    extra_weights: JSON.stringify(extras)
+    grading_method: '<?php echo $weights['grading_method']; ?>',
+    base_grade: '<?php echo $weights['base_grade']; ?>',
+    midterm_weight: '<?php echo $weights['midterm_weight']; ?>',
+    final_weight: '<?php echo $weights['final_weight']; ?>',
+    extra_weights: '[]'
   }, function(r){
     if(r.success) location.reload();
     else alert(r.msg||'Failed');
   },'json');
+}
+
+// Grading Formula Modal JS Configuration
+function openFormulaModal() {
+  openModal('gradingFormulaModal');
+  updateModalWeightsTotal();
+  updateFormulaExplanation();
+}
+
+function escapeHtml(text) {
+  return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+}
+
+function toggleModalCustomBase(val) {
+  var el = document.getElementById('modalCustomBaseWrapper');
+  el.style.display = val === 'custom' ? 'block' : 'none';
+  updateFormulaExplanation();
+}
+
+function updateFormulaExplanation() {
+  var selectVal = document.getElementById('modalBaseGradeSelect').value;
+  var customVal = parseInt(document.getElementById('modalBaseGradeVal').value) || 0;
+  var base = selectVal === 'custom' ? customVal : parseInt(selectVal);
+  var formulaLabel = document.getElementById('formulaExplanation');
+  if (base === 0) {
+    formulaLabel.textContent = "Grade = (raw score / total items) x 100";
+  } else if (base === 50) {
+    formulaLabel.textContent = "Grade = (raw score / total items) x 50 + 50";
+  } else {
+    var scale = 100 - base;
+    formulaLabel.textContent = "Grade = (raw score / total items) x " + scale + " + " + base;
+  }
+}
+
+// Bind custom base inputs if present on load
+var baseInput = document.getElementById('modalBaseGradeVal');
+if(baseInput) baseInput.addEventListener('input', updateFormulaExplanation);
+
+function updateModalWeightsTotal() {
+  var w = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWWritten').value)||0));
+  var p = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWPerformance').value)||0));
+  var e = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWExam').value)||0));
+  var a = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWAttendance').value)||0));
+  var total = w+p+e+a;
+  var label = document.getElementById('modalWeightsTotalLabel');
+  if(label) {
+    label.textContent = total + '%';
+    var alertDiv = document.getElementById('modalWeightsAlert');
+    if (total === 100) {
+      label.style.color = '#166534';
+      if(alertDiv) alertDiv.style.display = 'none';
+      document.getElementById('btnSaveModalWeights').disabled = false;
+    } else {
+      label.style.color = '#ef4444';
+      if(alertDiv) {
+        alertDiv.textContent = 'Warning: Combined weights sum to ' + total + '%. They must total exactly 100%.';
+        alertDiv.style.display = 'block';
+      }
+      document.getElementById('btnSaveModalWeights').disabled = true;
+    }
+  }
+}
+
+['modalWWritten','modalWPerformance','modalWExam','modalWAttendance'].forEach(function(id){
+  var el = document.getElementById(id);
+  if(el) el.addEventListener('input', updateModalWeightsTotal);
+});
+
+function submitModalWeights() {
+  var w = document.getElementById('modalWWritten').value;
+  var p = document.getElementById('modalWPerformance').value;
+  var e = document.getElementById('modalWExam').value;
+  var a = document.getElementById('modalWAttendance').value;
+  
+  var method = 'sum_of_points';
+  var baseSelect = document.getElementById('modalBaseGradeSelect').value;
+  var baseVal = baseSelect === 'custom' ? parseInt(document.getElementById('modalBaseGradeVal').value)||0 : parseInt(baseSelect);
+  
+  var mid = parseInt(document.getElementById('modalTermMidterm').value)||0;
+  var fin = parseInt(document.getElementById('modalTermFinal').value)||0;
+  
+  if(parseInt(w)+parseInt(p)+parseInt(e)+parseInt(a) !== 100){
+    alert('Combined weights must total exactly 100%.'); return;
+  }
+  if(mid + fin !== 100) {
+    alert('Midterm and Final term weights must total exactly 100% (e.g. 40% / 60%).'); return;
+  }
+  
+  document.getElementById('btnSaveModalWeights').disabled = true;
+  $.post('class_record_handler.php', {
+    action: 'save_weights',
+    class_id: CLASS_ID,
+    written_pct: w,
+    performance_pct: p,
+    exam_pct: e,
+    attendance_pct: a,
+    grading_method: method,
+    base_grade: baseVal,
+    midterm_weight: mid,
+    final_weight: fin,
+    extra_weights: '[]'
+  }, function(r){
+    document.getElementById('btnSaveModalWeights').disabled = false;
+    if(r.success) {
+      location.reload();
+    } else {
+      alert(r.msg || 'Failed to save configuration');
+    }
+  }, 'json');
 }
 
 // Bug 10 fix: exportCSV used col.innerText which returns empty for <input> elements.

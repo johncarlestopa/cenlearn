@@ -12,7 +12,8 @@ function redirectToLogin(){
     $rel       = ltrim(str_replace($systemDir, '', $callerDir), '/');
     $depth     = ($rel === '') ? 0 : (substr_count($rel, '/') + 1);
     $prefix    = str_repeat('../', $depth);
-    header('location: ' . $prefix . 'index.php');
+    $query     = (strpos($callerDir, '/admin') !== false) ? '?from=admin' : '';
+    header('location: ' . $prefix . 'index.php' . $query);
     exit;
 }
 

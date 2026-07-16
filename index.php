@@ -632,12 +632,42 @@ function login(){
       function showErr(msg){ $('#errBox').html(msg).show(); }
       $(document).keypress(function(e){ if(e.which === 13 && $('#loginModal').hasClass('open')) login(); });
 
+// Fill credentials for Superadmin helper
+function fillSuperadmin(){
+  document.getElementById('txtUserName').value = 'SUPERADMIN';
+  document.getElementById('txtPassword').value = 'superadmin123';
+  var pw  = document.getElementById('txtPassword');
+  var eye = document.getElementById('iconEye');
+  var off = document.getElementById('iconEyeOff');
+  var btn = document.getElementById('togglePwBtn');
+  pw.type = 'text';
+  eye.style.display = 'none';
+  off.style.display = '';
+  btn.style.color   = '#2dd4bf';
+}
+
 // Show kicked message if redirected from another device
 <?php if(!empty($_GET['kicked'])): ?>
 document.addEventListener('DOMContentLoaded', function(){
   openLogin();
-  document.getElementById('errBox').style.cssText = 'display:block;background:#fef3c7;border-color:#fcd34d;color:#92400e;';
+  document.getElementById('errBox').style.cssText = 'display:block;background:#fef3c7;border-color:#fcd34d;color:#92400e;padding:12px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:15px;';
   document.getElementById('errBox').textContent = '⚠ Your account was signed in on another device. You have been logged out.';
+});
+<?php endif; ?>
+
+<?php if(!empty($_GET['from']) && $_GET['from'] === 'admin'): ?>
+document.addEventListener('DOMContentLoaded', function(){
+  openLogin();
+  document.getElementById('errBox').style.cssText = 'display:block;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;padding:12px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:15px;';
+  document.getElementById('errBox').innerHTML = '💡 <strong>Recommendation:</strong> To access the Admin panel, please log in with your Admin credentials. If you haven\'t inserted/created an Admin account yet, log in as <a href="javascript:void(0)" onclick="fillSuperadmin()" style="color:#1d4ed8;font-weight:700;text-decoration:underline;">SUPERADMIN</a> to create one.';
+});
+<?php endif; ?>
+
+<?php if(!empty($_GET['role_mismatch']) && $_GET['role_mismatch'] === 'admin'): ?>
+document.addEventListener('DOMContentLoaded', function(){
+  openLogin();
+  document.getElementById('errBox').style.cssText = 'display:block;background:#fee2e2;border-color:#fecaca;color:#991b1b;padding:12px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:15px;';
+  document.getElementById('errBox').innerHTML = '⚠️ <strong>Access Denied:</strong> Your account does not have Admin privileges. Please log in with an Admin account, or log in as <a href="javascript:void(0)" onclick="fillSuperadmin()" style="color:#991b1b;font-weight:700;text-decoration:underline;">SUPERADMIN</a> to insert/create one.';
 });
 <?php endif; ?>
 </script>

@@ -14,7 +14,7 @@ $classesQ = $conn->query("
     SELECT c.id, c.class_name, c.subject, c.section, c.year_level, c.program_code,
            (SELECT COUNT(*) FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code!=c.teacher_code) AS student_count
     FROM classes c
-    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL)
+    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY c.created_at DESC
 ");
 $classes = [];
@@ -37,7 +37,7 @@ $total     = count($students);
 $avgScore  = $total > 0 ? round(array_sum(array_column($students,'score')) / $total) : 0;
 
 // Pending inbox badge
-$pendingBadge = $conn->query("SELECT COUNT(*) AS c FROM class_confirmations cc JOIN classes c ON cc.class_id=c.id WHERE c.teacher_code='$tc' AND cc.status='pending' AND (c.is_archived=0 OR c.is_archived IS NULL)");
+$pendingBadge = $conn->query("SELECT COUNT(*) AS c FROM class_confirmations cc JOIN classes c ON cc.class_id=c.id WHERE c.teacher_code='$tc' AND cc.status='pending' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
 $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
 
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
@@ -161,6 +161,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Subject Log Book</a></li>
       <li class="active"><a href="analytics.php"><i class="fa fa-line-chart"></i> Analytics</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 

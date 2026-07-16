@@ -25,7 +25,22 @@ if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 
 // Load weights
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
-$weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : ['written_pct'=>20,'performance_pct'=>40,'exam_pct'=>30,'attendance_pct'=>10];
+$weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : [
+    'written_pct'=>20,
+    'performance_pct'=>40,
+    'exam_pct'=>30,
+    'attendance_pct'=>10,
+    'grading_method'=>'sum_of_points',
+    'base_grade'=>0,
+    'midterm_weight'=>40,
+    'final_weight'=>60,
+    'extra_weights'=>'[]'
+];
+if(!isset($weights['grading_method'])) $weights['grading_method'] = 'sum_of_points';
+if(!isset($weights['base_grade'])) $weights['base_grade'] = 0;
+if(!isset($weights['midterm_weight'])) $weights['midterm_weight'] = 40;
+if(!isset($weights['final_weight'])) $weights['final_weight'] = 60;
+if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
 
 // Load columns & scores for both terms
 $allColsQ = $conn->query("SELECT * FROM class_record_columns WHERE class_id=$class_id ORDER BY component,sort_order,id");
@@ -49,39 +64,78 @@ foreach($columns as $col) $colsByComp[$col['component']][] = $col;
 $midtermColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
 foreach($midtermCols as $col) $midtermColsByComp[$col['component']][] = $col;
 
+// Organize columns by component for both terms
 $finalColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
 foreach($finalCols as $col) $finalColsByComp[$col['component']][] = $col;
 
 // Compute grades
 function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
+    $method = $weights['grading_method'] ?? 'sum_of_points';
+    $base = (int)($weights['base_grade'] ?? 0);
+    if ($base < 0 || $base >= 100) $base = 0;
+
     $compAvg = [];
     foreach(['written','performance','exam'] as $comp) {
         $cols = $colsByComp[$comp];
-        $regularCols = array_filter($cols, fn($c) => empty($c['session_id']));
+        $regularCols = array_filter($cols, fn($c) => empty($c['session_id']) && empty($c['is_f2f']));
         if(empty($regularCols)){ $compAvg[$comp] = null; }
         else {
-            $total = 0; $max = 0; $hasAny = false;
-            foreach($regularCols as $col) {
-                $sc = $scores[$col['id']] ?? null;
-                if($sc !== null){ $total += $sc; $hasAny = true; }
-                $max += $col['max_score'];
+            if ($method === 'avg_of_pct') {
+                $pcts = [];
+                foreach($regularCols as $col) {
+                    $sc = $scores[$col['id']] ?? null;
+                    if($sc !== null && $col['max_score'] > 0){
+                        $pcts[] = ($sc / $col['max_score']) * 100;
+                    }
+                }
+                $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+            } else {
+                $total = 0; $max = 0; $hasAny = false;
+                foreach($regularCols as $col) {
+                    $sc = $scores[$col['id']] ?? null;
+                    if($sc !== null){ $total += $sc; $hasAny = true; }
+                    $max += $col['max_score'];
+                }
+                $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
             }
-            $compAvg[$comp] = ($hasAny && $max > 0) ? round(($total/$max)*100, 2) : null;
+
+            if ($raw !== null) {
+                $compAvg[$comp] = round($raw * (100 - $base) / 100 + $base, 2);
+            } else {
+                $compAvg[$comp] = null;
+            }
         }
     }
 
     $attCols = [];
     foreach($colsByComp as $comp => $cols) {
-        foreach($cols as $col) { if(!empty($col['session_id'])) $attCols[] = $col; }
+        foreach($cols as $col) { if(!empty($col['is_f2f'])) $attCols[] = $col; }
     }
     if(!empty($attCols)) {
-        $attTotal = 0; $attMax = 0; $attHas = false;
-        foreach($attCols as $col) {
-            $sc = $scores[$col['id']] ?? null;
-            if($sc !== null){ $attTotal += $sc; $attHas = true; }
-            $attMax += $col['max_score'];
+        if ($method === 'avg_of_pct') {
+            $pcts = [];
+            foreach($attCols as $col) {
+                $sc = $scores[$col['id']] ?? null;
+                if($sc !== null && $col['max_score'] > 0){
+                    $pcts[] = ($sc / $col['max_score']) * 100;
+                }
+            }
+            $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
+        } else {
+            $attTotal = 0; $attMax = 0; $attHas = false;
+            foreach($attCols as $col) {
+                $sc = $scores[$col['id']] ?? null;
+                if($sc !== null){ $attTotal += $sc; $attHas = true; }
+                $attMax += $col['max_score'];
+            }
+            $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
         }
-        $compAvg['attendance'] = ($attHas && $attMax > 0) ? round(($attTotal/$attMax)*100, 2) : null;
+
+        if ($raw !== null) {
+            $compAvg['attendance'] = round($raw * (100 - $base) / 100 + $base, 2);
+        } else {
+            $compAvg['attendance'] = null;
+        }
     } else {
         $compAvg['attendance'] = null;
     }
@@ -99,6 +153,14 @@ function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
             $wWeight += $weights[$key];
         }
     }
+    if(!empty($weights['extra_weights'])){
+        $extraArr = json_decode($weights['extra_weights'], true);
+        if(is_array($extraArr)){
+            foreach($extraArr as $ew){
+                $wWeight += intval($ew['pct'] ?? 0);
+            }
+        }
+    }
     $final = $wWeight > 0 ? round($wTotal / $wWeight, 2) : null;
     return ['components'=>$compAvg,'final'=>$final];
 }
@@ -107,12 +169,15 @@ $myGrade = computeStudentGrade($uc, $colsByComp, $scores, $weights);
 $myMidtermGrade = computeStudentGrade($uc, $midtermColsByComp, $scores, $weights);
 $myFinalGrade = computeStudentGrade($uc, $finalColsByComp, $scores, $weights);
 
-// Calculate overall grade: 40% midterm + 60% final
+$midPct = floatval($weights['midterm_weight'] ?? 40) / 100;
+$finPct = floatval($weights['final_weight'] ?? 60) / 100;
+
+// Calculate overall grade using custom term weights
 $midVal = $myMidtermGrade['final'];
 $finVal = $myFinalGrade['final'];
 
 if ($midVal !== null && $finVal !== null) {
-    $myOverallGrade = round(($midVal * 0.40) + ($finVal * 0.60), 2);
+    $myOverallGrade = round(($midVal * $midPct) + ($finVal * $finPct), 2);
 } elseif ($midVal !== null) {
     $myOverallGrade = $midVal;
 } elseif ($finVal !== null) {
@@ -324,9 +389,10 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <!-- Tab Switching Menu -->
     <div class="tab-bar">
       <button class="tab-btn active" onclick="switchTab('tab-summary',this)"><i class="fa fa-pie-chart"></i> Weighted Summary</button>
-      <button class="tab-btn" onclick="switchTab('tab-written',this)"><i class="fa fa-pencil"></i> Written Works</button>
-      <button class="tab-btn" onclick="switchTab('tab-performance',this)"><i class="fa fa-tasks"></i> Performance Tasks</button>
-      <button class="tab-btn" onclick="switchTab('tab-exam',this)"><i class="fa fa-graduation-cap"></i> Term Exam</button>
+      <button class="tab-btn" onclick="switchTab('tab-written',this)"><i class="fa fa-pencil"></i> Quiz</button>
+      <button class="tab-btn" onclick="switchTab('tab-performance',this)"><i class="fa fa-tasks"></i> Performance Task</button>
+      <button class="tab-btn" onclick="switchTab('tab-exam',this)"><i class="fa fa-graduation-cap"></i> Exam</button>
+      <button class="tab-btn" onclick="switchTab('tab-deportment',this)"><i class="fa fa-smile-o"></i> Deportment</button>
       <button class="tab-btn" onclick="switchTab('tab-attendance',this)"><i class="fa fa-calendar-check-o"></i> Attendance Log</button>
     </div>
 
@@ -348,7 +414,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                 </thead>
                 <tbody>
                   <?php
-                  $compNames = ['written'=>'Written Works', 'performance'=>'Performance Tasks', 'exam'=>'Term Exam', 'attendance'=>'Attendance'];
+                  $compNames = ['written'=>'Quiz', 'performance'=>'Performance Task', 'exam'=>'Exam', 'attendance'=>'Deportment'];
                   $compKeys  = ['written'=>'written_pct', 'performance'=>'performance_pct', 'exam'=>'exam_pct', 'attendance'=>'attendance_pct'];
                   foreach($compNames as $comp => $label):
                     $avg = $myGrade['components'][$comp] ?? null;
@@ -395,10 +461,10 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       </div>
     </div>
 
-    <!-- ===== TAB 2: WRITTEN WORKS ===== -->
+    <!-- ===== TAB 2: QUIZ ===== -->
     <div class="tab-panel" id="tab-written">
       <div class="record-card">
-        <h4 class="record-card-title"><i class="fa fa-pencil" style="color:#3b82f6;"></i> Scored Written Works</h4>
+        <h4 class="record-card-title"><i class="fa fa-pencil" style="color:#3b82f6;"></i> Scored Quizzes</h4>
         <div class="table-responsive">
           <table class="custom-table">
             <thead>
@@ -414,7 +480,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               $writtenCols = array_filter($colsByComp['written'], fn($c) => empty($c['session_id']));
               if(empty($writtenCols)):
               ?>
-              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No written works recorded yet.</td></tr>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No quiz scores recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($writtenCols as $col):
                 $sc = $scores[$col['id']] ?? null;
@@ -440,7 +506,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       </div>
     </div>
 
-    <!-- ===== TAB 3: PERFORMANCE TASKS ===== -->
+    <!-- ===== TAB 3: PERFORMANCE TASK ===== -->
     <div class="tab-panel" id="tab-performance">
       <div class="record-card">
         <h4 class="record-card-title"><i class="fa fa-tasks" style="color:#10b981;"></i> Scored Performance Tasks</h4>
@@ -456,7 +522,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
             </thead>
             <tbody>
               <?php if(empty($colsByComp['performance'])): ?>
-              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No performance tasks recorded yet.</td></tr>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No performance task scores recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($colsByComp['performance'] as $col):
                 $sc = $scores[$col['id']] ?? null;
@@ -482,10 +548,10 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       </div>
     </div>
 
-    <!-- ===== TAB 4: TERM EXAM ===== -->
+    <!-- ===== TAB 4: EXAM ===== -->
     <div class="tab-panel" id="tab-exam">
       <div class="record-card">
-        <h4 class="record-card-title"><i class="fa fa-graduation-cap" style="color:#8b5cf6;"></i> Term Quarterly Exam</h4>
+        <h4 class="record-card-title"><i class="fa fa-graduation-cap" style="color:#8b5cf6;"></i> Term Exam</h4>
         <div class="table-responsive">
           <table class="custom-table">
             <thead>
@@ -498,7 +564,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
             </thead>
             <tbody>
               <?php if(empty($colsByComp['exam'])): ?>
-              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No quarterly exams recorded yet.</td></tr>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No exam scores recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($colsByComp['exam'] as $col):
                 $sc = $scores[$col['id']] ?? null;
@@ -524,10 +590,57 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       </div>
     </div>
 
-    <!-- ===== TAB 5: ATTENDANCE ===== -->
+    <!-- ===== TAB 5: DEPORTMENT ===== -->
+    <div class="tab-panel" id="tab-deportment">
+      <div class="record-card">
+        <h4 class="record-card-title"><i class="fa fa-smile-o" style="color:#1d4ed8;"></i> Deportment Grades</h4>
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Deportment Title</th>
+                <th>Date</th>
+                <th style="text-align:center;">Score</th>
+                <th style="text-align:center;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php 
+              $myDepCols = array_filter($columns, fn($c) => !empty($c['is_f2f']));
+              if(empty($myDepCols)): ?>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No deportment grades recorded yet.</td></tr>
+              <?php else: ?>
+              <?php foreach($myDepCols as $col): 
+                $sc = $scores[$col['id']] ?? null;
+              ?>
+              <tr>
+                <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
+                <td><?php echo date('M d, Y', strtotime($col['created_at'])); ?></td>
+                <td style="text-align:center; font-weight:700;">
+                  <?php echo $sc !== null ? ($sc == 1 ? 'Present (1.00 / 1.00)' : 'Absent (0.00 / 1.00)') : '—'; ?>
+                </td>
+                <td style="text-align:center;">
+                  <?php if($sc !== null && $sc == 1): ?>
+                    <span class="status-badge badge-pass"><i class="fa fa-check"></i> Passed</span>
+                  <?php elseif($sc !== null && $sc == 0): ?>
+                    <span class="status-badge badge-fail"><i class="fa fa-times"></i> Failed</span>
+                  <?php else: ?>
+                    <span class="status-badge badge-pending">Unrecorded</span>
+                  <?php endif; ?>
+                </td>
+              </tr>
+              <?php endforeach; ?>
+              <?php endif; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB 6: ATTENDANCE ===== -->
     <div class="tab-panel" id="tab-attendance">
       <div class="record-card">
-        <h4 class="record-card-title"><i class="fa fa-calendar-check-o" style="color:#f59e0b;"></i> Live Sessions Attendance Log</h4>
+        <h4 class="record-card-title"><i class="fa fa-calendar-check-o" style="color:#f59e0b;"></i> Attendance Log</h4>
         <div class="table-responsive">
           <table class="custom-table">
             <thead>
@@ -540,7 +653,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
             </thead>
             <tbody>
               <?php if(empty($sessions)): ?>
-              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No live sessions attended or finished yet.</td></tr>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No live session attendance logs recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($sessions as $sess): ?>
               <tr>

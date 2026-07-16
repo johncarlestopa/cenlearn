@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 $role = strtoupper($user['user_group']);
-if($role !== 'ADMIN'){ header('location: ../index.php'); exit; }
+if($role !== 'ADMIN'){ header('location: ../index.php?role_mismatch=admin'); exit; }
 
 // ── Department color theme ────────────────────────────────────────────────
 $dept = strtoupper(trim($user['department'] ?? ''));
@@ -419,6 +419,106 @@ $totalClasses  = count($classRows);
       </div>
       <?php endforeach; ?>
     </div>
+
+    <!-- Department Insights & Recommendations -->
+    <?php if(!empty($adminCourses)): ?>
+    <div class="cl-card" style="margin-bottom: 28px;">
+      <div class="cl-card-header" style="background: linear-gradient(135deg, var(--sl800), var(--c-dark)); border-bottom: none; padding: 16px 24px;">
+        <h3 style="color: #fff;"><i class="fa fa-lightbulb-o" style="color: #fbbf24; font-size: 16px;"></i> Department Insights &amp; Recommendations</h3>
+      </div>
+      <div class="cl-card-body" style="padding: 20px 24px; background: #fff;">
+        <?php
+          $recommendations = [];
+          
+          // 1. Check unresolved violations
+          $unresolvedList = [];
+          foreach($violationRows as $v){
+              if(!$v['resolved_at']){
+                  $unresolvedList[] = htmlspecialchars($v['first_name'].' '.$v['last_name']);
+              }
+          }
+          if(!empty($unresolvedList)){
+              $uniqueNames = array_unique($unresolvedList);
+              $recommendations[] = [
+                  'type' => 'danger',
+                  'icon' => 'fa-exclamation-circle',
+                  'title' => 'Unresolved Teacher Violations',
+                  'text' => 'There are <strong>' . count($unresolvedList) . ' unresolved violations</strong> for teacher(s): ' . implode(', ', $uniqueNames) . '. We recommend reviewing and resolving these violations in the log below.'
+              ];
+          }
+
+          // 2. Check inactive teachers
+          $inactiveTeachers = [];
+          foreach($teacherRows as $t){
+              if(!$t['is_active']){
+                  $inactiveTeachers[] = htmlspecialchars($t['first_name'].' '.$t['last_name']);
+              }
+          }
+          if(!empty($inactiveTeachers)){
+              $recommendations[] = [
+                  'type' => 'warning',
+                  'icon' => 'fa-user-times',
+                  'title' => 'Inactive Teacher Accounts',
+                  'text' => 'The following teacher(s) are currently inactive: <strong>' . implode(', ', $inactiveTeachers) . '</strong>. If they are teaching this term, we recommend coordinating with the Super Admin to activate their accounts.'
+              ];
+          }
+
+          // 3. Check empty classes
+          $emptyClasses = [];
+          foreach($classRows as $c){
+              if((int)$c['student_count'] === 0){
+                  $emptyClasses[] = '<strong>' . htmlspecialchars($c['class_name']) . '</strong> (' . htmlspecialchars($c['class_code']) . ')';
+              }
+          }
+          if(!empty($emptyClasses)){
+              $recommendations[] = [
+                  'type' => 'info',
+                  'icon' => 'fa-info-circle',
+                  'title' => 'Classes with No Students Enrolled',
+                  'text' => 'The following class(es) have 0 students enrolled: ' . implode(', ', $emptyClasses) . '. We recommend requesting the assigned teachers to sync or enroll students.'
+              ];
+          }
+
+          // 4. Default check if everything is clean
+          if(empty($recommendations)){
+              $recommendations[] = [
+                  'type' => 'success',
+                  'icon' => 'fa-check-circle',
+                  'title' => 'Department Status: Excellent',
+                  'text' => 'All teachers are active, classes have student enrollments, and there are no unresolved teacher violations. Keep up the great work!'
+              ];
+          }
+          
+          foreach($recommendations as $rec):
+              $badgeClass = '';
+              $borderStyle = '';
+              if($rec['type'] === 'danger') {
+                  $badgeClass = 'badge-red';
+                  $borderStyle = 'border-left: 4px solid #ef4444; background: #fef2f2;';
+              } elseif($rec['type'] === 'warning') {
+                  $badgeClass = 'badge-amber';
+                  $borderStyle = 'border-left: 4px solid #f59e0b; background: #fffbeb;';
+              } elseif($rec['type'] === 'success') {
+                  $badgeClass = 'badge-green';
+                  $borderStyle = 'border-left: 4px solid #10b981; background: #f0fdf4;';
+              } else {
+                  $badgeClass = 'badge-blue';
+                  $borderStyle = 'border-left: 4px solid #1792bb; background: #eff6ff;';
+              }
+        ?>
+        <div style="<?php echo $borderStyle; ?> padding: 14px 16px; border-radius: 8px; margin-bottom: 12px; display: flex; align-items: flex-start; gap: 12px;">
+          <div class="badge-cl <?php echo $badgeClass; ?>" style="padding: 6px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;">
+            <i class="fa <?php echo $rec['icon']; ?>" style="font-size: 16px; margin: 0;"></i>
+          </div>
+          <div style="flex: 1;">
+            <strong style="display: block; font-size: 13.5px; color: #1e293b; margin-bottom: 3px;"><?php echo $rec['title']; ?></strong>
+            <span style="font-size: 12.5px; color: #475569; line-height: 1.5;"><?php echo $rec['text']; ?></span>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Teachers Table -->
     <div class="sec-header">

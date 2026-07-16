@@ -10,13 +10,14 @@ $conn->query("ALTER TABLE `classes`
     ADD COLUMN IF NOT EXISTS `schedule_room` varchar(50) DEFAULT NULL,
     ADD COLUMN IF NOT EXISTS `school_year`   varchar(20) DEFAULT NULL,
     ADD COLUMN IF NOT EXISTS `is_archived`   tinyint(1)  NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS `archived_at`   datetime    DEFAULT NULL");
+    ADD COLUMN IF NOT EXISTS `archived_at`   datetime    DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS `is_subject_only` tinyint(1) NOT NULL DEFAULT 0");
 
 // Active classes
 $classes = $conn->query("
     SELECT c.*, COUNT(cm.id)-1 AS student_count
     FROM classes c LEFT JOIN class_members cm ON c.id=cm.class_id
-    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL)
+    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY c.id ORDER BY c.created_at DESC
 ");
 $totalClasses = $classes->num_rows;
@@ -28,11 +29,23 @@ $totalStudents = array_sum(array_map(fn($r) => max(0,(int)$r['student_count']), 
 $archived = $conn->query("
     SELECT c.*, COUNT(cm.id)-1 AS student_count
     FROM classes c LEFT JOIN class_members cm ON c.id=cm.class_id
-    WHERE c.teacher_code='$tc' AND c.is_archived=1
+    WHERE c.teacher_code='$tc' AND c.is_archived=1 AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY c.id ORDER BY c.archived_at DESC
 ");
 $archivedRows = [];
 while($r = $archived->fetch_assoc()) $archivedRows[] = $r;
+
+$subjects_query = $conn->query("
+    SELECT DISTINCT subject FROM classes 
+    WHERE teacher_code='$tc' AND is_subject_only=1 
+    ORDER BY subject ASC
+");
+$managed_subjects = [];
+if ($subjects_query) {
+    while($row = $subjects_query->fetch_assoc()) {
+        $managed_subjects[] = $row['subject'];
+    }
+}
 
 include '../includes/programs.php';
 
@@ -57,7 +70,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn - My Classes</title>
+  <title>CenLearn - Classes</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -110,8 +123,8 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .sec-hdr h4{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;}
     .badge-count{background:#f1f5f9;color:#64748b;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;}
     .classes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;}
-    .cc{background:#fff;border-radius:18px;border:1px solid #e8edf2;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .22s,transform .22s;}
-    .cc:hover{box-shadow:0 12px 36px rgba(0,0,0,.1);transform:translateY(-3px);}
+    .cc{background:#fff;border-radius:18px;border:1px solid #e2e8f0;overflow:hidden;display:flex;flex-direction:column;transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);}
+    .cc:hover{box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);transform:translateY(-4px);border-color:#10b981;}
     .cc-banner{height:96px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:14px 18px;}
     .cc-banner::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.18) 0%,transparent 60%);}
     .cc-dots{position:absolute;inset:0;opacity:.1;background-image:radial-gradient(circle,#fff 1px,transparent 1px);background-size:16px 16px;}
@@ -122,7 +135,8 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .cc-title p{color:rgba(255,255,255,.8);font-size:11px;margin:3px 0 0;}
     .cc-body{padding:14px 18px 10px;flex:1;}
     .cc-chips{display:flex;flex-wrap:wrap;gap:6px;}
-    .chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;}
+    .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600;transition:all 0.15s;}
+    .chip:hover{transform:translateY(-1px);}
     .chip i{font-size:9px;}
     .chip-prog{background:#f0fdf4;color:#166534;}
     .chip-year{background:#fef3c7;color:#92400e;}
@@ -193,7 +207,8 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <div class="sb-nav-sec">Main</div>
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li class="active"><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 
     </ul>
@@ -214,11 +229,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div>
-        <h3>My Classes</h3>
+        <h3>Classes</h3>
         <p><?php echo $totalClasses; ?> class<?php echo $totalClasses!==1?'es':''; ?> &bull; <?php echo $totalStudents; ?> student<?php echo $totalStudents!==1?'s':''; ?> total</p>
       </div>
     </div>
-    <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> New Class</button>
+    <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
   </header>
   <div class="t-content">
     <div class="stats-strip">
@@ -282,7 +297,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
               <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
               <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-tag"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
               <span class="chip chip-stu"><i class="fa fa-users"></i><?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?></span>
-              <span class="chip chip-date"><i class="fa fa-calendar-o"></i><?php echo date('M d, Y', strtotime($c['created_at'])); ?></span>
+              <span class="chip chip-code" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;cursor:pointer;" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars($c['class_code']); ?>'); alert('Class code copied: <?php echo htmlspecialchars($c['class_code']); ?>');" title="Click to copy class code"><i class="fa fa-key"></i><?php echo htmlspecialchars($c['class_code']); ?></span>
               <?php
               $schedArr = !empty($c['schedule_json']) ? json_decode($c['schedule_json'], true) : [];
               if(!empty($schedArr)): foreach($schedArr as $s):
@@ -386,43 +401,27 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         <!-- Subject -->
         <div style="margin-bottom:16px;">
           <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Subject Name <span style="color:#ef4444;">*</span></label>
-          <input type="text" id="create_subject" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#f9fafb;" placeholder="e.g. Introduction to Programming">
+          <select id="create_subject" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;">
+            <option value="">— Select subject —</option>
+            <?php foreach($managed_subjects as $subj): ?>
+            <option value="<?php echo htmlspecialchars($subj); ?>"><?php echo htmlspecialchars($subj); ?></option>
+            <?php endforeach; ?>
+          </select>
+          <?php if (empty($managed_subjects)): ?>
+            <small style="display:block;color:#ef4444;margin-top:5px;font-size:11px;">
+              <i class="fa fa-exclamation-circle"></i> No subjects found. Please create one in <b><a href="logbook.php" style="color:#059669;font-weight:600;text-decoration:underline;">Manage Subject</a></b> first.
+            </small>
+          <?php endif; ?>
         </div>
 
-        <!-- Schedule section -->
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:16px;">
-          <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-clock-o" style="color:#10b981;font-size:12px;"></i> Schedule <span style="color:#ef4444;font-size:11px;font-weight:700;text-transform:none;letter-spacing:0;">*</span>
-          </div>
 
-          <!-- Day pills -->
-          <div style="margin-bottom:14px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">Select Days <span style="color:#ef4444;">*</span></label>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;" id="dayCheckboxes">
-              <?php foreach(['Mon','Tue','Wed','Thu','Fri','Sat'] as $day): ?>
-              <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 14px;border:1.5px solid #e2e8f0;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#475569;background:#fff;transition:all .15s;user-select:none;" class="day-lbl" data-day="<?php echo $day; ?>">
-                <input type="checkbox" class="day-cb" value="<?php echo $day; ?>" style="display:none;"><?php echo $day; ?>
-              </label>
-              <?php endforeach; ?>
-            </div>
-          </div>
-
-          <!-- Per-day time rows (populated by JS) -->
-          <div id="dayTimeRows" style="display:flex;flex-direction:column;gap:10px;"></div>
-
-          <!-- Room -->
-          <div style="margin-top:14px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Room / Location <span style="color:#ef4444;">*</span></label>
-            <input type="text" id="create_room" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;" placeholder="e.g. Room 201, Online, Lab 3">
-          </div>
-        </div>
 
         <!-- Enrollment Restrictions -->
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
           <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
             <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Class Restrictions
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
             <div>
               <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Program <span style="color:#ef4444;">*</span></label>
               <select id="create_program" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
@@ -440,14 +439,17 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
                 <option value="3">Year 3</option><option value="4">Year 4</option>
               </select>
             </div>
-            <div>
-              <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Section <span style="color:#ef4444;">*</span></label>
-              <select id="create_section" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
-                <option value="">— Select section —</option>
-                <?php foreach($sections as $sec): ?>
-                <option value="<?php echo htmlspecialchars($sec); ?>"><?php echo htmlspecialchars($sec); ?></option>
-                <?php endforeach; ?>
-              </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">Select Sections <span style="color:#ef4444;">*</span></label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;" id="sectionCheckboxes">
+              <?php foreach(range('A', 'J') as $sec): ?>
+              <label style="display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border:1.5px solid #e2e8f0;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#475569;background:#fff;transition:all .15s;user-select:none;" class="sec-lbl" data-sec="<?php echo $sec; ?>">
+                <input type="checkbox" class="sec-cb" value="<?php echo $sec; ?>" style="display:none;">
+                <i class="fa fa-check" style="display:none;color:#059669;font-size:10px;"></i>
+                <span><?php echo $sec; ?></span>
+              </label>
+              <?php endforeach; ?>
             </div>
           </div>
           <div style="margin-top:10px;padding:8px 11px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;color:#1d4ed8;display:flex;align-items:center;gap:6px;">
@@ -569,33 +571,20 @@ $('#btnCreate').on('click',function(){
   if(!subject){showAlert('#createAlert','danger','Subject name is required.');return;}
   var program=$('#create_program').val();
   var year=$('#create_year').val();
-  var section=$('#create_section').val();
+  var checkedSecs = [];
+  document.querySelectorAll('#sectionCheckboxes .sec-cb:checked').forEach(function(cb){
+    checkedSecs.push(cb.value);
+  });
+  var section = checkedSecs.join(',');
   if(!program){showAlert('#createAlert','danger','Program is required.');return;}
   if(!year){showAlert('#createAlert','danger','Year level is required.');return;}
   if(!section){showAlert('#createAlert','danger','Section is required.');return;}
-  // Collect per-day schedule
-  var schedRows=document.querySelectorAll('.day-time-row');
-  if(schedRows.length===0){showAlert('#createAlert','danger','Please select at least one day.');return;}
-  var scheduleJson=[];
-  var valid=true;
-  schedRows.forEach(function(row){
-    var day=row.dataset.day;
-    var ts=row.querySelector('.row-ts').value;
-    var te=row.querySelector('.row-te').value;
-    if(!ts){showAlert('#createAlert','danger',day+': Start time is required.');valid=false;return;}
-    if(!te){showAlert('#createAlert','danger',day+': End time is required.');valid=false;return;}
-    if(te<=ts){showAlert('#createAlert','danger',day+': End time must be after start time.');valid=false;return;}
-    scheduleJson.push({day:day,start:ts,end:te});
-  });
-  if(!valid)return;
-  var room=$('#create_room').val().trim();
-  if(!room){showAlert('#createAlert','danger','Room / Location is required.');return;}
   $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
   $.post('../shared/class_save.php',{
     action:'create',subject:subject,
     program_code:program,year_level:year,section:section,
-    schedule_json:JSON.stringify(scheduleJson),
-    schedule_room:room
+    schedule_json:'[]',
+    schedule_room:''
   },function(res){
     $('#btnCreate').prop('disabled',false).html('<i class="fa fa-save"></i> Create Class');
     if(res.success){showAlert('#createAlert','success','Class created!'+(res.auto_enrolled>0?' &mdash; <b>'+res.auto_enrolled+'</b> student'+(res.auto_enrolled!==1?'s':'')+' auto-enrolled':''));setTimeout(function(){location.reload();},1600);}
@@ -604,61 +593,36 @@ $('#btnCreate').on('click',function(){
 });
 function showAlert(el,type,msg){$(el).attr('class','m-alert '+type).html('<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>').show();}
 
-// Day checkbox toggle — adds/removes a per-day time row
-var DAY_ORDER=['Mon','Tue','Wed','Thu','Fri','Sat'];
-document.querySelectorAll('.day-lbl').forEach(function(lbl){
+
+
+// Section checkbox toggle
+document.querySelectorAll('.sec-lbl').forEach(function(lbl){
   lbl.addEventListener('click',function(){
-    var cb=this.querySelector('.day-cb');
+    var cb=this.querySelector('.sec-cb');
     cb.checked=!cb.checked;
-    var day=this.dataset.day;
+    var icon=this.querySelector('i');
     if(cb.checked){
       this.style.background='#f0fdf4';this.style.borderColor='#10b981';this.style.color='#059669';
-      addDayRow(day);
+      if(icon) icon.style.display='inline-block';
     } else {
       this.style.background='#fff';this.style.borderColor='#e2e8f0';this.style.color='#475569';
-      removeDayRow(day);
+      if(icon) icon.style.display='none';
     }
   });
 });
 
-function addDayRow(day){
-  // Check if row already exists
-  if(document.querySelector('.day-time-row[data-day="'+day+'"]')) return;
-  
-  var container=document.getElementById('dayTimeRows');
-  var row=document.createElement('div');
-  row.className='day-time-row';row.dataset.day=day;
-  row.style.cssText='display:grid;grid-template-columns:64px 1fr 1fr;align-items:center;gap:10px;background:#fff;border:1.5px solid #e2e8f0;border-radius:9px;padding:9px 12px;';
-  row.innerHTML='<span style="font-size:12px;font-weight:700;color:#059669;background:#f0fdf4;padding:3px 8px;border-radius:6px;text-align:center;">'+day+'</span>'
-    +'<div><label style="display:block;font-size:10px;font-weight:600;color:#94a3b8;margin-bottom:3px;">Start Time</label><input type="time" class="row-ts" style="width:100%;padding:7px 9px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;font-family:Inter,sans-serif;"></div>'
-    +'<div><label style="display:block;font-size:10px;font-weight:600;color:#94a3b8;margin-bottom:3px;">End Time</label><input type="time" class="row-te" style="width:100%;padding:7px 9px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;font-family:Inter,sans-serif;"></div>';
-  // Insert in day order
-  var rows=container.querySelectorAll('.day-time-row');
-  var inserted=false;
-  rows.forEach(function(r){
-    if(!inserted && DAY_ORDER.indexOf(r.dataset.day)>DAY_ORDER.indexOf(day)){
-      container.insertBefore(row,r);inserted=true;
-    }
-  });
-  if(!inserted) container.appendChild(row);
-}
 
-function removeDayRow(day){
-  var row=document.querySelector('.day-time-row[data-day="'+day+'"]');
-  if(row) row.remove();
-}
 
 $('#createClassModal').on('hidden.bs.modal',function(){
   $('#create_subject').val('');
-  $('#create_room').val('');
   $('#create_program').val('');
   $('#create_year').val('');
-  $('#create_section').val('');
-  document.getElementById('dayTimeRows').innerHTML='';
-  document.querySelectorAll('.day-cb').forEach(function(cb){
+  document.querySelectorAll('.sec-cb').forEach(function(cb){
     cb.checked=false;
-    var lbl=cb.closest('.day-lbl');
+    var lbl=cb.closest('.sec-lbl');
     lbl.style.background='#fff';lbl.style.borderColor='#e2e8f0';lbl.style.color='#475569';
+    var icon=lbl.querySelector('i');
+    if(icon) icon.style.display='none';
   });
   $('#createAlert').hide();
 });

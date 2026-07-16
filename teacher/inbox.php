@@ -30,7 +30,7 @@ $classesQ = $conn->query("
     LEFT JOIN class_confirmations cc
            ON cc.class_id = c.id
           AND cc.student_code IN (SELECT user_code FROM class_members WHERE class_id=c.id AND user_code!='$tc')
-    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL)
+    WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY c.id
     ORDER BY c.created_at DESC
 ");
@@ -44,7 +44,7 @@ $recentQ = $conn->query("
     FROM class_confirmations cc
     JOIN classes c ON cc.class_id=c.id
     JOIN users u ON cc.student_code=u.user_code
-    WHERE c.teacher_code='$tc' AND cc.status != 'pending'
+    WHERE c.teacher_code='$tc' AND cc.status != 'pending' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY cc.responded_at DESC
     LIMIT 50
 ");
@@ -171,6 +171,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Subject Log Book</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 
     </ul>

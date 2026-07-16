@@ -148,25 +148,28 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #videoGrid {
       display: none; position: fixed;
       top: 58px; left: 260px; right: 0; bottom: 72px;
-      gap: 8px; padding: 10px; overflow: hidden;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      grid-auto-rows: 1fr;
+      gap: 12px; padding: 16px; overflow-y: auto;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      align-content: center;
+      justify-content: center;
       transition: left .25s;
     }
     #videoGrid.in-call { display: grid; }
     body.in-call #videoGrid { left: 0; }
-    /* 1 person — full */
-    #videoGrid.p1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    /* 1 person — centered, landscape card */
+    #videoGrid.p1 { grid-template-columns: minmax(320px, 960px); }
     /* 2 — side by side */
-    #videoGrid.p2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
-    /* 3-4 — 2x2 */
-    #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    #videoGrid.p2 { grid-template-columns: repeat(2, minmax(280px, 680px)); }
+    /* 3-4 — 2x2 grid */
+    #videoGrid.p3, #videoGrid.p4 { grid-template-columns: repeat(2, minmax(280px, 600px)); }
     /* ── Screen share layout ── */
     #videoGrid.screen-mode {
       grid-template-columns: 1fr 220px;
       grid-template-rows: repeat(auto-fill, minmax(135px, 1fr));
       grid-auto-rows: unset;
       align-items: stretch;
+      align-content: stretch;
+      justify-content: stretch;
       overflow-y: auto;
     }
     /* Screen tile — takes the main left column, full height */
@@ -189,6 +192,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .video-tile {
       position: relative; background: #111827; border-radius: 14px;
       overflow: hidden; min-height: 0;
+      aspect-ratio: 16/9;
+      width: 100%;
       border: 2px solid transparent; transition: border-color .25s, box-shadow .25s;
     }
     .video-tile.speaking {
@@ -491,7 +496,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     /* ── Responsive: Phone (≤600px) ── */
     @media (max-width: 600px) {
       /* Stack all video tiles in single column on phones */
-      #videoGrid.p2, #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr; }
+      #videoGrid.p1, #videoGrid.p2, #videoGrid.p3, #videoGrid.p4 { grid-template-columns: 1fr !important; }
       #videoGrid.screen-mode {
         grid-template-columns: 1fr 1fr !important;
         grid-template-rows: 55vw auto !important;
@@ -891,11 +896,20 @@ async function _applyQualityToPeers(tier){
         if(!params.encodings || !params.encodings.length) params.encodings = [{}];
         var enc = params.encodings[0];
         if(sender.track.kind === 'video'){
-          enc.maxBitrate            = vbr;
-          enc.maxFramerate          = maxFps;
-          enc.scaleResolutionDownBy = scaleDown;
-          // Tell browser to prefer dropping resolution before framerate
-          enc.degradationPreference = 'maintain-framerate';
+          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
+          if(isScreen){
+            // Screen sharing optimization: prefer detail and avoid dynamic downscaling
+            enc.maxBitrate            = 1500000; // 1.5 Mbps cap for crisp screen share
+            enc.maxFramerate          = 15;
+            enc.scaleResolutionDownBy = 1;
+            enc.degradationPreference = 'maintain-resolution';
+          } else {
+            // Camera optimization: prioritize frame rate under low bandwidth
+            enc.maxBitrate            = vbr;
+            enc.maxFramerate          = maxFps;
+            enc.scaleResolutionDownBy = scaleDown;
+            enc.degradationPreference = 'maintain-framerate';
+          }
         } else if(sender.track.kind === 'audio'){
           enc.maxBitrate = abr;
         }
@@ -1178,13 +1192,15 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   tile.appendChild(video);
 
   /* Detect portrait/vertical streams and apply contain to prevent cropping */
-  video.addEventListener('loadedmetadata', function(){
+  var checkOrientation = function(){
     if(video.videoWidth > 0 && video.videoHeight > video.videoWidth){
       video.classList.add('portrait');
     } else {
       video.classList.remove('portrait');
     }
-  });
+  };
+  video.addEventListener('loadedmetadata', checkOrientation);
+  video.addEventListener('resize', checkOrientation);
 
   /* Avatar (shown when cam off or away) */
   var avatar = document.createElement('div');
@@ -1761,7 +1777,14 @@ function toggleCam(){
 
 function toggleScreen(){
   if(!screenOn){
-    navigator.mediaDevices.getDisplayMedia({video:true, audio:false}).then(function(stream){
+    navigator.mediaDevices.getDisplayMedia({
+      video: {
+        width: { max: 1920, ideal: 1280 },
+        height: { max: 1080, ideal: 720 },
+        frameRate: { max: 15, ideal: 10 }
+      },
+      audio: false
+    }).then(function(stream){
       screenStream = stream;
       screenOn = true;
       document.getElementById('btnScreen').className  = 'ctrl-btn on';
@@ -2576,10 +2599,20 @@ async function capBitrate(pc){
       if(!params.encodings || !params.encodings.length) params.encodings = [{}];
       var enc = params.encodings[0];
       if(sender.track.kind === 'video'){
-        enc.maxBitrate            = vbr;
-        enc.maxFramerate          = maxFps;
-        enc.scaleResolutionDownBy = scaleDown;
-        enc.degradationPreference = 'maintain-framerate'; // drop resolution before fps
+        var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
+        if(isScreen){
+          // Screen sharing optimization
+          enc.maxBitrate            = 1500000;
+          enc.maxFramerate          = 15;
+          enc.scaleResolutionDownBy = 1;
+          enc.degradationPreference = 'maintain-resolution';
+        } else {
+          // Camera optimization
+          enc.maxBitrate            = vbr;
+          enc.maxFramerate          = maxFps;
+          enc.scaleResolutionDownBy = scaleDown;
+          enc.degradationPreference = 'maintain-framerate';
+        }
       } else if(sender.track.kind === 'audio'){
         enc.maxBitrate = abr;
       }

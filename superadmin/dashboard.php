@@ -117,6 +117,41 @@ foreach($userRows as $u){
 
   <div class="cl-content">
 
+    <!-- Recommendation Banner -->
+    <?php if($counts['ADMIN'] === 0): ?>
+    <div class="cl-alert alert-warning" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-radius:12px; padding:16px 24px; box-shadow: 0 4px 12px rgba(245,158,11,.08);">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="background:#fef3c7; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <i class="fa fa-lightbulb-o" style="font-size:22px; color:#d97706; margin:0;"></i>
+        </div>
+        <div>
+          <strong style="font-weight:700; color:#92400e; display:block; font-size:14px; margin-bottom:2px;">Recommendation: Insert Admin Account</strong>
+          <span style="font-size:13px; color:#b45309;">There are currently <strong>0 Admin accounts</strong> in the database. Please insert/create an Admin account to manage department courses (IS, CRIM, EDUC, ART), teachers, and classes.</span>
+        </div>
+      </div>
+      <button class="btn-cl btn-amber sm" onclick="document.getElementById('createAdminModal').classList.add('open')" style="min-height:36px; padding:6px 16px; font-size:12px; margin:0; border-radius:8px;">
+        <i class="fa fa-plus"></i> Create Admin Now
+      </button>
+    </div>
+    <?php else: ?>
+    <div class="cl-alert alert-info" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-radius:12px; padding:16px 24px; box-shadow: 0 4px 12px rgba(37,99,235,.08);">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="background:#eff6ff; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <i class="fa fa-info-circle" style="font-size:20px; color:#1d4ed8; margin:0;"></i>
+        </div>
+        <div>
+          <strong style="font-weight:700; color:#1e40af; display:block; font-size:14px; margin-bottom:2px;">Department Admins Active</strong>
+          <span style="font-size:13px; color:#1e40af;">You have configured <strong><?php echo $counts['ADMIN']; ?></strong> of 4 maximum department admin accounts. You can insert more admins for remaining departments.</span>
+        </div>
+      </div>
+      <?php if($counts['ADMIN'] < 4): ?>
+      <button class="btn-cl btn-blue sm" onclick="document.getElementById('createAdminModal').classList.add('open')" style="min-height:36px; padding:6px 16px; font-size:12px; margin:0; border-radius:8px;">
+        <i class="fa fa-plus"></i> Insert Admin Account
+      </button>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <!-- Stats -->
     <div class="stat-grid">
       <div class="stat-card">

@@ -16,7 +16,7 @@ $classesQ = $conn->query("
     FROM classes c
     LEFT JOIN class_members cm ON c.id = cm.class_id
     LEFT JOIN users u ON cm.user_code = u.user_code
-    WHERE c.teacher_code = '$tc' AND (c.is_archived = 0 OR c.is_archived IS NULL)
+    WHERE c.teacher_code = '$tc' AND (c.is_archived = 0 OR c.is_archived IS NULL) AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
     GROUP BY c.id ORDER BY c.created_at DESC
 ");
 $classRows = [];
@@ -48,6 +48,7 @@ $pendingQ = $conn->query("
     JOIN classes c ON cc.class_id = c.id
     WHERE c.teacher_code = '$tc' AND cc.status = 'pending'
       AND (c.is_archived = 0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
 ");
 $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
 ?>
@@ -185,7 +186,8 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
     <div class="sb-section">Teacher Menu</div>
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li class="active"><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 
     </ul>
