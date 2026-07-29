@@ -55,14 +55,15 @@ if($action === 'create'){
         $sec_part = trim($sec_part);
         if ($sec_part === '') continue;
 
-        // Generate unique 6-char code
+        $tc   = $conn->real_escape_string($user['user_code']);
+        $sb   = $conn->real_escape_string($subject);
+
+        // Always generate a unique 6-character class code to satisfy UNIQUE constraint
         do {
             $code  = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
             $check = $conn->query("SELECT id FROM classes WHERE class_code='$code'");
-        } while($check->num_rows > 0);
+        } while($check && $check->num_rows > 0);
 
-        $tc   = $conn->real_escape_string($user['user_code']);
-        $sb   = $conn->real_escape_string($subject);
         $cr   = $conn->real_escape_string($course);
         $sc   = $conn->real_escape_string($sec_part);
         $yl   = $year_level > 0 ? $year_level : 'NULL';
@@ -70,14 +71,18 @@ if($action === 'create'){
         $sjson = $conn->real_escape_string($schedule_json);
         $srm  = $conn->real_escape_string($schedule_room);
 
-        $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
+        $insRes = $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
                       VALUES ('$code','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+        if(!$insRes) {
+            echo json_encode(['success'=>false, 'msg'=>'Failed to create class: ' . $conn->error]);
+            exit;
+        }
         $class_id = $conn->insert_id;
 
         // Auto-add teacher as member
         $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$tc')");
 
-        // Auto-enroll students for this section only
+        // Auto-enroll students for this section only (Bulk Batch Insertion for Instant Speed)
         $autoEnrolled = 0;
         if($program_code || $year_level > 0 || $sec_part){
             $where = ["user_group='STUDENT'", "user_code != '$tc'", "(graduated_at IS NULL OR graduated_at = '')", "is_active = 1"];
@@ -87,14 +92,19 @@ if($action === 'create'){
 
             $students = $conn->query("SELECT user_code FROM users WHERE ".implode(' AND ', $where));
 
-            while($s = $students->fetch_assoc()){
-                $sc2 = $conn->real_escape_string($s['user_code']);
-                $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$sc2')");
-                if($conn->affected_rows > 0){
+            $memVals = [];
+            $confVals = [];
+            if($students){
+                while($s = $students->fetch_assoc()){
+                    $sc2 = $conn->real_escape_string($s['user_code']);
+                    $memVals[] = "($class_id,'$sc2')";
+                    $confVals[] = "($class_id,'$sc2','pending')";
                     $autoEnrolled++;
-                    // Create pending confirmation for this student
-                    $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status)
-                                  VALUES ($class_id,'$sc2','pending')");
+                }
+
+                if(!empty($memVals)){
+                    $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES " . implode(',', $memVals));
+                    $conn->query("INSERT IGNORE INTO class_confirmations (class_id,student_code,status) VALUES " . implode(',', $confVals));
                 }
             }
         }

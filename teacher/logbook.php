@@ -152,21 +152,106 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     .stat-pill strong{display:block;font-size:24px;font-weight:800;color:#0f172a;line-height:1;margin-bottom:3px;}
     .stat-pill span{font-size:11px;color:#64748b;font-weight:500;text-transform:uppercase;letter-spacing:.5px;}
     
-    /* Grid cards */
-    .subject-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;}
-    .subject-card{background:#fff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.03);display:flex;flex-direction:column;transition:all .2s;}
-    .subject-card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.06);border-color:#34d399;}
-    .sc-hdr{padding:18px;background:linear-gradient(135deg,#0a1f0f,#166534);color:#fff;position:relative;}
-    .sc-hdr h4{font-size:16px;font-weight:700;margin:0 0 4px;padding-right:32px;line-height:1.3;}
-    .sc-hdr p{font-size:11px;color:rgba(255,255,255,.75);margin:0;}
-    .sc-icon{position:absolute;top:18px;right:18px;width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;}
-    .sc-icon i{color:#fff;font-size:14px;}
-    .sc-body{padding:18px;flex:1;}
-    .sc-stat-row{display:flex;justify-content:space-between;border-bottom:1px dashed #e2e8f0;padding:8px 0;font-size:13px;}
-    .sc-stat-row:last-child{border-bottom:none;}
-    .sc-stat-row span{color:#64748b;}
-    .sc-stat-row strong{color:#0f172a;}
-    .sc-actions{padding:12px 18px;border-top:1px solid #f1f5f9;display:flex;gap:8px;}
+    /* Subject Row Cards matching requested mockup style */
+    .subject-row-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.02);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .subject-row-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      border-color: #cbd5e1;
+    }
+    .src-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .src-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+    }
+    .src-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .src-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+      letter-spacing: -0.2px;
+    }
+    .src-sub {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+    .badge-code-green {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      border: 1px solid #bbf7d0;
+    }
+    .badge-prog-blue {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid #bae6fd;
+    }
+    .btn-delete-subject {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1.5px solid #f87171;
+      padding: 5px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease-in-out;
+    }
+    .btn-delete-subject:hover {
+      background: #fee2e2;
+      transform: translateY(-1px);
+    }
+    .btn-delete-subject.icon-only {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+      font-size: 13px;
+    }
     
     /* Tables & Timeline */
     .log-card{background:#fff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.03);margin-bottom:20px;}
@@ -236,6 +321,9 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
       <li class="active"><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
     </ul>
@@ -253,51 +341,50 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 </aside>
 
 <div class="td-main">
-  <header class="td-topbar">
-    <div style="display:flex;align-items:center;gap:12px;">
+  <header class="td-topbar" style="display:flex; align-items:center; justify-content:space-between; padding:0 28px; height:62px; background:#fff; border-bottom:1px solid #e2e8f0; position:sticky; top:0; z-index:50;">
+    <div style="display:flex; align-items:center; gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <div class="td-topbar-title">
-        <h3>Subject Log Book</h3>
-        <p><?php echo date('l, F j, Y'); ?></p>
-      </div>
+      <h3 style="font-size:17px; font-weight:800; color:#0f172a; margin:0;">Subject Log Book</h3>
     </div>
   </header>
 
   <div class="td-content">
       <!-- Subjects Dashboard View -->
-
-
-      <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div>
-          <h4 style="font-size:15px;font-weight:700;color:#0f172a;margin:0 0 6px;"><i class="fa fa-university" style="color:#10b981;"></i>Manage Subject</h4>
+          <h4 style="font-size:16px; font-weight:700; color:#0f172a; margin:0;"><i class="fa fa-university" style="color:#10b981; margin-right:8px;"></i>Manage Subject</h4>
         </div>
-        <button class="btn-green-sm" data-toggle="modal" data-target="#createSubjectModal"><i class="fa fa-plus-circle"></i> Create Subject</button>
+        <button class="btn-green-sm" data-toggle="modal" data-target="#createSubjectModal" style="padding:9px 18px; font-size:13px;"><i class="fa fa-plus-circle"></i> Create Subject</button>
       </div>
 
       <?php if (empty($classes)): ?>
         <div class="empty-state">
           <div class="empty-icon"><i class="fa fa-folder-open-o"></i></div>
-          <h5>No Active Classes Found</h5>
-          <p>You need to create a class before you can manage its teaching logs.</p>
-          <a href="classes.php" class="btn-green-sm"><i class="fa fa-plus"></i> Go to My Classes</a>
+          <h5>No Subjects Found</h5>
+          <p>Create your first subject to start managing teaching logs.</p>
+          <button class="btn-green-sm" data-toggle="modal" data-target="#createSubjectModal"><i class="fa fa-plus"></i> Create Subject</button>
         </div>
       <?php else: ?>
-        <div class="subject-grid">
+        <div id="subjectsList">
           <?php foreach ($classes as $idx => $class): ?>
-            <div class="subject-card" style="color:inherit; display:flex; flex-direction:column; cursor:default;">
-              <div class="sc-hdr">
-                <h4><?php echo htmlspecialchars($class['class_name']); ?></h4>
-                <p><?php echo htmlspecialchars($class['subject'] ?: 'No Subject Name'); ?></p>
-                <div class="sc-icon"><i class="fa fa-book"></i></div>
-              </div>
-              <div class="sc-body" style="flex: 1;">
-                <div class="sc-stat-row">
-                  <span>Subject Code</span>
-                  <strong><code><?php echo htmlspecialchars($class['class_code']); ?></code></strong>
+            <div class="subject-row-card">
+              <div class="src-left">
+                <div class="src-icon"><i class="fa fa-book"></i></div>
+                <div class="src-info">
+                  <h5 class="src-title"><?php echo htmlspecialchars($class['class_name']); ?></h5>
+                  <?php if (!empty($class['subject']) && $class['subject'] !== $class['class_name']): ?>
+                    <span class="src-sub"><?php echo htmlspecialchars($class['subject']); ?></span>
+                  <?php endif; ?>
+                  <span class="badge-code-green"><?php echo htmlspecialchars($class['class_code']); ?></span>
+                  <?php if (!empty($class['program_code'])): ?>
+                    <span class="badge-prog-blue"><?php echo htmlspecialchars($class['program_code']); ?></span>
+                  <?php endif; ?>
                 </div>
               </div>
-              <div class="sc-actions" style="padding: 12px 18px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end;">
-                <button class="btn-delete-subject" onclick="deleteSubject(<?php echo $class['id']; ?>, '<?php echo htmlspecialchars(addslashes($class['class_name'])); ?>')" style="background:#fef2f2; color:#991b1b; border:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition: all 0.15s;"><i class="fa fa-trash"></i> Delete</button>
+              <div class="src-actions">
+                <button class="btn-delete-subject icon-only" onclick="deleteSubject(<?php echo $class['id']; ?>, '<?php echo htmlspecialchars(addslashes($class['class_name'])); ?>')" title="Delete Subject">
+                  <i class="fa fa-trash"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>
@@ -307,8 +394,6 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 
   <footer class="td-footer">CenLearn &mdash; Powered by TechnoPal</footer>
 </div>
-
-
 
 <!-- Create Subject Modal -->
 <div class="modal fade" id="createSubjectModal" tabindex="-1">
@@ -325,6 +410,17 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         <div class="modal-body" style="padding:22px 24px;">
           <div id="subjectAlert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:9px;font-size:13px;display:flex;align-items:flex-start;gap:8px;"></div>
           
+          <div style="margin-bottom:14px;">
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Course / Program</label>
+            <select name="program_code" id="subj_program" class="fc" style="width:100%;">
+              <option value="">— Select Course / Program (Optional) —</option>
+              <option value="IS">IS — Information Systems</option>
+              <option value="CRIM">CRIM — Criminology</option>
+              <option value="ARTS">ARTS — Arts (BSOA, AB)</option>
+              <option value="EDUCATION">EDUCATION — Education (BEED, BSED, BPED)</option>
+            </select>
+          </div>
+
           <div style="margin-bottom:14px;">
             <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Subject Code <span style="color:#ef4444;">*</span></label>
             <input type="text" name="class_code" id="subj_code" class="fc" placeholder="e.g. IT-302, COMSCI1" required maxlength="10" style="text-transform:uppercase;">

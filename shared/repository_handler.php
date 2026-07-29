@@ -100,6 +100,11 @@ if($action === 'link'){
     if($lq && $lq->num_rows > 0){ echo json_encode(['success'=>false,'msg'=>'Already added to this class']); exit; }
 
     $conn->query("INSERT INTO class_module_links (class_id,repo_id) VALUES ($class_id,$repo_id)");
+
+    // Auto-sync into class_syllabus (deduplicated)
+    require_once __DIR__.'/syllabus_handler.php';
+    syncClassMaterialsToSyllabus($conn, $class_id, $tc);
+
     echo json_encode(['success'=>true,'msg'=>'Added to class']);
     exit;
 }

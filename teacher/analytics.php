@@ -161,6 +161,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Subject Log Book</a></li>
       <li class="active"><a href="analytics.php"><i class="fa fa-line-chart"></i> Analytics</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>

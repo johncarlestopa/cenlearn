@@ -53,11 +53,19 @@ if(!isset($conn)){
 // ── Global Helper for safe dynamic column addition ────────────────────────
 if (!function_exists('safeAddColumns')) {
     function safeAddColumns($conn, $table, $columns) {
-        foreach ($columns as $column => $definition) {
-            $check = $conn->query("SHOW COLUMNS FROM `$table` LIKE '$column'");
-            if ($check && $check->num_rows === 0) {
-                $conn->query("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+        try {
+            $tblCheck = $conn->query("SHOW TABLES LIKE '$table'");
+            if (!$tblCheck || $tblCheck->num_rows === 0) {
+                return;
             }
+            foreach ($columns as $column => $definition) {
+                $check = $conn->query("SHOW COLUMNS FROM `$table` LIKE '$column'");
+                if ($check && $check->num_rows === 0) {
+                    $conn->query("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log("safeAddColumns error on table $table: " . $e->getMessage());
         }
     }
 }

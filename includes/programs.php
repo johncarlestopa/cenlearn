@@ -1,6 +1,10 @@
 <?php
 // Bago City College — Official Program List
 $BCC_PROGRAMS = [
+    ['code' => 'IS',                 'desc' => 'Information Systems'],
+    ['code' => 'CRIM',               'desc' => 'Criminology'],
+    ['code' => 'ARTS',               'desc' => 'Arts'],
+    ['code' => 'EDUCATION',          'desc' => 'Education'],
     ['code' => 'AB ENGLISH',         'desc' => 'Bachelor of Arts in English Language'],
     ['code' => 'AB HISTORY',         'desc' => 'Bachelor of Arts in History'],
     ['code' => 'BEED',               'desc' => 'Bachelor of Elementary Education'],
@@ -9,8 +13,6 @@ $BCC_PROGRAMS = [
     ['code' => 'BSED-MATHEMATICS',   'desc' => 'Bachelor of Secondary Education'],
     ['code' => 'BSED-SOCIAL STUDIES','desc' => 'Bachelor of Secondary Education'],
     ['code' => 'BSOA',               'desc' => 'Bachelor of Science in Office Administration'],
-    ['code' => 'CRIM',               'desc' => 'Bachelor of Science in Criminology'],
-    ['code' => 'IS',                 'desc' => 'Bachelor of Science in Information Systems'],
 ];
 
 // Course codes — subject codes used when creating a class

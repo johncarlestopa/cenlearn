@@ -79,6 +79,15 @@ $topic_escaped = $conn->real_escape_string($topic);
 
 $conn->query("INSERT INTO class_modules (class_id,uploaded_by,title,filename,original_name,file_size,topic)
               VALUES ($class_id,'$tc','$t','$fn','$on',$sz,'$topic_escaped')");
+$module_id = $conn->insert_id;
 
-echo json_encode(['success'=>true,'msg'=>'Module uploaded successfully']);
+// Trigger AI material concept extraction
+require_once __DIR__.'/material_analyzer.php';
+analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $t, $fn, $dest);
+
+// Auto-sync into class_syllabus (deduplicated)
+require_once __DIR__.'/syllabus_handler.php';
+syncClassMaterialsToSyllabus($conn, $class_id, $tc);
+
+echo json_encode(['success'=>true,'msg'=>'Module uploaded and AI-analyzed successfully']);
 ?>

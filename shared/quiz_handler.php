@@ -7,20 +7,16 @@ if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not log
 $user = $_SESSION['user'];
 $conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`time_limit` int(11) DEFAULT NULL,`due_date` datetime DEFAULT NULL,`is_active` tinyint(1) DEFAULT 1,`shuffle_questions` tinyint(1) DEFAULT 0,`shuffle_answers` tinyint(1) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 // Add shuffle columns if missing (migration)
-safeAddColumns($conn, 'quizzes', [
-    'shuffle_questions' => 'tinyint(1) DEFAULT 0',
-    'shuffle_answers'   => 'tinyint(1) DEFAULT 0',
-    'term'              => "varchar(20) NOT NULL DEFAULT 'midterm'"
-]);
+$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_questions tinyint(1) DEFAULT 0");
+$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_answers tinyint(1) DEFAULT 0");
+$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
 // Create class_record tables if missing (needed for auto-sync)
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-safeAddColumns($conn, 'class_record_columns', [
-    'quiz_id' => 'int(11) DEFAULT NULL',
-    'term'    => "varchar(20) NOT NULL DEFAULT 'midterm'"
-]);
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
+$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `quiz_questions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`question_text` text NOT NULL,`topic` varchar(255) DEFAULT NULL,`question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',`options` text DEFAULT NULL,`correct_answer` text DEFAULT NULL,`points` int(11) DEFAULT 1,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-safeAddColumns($conn, 'quiz_questions', ['topic' => 'VARCHAR(255) DEFAULT NULL AFTER question_text']);
+$conn->query("ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS topic VARCHAR(255) DEFAULT NULL AFTER question_text");
 
 // Create topic performance tables if not exists
 $conn->query("CREATE TABLE IF NOT EXISTS topic_performance (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,student_code VARCHAR(50) NOT NULL,topic VARCHAR(255) NOT NULL,total_points_earned DECIMAL(7,2) DEFAULT 0,total_points_available DECIMAL(7,2) DEFAULT 0,attempts INT(11) DEFAULT 0,last_attempt DATETIME DEFAULT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_student_topic (class_id, student_code, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -40,11 +36,13 @@ if($action === 'create' && $role === 'TEACHER'){
     $due_date    = trim($_POST['due_date'] ?? '');
     $questions   = json_decode($_POST['questions'] ?? '[]', true);
 
-    if(!$class_id || !$title){ echo json_encode(['success'=>false,'msg'=>'Title is required']); exit; }
+    if(!$title){ echo json_encode(['success'=>false,'msg'=>'Quiz Title is required']); exit; }
     if(empty($questions))     { echo json_encode(['success'=>false,'msg'=>'Add at least one question']); exit; }
 
-    $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
-    if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+    if($class_id > 0) {
+        $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+        if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized class selected']); exit; }
+    }
 
     // Get all topics from this class's modules
     $module_topics = [];
@@ -62,23 +60,26 @@ if($action === 'create' && $role === 'TEACHER'){
     $ins = $conn->real_escape_string($instructions);
     $tl  = $time_limit > 0 ? $time_limit : 'NULL';
     $dd  = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
+    $cidVal = $class_id > 0 ? $class_id : 'NULL';
     $sq  = intval($_POST['shuffle_questions'] ?? 0);
     $sa  = intval($_POST['shuffle_answers']   ?? 0);
     $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
     if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
-    $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,due_date,shuffle_questions,shuffle_answers,term)
-                  VALUES ($class_id,'$uc','$t','$ins',$tl,$dd,$sq,$sa,'$term')");
+    $insRes = $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,due_date,shuffle_questions,shuffle_answers,term,is_active)
+                  VALUES ($cidVal,'$uc','$t','$ins',$tl,$dd,$sq,$sa,'$term',1)");
+    if(!$insRes) {
+        echo json_encode(['success'=>false, 'msg'=>'Failed to save quiz: '.$conn->error]);
+        exit;
+    }
     $quiz_id = $conn->insert_id;
 
-    // Auto-create a class_record_columns entry for this quiz (if term is not 'none')
-    // Component = 'written' (quiz scores go to Written Works by default)
-    // max_score = total points of the quiz (computed from questions below)
+    // Auto-create a class_record_columns entry for this quiz (if term is not 'none' and target class selected)
     $quiz_max_score = 0;
     foreach($questions as $qitem){ $quiz_max_score += intval($qitem['points'] ?? 1); }
     if($quiz_max_score <= 0) $quiz_max_score = 100;
 
-    if($term !== 'none'){
+    if($term !== 'none' && $class_id > 0){
         $qColTitle = $conn->real_escape_string($title);
         // Check if a class_record_columns row for this quiz already exists
         $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$quiz_id LIMIT 1");
@@ -154,7 +155,7 @@ if($action === 'copy' && $role === 'TEACHER'){
     if($tc->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Target class not found or unauthorized']); exit; }
 
     // Copy quiz
-    $new_title = trim($_POST['new_title'] ?? $quiz['title'].' (Copy)');
+    $new_title = !empty($_POST['new_title']) ? trim($_POST['new_title']) : $quiz['title'];
     $t   = $conn->real_escape_string($new_title);
     $ins = $conn->real_escape_string($quiz['instructions'] ?? '');
     $tl  = $quiz['time_limit'] ? intval($quiz['time_limit']) : 'NULL';
@@ -181,37 +182,136 @@ if($action === 'copy' && $role === 'TEACHER'){
 
 // ── Teacher: Toggle active ────────────────────────────────────────────────
 if($action === 'toggle' && $role === 'TEACHER'){
-    $id  = intval($_POST['id'] ?? 0);
+    $rawIds = trim($_POST['id'] ?? '0');
     $val = intval($_POST['is_active'] ?? 0);
-    $conn->query("UPDATE quizzes SET is_active=$val WHERE id=$id AND teacher_code='$uc'");
+
+    $idArr = array_map('intval', explode(',', $rawIds));
+    $cleanIds = implode(',', array_filter($idArr));
+    if(!$cleanIds){ echo json_encode(['success'=>false,'msg'=>'Invalid quiz ID']); exit; }
+
+    $conn->query("UPDATE quizzes SET is_active=$val WHERE id IN ($cleanIds) AND teacher_code='$uc'");
     echo json_encode(['success'=>true]);
     exit;
 }
 
-// ── Student: Get quiz questions ───────────────────────────────────────────
+// ── Teacher: Delete Quiz ──────────────────────────────────────────────────
+if($action === 'delete' && $role === 'TEACHER'){
+    $rawIds = trim($_POST['id'] ?? '0');
+    $idArr = array_map('intval', explode(',', $rawIds));
+    $cleanIds = implode(',', array_filter($idArr));
+    if(!$cleanIds){ echo json_encode(['success'=>false,'msg'=>'Invalid quiz ID']); exit; }
+
+    $conn->query("DELETE FROM quiz_questions WHERE quiz_id IN ($cleanIds)");
+    $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($cleanIds)");
+    $conn->query("DELETE FROM quizzes WHERE id IN ($cleanIds) AND teacher_code='$uc'");
+    echo json_encode(['success'=>true]);
+    exit;
+}
+
+// ── Teacher / Admin: Get Submissions for a Quiz ────────────────────────────
+if($action === 'get_submissions'){
+    $rawQuizId = trim($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? '0');
+    $idArr = array_map('intval', explode(',', $rawQuizId));
+    $cleanIds = implode(',', array_filter($idArr));
+    if(!$cleanIds) $cleanIds = '0';
+
+    $qz = $conn->query("SELECT q.id, q.title, q.class_id, q.teacher_code FROM quizzes q WHERE q.id IN ($cleanIds) LIMIT 1");
+    if(!$qz || $qz->num_rows === 0){
+        echo json_encode(['success'=>false, 'msg'=>'Quiz not found']);
+        exit;
+    }
+    $quiz = $qz->fetch_assoc();
+
+    $subsQ = $conn->query("
+        SELECT s.*, u.first_name, u.last_name, u.user_code,
+               ROUND(COALESCE(s.score / NULLIF(s.total_points,0)*100, 0), 1) AS percentage
+        FROM quiz_submissions s
+        LEFT JOIN users u ON s.student_code = u.user_code
+        WHERE s.quiz_id IN ($cleanIds)
+        ORDER BY s.submitted_at DESC
+    ");
+
+    $submissions = [];
+    $highScore = 0;
+    $sumScore = 0;
+    $violationCount = 0;
+
+    if($subsQ){
+        while($row = $subsQ->fetch_assoc()){
+            $row['first_name'] = $row['first_name'] ?: 'Student';
+            $row['last_name']  = $row['last_name'] ?: $row['student_code'];
+            $row['user_code']  = $row['student_code'];
+            $submissions[] = $row;
+            if(floatval($row['score']) > $highScore) $highScore = floatval($row['score']);
+            $sumScore += floatval($row['percentage']);
+            if(intval($row['tab_switches'] ?? 0) > 0 || intval($row['fullscreen_exits'] ?? 0) > 0){
+                $violationCount++;
+            }
+        }
+    }
+
+    $count = count($submissions);
+    $avgPct = $count > 0 ? round($sumScore / $count, 1) : 0;
+
+    echo json_encode([
+        'success' => true,
+        'quiz' => $quiz,
+        'stats' => [
+            'submission_count' => $count,
+            'avg_pct'          => $avgPct,
+            'high_score'       => $highScore,
+            'violation_count'  => $violationCount
+        ],
+        'submissions' => $submissions
+    ]);
+    exit;
+}
+
+// ── Student / Teacher: Get quiz questions ───────────────────────────────────
 if($action === 'get_questions'){
     $id = intval($_POST['quiz_id'] ?? 0);
-    // Verify student is class member
-    $qz = $conn->query("SELECT q.*, c.id AS cid FROM quizzes q JOIN classes c ON q.class_id=c.id WHERE q.id=$id AND q.is_active=1");
-    if($qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not available']); exit; }
+    $qz = $conn->query("SELECT q.*, c.id AS cid FROM quizzes q LEFT JOIN classes c ON q.class_id=c.id WHERE q.id=$id");
+    if(!$qz || $qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not available']); exit; }
     $quiz = $qz->fetch_assoc();
-    $mem  = $conn->query("SELECT id FROM class_members WHERE class_id={$quiz['cid']} AND user_code='$uc'");
-    if($mem->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Access denied']); exit; }
+
+    $isTeacherOrAdmin = in_array($role, ['TEACHER','ADMIN','SUPERADMIN']) || strcasecmp($quiz['teacher_code'] ?? '', $uc) === 0;
+
+    if(!$isTeacherOrAdmin){
+        if(empty($quiz['is_active'])){ echo json_encode(['success'=>false,'msg'=>'Quiz is currently inactive']); exit; }
+        if(!empty($quiz['cid'])){
+            $mem = $conn->query("SELECT id FROM class_members WHERE class_id={$quiz['cid']} AND user_code='$uc'");
+            if(!$mem || $mem->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Access denied']); exit; }
+        }
+    }
 
     // Already submitted?
-    $done = $conn->query("SELECT score,total_points FROM quiz_submissions WHERE quiz_id=$id AND student_code='$uc'");
-    if($done->num_rows > 0){
-        $sub = $done->fetch_assoc();
-        echo json_encode(['success'=>false,'msg'=>'Already submitted','score'=>$sub['score'],'total'=>$sub['total_points']]);
-        exit;
+    if(!$isTeacherOrAdmin){
+        $done = $conn->query("SELECT score,total_points FROM quiz_submissions WHERE quiz_id=$id AND student_code='$uc'");
+        if($done && $done->num_rows > 0){
+            $sub = $done->fetch_assoc();
+            echo json_encode(['success'=>true, 'already_submitted'=>true, 'msg'=>'Already submitted', 'score'=>floatval($sub['score']), 'total'=>intval($sub['total_points']), 'quiz'=>['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']]]);
+            exit;
+        }
     }
 
     $qs = $conn->query("SELECT id,question_text,question_type,options,points FROM quiz_questions WHERE quiz_id=$id ORDER BY id");
     $questions = [];
     $questionGroups = []; // Key: question_type, Value: array of questions
     while($r = $qs->fetch_assoc()){
-        $r['options'] = json_decode($r['options'] ?? '[]', true);
-        $type = $r['question_type'];
+        $rawOpts = $r['options'] ?? '';
+        $decodedOpts = json_decode($rawOpts, true);
+        if(!is_array($decodedOpts) && !empty($rawOpts)){
+            if(strpos($rawOpts, ',') !== false){
+                $decodedOpts = array_map('trim', explode(',', $rawOpts));
+            } else {
+                $decodedOpts = [$rawOpts];
+            }
+        }
+        $r['options'] = is_array($decodedOpts) ? array_values(array_filter($decodedOpts, function($o){ return $o !== ''; })) : [];
+        $type = strtolower(trim($r['question_type'] ?? 'multiple_choice'));
+        if(($type === 'true_false' || $type === 'tf') && empty($r['options'])){
+            $r['options'] = ['True', 'False'];
+        }
         if(!isset($questionGroups[$type])) $questionGroups[$type] = [];
         $questionGroups[$type][] = $r;
     }
@@ -244,8 +344,8 @@ if($action === 'get_questions'){
     exit;
 }
 
-// ── Student: Submit Quiz ──────────────────────────────────────────────────
-if($action === 'submit' && $role === 'STUDENT'){
+// ── Student / Teacher: Submit Quiz ──────────────────────────────────────────
+if($action === 'submit'){
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
     $answers = json_decode($_POST['answers'] ?? '{}', true);
 
@@ -336,10 +436,8 @@ if($action === 'submit' && $role === 'STUDENT'){
     $tab_sw   = intval($_POST['tab_switches'] ?? 0);
     $fs_exits = intval($_POST['fullscreen_exits'] ?? 0);
     // Add violation columns if missing
-    safeAddColumns($conn, 'quiz_submissions', [
-        'tab_switches'     => 'int(11) DEFAULT 0',
-        'fullscreen_exits' => 'int(11) DEFAULT 0'
-    ]);
+    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS tab_switches int(11) DEFAULT 0");
+    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS fullscreen_exits int(11) DEFAULT 0");
     $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
                   VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits)");
 

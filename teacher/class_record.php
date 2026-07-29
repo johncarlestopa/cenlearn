@@ -12,7 +12,12 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 
 // Fetch all active classes for this teacher with student counts
 $classesQ = $conn->query("
-    SELECT c.*, COUNT(CASE WHEN u.user_group='STUDENT' THEN cm.id END) AS student_count
+    SELECT c.*,
+           COALESCE(
+             (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
+             c.class_code
+           ) AS display_code,
+           COUNT(CASE WHEN u.user_group='STUDENT' THEN cm.id END) AS student_count
     FROM classes c
     LEFT JOIN class_members cm ON c.id = cm.class_id
     LEFT JOIN users u ON cm.user_code = u.user_code
@@ -113,48 +118,127 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
     .search-wrap input:focus { outline: none; border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.1); }
     .search-wrap i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 14px; }
 
-    /* Class grid */
-    .cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-
-    /* Class card */
-    .cr-card { background: #fff; border-radius: 18px; border: 1px solid #e2e8f0; overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .22s, transform .22s; cursor: default; }
-    .cr-card:hover { box-shadow: 0 14px 40px rgba(0,0,0,.11); transform: translateY(-3px); }
-    .cr-card-banner { height: 100px; position: relative; display: flex; align-items: flex-end; padding: 16px 18px; overflow: hidden; }
-    .cr-card-banner::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 80% 20%, rgba(255,255,255,.18) 0%, transparent 60%); }
-    .banner-dots { position: absolute; inset: 0; opacity: .1; background-image: radial-gradient(circle,#fff 1px,transparent 1px); background-size: 16px 16px; }
-    .banner-icon { position: absolute; top: 14px; right: 16px; width: 40px; height: 40px; border-radius: 11px; background: rgba(255,255,255,.22); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; }
-    .banner-icon i { color: #fff; font-size: 16px; }
-    .banner-title { position: relative; z-index: 1; padding-right: 56px; }
-    .banner-title h5 { color: #fff; font-size: 15px; font-weight: 800; margin: 0; line-height: 1.3; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
-    .banner-title p { color: rgba(255,255,255,.8); font-size: 11px; margin: 3px 0 0; }
-
-    /* Card body */
-    .cr-card-body { padding: 14px 18px 10px; flex: 1; }
-    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
-    .chip-g { background: #f0fdf4; color: #166534; }
-    .chip-b { background: #eff6ff; color: #1d4ed8; }
-    .chip-p { background: #fdf4ff; color: #7e22ce; }
-    .chip-a { background: #fef3c7; color: #92400e; }
-
-    /* Progress bar */
-    .cr-progress-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-    .cr-progress-label span { font-size: 11px; color: #64748b; font-weight: 600; }
-    .cr-progress-label strong { font-size: 11px; font-weight: 700; }
-    .cr-bar { height: 6px; background: #f1f5f9; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
-    .cr-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg,#10b981,#059669); transition: width .6s; }
-
-    /* Card footer */
-    .cr-card-foot { padding: 12px 18px; border-top: 1px solid #f1f5f9; display: flex; gap: 8px; }
-    .btn-record { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; background: linear-gradient(135deg,#10b981,#059669); color: #fff; border: none; border-radius: 9px; font-size: 12px; font-weight: 600; font-family: 'Inter',sans-serif; text-decoration: none; cursor: pointer; transition: opacity .2s; flex: 1; justify-content: center; }
-    .btn-record:hover { opacity: .88; color: #fff; text-decoration: none; }
-    .btn-view { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; background: #f0fdf4; color: #059669; border: 1px solid #bbf7d0; border-radius: 9px; font-size: 12px; font-weight: 600; font-family: 'Inter',sans-serif; text-decoration: none; cursor: pointer; transition: all .2s; }
-    .btn-view:hover { background: #dcfce7; color: #059669; text-decoration: none; }
-
-    /* Record status badge */
-    .rec-status { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; font-size: 10px; font-weight: 700; }
-    .rec-status.has-data { background: #f0fdf4; color: #166534; }
-    .rec-status.no-data { background: #f8fafc; color: #94a3b8; }
+    /* Class row list for Class Record */
+    .cr-list { display: flex; flex-direction: column; gap: 10px; }
+    .class-row-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.02);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .class-row-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      border-color: #cbd5e1;
+    }
+    .crc-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .crc-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+    }
+    .crc-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .crc-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+      letter-spacing: -0.2px;
+    }
+    .badge-code-green {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      border: 1px solid #bbf7d0;
+    }
+    .badge-prog-blue {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid #bae6fd;
+    }
+    .badge-sec-purple {
+      background: #f3e8ff;
+      color: #7e22ce;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid #e9d5ff;
+    }
+    .crc-meta {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+    .crc-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .crc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+    }
+    .crc-btn.open-btn {
+      border: 1.5px solid #10b981;
+      background: #f0fdf4;
+      color: #059669;
+    }
+    .crc-btn.open-btn:hover {
+      background: #dcfce7;
+      text-decoration: none;
+    }
+    .crc-btn.view-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+    }
+    .crc-btn.view-btn:hover {
+      background: #f1f5f9;
+      color: #1e293b;
+      text-decoration: none;
+    }
 
     /* Empty */
     .empty-state { text-align: center; padding: 72px 24px; background: #fff; border-radius: 18px; border: 1px solid #e2e8f0; }
@@ -169,7 +253,6 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
       .td-main { margin-left: 0; }
       .td-sidebar { transform: translateX(-100%); }
       .td-sidebar.open { transform: translateX(0); }
-      .cr-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -187,6 +270,8 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li class="active"><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
 
@@ -240,62 +325,47 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
       <input type="text" id="crSearch" placeholder="Search classes by name or subject..." oninput="filterCards()">
     </div>
 
-    <!-- Grid -->
-    <div class="cr-grid" id="crGrid">
+    <!-- Class row list -->
+    <div class="cr-list" id="crGrid">
       <?php foreach($classRows as $i => $c):
-        $grad   = $palette[$i % count($palette)];
-        $icon   = $icons[$i % count($icons)];
         $sc     = max(0, (int)$c['student_count']);
         $cid    = (int)$c['id'];
         $sum    = $classSummary[$cid];
         $hasData = $sum['columns'] > 0;
-        $scorePct = $sc > 0 && $sum['columns'] > 0 ? min(100, round($sum['scored_students'] / $sc * 100)) : 0;
+        $displayCode = !empty($c['display_code']) ? $c['display_code'] : (!empty($c['class_code']) ? $c['class_code'] : '');
       ?>
-      <div class="cr-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'])); ?>">
-        <!-- Banner -->
-        <div class="cr-card-banner" style="background:<?php echo $grad; ?>;">
-          <div class="banner-dots"></div>
-          <div class="banner-icon"><i class="fa <?php echo $icon; ?>"></i></div>
-          <div class="banner-title">
-            <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
-            <?php if($c['subject']): ?><p><?php echo htmlspecialchars($c['subject']); ?></p><?php endif; ?>
+      <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$displayCode.' '.$c['program_code'])); ?>">
+        <div class="crc-left">
+          <div class="crc-icon">
+            <i class="fa fa-table"></i>
           </div>
-        </div>
-
-        <!-- Body -->
-        <div class="cr-card-body">
-          <div class="chip-row">
-            <?php if($c['program_code']): ?><span class="chip chip-g"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-            <?php if($c['year_level']): ?><span class="chip chip-a"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-            <?php if($c['section']): ?><span class="chip chip-p"><i class="fa fa-tag"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-            <span class="chip chip-b"><i class="fa fa-users"></i><?php echo $sc; ?> student<?php echo $sc !== 1 ? 's' : ''; ?></span>
-          </div>
-
-          <!-- Record status -->
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <span class="rec-status <?php echo $hasData ? 'has-data' : 'no-data'; ?>">
-              <i class="fa <?php echo $hasData ? 'fa-check-circle' : 'fa-circle-o'; ?>"></i>
-              <?php echo $hasData ? $sum['columns'].' score column'.($sum['columns']!==1?'s':'').' set up' : 'No record entries yet'; ?>
+          <div class="crc-info">
+            <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+            <?php if(!empty($displayCode)): ?>
+              <span class="badge-code-green"><?php echo htmlspecialchars($displayCode); ?></span>
+            <?php endif; ?>
+            <?php if(!empty($c['program_code'])): ?>
+              <span class="badge-prog-blue"><?php echo htmlspecialchars($c['program_code']); ?></span>
+            <?php endif; ?>
+            <?php if(!empty($c['year_level']) || !empty($c['section'])): ?>
+              <span class="badge-sec-purple">
+                <?php echo !empty($c['year_level']) ? 'Yr '.$c['year_level'] : ''; ?>
+                <?php echo (!empty($c['year_level']) && !empty($c['section'])) ? ' &bull; ' : ''; ?>
+                <?php echo !empty($c['section']) ? 'Sec '.htmlspecialchars($c['section']) : ''; ?>
+              </span>
+            <?php endif; ?>
+            <span class="crc-meta">
+              &bull; <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
+              &bull; <?php echo $hasData ? $sum['columns'].' col'.($sum['columns']!==1?'s':'') : 'No entries'; ?>
             </span>
           </div>
-
-          <?php if($sc > 0 && $hasData): ?>
-          <div class="cr-progress-label">
-            <span>Students with scores</span>
-            <strong style="color:<?php echo $scorePct >= 75 ? '#166534' : '#92400e'; ?>;"><?php echo $scorePct; ?>%</strong>
-          </div>
-          <div class="cr-bar">
-            <div class="cr-bar-fill" style="width:<?php echo $scorePct; ?>%;"></div>
-          </div>
-          <?php endif; ?>
         </div>
 
-        <!-- Footer -->
-        <div class="cr-card-foot">
-          <a href="../shared/class_record_detail.php?id=<?php echo $cid; ?>" class="btn-record">
+        <div class="crc-actions">
+          <a href="../shared/class_record_detail.php?id=<?php echo $cid; ?>" class="crc-btn open-btn">
             <i class="fa fa-table"></i> Open Record
           </a>
-          <a href="../shared/class_view.php?id=<?php echo $cid; ?>" class="btn-view">
+          <a href="../shared/class_view.php?id=<?php echo $cid; ?>" class="crc-btn view-btn">
             <i class="fa fa-folder-open"></i> Class
           </a>
         </div>
@@ -322,7 +392,7 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
 <script>
 function filterCards() {
   var q = document.getElementById('crSearch').value.toLowerCase();
-  document.querySelectorAll('#crGrid .cr-card').forEach(function(card) {
+  document.querySelectorAll('#crGrid .class-row-card').forEach(function(card) {
     card.style.display = card.dataset.name.includes(q) ? '' : 'none';
   });
 }

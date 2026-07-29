@@ -105,7 +105,7 @@ $pendingAssign = $conn->query("
 ");
 
 $pendingQuiz = $conn->query("
-    SELECT q.title, q.due_date, q.time_limit, c.class_name, c.id AS class_id
+    SELECT q.id, q.title, q.due_date, q.time_limit, c.class_name, c.id AS class_id
     FROM quizzes q JOIN classes c ON q.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc' AND q.is_active=1
       AND NOT EXISTS (SELECT 1 FROM quiz_submissions s WHERE s.quiz_id=q.id AND s.student_code='$uc')
@@ -393,8 +393,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     <ul>
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-
-
     </ul>
   </nav>
   <div class="sb-footer">
@@ -825,15 +823,22 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <?php while($q = $pendingQuiz->fetch_assoc()):
           $soon = $q['due_date'] && strtotime($q['due_date']) < strtotime('+2 days');
         ?>
-        <div class="todo-row">
-          <div class="todo-ico" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fa fa-question"></i></div>
-          <div class="todo-body">
-            <strong><?php echo htmlspecialchars($q['title']); ?></strong>
-            <span><?php echo htmlspecialchars($q['class_name']); ?><?php echo $q['time_limit']?' &bull; '.$q['time_limit'].' min':''; ?></span>
+        <div class="todo-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+            <div class="todo-ico" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fa fa-question"></i></div>
+            <div class="todo-body">
+              <strong><?php echo htmlspecialchars($q['title']); ?></strong>
+              <span><?php echo htmlspecialchars($q['class_name']); ?><?php echo $q['time_limit']?' &bull; '.$q['time_limit'].' min':''; ?></span>
+            </div>
           </div>
-          <?php if($q['due_date']): ?>
-          <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
-          <?php endif; ?>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <?php if($q['due_date']): ?>
+            <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
+            <?php endif; ?>
+            <a href="../shared/class_view.php?id=<?php echo $q['class_id']; ?>&tab=classwork&take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
+              <i class="fa fa-pencil"></i> Take Quiz
+            </a>
+          </div>
         </div>
         <?php endwhile; ?>
         <?php endif; ?>

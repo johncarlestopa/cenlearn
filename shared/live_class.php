@@ -26,6 +26,11 @@ $sessQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id ORDE
 $sessions = [];
 while($s = $sessQ->fetch_assoc()) $sessions[] = $s;
 
+// Fetch class modules for PowerPoint / presentation share
+$pptModules = [];
+$pmQ = $conn->query("SELECT id, title, file_name, original_name, file_size FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
+if($pmQ) while($pm = $pmQ->fetch_assoc()) $pptModules[] = $pm;
+
 $accent    = $isTeacher ? '#10b981' : '#1792bb';
 $accentDk  = $isTeacher ? '#059669' : '#0f5f80';
 $accentRgb = $isTeacher ? '16,185,129' : '23,146,187';
@@ -724,6 +729,9 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <button class="ctrl-btn" id="btnScreen" onclick="toggleScreen()">
         <i class="fa fa-desktop" id="screenIcon"></i><span>Screen</span>
       </button>
+      <button class="ctrl-btn" id="btnPpt" onclick="openPptModal()">
+        <i class="fa fa-file-powerpoint-o" id="pptIcon" style="color:#f97316;"></i><span>PowerPoint</span>
+      </button>
       <button class="ctrl-btn end" id="btnLeave" onclick="leaveCall()">
         <i class="fa fa-phone"></i><span><?php echo $isTeacher ? 'End' : 'Leave'; ?></span>
       </button>
@@ -731,6 +739,60 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 
 </div><!-- /.lc-main -->
+
+<!-- ── PowerPoint / Presentation Share Modal ── -->
+<div class="lc-modal-overlay" id="pptModal">
+  <div class="lc-modal" style="max-width:620px;">
+    <div class="lc-modal-head" style="background:linear-gradient(135deg,#0c1a2e,#0f4c75);">
+      <h4><i class="fa fa-file-powerpoint-o" style="color:#f97316;margin-right:7px;"></i> Share PowerPoint &amp; Presentation</h4>
+      <button class="lc-modal-x" onclick="closeModal('pptModal')">&times;</button>
+    </div>
+    <div class="lc-modal-body" style="padding:20px;background:#0f172a;color:#f8fafc;">
+      
+      <!-- Option 1: Share PowerPoint Window -->
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+            <i class="fa fa-desktop"></i>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#f8fafc;">Present PowerPoint Application Window</div>
+            <div style="font-size:11px;color:#94a3b8;">Present your open PowerPoint software window via Screen Share</div>
+          </div>
+        </div>
+        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare();" style="background:linear-gradient(135deg,#f97316,#ea580c);border:none;">
+          <i class="fa fa-play"></i> Present Window
+        </button>
+      </div>
+
+      <!-- Option 2: Choose Class Materials -->
+      <div style="margin-bottom:16px;">
+        <label style="font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:block;">
+          <i class="fa fa-folder-open" style="color:#38bdf8;"></i> Select from Class Modules / Presentation Materials:
+        </label>
+        <div id="pptMaterialsList" style="max-height:180px;overflow-y:auto;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:8px;">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Option 3: Pick / Upload Local Presentation File -->
+      <div>
+        <label style="font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:block;">
+          <i class="fa fa-upload" style="color:#10b981;"></i> Or Open Local File (.pptx, .ppt, .pdf):
+        </label>
+        <div onclick="document.getElementById('pptFileInput').click()" style="border:2px dashed #475569;border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:#1e293b;transition:border-color .2s;">
+          <i class="fa fa-cloud-upload" style="font-size:24px;color:#38bdf8;margin-bottom:4px;display:block;"></i>
+          <span style="font-size:12px;color:#cbd5e1;font-weight:600;">Click to select PowerPoint (.pptx) or PDF file</span>
+          <input type="file" id="pptFileInput" accept=".pptx,.ppt,.pdf" style="display:none;" onchange="handleLocalPptSelect(this)">
+        </div>
+      </div>
+
+    </div>
+    <div class="lc-modal-foot" style="background:#0f172a;border-top:1px solid #334155;">
+      <button class="btn-lc ghost" onclick="closeModal('pptModal')">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <!-- ── Modals ── -->
 <?php if($isTeacher): ?>
@@ -798,6 +860,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/peerjs/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 /* ── Config ── */
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
@@ -1830,6 +1893,24 @@ function handleDataMsg(raw, peerId){
         updateGrid();
       }
     }
+
+    if(data.type === 'ppt_slide'){
+      var peerTile = document.getElementById('tile_' + peerId);
+      var grid = document.getElementById('videoGrid');
+      if(peerTile && grid){
+        if(data.sharing){
+          peerTile.classList.add('screen-tile');
+          var badge = peerTile.querySelector('.screen-badge');
+          if(!badge) {
+            badge = document.createElement('div');
+            badge.className = 'screen-badge';
+            peerTile.appendChild(badge);
+          }
+          badge.innerHTML = '<i class="fa fa-file-powerpoint-o" style="color:#f97316;"></i> ' + escHtml(data.name || 'Presenter') + ' — Slide ' + data.slide + ' of ' + data.total;
+          grid.classList.add('screen-mode');
+        }
+      }
+    }
   } catch(err){}
 }
 
@@ -1997,6 +2078,237 @@ function _applyScreenTrackToPeer(call){
   if(sender && sender.track !== screenTrack){
     sender.replaceTrack(screenTrack).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
   }
+}
+
+/* ── PowerPoint / Presentation Share & Sync ── */
+var CLASS_MODULES = <?php echo json_encode($pptModules); ?>;
+var pptState = { active: false, title: '', currentSlide: 1, totalSlides: 1, pdfDoc: null, isPresenter: false };
+
+function openPptModal() {
+  var listEl = document.getElementById('pptMaterialsList');
+  if(listEl) {
+    if(!CLASS_MODULES || CLASS_MODULES.length === 0) {
+      listEl.innerHTML = '<div style="padding:16px;text-align:center;color:#94a3b8;font-size:12px;"><i class="fa fa-info-circle"></i> No uploaded modules for this class yet. Upload PowerPoint or PDF materials in Class View.</div>';
+    } else {
+      var html = '';
+      CLASS_MODULES.forEach(function(m) {
+        var isPpt = m.file_name && (m.file_name.endsWith('.ppt') || m.file_name.endsWith('.pptx') || m.file_name.endsWith('.pdf'));
+        var fileUrl = '../uploads/modules/' + m.file_name;
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #334155;gap:10px;">'
+          + '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'
+          + '<i class="fa ' + (m.file_name.endsWith('.pdf') ? 'fa-file-pdf-o' : 'fa-file-powerpoint-o') + '" style="color:' + (m.file_name.endsWith('.pdf') ? '#ef4444' : '#ea580c') + ';font-size:16px;"></i>'
+          + '<div style="font-size:12px;color:#f8fafc;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.title || m.original_name) + '</div>'
+          + '</div>'
+          + '<button class="btn-lc accent sm" onclick="closeModal(\'pptModal\'); startPptFromUrl(\'' + escHtml(fileUrl) + '\', \'' + escHtml(m.title || m.original_name) + '\')" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:none;">'
+          + '<i class="fa fa-play"></i> Present'
+          + '</button>'
+          + '</div>';
+      });
+      listEl.innerHTML = html;
+    }
+  }
+  openModal('pptModal');
+}
+
+function launchPowerPointScreenShare() {
+  if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+    navigator.mediaDevices.getDisplayMedia({
+      video: {
+        displaySurface: "window",
+        width: { max: 1920, ideal: 1280 },
+        height: { max: 1080, ideal: 720 }
+      },
+      audio: false
+    }).then(function(stream){
+      screenStream = stream;
+      screenOn = true;
+      document.getElementById('btnScreen').className = 'ctrl-btn on';
+      document.getElementById('btnPpt').className    = 'ctrl-btn on';
+
+      var grid = document.getElementById('videoGrid');
+      var tile = document.createElement('div');
+      tile.className = 'video-tile screen-tile';
+      tile.id = 'tile_screen';
+
+      var vid = document.createElement('video');
+      vid.setAttribute('autoplay', '');
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('muted', '');
+      vid.muted = true;
+      vid.style.display = 'none';
+      tile.appendChild(vid);
+
+      var placeholder = document.createElement('div');
+      placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:#0b0f19;color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
+      placeholder.innerHTML = '<div style="width:52px;height:52px;border-radius:50%;background:rgba(249,115,22,.15);display:flex;align-items:center;justify-content:center;color:#f97316;font-size:22px;margin-bottom:4px;"><i class="fa fa-file-powerpoint-o"></i></div>'
+                            + '<h4 style="margin:0;font-size:14px;font-weight:700;">Presenting PowerPoint Window</h4>'
+                            + '<p style="margin:0;font-size:11px;color:#94a3b8;max-width:280px;line-height:1.4;">PowerPoint window is active. All participants are watching your slides in real-time.</p>'
+                            + '<button class="btn-lc red sm" onclick="stopScreen()" style="margin-top:6px;padding:5px 12px;font-size:11px;border-radius:6px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>';
+      tile.appendChild(placeholder);
+
+      grid.insertBefore(tile, grid.firstChild);
+      grid.classList.add('screen-mode');
+
+      vid.srcObject = stream;
+      vid.play().catch(function(){});
+
+      var screenTrack = stream.getVideoTracks()[0];
+      Object.values(peers).forEach(function(call){
+        var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+        if(sender) sender.replaceTrack(screenTrack);
+      });
+      screenTrack.onended = function(){ stopScreen(); };
+
+      Object.keys(dataChannels).forEach(function(peerId){
+        var dc = dataChannels[peerId];
+        if(dc && dc.readyState === 'open'){
+          try { dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME + ' (PowerPoint)'})); } catch(e){}
+        }
+      });
+    }).catch(function(e){ console.warn('[ppt screen share]', e); });
+  } else {
+    alert('Screen sharing is not supported on this device/browser.');
+  }
+}
+
+function handleLocalPptSelect(input) {
+  if(!input.files || !input.files.length) return;
+  var file = input.files[0];
+  closeModal('pptModal');
+  if(file.name.endsWith('.pdf')) {
+    var url = URL.createObjectURL(file);
+    startPptFromUrl(url, file.name);
+  } else {
+    launchPowerPointScreenShare();
+  }
+}
+
+function startPptFromUrl(url, title) {
+  pptState.active = true;
+  pptState.title = title || 'Presentation';
+  pptState.currentSlide = 1;
+  pptState.isPresenter = true;
+
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.getDocument(url).promise.then(function(pdfDoc) {
+      pptState.pdfDoc = pdfDoc;
+      pptState.totalSlides = pdfDoc.numPages;
+      renderPptTile();
+      renderPptSlide(1);
+    }).catch(function() {
+      launchPowerPointScreenShare();
+    });
+  } else {
+    launchPowerPointScreenShare();
+  }
+}
+
+function renderPptTile() {
+  var grid = document.getElementById('videoGrid');
+  var existing = document.getElementById('tile_ppt');
+  if(existing) existing.remove();
+
+  var tile = document.createElement('div');
+  tile.className = 'video-tile screen-tile';
+  tile.id = 'tile_ppt';
+  tile.style.cssText = 'position:relative;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;';
+
+  var canvas = document.createElement('canvas');
+  canvas.id = 'pptCanvas';
+  canvas.style.cssText = 'max-width:100%;max-height:calc(100% - 50px);object-fit:contain;box-shadow:0 10px 30px rgba(0,0,0,.5);';
+  tile.appendChild(canvas);
+
+  var bar = document.createElement('div');
+  bar.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.92);border:1px solid #334155;border-radius:30px;padding:6px 16px;display:flex;align-items:center;gap:12px;z-index:20;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.4);';
+  bar.innerHTML = '<button onclick="prevPptSlide()" style="background:none;border:none;color:#f8fafc;font-size:14px;cursor:pointer;padding:4px 8px;"><i class="fa fa-chevron-left"></i></button>'
+                + '<span id="pptSlideBadge" style="font-size:12px;font-weight:700;color:#38bdf8;">Slide 1 / ' + pptState.totalSlides + '</span>'
+                + '<button onclick="nextPptSlide()" style="background:none;border:none;color:#f8fafc;font-size:14px;cursor:pointer;padding:4px 8px;"><i class="fa fa-chevron-right"></i></button>'
+                + '<div style="width:1px;height:16px;background:#334155;"></div>'
+                + '<span style="font-size:11px;color:#cbd5e1;font-weight:600;"><i class="fa fa-file-powerpoint-o" style="color:#f97316;"></i> ' + escHtml(pptState.title) + '</span>'
+                + '<button onclick="stopPptPresentation()" style="background:#ef4444;color:#fff;border:none;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;"><i class="fa fa-stop"></i> Stop</button>';
+  tile.appendChild(bar);
+
+  grid.insertBefore(tile, grid.firstChild);
+  grid.classList.add('screen-mode');
+  updateGrid();
+}
+
+function renderPptSlide(num) {
+  if(!pptState.pdfDoc) return;
+  pptState.currentSlide = num;
+  var badge = document.getElementById('pptSlideBadge');
+  if(badge) badge.textContent = 'Slide ' + num + ' / ' + pptState.totalSlides;
+
+  pptState.pdfDoc.getPage(num).then(function(page) {
+    var canvas = document.getElementById('pptCanvas');
+    if(!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var viewport = page.getViewport({ scale: 1.5 });
+    canvas.height = viewport.height;
+    canvas.width  = viewport.width;
+
+    page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function() {
+      if(pptState.isPresenter && canvas.captureStream) {
+        var canvasStream = canvas.captureStream(10);
+        var pptTrack = canvasStream.getVideoTracks()[0];
+        if(pptTrack) {
+          Object.values(peers).forEach(function(call) {
+            var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+            if(sender) sender.replaceTrack(pptTrack);
+          });
+        }
+      }
+
+      Object.keys(dataChannels).forEach(function(peerId){
+        var dc = dataChannels[peerId];
+        if(dc && dc.readyState === 'open'){
+          try { dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:num, total:pptState.totalSlides, title:pptState.title, name:MY_NAME})); } catch(e){}
+        }
+      });
+    });
+  });
+}
+
+function prevPptSlide() {
+  if(pptState.currentSlide > 1) {
+    renderPptSlide(pptState.currentSlide - 1);
+  }
+}
+
+function nextPptSlide() {
+  if(pptState.currentSlide < pptState.totalSlides) {
+    renderPptSlide(pptState.currentSlide + 1);
+  }
+}
+
+function stopPptPresentation() {
+  pptState.active = false;
+  pptState.pdfDoc = null;
+  var tile = document.getElementById('tile_ppt');
+  if(tile) tile.remove();
+  var grid = document.getElementById('videoGrid');
+  if(grid && grid.querySelectorAll('.screen-tile').length === 0) {
+    grid.classList.remove('screen-mode');
+  }
+
+  if(myStream) {
+    var camTrack = myStream.getVideoTracks()[0];
+    if(camTrack) {
+      Object.values(peers).forEach(function(call){
+        var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+        if(sender) sender.replaceTrack(camTrack).catch(function(){});
+      });
+    }
+  }
+
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open'){
+      try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){}
+    }
+  });
+  updateGrid();
 }
 
 /* ── Screen share fullscreen ─────────────────────────────────────────────── */

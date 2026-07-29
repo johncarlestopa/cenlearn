@@ -6,11 +6,15 @@ header('Content-Type: application/json');
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
 $conn->query("CREATE TABLE IF NOT EXISTS `assignments` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`points` int(11) DEFAULT 100,`due_date` datetime DEFAULT NULL,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`term` varchar(20) NOT NULL DEFAULT 'midterm',PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
+safeAddColumns($conn, 'assignments', ['term' => "varchar(20) NOT NULL DEFAULT 'midterm'"]);
+
 $conn->query("CREATE TABLE IF NOT EXISTS `assignment_submissions` (`id` int(11) NOT NULL AUTO_INCREMENT,`assignment_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`file_name` varchar(255) DEFAULT NULL,`original_name` varchar(255) DEFAULT NULL,`file_size` int(11) DEFAULT NULL,`remarks` text DEFAULT NULL,`grade` decimal(5,2) DEFAULT NULL,`submitted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),UNIQUE KEY `assign_student` (`assignment_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,`assignment_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `assignment_id` int(11) DEFAULT NULL");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
+safeAddColumns($conn, 'class_record_columns', [
+    'assignment_id' => "int(11) DEFAULT NULL",
+    'term' => "varchar(20) NOT NULL DEFAULT 'midterm'"
+]);
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
@@ -32,7 +36,9 @@ if($action === 'create' && $role === 'TEACHER'){
 
     $t  = $conn->real_escape_string($title);
     $ins= $conn->real_escape_string($instructions);
-    $dd = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
+    $due_clean = str_replace('T', ' ', $due_date);
+    $due_ts    = strtotime($due_clean);
+    $dd = ($due_ts !== false && !empty($due_date)) ? "'".date('Y-m-d H:i:s', $due_ts)."'" : 'NULL';
     $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
     if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
@@ -77,6 +83,24 @@ if($action === 'delete' && $role === 'TEACHER'){
 
     $conn->query("DELETE FROM assignments WHERE id=$id");
     echo json_encode(['success'=>true]);
+    exit;
+}
+
+// ── Teacher: Get Assignment Submissions ────────────────────────────────────
+if(($action === 'get_submissions' || $action === 'get_submissions_json') && $role === 'TEACHER'){
+    $assignment_id = intval($_GET['assignment_id'] ?? $_POST['assignment_id'] ?? 0);
+    $subsQ = $conn->query("
+        SELECT s.*, u.first_name, u.last_name, u.email, u.program_code, u.section
+        FROM assignment_submissions s
+        JOIN users u ON s.student_code = u.user_code
+        WHERE s.assignment_id = $assignment_id
+        ORDER BY s.submitted_at DESC
+    ");
+    $subs = [];
+    if($subsQ){
+        while($r = $subsQ->fetch_assoc()) $subs[] = $r;
+    }
+    echo json_encode(['success'=>true, 'submissions'=>$subs]);
     exit;
 }
 

@@ -106,6 +106,7 @@ if ($action === 'save') {
 if ($action === 'create_subject') {
     $class_code = trim($_POST['class_code'] ?? '');
     $subject_name = trim($_POST['subject_name'] ?? '');
+    $program_code = trim($_POST['program_code'] ?? '');
 
     if (!$class_code) {
         echo json_encode(['success' => false, 'msg' => 'Class code is required.']);
@@ -125,6 +126,7 @@ if ($action === 'create_subject') {
 
     $db_code = strtoupper($conn->real_escape_string($class_code));
     $db_name = $conn->real_escape_string($subject_name);
+    $db_prog = strtoupper($conn->real_escape_string($program_code));
 
     // Check if class_code is already taken
     $check_code = $conn->query("SELECT id FROM classes WHERE class_code='$db_code' LIMIT 1");
@@ -134,8 +136,8 @@ if ($action === 'create_subject') {
     }
 
     // Insert class
-    $sql = "INSERT INTO classes (class_code, class_name, subject, teacher_code, is_subject_only) 
-            VALUES ('$db_code', '$db_name', '$db_name', '$tc', 1)";
+    $sql = "INSERT INTO classes (class_code, class_name, subject, program_code, teacher_code, is_subject_only) 
+            VALUES ('$db_code', '$db_name', '$db_name', '$db_prog', '$tc', 1)";
     if ($conn->query($sql)) {
         $new_class_id = $conn->insert_id;
         // Auto-join teacher as member

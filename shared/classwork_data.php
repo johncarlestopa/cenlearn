@@ -40,64 +40,85 @@ if($action === 'submissions' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Quiz Results (teacher) ────────────────────────────────────────────────
-if($action === 'quiz_results' && $role === 'TEACHER'){
-    $quiz_id = intval($_GET['quiz_id'] ?? 0);
-    $q = $conn->query("SELECT id FROM quizzes WHERE id=$quiz_id AND teacher_code='$uc'");
-    if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+// ── Quiz Results ──────────────────────────────────────────────────────────
+if($action === 'quiz_results'){
+    $quiz_id  = intval($_GET['quiz_id'] ?? 0);
+    $class_id = intval($_GET['class_id'] ?? 0);
+    $q = $conn->query("SELECT id, class_id FROM quizzes WHERE id=$quiz_id");
+    if(!$q || $q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
+
+    $classFilter = "";
+    if($class_id > 0){
+        $classFilter = " AND EXISTS (SELECT 1 FROM class_members cm WHERE cm.user_code = s.student_code AND cm.class_id = $class_id) ";
+    }
 
     $res = $conn->query("
         SELECT s.*, u.first_name, u.last_name, u.user_code AS student_code
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
-        WHERE s.quiz_id = $quiz_id
-        ORDER BY s.score DESC
+        WHERE s.quiz_id = $quiz_id $classFilter
+        ORDER BY s.score DESC, s.submitted_at DESC
     ");
     $subs = [];
-    while($r = $res->fetch_assoc()){
-        $subs[] = [
-            'student_code'     => $r['student_code'],
-            'student_name'     => $r['first_name'].' '.$r['last_name'],
-            'score'            => $r['score'],
-            'total_points'     => $r['total_points'],
-            'submitted_at'     => $r['submitted_at'] ? date('M d, Y g:i A', strtotime($r['submitted_at'])) : '—',
-            'tab_switches'     => intval($r['tab_switches'] ?? 0),
-            'fullscreen_exits' => intval($r['fullscreen_exits'] ?? 0),
-        ];
+    if($res){
+        while($r = $res->fetch_assoc()){
+            $fname = trim($r['first_name'] ?? '');
+            $lname = trim($r['last_name'] ?? '');
+            $sName = ($fname || $lname) ? trim($fname.' '.$lname) : $r['student_code'];
+            $subs[] = [
+                'student_code'     => $r['student_code'],
+                'student_name'     => $sName,
+                'score'            => floatval($r['score']),
+                'total_points'     => intval($r['total_points']),
+                'submitted_at'     => $r['submitted_at'] ? date('M d, Y g:i A', strtotime($r['submitted_at'])) : '—',
+                'tab_switches'     => intval($r['tab_switches'] ?? 0),
+                'fullscreen_exits' => intval($r['fullscreen_exits'] ?? 0),
+            ];
+        }
     }
     echo json_encode(['success'=>true,'submissions'=>$subs]);
     exit;
 }
 
-// ── Student Answers Detail (teacher) ─────────────────────────────────────
-if($action === 'student_answers' && $role === 'TEACHER'){
+// ── Student Answers Detail ────────────────────────────────────────────────
+if($action === 'student_answers'){
     $quiz_id      = intval($_GET['quiz_id'] ?? 0);
     $student_code = $conn->real_escape_string($_GET['student_code'] ?? '');
 
-    // Verify teacher owns this quiz
-    $q = $conn->query("SELECT id,title FROM quizzes WHERE id=$quiz_id AND teacher_code='$uc'");
-    if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+    $q = $conn->query("SELECT id, title FROM quizzes WHERE id=$quiz_id");
+    if(!$q || $q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
 
     // Get submission
-    $sub = $conn->query("
+    $subQ = $conn->query("
         SELECT s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at,
                u.first_name, u.last_name
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
         WHERE s.quiz_id=$quiz_id AND s.student_code='$student_code'
-    ")->fetch_assoc();
-    if(!$sub){ echo json_encode(['success'=>false,'msg'=>'Submission not found']); exit; }
+    ");
+    if(!$subQ || $subQ->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Submission not found']); exit; }
+    $sub = $subQ->fetch_assoc();
 
     $answers = json_decode($sub['answers'] ?? '{}', true);
+    if(!is_array($answers)) $answers = [];
 
     // Get questions with correct answers
     $qs = $conn->query("SELECT id,question_text,question_type,options,correct_answer,points FROM quiz_questions WHERE quiz_id=$quiz_id ORDER BY id");
     $questions = [];
     while($r = $qs->fetch_assoc()){
-        $opts       = json_decode($r['options'] ?? '[]', true);
+        $rawOpts    = $r['options'] ?? '';
+        $opts       = json_decode($rawOpts, true);
+        if(!is_array($opts) && !empty($rawOpts)){
+            if(strpos($rawOpts, ',') !== false){
+                $opts = array_map('trim', explode(',', $rawOpts));
+            } else {
+                $opts = [$rawOpts];
+            }
+        }
+        $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
         $given      = $answers[$r['id']] ?? '';
         $correct    = $r['correct_answer'] ?? '';
-        $type       = $r['question_type'];
+        $type       = strtolower(trim($r['question_type'] ?? 'multiple_choice'));
 
         // Determine if correct
         $isCorrect = false;
@@ -141,6 +162,39 @@ if($action === 'student_answers' && $role === 'TEACHER'){
         'fullscreen_exits' => intval($sub['fullscreen_exits'] ?? 0),
         'questions'        => $questions,
     ]);
+    exit;
+}
+
+// ── Quizzes for Class (teacher) — used by create_quiz.php dashboard ──────────
+if($action === 'quizzes_for_class' && $role === 'TEACHER'){
+    $class_id = intval($_GET['class_id'] ?? 0);
+    // Verify teacher owns this class
+    $own = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+    if($own->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+
+    $res = $conn->query("
+        SELECT q.id, q.title, q.time_limit, q.due_date, q.is_active, q.term, q.created_at,
+               (SELECT COUNT(*) FROM quiz_questions WHERE quiz_id=q.id) AS q_count,
+               (SELECT COUNT(*) FROM quiz_submissions WHERE quiz_id=q.id) AS sub_count
+        FROM quizzes q
+        WHERE q.class_id=$class_id AND q.teacher_code='$uc'
+        ORDER BY q.created_at DESC
+    ");
+    $quizzes = [];
+    while($r = $res->fetch_assoc()){
+        $quizzes[] = [
+            'id'         => $r['id'],
+            'title'      => $r['title'],
+            'time_limit' => $r['time_limit'],
+            'due_date'   => $r['due_date'],
+            'is_active'  => intval($r['is_active']),
+            'term'       => $r['term'],
+            'q_count'    => intval($r['q_count']),
+            'sub_count'  => intval($r['sub_count']),
+            'created_at' => $r['created_at'] ? date('M d, Y', strtotime($r['created_at'])) : '—',
+        ];
+    }
+    echo json_encode(['success'=>true,'quizzes'=>$quizzes]);
     exit;
 }
 

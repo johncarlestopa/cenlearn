@@ -220,122 +220,235 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     .mc-topbar p { font-size: 12px; color: #64748b; margin: 0; }
     .mc-content { padding: 26px 28px 52px; flex: 1; }
 
-    /* ── Stats strip ── */
-    .stats-strip {
-      display: flex; gap: 14px; margin-bottom: 24px; flex-wrap: wrap;
+    /* Modern top stats card matching teacher/classes.php */
+    .top-stats-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px 24px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
     }
-    .stat-pill {
-      display: flex; align-items: center; gap: 9px;
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 10px 16px; flex: 1; min-width: 130px;
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
     }
-    .stat-pill .sp-icon {
-      width: 36px; height: 36px; border-radius: 9px;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    .stat-item:not(:last-child) {
+      border-right: 1px solid #f1f5f9;
+      padding-right: 16px;
     }
-    .stat-pill .sp-icon i { font-size: 15px; }
-    .stat-pill strong { display: block; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1; }
-    .stat-pill span { font-size: 11px; color: #64748b; font-weight: 500; }
-
-    /* ── Search ── */
-    .search-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
-    .search-box { position: relative; flex: 1; }
-    .search-box input {
-      width: 100%; padding: 10px 14px 10px 40px;
-      border: 1.5px solid #e2e8f0; border-radius: 11px;
-      font-size: 13px; font-family: 'Inter', sans-serif;
-      background: #fff; color: #1e293b; transition: border-color .2s, box-shadow .2s;
+    @media (max-width: 768px) {
+      .stat-item:not(:last-child) { border-right: none; padding-right: 0; }
     }
-    .search-box input:focus { outline: none; border-color: #1792bb; box-shadow: 0 0 0 3px rgba(23,146,187,.1); }
-    .search-box i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 13px; }
-
-    /* ── Section header ── */
-    .sec-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-    .sec-hdr h4 { font-size: 14px; font-weight: 700; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 7px; }
-    .sec-hdr .badge-count {
-      background: #f1f5f9; color: #64748b; padding: 2px 9px;
-      border-radius: 99px; font-size: 11px; font-weight: 600;
+    .stat-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
     }
-
-    /* ── Cards grid ── */
-    .classes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
-
-    /* ── Class card ── */
-    .cc {
-      background: #fff; border-radius: 18px; border: 1px solid #e8edf2;
-      overflow: hidden; display: flex; flex-direction: column;
-      transition: box-shadow .22s, transform .22s;
+    .stat-info span {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748b;
+      margin-bottom: 2px;
     }
-    .cc:hover { box-shadow: 0 12px 36px rgba(0,0,0,.1); transform: translateY(-3px); }
-
-    .cc-banner {
-      height: 96px; position: relative; overflow: hidden;
-      display: flex; align-items: flex-end; padding: 14px 18px;
-    }
-    .cc-banner::before {
-      content: ''; position: absolute; inset: 0;
-      background: radial-gradient(circle at 80% 20%, rgba(255,255,255,.18) 0%, transparent 60%);
-    }
-    .cc-banner-dots {
-      position: absolute; inset: 0; opacity: .1;
-      background-image: radial-gradient(circle, #fff 1px, transparent 1px);
-      background-size: 16px 16px;
-    }
-    .cc-banner-icon {
-      position: absolute; top: 14px; right: 16px;
-      width: 38px; height: 38px; border-radius: 10px;
-      background: rgba(255,255,255,.22); backdrop-filter: blur(6px);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .cc-banner-icon i { color: #fff; font-size: 16px; }
-    .cc-banner h5 {
-      position: relative; z-index: 1; color: #fff;
-      font-size: 16px; font-weight: 800; margin: 0; line-height: 1.25;
-      text-shadow: 0 1px 8px rgba(0,0,0,.25); padding-right: 52px;
+    .stat-info strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1;
     }
 
-    .cc-body { padding: 14px 18px 10px; flex: 1; }
-    .cc-subject {
-      font-size: 12px; color: #64748b; margin-bottom: 10px;
-      display: flex; align-items: center; gap: 5px; font-weight: 500;
+    /* Filter & Tab bar row */
+    .filter-tabs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
     }
-    .cc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    .search-box-modern {
+      position: relative;
+      flex: 1;
+      min-width: 260px;
     }
-    .chip i { font-size: 9px; }
-    .chip-teacher { background: #eff6ff; color: #1d4ed8; }
-    .chip-prog    { background: #f0fdf4; color: #166534; }
-    .chip-year    { background: #fef3c7; color: #92400e; }
-    .chip-sec     { background: #fdf4ff; color: #7e22ce; }
-    .chip-sched   { background: #fff7ed; color: #c2410c; }
+    .search-box-modern input {
+      width: 100%;
+      padding: 11px 16px 11px 42px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      background: #ffffff;
+      color: #0f172a;
+      transition: all 0.2s ease;
+    }
+    .search-box-modern input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.12);
+    }
+    .search-box-modern i {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 14px;
+    }
+    .tabs-wrapper {
+      display: flex;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+    .tab-btn-modern {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.15s;
+    }
+    .tab-btn-modern.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .badge-num {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+    .tab-btn-modern.active .badge-num {
+      background: #10b981;
+      color: #ffffff;
+    }
+    .tab-btn-modern:not(.active) .badge-num {
+      background: #e2e8f0;
+      color: #64748b;
+    }
 
-    .cc-footer { padding: 12px 18px; border-top: 1px solid #f1f5f9; display: flex; gap: 8px; }
-    .btn-open {
-      flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
-      padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
-      font-family: 'Inter', sans-serif; text-decoration: none; border: none;
-      cursor: pointer; transition: opacity .15s, transform .1s; color: #fff;
+    /* Horizontal Class Row Cards with compact small resize */
+    .class-row-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .btn-open:hover { opacity: .88; color: #fff; text-decoration: none; transform: translateY(-1px); }
-    .btn-join { background: linear-gradient(135deg, #10b981, #059669); }
+    .class-row-card:hover {
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      border-color: #cbd5e1;
+    }
+    .crc-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .crc-icon { display: none !important; }
+    .crc-info h5 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 3px 0;
+      letter-spacing: -0.2px;
+    }
+    .crc-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #475569;
+      font-weight: 500;
+      flex-wrap: wrap;
+    }
+    .crc-meta .dot {
+      color: #10b981;
+      font-size: 9px;
+    }
+    .code-badge-green {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: monospace;
+      letter-spacing: 0.4px;
+      border: 1px solid #bbf7d0;
+    }
+    .crc-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .crc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+    }
+    .crc-btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+    .crc-btn.open-btn {
+      border: 1.5px solid #10b981;
+      background: #f0fdf4;
+      color: #059669;
+    }
+    .crc-btn.open-btn:hover {
+      background: #dcfce7;
+    }
+    .crc-btn.record-btn {
+      border: 1.5px solid #3b82f6;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .crc-btn.record-btn:hover {
+      background: #dbeafe;
+    }
 
-    /* ── Available section banner ── */
-    .avail-notice {
-      background: linear-gradient(135deg, #eff6ff, #dbeafe);
-      border: 1px solid #bfdbfe; border-radius: 14px;
-      padding: 14px 18px; margin-bottom: 18px;
-      display: flex; align-items: center; gap: 12px;
+    @media(max-width: 768px) {
+      .top-stats-card { grid-template-columns: 1fr; gap: 16px; }
+      .class-row-card { flex-direction: column; align-items: flex-start; gap: 16px; }
+      .crc-actions { width: 100%; justify-content: flex-end; }
     }
-    .avail-notice .an-icon {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .avail-notice .an-icon i { color: #fff; font-size: 16px; }
-    .avail-notice strong { display: block; font-size: 13px; font-weight: 700; color: #1d4ed8; }
-    .avail-notice span { font-size: 12px; color: #3b82f6; }
 
     /* ── Empty state ── */
     .empty-state {
@@ -392,8 +505,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-
-
     </ul>
   </nav>
   <div class="s-footer">
@@ -441,146 +552,131 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
   <div class="mc-content">
 
-    <!-- Stats strip -->
-    <div class="stats-strip">
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#eff6ff;"><i class="fa fa-book" style="color:#1792bb;"></i></div>
-        <div><strong><?php echo $classCount; ?></strong><span>Enrolled</span></div>
+    <div class="top-stats-card">
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dcfce7; color:#10b981;"><i class="fa fa-book"></i></div>
+        <div class="stat-info">
+          <span>Enrolled Classes</span>
+          <strong style="color:#10b981;"><?php echo $classCount; ?></strong>
+        </div>
       </div>
-      <?php if($availCount > 0): ?>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#f0fdf4;"><i class="fa fa-star" style="color:#10b981;"></i></div>
-        <div><strong><?php echo $availCount; ?></strong><span>Available</span></div>
-      </div>
-      <?php endif; ?>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#fef3c7;"><i class="fa fa-history" style="color:#92400e;"></i></div>
-        <div><strong><?php echo $archivedCount; ?></strong><span>History</span></div>
+
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#ffedd5; color:#f59e0b;"><i class="fa fa-history"></i></div>
+        <div class="stat-info">
+          <span>Class History</span>
+          <strong style="color:#f59e0b;"><?php echo $archivedCount; ?></strong>
+        </div>
       </div>
       <?php if($user['program_code']): ?>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#fdf4ff;"><i class="fa fa-university" style="color:#8b5cf6;"></i></div>
-        <div><strong style="font-size:14px;"><?php echo htmlspecialchars($user['program_code']); ?></strong><span>Program</span></div>
-      </div>
-      <?php endif; ?>
-      <?php if($user['year_level']): ?>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#fef3c7;"><i class="fa fa-calendar" style="color:#f59e0b;"></i></div>
-        <div><strong>Year <?php echo $user['year_level']; ?></strong><span>Level</span></div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#f3e8ff; color:#9333ea;"><i class="fa fa-graduation-cap"></i></div>
+        <div class="stat-info">
+          <span>Program / Level</span>
+          <strong style="color:#9333ea; font-size:16px;"><?php echo htmlspecialchars($user['program_code']); ?><?php echo $user['year_level'] ? ' - Y'.$user['year_level'] : ''; ?></strong>
+        </div>
       </div>
       <?php endif; ?>
     </div>
 
-    <!-- Tab bar -->
-    <div class="tab-bar">
-      <button class="tab-btn active" onclick="switchTab('tab-active',this)">
-        <i class="fa fa-book"></i> My Classes
-        <span class="tab-badge"><?php echo $classCount; ?></span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('tab-history',this)">
-        <i class="fa fa-history"></i> History
-        <span class="tab-badge"><?php echo $archivedCount; ?></span>
-      </button>
+    <!-- Filter & Tab bar row -->
+    <div class="filter-tabs-row">
+      <div class="search-box-modern">
+        <i class="fa fa-search"></i>
+        <input type="text" id="classSearch" placeholder="Search by class name, subject, or teacher…" oninput="filterCards()">
+      </div>
+
+      <div class="tabs-wrapper">
+        <button class="tab-btn-modern active" onclick="switchTab('tab-active',this)">
+          My Classes
+          <span class="badge-num"><?php echo $classCount; ?></span>
+        </button>
+        <button class="tab-btn-modern" onclick="switchTab('tab-history',this)">
+          History
+          <span class="badge-num"><?php echo $archivedCount; ?></span>
+        </button>
+      </div>
     </div>
 
     <!-- ── ACTIVE CLASSES TAB ── -->
     <div class="tab-panel active" id="tab-active">
 
-      <?php if($classCount > 0): ?>
-      <div class="search-row">
-        <div class="search-box">
-          <i class="fa fa-search"></i>
-          <input type="text" id="classSearch" placeholder="Search by class name, subject, or teacher…" oninput="filterCards()">
-        </div>
-      </div>
-      <?php endif; ?>
-
-      <?php if($classCount === 0): ?>
+      <?php if($classCount === 0 && $availCount === 0): ?>
       <div class="empty-state">
         <div class="empty-icon"><i class="fa fa-book"></i></div>
-        <h5>No classes yet</h5>
-        <p>You'll be enrolled automatically when your teacher creates a class matching your profile.</p>
+        <h5>No classes available</h5>
+        <p>You will see classes here when created for your program and section.</p>
       </div>
       <?php else: ?>
-      <div class="sec-hdr">
-        <h4><i class="fa fa-book" style="color:#1792bb;"></i> Enrolled Classes</h4>
-        <span class="badge-count" id="visibleCount"><?php echo $classCount; ?> classes</span>
+
+      <?php if($classCount > 0): ?>
+      <div class="sec-hdr" style="margin-bottom:16px;">
+        <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
+          <i class="fa fa-book" style="color:#10b981;"></i> Enrolled Classes
+        </h4>
+        <span style="font-size:13px; color:#64748b; font-weight:500;" id="visibleCount"><?php echo $classCount; ?> class<?php echo $classCount!==1?'es':''; ?></span>
       </div>
-      <div class="classes-grid" id="classesGrid">
+
+      <div id="classesGrid">
         <?php
-        $ci = 0;
         while($c = $my_classes->fetch_assoc()):
-          $color = $palette[$ci % count($palette)];
-          $icon  = $icons[$ci % count($icons)];
-          $ci++;
           $teacherName = trim($c['teacher_first'].' '.$c['teacher_last']);
           $isPending   = ($c['confirm_status'] === 'pending');
         ?>
-        <div class="cc" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName)); ?>">
-          <div class="cc-banner" style="background:<?php echo $color; ?>;<?php echo $isPending ? 'filter:saturate(0.7);' : ''; ?>">
-            <div class="cc-banner-dots"></div>
-            <div class="cc-banner-icon"><i class="fa <?php echo $icon; ?>"></i></div>
-            <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
+        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName)); ?>">
+          <div class="crc-left">
+            <div class="crc-info">
+              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+              <div class="crc-meta">
+                <span><i class="fa fa-user" style="color:#3b82f6; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName); ?></span>
+                <span class="dot">&bull;</span>
+                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                <span class="dot">&bull;</span>
+                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
+                <span class="dot">&bull;</span>
+                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+              </div>
+              <?php
+              $hasGrades = false;
+              $gradesHtml = '';
+              if (isset($publishedGradesMap[$c['id']])) {
+                  foreach (['midterm', 'final'] as $t) {
+                      if (isset($publishedGradesMap[$c['id']][$t])) {
+                          $pg = $publishedGradesMap[$c['id']][$t];
+                          $termLabel = ucfirst($t);
+                          $statusColor = $pg['remarks'] === 'Passed' ? '#166534' : '#991b1b';
+                          $statusBg = $pg['remarks'] === 'Passed' ? '#dcfce7' : '#fee2e2';
+                          $gradesHtml .= "<span style='display:inline-flex; align-items:center; gap:5px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:3px 8px; font-size:11px;'>
+                              <strong style='color:#64748b;'>$termLabel:</strong>
+                              <span style='font-weight:800; color:#0f172a;'>{$pg['grade']}%</span>
+                              <span style='font-weight:700; color:#5b21b6;'>({$pg['transmuted']})</span>
+                              <span style='font-weight:800; background:$statusBg; color:$statusColor; padding:1px 5px; border-radius:4px; font-size:10px;'>{$pg['remarks']}</span>
+                          </span>";
+                          $hasGrades = true;
+                      }
+                  }
+              }
+              if ($hasGrades):
+              ?>
+              <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                  <span style="font-size:11px; color:#64748b; font-weight:700;"><i class="fa fa-graduation-cap" style="color:#8b5cf6;"></i> Released Grades:</span>
+                  <?php echo $gradesHtml; ?>
+              </div>
+              <?php endif; ?>
+            </div>
           </div>
-          <div class="cc-body">
+
+          <div class="crc-actions">
             <?php if($isPending): ?>
-            <div style="display:flex;align-items:center;gap:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:6px 10px;margin-bottom:10px;font-size:11px;font-weight:600;color:#c2410c;">
-              <i class="fa fa-clock-o"></i> Schedule pending — <a href="inbox.php" style="color:#c2410c;text-decoration:underline;">Review in Notifications</a>
-            </div>
-            <?php endif; ?>
-            <?php if($c['subject']): ?>
-            <div class="cc-subject"><i class="fa fa-tag"></i><?php echo htmlspecialchars($c['subject']); ?></div>
-            <?php endif; ?>
-            <div class="cc-chips">
-              <span class="chip chip-teacher"><i class="fa fa-user"></i><?php echo htmlspecialchars($teacherName); ?></span>
-              <?php if($c['program_code']): ?><span class="chip chip-prog"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-              <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-              <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-            </div>
-            <?php
-            $hasGrades = false;
-            $gradesHtml = '';
-            if (isset($publishedGradesMap[$c['id']])) {
-                foreach (['midterm', 'final'] as $t) {
-                    if (isset($publishedGradesMap[$c['id']][$t])) {
-                        $pg = $publishedGradesMap[$c['id']][$t];
-                        $termLabel = ucfirst($t);
-                        $statusColor = $pg['remarks'] === 'Passed' ? '#166534' : '#991b1b';
-                        $statusBg = $pg['remarks'] === 'Passed' ? '#dcfce7' : '#fee2e2';
-                        $gradesHtml .= "<div style='display:inline-flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:4px 8px; font-size:11px;'>
-                            <strong style='color:#64748b;'>$termLabel:</strong>
-                            <span style='font-weight:800; color:#0f172a;'>{$pg['grade']}%</span>
-                            <span style='font-weight:700; color:#5b21b6;'>({$pg['transmuted']})</span>
-                            <span style='font-weight:800; background:$statusBg; color:$statusColor; padding:1px 5px; border-radius:4px; font-size:10px;'>{$pg['remarks']}</span>
-                        </div>";
-                        $hasGrades = true;
-                    }
-                }
-            }
-            if ($hasGrades):
-            ?>
-            <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 5px; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
-                <span style="font-size:10px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.4px;"><i class="fa fa-graduation-cap"></i> Officially Released Grades:</span>
-                <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                    <?php echo $gradesHtml; ?>
-                </div>
-            </div>
-            <?php endif; ?>
-          </div>
-          <div class="cc-footer">
-            <?php if($isPending): ?>
-            <a href="inbox.php" class="btn-open" style="background:#f59e0b;">
+            <a href="inbox.php" class="crc-btn" style="border:1.5px solid #f59e0b; background:#fffbe6; color:#d97706;">
               <i class="fa fa-clock-o"></i> Confirm Schedule
             </a>
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-open" style="background:<?php echo $color; ?>;flex:0 0 auto;width:44px;padding:10px 0;" title="Preview Class">
-              <i class="fa fa-eye"></i>
+            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn" title="Preview Class">
+              <i class="fa fa-eye"></i> View
             </a>
             <?php else: ?>
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-open" style="background:<?php echo $color; ?>; flex: 1.2;">
+            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open Class
-            </a>
-            <a href="class_record.php?id=<?php echo $c['id']; ?>" class="btn-open" style="background:#0f5f80; flex: 1;">
-              <i class="fa fa-table"></i> Record
             </a>
             <?php endif; ?>
           </div>
@@ -589,99 +685,47 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       </div>
       <?php endif; ?>
 
-      <!-- Available classes -->
-      <?php if($available_classes && $available_classes->num_rows > 0): ?>
-      <div style="margin-top:36px;">
-        <div class="avail-notice">
-          <div class="an-icon"><i class="fa fa-star"></i></div>
-          <div>
-            <strong>Available for You</strong>
-            <span><?php echo $available_classes->num_rows; ?> class<?php echo $available_classes->num_rows!==1?'es':''; ?> match your program, year &amp; section</span>
-          </div>
-        </div>
-        <div class="classes-grid">
-          <?php
-          $ci2 = 0;
-          while($c = $available_classes->fetch_assoc()):
-            $color2 = $palette[$ci2 % count($palette)];
-            $icon2  = $icons[$ci2 % count($icons)];
-            $ci2++;
-            $teacherName2 = trim($c['teacher_first'].' '.$c['teacher_last']);
-          ?>
-          <div class="cc" style="opacity:.94;">
-            <div class="cc-banner" style="background:<?php echo $color2; ?>;">
-              <div class="cc-banner-dots"></div>
-              <div class="cc-banner-icon"><i class="fa <?php echo $icon2; ?>"></i></div>
-              <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
-            </div>
-            <div class="cc-body">
-              <?php if($c['subject']): ?>
-              <div class="cc-subject"><i class="fa fa-tag"></i><?php echo htmlspecialchars($c['subject']); ?></div>
-              <?php endif; ?>
-              <div class="cc-chips">
-                <span class="chip chip-teacher"><i class="fa fa-user"></i><?php echo htmlspecialchars($teacherName2); ?></span>
-                <?php if($c['program_code']): ?><span class="chip chip-prog"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-                <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-                <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-              </div>
-            </div>
-            <div class="cc-footer">
-              <button class="btn-open btn-join" onclick="quickJoin(<?php echo $c['id']; ?>, this)">
-                <i class="fa fa-sign-in"></i> Join Class
-              </button>
-            </div>
-          </div>
-          <?php endwhile; ?>
-        </div>
-      </div>
+
       <?php endif; ?>
-
     </div><!-- /tab-active -->
-
-    <!-- ── HISTORY TAB ── -->
     <div class="tab-panel" id="tab-history">
 
       <?php if($archivedCount > 0): ?>
-      <div class="search-row">
-        <div class="search-box">
-          <i class="fa fa-search"></i>
-          <input type="text" id="historySearch" placeholder="Search history…" oninput="filterHistory()">
-        </div>
+      <div class="sec-hdr" style="margin-bottom:16px;">
+        <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
+          <i class="fa fa-history" style="color:#92400e;"></i> Class History
+        </h4>
+        <span style="font-size:13px; color:#64748b; font-weight:500;"><?php echo $archivedCount; ?> archived</span>
       </div>
-      <div class="sec-hdr">
-        <h4><i class="fa fa-history" style="color:#92400e;"></i> Class History</h4>
-        <span class="badge-count"><?php echo $archivedCount; ?> archived</span>
-      </div>
-      <div class="classes-grid" id="historyGrid">
+
+      <div id="historyGrid">
         <?php
-        $ci3 = 0;
         while($c = $archived_classes->fetch_assoc()):
-          $color3 = $palette[$ci3 % count($palette)];
-          $icon3  = $icons[$ci3 % count($icons)];
-          $ci3++;
           $teacherName3 = trim($c['teacher_first'].' '.$c['teacher_last']);
         ?>
-        <div class="cc archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName3.' '.($c['school_year']??''))); ?>">
-          <div class="cc-banner" style="background:<?php echo $color3; ?>;">
-            <div class="cc-banner-dots"></div>
-            <div class="cc-banner-icon"><i class="fa <?php echo $icon3; ?>"></i></div>
-            <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
-          </div>
-          <div class="cc-body">
-            <?php if($c['subject']): ?>
-            <div class="cc-subject"><i class="fa fa-tag"></i><?php echo htmlspecialchars($c['subject']); ?></div>
-            <?php endif; ?>
-            <div class="cc-chips">
-              <?php if($c['school_year']): ?><span class="chip chip-archive"><i class="fa fa-calendar"></i>S.Y. <?php echo htmlspecialchars($c['school_year']); ?></span><?php endif; ?>
-              <span class="chip chip-teacher"><i class="fa fa-user"></i><?php echo htmlspecialchars($teacherName3); ?></span>
-              <?php if($c['program_code']): ?><span class="chip chip-prog"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-              <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-              <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-users"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-              <?php if($c['archived_at']): ?><span class="chip" style="background:#f8fafc;color:#64748b;"><i class="fa fa-archive"></i>Archived <?php echo date('M Y', strtotime($c['archived_at'])); ?></span><?php endif; ?>
+        <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName3.' '.($c['school_year']??''))); ?>" style="opacity:0.88;">
+          <div class="crc-left">
+            <div class="crc-info">
+              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+              <div class="crc-meta">
+                <span><i class="fa fa-user" style="color:#64748b; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName3); ?></span>
+                <span class="dot">&bull;</span>
+                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                <span class="dot">&bull;</span>
+                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
+                <span class="dot">&bull;</span>
+                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                <?php if(!empty($c['school_year'])): ?>
+                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:4px;">
+                  S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
+                </span>
+                <?php endif; ?>
+              </div>
             </div>
           </div>
-          <div class="cc-footer">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-open" style="background:<?php echo $color3; ?>;opacity:.85;">
+
+          <div class="crc-actions">
+            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-eye"></i> View Records
             </a>
           </div>
@@ -710,18 +754,18 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
-  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.querySelectorAll('.tab-btn-modern').forEach(function(b){ b.classList.remove('active'); });
   document.getElementById(tabId).classList.add('active');
   btn.classList.add('active');
 }
 
 function filterCards(){
   var q = document.getElementById('classSearch').value.toLowerCase();
-  var cards = document.querySelectorAll('#classesGrid .cc');
+  var cards = document.querySelectorAll('#classesGrid .class-row-card, #availableGrid .class-row-card');
   var visible = 0;
   cards.forEach(function(c){
     var match = c.dataset.name.includes(q);
-    c.style.display = match ? '' : 'none';
+    c.style.display = match ? 'flex' : 'none';
     if(match) visible++;
   });
   var el = document.getElementById('visibleCount');
@@ -729,49 +773,12 @@ function filterCards(){
 }
 
 function filterHistory(){
-  var q = document.getElementById('historySearch').value.toLowerCase();
-  document.querySelectorAll('#historyGrid .cc').forEach(function(c){
-    c.style.display = c.dataset.name.includes(q) ? '' : 'none';
-  });
-}
-
-function quickJoin(classId, btn){
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Joining…';
-  $.post('../shared/class_save.php', { action: 'join_by_id', class_id: classId }, function(res){
-    if(res.success){
-      btn.innerHTML = '<i class="fa fa-check"></i> Joined!';
-      setTimeout(function(){ location.reload(); }, 900);
-    } else {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa fa-sign-in"></i> Join Class';
-      alert(res.msg || 'Could not join.');
-    }
-  }, 'json');
-}
-
-function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
-function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
-</script>
-</body>
-</html>
-</div>
-
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script>
-function filterCards(){
   var q = document.getElementById('classSearch').value.toLowerCase();
-  var cards = document.querySelectorAll('#classesGrid .cc');
-  var visible = 0;
-  cards.forEach(function(c){
-    var match = c.dataset.name.includes(q);
-    c.style.display = match ? '' : 'none';
-    if(match) visible++;
+  document.querySelectorAll('#historyGrid .class-row-card').forEach(function(c){
+    c.style.display = c.dataset.name.includes(q) ? 'flex' : 'none';
   });
-  var el = document.getElementById('visibleCount');
-  if(el) el.textContent = visible + ' class' + (visible !== 1 ? 'es' : '');
 }
+
 function quickJoin(classId, btn){
   btn.disabled = true;
   btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Joining…';

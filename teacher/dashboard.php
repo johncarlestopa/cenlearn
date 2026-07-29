@@ -31,6 +31,18 @@ $sectionsQ = $conn->query("SELECT DISTINCT section FROM users WHERE section!='' 
 $sections = [];
 while($s = $sectionsQ->fetch_assoc()) $sections[] = $s['section'];
 
+$subjects_query = $conn->query("
+    SELECT id, class_code, subject, class_name, program_code FROM classes 
+    WHERE teacher_code='$tc' AND is_subject_only=1 
+    ORDER BY subject ASC
+");
+$managed_subjects = [];
+if ($subjects_query) {
+    while($row = $subjects_query->fetch_assoc()) {
+        $managed_subjects[] = $row;
+    }
+}
+
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
 <!DOCTYPE html>
@@ -156,9 +168,11 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <ul>
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-
     </ul>
   </nav>
   <div class="sb-footer">
@@ -244,6 +258,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         <div class="td-card-hdr"><h4><i class="fa fa-bolt" style="color:#f59e0b;"></i> Quick Actions</h4></div>
         <div class="qa-grid">
           <a href="classes.php" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> Classes</a>
+          <a href="quizzes.php" class="qa-btn"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Quizzes</a>
         </div>
       </div>
 
@@ -302,29 +317,32 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;font-size:20px;">&times;</button>
       </div>
       <div class="modal-body" style="padding:24px;">
-        <div style="margin-bottom:4px;">
-          <div>
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Subject Name <span style="color:#ef4444;">*</span></label>
-            <input type="text" id="create_subject" class="fc" placeholder="e.g. Introduction to Programming">
-          </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Course / Program <span style="color:#ef4444;">*</span></label>
+          <select id="create_program" class="fc">
+            <option value="">— Select course / program —</option>
+            <option value="IS">IS — Information Systems</option>
+            <option value="CRIM">CRIM — Criminology</option>
+            <option value="ARTS">ARTS — Arts (BSOA, AB)</option>
+            <option value="EDUCATION">EDUCATION — Education (BEED, BSED, BPED)</option>
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Subject Name <span style="color:#ef4444;">*</span></label>
+          <select id="create_subject" class="fc">
+            <option value="">— Select subject —</option>
+            <?php foreach($managed_subjects as $subj): ?>
+            <option value="<?php echo htmlspecialchars($subj['subject']); ?>" data-program="<?php echo htmlspecialchars($subj['program_code'] ?? ''); ?>">
+              <?php echo htmlspecialchars($subj['subject']); ?><?php if(!empty($subj['class_code'])): ?> (<?php echo htmlspecialchars($subj['class_code']); ?>)<?php endif; ?><?php if(!empty($subj['program_code'])): ?> [<?php echo htmlspecialchars($subj['program_code']); ?>]<?php endif; ?>
+            </option>
+            <?php endforeach; ?>
+          </select>
         </div>
         <hr style="border:none;border-top:1px solid #f1f5f9;margin:16px 0 12px;">
         <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;">
           <i class="fa fa-filter" style="color:#10b981;margin-right:5px;"></i> Enrollment Restrictions — only matching students auto-enroll
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
-          <div>
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Program / Course</label>
-            <select id="create_program" class="fc">
-              <option value="">— Any program —</option>
-              <?php foreach($BCC_PROGRAMS as $p): ?>
-              <option value="<?php echo htmlspecialchars($p['code']); ?>">
-                <?php echo htmlspecialchars($p['code']); ?> — <?php echo htmlspecialchars($p['desc']); ?>
-              </option>
-              <?php endforeach; ?>
-            </select>
-            <div style="font-size:10px;color:#94a3b8;margin-top:4px;">Populated from enrolled students</div>
-          </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
           <div>
             <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Year Level</label>
             <select id="create_year" class="fc">
@@ -357,6 +375,73 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 
 <?php include '../includes/scripts.php'; ?>
 <script>
+var rawManagedSubjects = <?php echo json_encode($managed_subjects); ?>;
+
+function filterSubjectsByProgram() {
+  var selectedProg = ($('#create_program').val() || '').trim().toUpperCase();
+  var subjectSelect = $('#create_subject');
+  var currentVal = subjectSelect.val();
+
+  subjectSelect.empty();
+  subjectSelect.append('<option value="">— Select subject —</option>');
+
+  var count = 0;
+  rawManagedSubjects.forEach(function(s) {
+    var sProg = (s.program_code || '').trim().toUpperCase();
+    var isMatch = false;
+
+    if (!selectedProg) {
+      isMatch = true;
+    } else if (sProg === selectedProg) {
+      isMatch = true;
+    } else if (selectedProg === 'ARTS' && ['ARTS', 'BSOA', 'AB ENGLISH', 'AB HISTORY', 'AB'].indexOf(sProg) !== -1) {
+      isMatch = true;
+    } else if (selectedProg === 'EDUCATION' && ['EDUCATION', 'BEED', 'BPED', 'BSED', 'BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES'].indexOf(sProg) !== -1) {
+      isMatch = true;
+    } else if ((sProg === 'ARTS' && ['BSOA', 'AB ENGLISH', 'AB HISTORY', 'AB'].indexOf(selectedProg) !== -1) ||
+               (sProg === 'EDUCATION' && ['BEED', 'BPED', 'BSED', 'BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES'].indexOf(selectedProg) !== -1)) {
+      isMatch = true;
+    }
+
+    if (isMatch) {
+      var codeTag = s.class_code ? ' (' + s.class_code + ')' : '';
+      var progTag = s.program_code ? ' [' + s.program_code + ']' : '';
+      subjectSelect.append($('<option>', {
+        value: s.subject,
+        text: s.subject + codeTag + progTag,
+        'data-program': s.program_code || ''
+      }));
+      count++;
+    }
+  });
+
+  if (count === 0 && selectedProg) {
+    subjectSelect.append($('<option>', {
+      value: '',
+      text: '⚠️ No subjects created for ' + selectedProg + ' yet',
+      disabled: true
+    }));
+  } else if (currentVal) {
+    subjectSelect.val(currentVal);
+  }
+}
+
+$('#create_program').on('change', filterSubjectsByProgram);
+
+$('#create_subject').on('change', function(){
+  var selectedOpt = $(this).find('option:selected');
+  var prog = selectedOpt.attr('data-program');
+  if (prog && !$('#create_program').val()) {
+    $('#create_program').val(prog);
+    filterSubjectsByProgram();
+    $(this).val(selectedOpt.val());
+  }
+});
+
+$('#createClassModal').on('show.bs.modal', function(){
+  filterSubjectsByProgram();
+});
+
 $('#btnCreate').on('click', function(){
   var subject = $('#create_subject').val().trim();
   if(!subject){ showAlert('#createAlert','danger','Subject name is required.'); return; }
@@ -370,11 +455,13 @@ $('#btnCreate').on('click', function(){
     $('#btnCreate').prop('disabled',false).html('<i class="fa fa-save"></i> Create Class');
     if(res.success){
       showAlert('#createAlert','success','Class created!'+(res.auto_enrolled>0?' &mdash; <b>'+res.auto_enrolled+'</b> student'+(res.auto_enrolled!==1?'s':'')+' auto-enrolled':''));
-      setTimeout(function(){ location.reload(); },1800);
-    } else showAlert('#createAlert','danger',res.msg);
+      setTimeout(function(){ location.reload(); }, 1600);
+    } else {
+      showAlert('#createAlert','danger',res.msg);
+    }
   },'json');
 });
-function showAlert(el,type,msg){ $(el).attr('class','m-alert '+type).html('<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>').show(); }
+function showAlert(el,type,msg){$(el).attr('class','m-alert '+type).html('<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>').show();}
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 </script>

@@ -16,7 +16,7 @@ if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php
 $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc')");
 if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
-$isTeacher = ($role === 'TEACHER' && $class['teacher_code'] === $user['user_code']);
+$isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
 
 // Get performance data if teacher
 $students = [];
@@ -50,7 +50,30 @@ if($aq) while($a = $aq->fetch_assoc()) $assignments[] = $a;
 
 // ── Quizzes ────────────────────────────────────────────────────────────────
 $quizzes = [];
-$qq = $conn->query("SELECT q.*, (SELECT COUNT(*) FROM quiz_questions WHERE quiz_id=q.id) AS q_count, (SELECT COUNT(*) FROM quiz_submissions WHERE quiz_id=q.id) AS sub_count FROM quizzes q WHERE q.class_id=$class_id ORDER BY q.created_at DESC");
+$cNameEsc = $conn->real_escape_string($class['class_name'] ?? '');
+$cSubEsc  = $conn->real_escape_string($class['subject'] ?? '');
+$cTeachEsc= $conn->real_escape_string($class['teacher_code'] ?? '');
+$activeCond = $isTeacher ? "" : " AND q.is_active = 1";
+
+$qq = $conn->query("
+    SELECT q.*, 
+           (SELECT COUNT(*) FROM quiz_questions WHERE quiz_id=q.id) AS q_count, 
+           (SELECT COUNT(DISTINCT s.student_code) FROM quiz_submissions s JOIN class_members cm ON cm.user_code = s.student_code AND cm.class_id = $class_id WHERE s.quiz_id=q.id) AS sub_count 
+    FROM quizzes q 
+    WHERE (
+        q.class_id = $class_id 
+        OR q.class_id IN (
+            SELECT id FROM classes 
+            WHERE teacher_code = '$cTeachEsc' 
+              AND (
+                (class_name = '$cNameEsc' AND '$cNameEsc' != '') 
+                OR (subject = '$cNameEsc' AND '$cNameEsc' != '') 
+                OR (subject = '$cSubEsc' AND '$cSubEsc' != '')
+              )
+        )
+    ) $activeCond
+    ORDER BY q.id DESC
+");
 if($qq) while($q = $qq->fetch_assoc()) $quizzes[] = $q;
 
 // ── Student submission status ──────────────────────────────────────────────
@@ -91,13 +114,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <script>
     var CLASS_ID = <?php echo $class_id; ?>;
     
-    function openModal(id){ document.getElementById(id).classList.add('open'); }
-    function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+    function openModal(id){ var el = document.getElementById(id); if(el){ el.style.display='flex'; el.classList.add('open'); } }
+    function closeModal(id){ var el = document.getElementById(id); if(el){ el.classList.remove('open'); el.style.display='none'; } }
     function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
     function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
     document.addEventListener('DOMContentLoaded', function(){
       document.querySelectorAll('.cv-modal-overlay').forEach(function(el){
-        el.addEventListener('click', function(e){ if(e.target===el) el.classList.remove('open'); });
+        el.addEventListener('click', function(e){ if(e.target===el){ el.classList.remove('open'); el.style.display='none'; } });
       });
     });
     
@@ -253,7 +276,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .btn-accent-sm { padding:7px 14px;font-size:12px;border-radius:8px;box-shadow:0 2px 8px rgba(<?php echo $accentRgb;?>,.25); }
 
     /* ── Modals shared ── */
-    .cv-modal-overlay { position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(4px); }
+    .cv-modal-overlay { position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:99999;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(4px); }
     .cv-modal-overlay.open { opacity:1;pointer-events:all; }
     .cv-modal { background:#fff;border-radius:20px;width:100%;margin:16px;box-shadow:0 28px 72px rgba(0,0,0,.25);transform:translateY(28px) scale(.96);transition:transform .22s;overflow:hidden;max-height:90vh;display:flex;flex-direction:column; }
     .cv-modal-overlay.open .cv-modal { transform:translateY(0) scale(1); }
@@ -902,10 +925,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <?php if($tab === 'materials' && $isTeacher): ?>
       <button class="btn-accent btn-accent-sm" onclick="openModal('uplModal')"><i class="fa fa-upload"></i> Upload Module</button>
       <?php endif; ?>
-      <?php if($tab === 'classwork' && $isTeacher): ?>
-      <button class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 2px 8px rgba(245,158,11,.3);" onclick="openModal('assignModal')"><i class="fa fa-pencil-square-o"></i> New Assignment</button>
-      <button class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 2px 8px rgba(139,92,246,.3);" onclick="openNewQuizModal()"><i class="fa fa-question-circle"></i> New Quiz</button>
-      <?php endif; ?>
     </div>
   </div>
 
@@ -1045,7 +1064,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           </div>
           <div class="cw-card-actions">
             <?php if($isTeacher): ?>
-            <button class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;" onclick="viewQuizResults(<?php echo $qz['id']; ?>,'<?php echo htmlspecialchars(addslashes($qz['title'])); ?>')"><i class="fa fa-bar-chart"></i> Results</button>
+            <button class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;" onclick="viewQuizResults(<?php echo $qz['id']; ?>, <?php echo htmlspecialchars(json_encode($qz['title'])); ?>)"><i class="fa fa-bar-chart"></i> Results</button>
             <button class="btn-icon-del" onclick="deleteQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-trash"></i></button>
             <?php else: ?>
               <?php if($mySub): ?>
@@ -1351,178 +1370,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 </div>
 
-<!-- ═══════════ CREATE QUIZ MODAL ═══════════ -->
-<div class="cv-modal-overlay" id="quizModal" style="padding:0;">
-  <div class="cv-modal" style="max-width:100%;width:100%;height:100vh;max-height:100vh;border-radius:0;margin:0;display:flex;flex-direction:column;">
-    <div class="cv-modal-head" style="background:#fff;border-bottom:1px solid #e2e8f0;flex-shrink:0;">
-      <h4 style="color:#0f172a;font-weight:800;"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Create New Quiz</h4>
-      <button class="cv-modal-x" style="color:#64748b;" onclick="closeModal('quizModal')">&times;</button>
-    </div>
-    
-    <div class="cv-modal-body" style="background:#f8fafc;flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;">
-      
-      <!-- Quiz settings (shared) -->
-      <div class="quiz-info-card">
-        <div style="display:flex;align-items:center;justify-content:between;border-bottom:1px solid #f1f5f9;padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap;gap:12px;">
-          <div style="display:flex;align-items:center;gap:8px;font-weight:800;color:#0f172a;font-size:14px;">
-            <i class="fa fa-info-circle" style="color:#8b5cf6;font-size:16px;"></i> Quiz Information
-          </div>
-          <!-- Shuffle options inside info card -->
-          <div style="display:flex;gap:16px;margin-left:auto;">
-            <label class="quiz-check-label">
-              <input type="checkbox" id="qShuffleQ">
-              <span><i class="fa fa-random" style="color:#8b5cf6;margin-right:2px;"></i> Shuffle Questions</span>
-            </label>
-            <label class="quiz-check-label">
-              <input type="checkbox" id="qShuffleA">
-              <span><i class="fa fa-random" style="color:#8b5cf6;margin-right:2px;"></i> Shuffle MC Choices</span>
-            </label>
-          </div>
-        </div>
-        
-        <div class="quiz-info-fields">
-          <div class="cv-field">
-            <label>Quiz Title <span style="color:#ef4444;">*</span></label>
-            <input type="text" id="qTitle" class="cv-fc" placeholder="e.g. Chapter 1 Quiz" style="border-radius:10px;height:40px;">
-          </div>
-          <div class="cv-field">
-            <label>Time Limit (min)</label>
-            <div class="quiz-input-icon">
-              <i class="fa fa-clock-o" style="font-size:14px;color:#94a3b8;position:absolute;left:12px;"></i>
-              <input type="number" id="qTimeLimit" class="cv-fc" placeholder="0 = no limit" value="0" min="0" style="padding-left:34px;border-radius:10px;height:40px;">
-            </div>
-          </div>
-          <div class="cv-field">
-            <label>Due Date</label>
-            <div class="quiz-input-icon">
-              <i class="fa fa-calendar" style="font-size:14px;color:#94a3b8;position:absolute;left:12px;"></i>
-              <input type="datetime-local" id="qDueDate" class="cv-fc" style="padding-left:34px;border-radius:10px;height:40px;">
-            </div>
-          </div>
-          <div class="cv-field">
-            <label><i class="fa fa-graduation-cap" style="color:#8b5cf6;margin-right:4px;"></i> Class Record Term</label>
-            <select id="qTerm" class="cv-fc" style="cursor:pointer;border-radius:10px;height:40px;">
-              <option value="midterm">Midterm</option>
-              <option value="final">Final</option>
-              <option value="none">None (no record)</option>
-            </select>
-          </div>
-        </div>
-      </div>
 
-      <!-- SPLIT PANE CONTAINER -->
-      <div class="quiz-split-container">
-        
-        <!-- LEFT PANEL: QUESTION EDITOR -->
-        <div class="quiz-left-panel">
-          <!-- Editor Tabs -->
-          <div class="quiz-editor-tabs">
-            <div class="quiz-editor-tab active" id="tabPasteQ" onclick="switchQuizEditorTab('paste')"><i class="fa fa-paste"></i> Paste Questions</div>
-            <div class="quiz-editor-tab" id="tabUploadF" onclick="switchQuizEditorTab('upload')"><i class="fa fa-upload"></i> Upload File</div>
-            <div class="quiz-editor-tab disabled" title="Coming soon"><i class="fa fa-pencil"></i> Add Manually</div>
-          </div>
-          
-          <!-- Shortcut Insert buttons -->
-          <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:8px;">Insert shortcut:</div>
-          <div class="quiz-insert-shortcuts">
-            <button type="button" class="quiz-shortcut-btn btn-sc-mc" onclick="insertTemplate('multiple_choice')"><i class="fa fa-plus-circle"></i> MC Multiple Choice</button>
-            <button type="button" class="quiz-shortcut-btn btn-sc-tf" onclick="insertTemplate('true_false')"><i class="fa fa-plus-circle"></i> T/F True / False</button>
-            <button type="button" class="quiz-shortcut-btn btn-sc-id" onclick="insertTemplate('identification')"><i class="fa fa-plus-circle"></i> ID Identification</button>
-            <button type="button" class="quiz-shortcut-btn btn-sc-enum" onclick="insertTemplate('enumeration')"><i class="fa fa-plus-circle"></i> ENUM Enumeration</button>
-            <button type="button" class="quiz-shortcut-btn btn-sc-mtf" onclick="insertTemplate('modified_true_false')"><i class="fa fa-plus-circle"></i> MTF Modified T/F</button>
-            <button type="button" class="quiz-shortcut-btn btn-sc-essay" onclick="insertTemplate('essay')"><i class="fa fa-plus-circle"></i> ESSAY Essay</button>
-          </div>
-          
-          <!-- Textarea container with line numbers -->
-          <div class="quiz-editor-container" id="quizEditorContainer">
-            <label style="font-size:12px;font-weight:700;color:#374151;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-              <i class="fa fa-keyboard-o" style="color:#8b5cf6;"></i> Paste your questions here <span style="color:#ef4444;">*</span>
-            </label>
-            <div class="quiz-editor-wrapper">
-              <div class="quiz-line-numbers" id="lineNumbers">
-                <div>1</div>
-              </div>
-              <textarea id="qImportText" class="quiz-textarea" placeholder="1. What is a variable in programming?
-a) A container for storing data
-b) A type of loop
-c) A function
-d) A class
-Answer: a
-Points: 2
-
-2. Python is an interpreted language.
-Answer: True
-Points: 1" oninput="updateTextareaCounts()" onscroll="document.getElementById('lineNumbers').scrollTop = this.scrollTop;"></textarea>
-            </div>
-            
-            <div class="quiz-editor-meta">
-              <span id="linesLabel">Lines: 1</span>
-              <span id="charsLabel">Characters: 0</span>
-            </div>
-          </div>
-          
-          <!-- UPLOAD FILE WORKSPACE -->
-          <div id="quizUploadWorkspace" style="display:none; flex:1; flex-direction:column; justify-content:center; align-items:center; border:2px dashed #cbd5e1; border-radius:12px; padding:40px 20px; text-align:center; background:#f9fafb; cursor:pointer;" onclick="document.getElementById('quizFileInput').click()">
-            <i class="fa fa-file-text-o" style="font-size:36px; color:#94a3b8; margin-bottom:12px;"></i>
-            <h5 style="margin:0 0 6px; color:#475569; font-weight:700;">Import from Text File</h5>
-            <p style="margin:0 0 14px; font-size:12px; color:#64748b; max-width:260px; line-height:1.5;">Select a <strong>.txt</strong> file containing your formatted questions to import them automatically.</p>
-            <button type="button" style="padding:6px 14px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700; color:#475569; cursor:pointer;">Choose File</button>
-            <input type="file" id="quizFileInput" accept=".txt" style="display:none;" onchange="handleQuizFileSelect(this)">
-          </div>
-          
-          <!-- Info banner -->
-          <div class="quiz-info-banner">
-            <div>
-              <i class="fa fa-info-circle"></i> Use the Insert buttons above or follow the format examples.
-            </div>
-            <button type="button" style="background:#fff;border:1px solid #bfdbfe;color:#1d4ed8;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;" onclick="openModal('formatGuideModal')">View Format Guide</button>
-          </div>
-          
-          <!-- Left panel foot buttons -->
-          <div class="quiz-left-foot">
-            <button type="button" class="btn-clear-quiz" onclick="clearImportText()"><i class="fa fa-trash"></i> Clear</button>
-            <button type="button" class="btn-parse-quiz" onclick="parseAndPreview()"><i class="fa fa-magic"></i> Parse &amp; Preview Questions</button>
-          </div>
-        </div>
-
-        <!-- RIGHT PANEL: LIVE PREVIEW -->
-        <div class="quiz-right-panel">
-          <div class="quiz-preview-header">
-            <div class="quiz-preview-title">
-              <i class="fa fa-eye" style="color:#8b5cf6;"></i> Live Preview
-            </div>
-            <div class="quiz-detected-badge" id="importPreviewCount">0 Questions Detected</div>
-          </div>
-          
-          <!-- Preview list scroll area -->
-          <div class="quiz-preview-list-scroll" id="importPreviewList">
-            <!-- Empty state -->
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#94a3b8;text-align:center;padding:40px 20px;">
-              <i class="fa fa-inbox fa-3x" style="margin-bottom:12px;color:#cbd5e1;"></i>
-              <h5 style="margin:0 0 6px;color:#64748b;font-weight:700;">No questions parsed yet</h5>
-              <p style="margin:0;font-size:12px;max-width:240px;line-height:1.5;">Type or paste questions on the left and click "Parse &amp; Preview Questions" to see the live rendering here.</p>
-            </div>
-          </div>
-          
-          <!-- Bottom banner tips -->
-          <div class="quiz-preview-foot-banner" id="quizPreviewTipBanner">
-            <i class="fa fa-lightbulb-o" style="font-size:15px;color:#7c3aed;"></i>
-            <span id="quizPreviewTipText">Looks good! Click "Parse &amp; Preview Questions" to update.</span>
-          </div>
-        </div>
-        
-      </div>
-      
-      <div id="quizAlert" style="display:none;margin-top:4px;"></div>
-      <div id="importAlert" style="display:none;margin-top:4px;"></div>
-    </div>
-    
-    <div class="cv-modal-foot" style="background:#fff;border-top:1px solid #e2e8f0;flex-shrink:0;">
-      <button class="btn-modal-cancel" onclick="closeModal('quizModal')">Cancel</button>
-      <button class="btn-modal-ok" id="btnCreateQuiz" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 3px 10px rgba(139,92,246,.3);height:40px;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-save"></i> Create Quiz</button>
-    </div>
-  </div>
-</div>
 
 <!-- ═══════════ FORMAT GUIDE MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="formatGuideModal" style="z-index: 100000;">
@@ -1609,11 +1457,11 @@ Essay: (teacher grades)</pre>
       </div>
 
     </div>
-    <div class="cv-modal-foot" style="background:#fff; border-top:1px solid #e2e8f0;">
-      <button class="btn-modal-cancel" onclick="closeModal('formatGuideModal')">Close</button>
     </div>
   </div>
 </div>
+<?php endif; ?>
+
 <!-- ═══════════ SUBMISSIONS MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="subsModal">
   <div class="cv-modal" style="max-width:700px;">
@@ -1628,7 +1476,7 @@ Essay: (teacher grades)</pre>
 
 <!-- ═══════════ QUIZ RESULTS MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="quizResModal">
-  <div class="cv-modal" style="max-width:640px;">
+  <div class="cv-modal" style="max-width:92%;width:1100px;">
     <div class="cv-modal-head" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
       <h4 id="quizResTitle"><i class="fa fa-bar-chart"></i> Quiz Results</h4>
       <button class="cv-modal-x" onclick="closeModal('quizResModal')">&times;</button>
@@ -1640,7 +1488,7 @@ Essay: (teacher grades)</pre>
 
 <!-- ═══════════ STUDENT ANSWERS MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="answersModal">
-  <div class="cv-modal" style="max-width:680px;">
+  <div class="cv-modal" style="max-width:92%;width:1000px;">
     <div class="cv-modal-head" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
       <h4 id="answersModalTitle"><i class="fa fa-eye"></i> Student Answers</h4>
       <button class="cv-modal-x" onclick="closeModal('answersModal')">&times;</button>
@@ -1649,8 +1497,6 @@ Essay: (teacher grades)</pre>
     <div class="cv-modal-foot"><button class="btn-modal-cancel" onclick="closeModal('answersModal')">Close</button></div>
   </div>
 </div>
-
-<?php endif; ?>
 
 <?php if(!$isTeacher): ?>
 <!-- ═══════════ SUBMIT ASSIGNMENT MODAL ═══════════ -->
@@ -1680,9 +1526,10 @@ Essay: (teacher grades)</pre>
     </div>
   </div>
 </div>
+<?php endif; ?>
 
 <!-- ═══════════ TAKE QUIZ MODAL ═══════════ -->
-<div class="cv-modal-overlay" id="takeQuizModal" style="padding:0;align-items:stretch;">
+<div class="cv-modal-overlay" id="takeQuizModal" style="padding:0;align-items:stretch;z-index:99999;">
   <div class="cv-modal" style="max-width:100%;width:100%;height:100vh;max-height:100vh;border-radius:0;margin:0;display:flex;flex-direction:column;">
     <div class="cv-modal-head" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);flex-shrink:0;">
       <h4 id="takeQuizTitle"><i class="fa fa-question-circle"></i> Quiz</h4>
@@ -1699,7 +1546,6 @@ Essay: (teacher grades)</pre>
     </div>
   </div>
 </div>
-<?php endif; ?>
 
 <script>
 
@@ -2193,7 +2039,8 @@ function showImportAlert(type, msg){
   el.style.display='flex';
 }
 
-document.getElementById('btnCreateQuiz').addEventListener('click', function(){
+var _btnCQ = document.getElementById('btnCreateQuiz');
+if(_btnCQ) _btnCQ.addEventListener('click', function(){
   var title = document.getElementById('qTitle').value.trim();
   if(!title){ showAlert('quizAlert','danger','Title is required.'); return; }
 
@@ -2226,38 +2073,50 @@ function viewQuizResults(quizId, title){
   document.getElementById('quizResTitle').innerHTML='<i class="fa fa-bar-chart"></i> '+title;
   document.getElementById('quizResBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   openModal('quizResModal');
-  $.get('classwork_data.php',{action:'quiz_results',quiz_id:quizId},function(r){
-    if(!r.success){ document.getElementById('quizResBody').innerHTML='<p style="color:#ef4444;padding:20px;">'+r.msg+'</p>'; return; }
-    var subs=r.submissions, total_students=subs.length;
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  $.get(postUrl,{action:'quiz_results',quiz_id:quizId,class_id:CLASS_ID},function(r){
+    if(typeof r === 'string'){ try { r = JSON.parse(r.trim()); } catch(e){} }
+    if(!r || !r.success){ document.getElementById('quizResBody').innerHTML='<p style="color:#ef4444;padding:20px;">'+(r&&r.msg?r.msg:'Failed to load results')+'</p>'; return; }
+    var subs=r.submissions||[], total_students=subs.length;
     if(!total_students){
       document.getElementById('quizResBody').innerHTML='<div style="text-align:center;padding:48px 24px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p style="margin:0;">No submissions yet</p></div>';
       return;
     }
     // Summary stats
-    var totalScore=0, passed=0;
-    subs.forEach(function(s){ totalScore+=parseFloat(s.score||0); if(s.total_points>0&&(s.score/s.total_points)>=0.75) passed++; });
+    var totalScore=0, sumPct=0, passed=0;
+    subs.forEach(function(s){
+      totalScore+=parseFloat(s.score||0);
+      var tp = parseInt(s.total_points||0);
+      if(tp>0){
+        var pctVal = (parseFloat(s.score||0) / tp);
+        sumPct += pctVal * 100;
+        if(pctVal >= 0.75) passed++;
+      }
+    });
     var avg = total_students>0?(totalScore/total_students).toFixed(1):0;
-    var avgPct = subs[0]&&subs[0].total_points>0?Math.round((avg/subs[0].total_points)*100):0;
+    var avgPct = total_students>0?Math.round(sumPct/total_students):0;
 
-    var html='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">'
-      +'<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:14px;text-align:center;"><div style="font-size:22px;font-weight:800;color:#166534;">'+total_students+'</div><div style="font-size:11px;color:#64748b;font-weight:600;">Submitted</div></div>'
-      +'<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px;text-align:center;"><div style="font-size:22px;font-weight:800;color:#1d4ed8;">'+avg+'</div><div style="font-size:11px;color:#64748b;font-weight:600;">Avg Score</div></div>'
-      +'<div style="background:#fdf4ff;border:1px solid #e9d5ff;border-radius:12px;padding:14px;text-align:center;"><div style="font-size:22px;font-weight:800;color:#7c3aed;">'+avgPct+'%</div><div style="font-size:11px;color:#64748b;font-weight:600;">Avg %</div></div>'
+    var html='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;">'
+      +'<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#166534;">'+total_students+'</div><div style="font-size:11px;color:#64748b;font-weight:600;">Submitted</div></div>'
+      +'<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 14px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#1d4ed8;">'+avg+'</div><div style="font-size:11px;color:#64748b;font-weight:600;">Avg Score</div></div>'
+      +'<div style="background:#fdf4ff;border:1px solid #e9d5ff;border-radius:10px;padding:10px 14px;text-align:center;"><div style="font-size:20px;font-weight:800;color:#7c3aed;">'+avgPct+'%</div><div style="font-size:11px;color:#64748b;font-weight:600;">Avg %</div></div>'
       +'</div>';
 
-    html+='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;">'
+    html+='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">'
       +'<thead><tr style="background:#f8fafc;">'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:left;">Student</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;">Score</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;">%</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;">Grade</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;">Integrity</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:left;">Submitted</th>'
-      +'<th style="padding:10px 14px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;">Answers</th>'
+      +'<th style="padding:10px 10px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:left;">Student</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">Score</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">%</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">Grade</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">Integrity</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;">Submitted</th>'
+      +'<th style="padding:10px 8px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e2e8f0;text-align:center;white-space:nowrap;">Answers</th>'
       +'</tr></thead><tbody>';
 
     subs.forEach(function(s){
-      var pct = s.total_points>0?Math.round((s.score/s.total_points)*100):0;
+      var totalPts = parseInt(s.total_points || 0);
+      var scoreVal = parseFloat(s.score || 0);
+      var pct = totalPts > 0 ? Math.round((scoreVal / totalPts) * 100) : 0;
       var grade, gclr, gbg;
       if(pct>=90){grade='A';gclr='#166534';gbg='#dcfce7';}
       else if(pct>=80){grade='B';gclr='#1d4ed8';gbg='#dbeafe';}
@@ -2265,31 +2124,31 @@ function viewQuizResults(quizId, title){
       else if(pct>=60){grade='D';gclr='#c2410c';gbg='#ffedd5';}
       else{grade='F';gclr='#991b1b';gbg='#fee2e2';}
 
-      var bar = '<div style="background:#e2e8f0;border-radius:99px;height:6px;width:80px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px;"><div style="height:100%;border-radius:99px;width:'+pct+'%;background:'+(pct>=75?'#10b981':pct>=50?'#f59e0b':'#ef4444')+';"></div></div>';
+      var bar = '<div style="background:#e2e8f0;border-radius:99px;height:5px;width:60px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px;"><div style="height:100%;border-radius:99px;width:'+pct+'%;background:'+(pct>=75?'#10b981':pct>=50?'#f59e0b':'#ef4444')+';"></div></div>';
 
       // Integrity cell
-      var tabSw = s.tab_switches || 0;
-      var fsEx  = s.fullscreen_exits || 0;
+      var tabSw = parseInt(s.tab_switches || 0);
+      var fsEx  = parseInt(s.fullscreen_exits || 0);
       var totalViolations = tabSw + fsEx;
       var integrityHtml;
       if(totalViolations === 0){
-        integrityHtml = '<span style="background:#dcfce7;color:#166534;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;"><i class="fa fa-check"></i> Clean</span>';
+        integrityHtml = '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;"><i class="fa fa-check"></i> Clean</span>';
       } else {
         var flagClr = totalViolations >= 5 ? '#991b1b' : '#92400e';
         var flagBg  = totalViolations >= 5 ? '#fee2e2' : '#fef3c7';
-        integrityHtml = '<span style="background:'+flagBg+';color:'+flagClr+';padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;" title="Tab switches: '+tabSw+' | Fullscreen exits: '+fsEx+'">'
+        integrityHtml = '<span style="background:'+flagBg+';color:'+flagClr+';padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;" title="Tab switches: '+tabSw+' | Fullscreen exits: '+fsEx+'">'
           +'<i class="fa fa-exclamation-triangle"></i> '+totalViolations+' flag'+(totalViolations!==1?'s':'')+'</span>';
       }
 
       html+='<tr style="border-bottom:1px solid #f1f5f9;">'
-        +'<td style="padding:12px 14px;"><strong style="font-size:13px;color:#0f172a;">'+s.student_name+'</strong></td>'
-        +'<td style="padding:12px 14px;text-align:center;font-weight:700;font-size:14px;color:#0f172a;">'+s.score+' <span style="color:#94a3b8;font-weight:400;font-size:12px;">/ '+s.total_points+'</span></td>'
-        +'<td style="padding:12px 14px;text-align:center;">'+pct+'%'+bar+'</td>'
-        +'<td style="padding:12px 14px;text-align:center;"><span style="background:'+gbg+';color:'+gclr+';padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">'+grade+'</span></td>'
-        +'<td style="padding:12px 14px;text-align:center;">'+integrityHtml+'</td>'
-        +'<td style="padding:12px 14px;font-size:12px;color:#64748b;">'+s.submitted_at+'</td>'
-        +'<td style="padding:12px 14px;text-align:center;">'
-        +'<button onclick="viewStudentAnswers('+_currentQuizId+',\''+s.student_code+'\')" style="padding:5px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;"><i class="fa fa-eye"></i> Answers</button>'
+        +'<td style="padding:10px 10px;"><strong style="font-size:12px;color:#0f172a;">'+escapeCqHtml(s.student_name)+'</strong></td>'
+        +'<td style="padding:10px 8px;text-align:center;font-weight:700;font-size:12px;color:#0f172a;white-space:nowrap;">'+scoreVal+' <span style="color:#94a3b8;font-weight:400;font-size:11px;">/ '+totalPts+'</span></td>'
+        +'<td style="padding:10px 8px;text-align:center;white-space:nowrap;">'+pct+'%'+bar+'</td>'
+        +'<td style="padding:10px 8px;text-align:center;white-space:nowrap;"><span style="background:'+gbg+';color:'+gclr+';padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;">'+grade+'</span></td>'
+        +'<td style="padding:10px 8px;text-align:center;white-space:nowrap;">'+integrityHtml+'</td>'
+        +'<td style="padding:10px 8px;font-size:11px;color:#64748b;white-space:nowrap;">'+escapeCqHtml(s.submitted_at)+'</td>'
+        +'<td style="padding:10px 8px;text-align:center;white-space:nowrap;">'
+        +'<button onclick="viewStudentAnswers('+_currentQuizId+',\''+escapeCqAttr(s.student_code)+'\')" style="padding:5px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-eye"></i> Answers</button>'
         +'</td>'
         +'</tr>';
     });
@@ -2302,7 +2161,9 @@ function viewStudentAnswers(quizId, studentCode){
   document.getElementById('answersModalTitle').innerHTML='<i class="fa fa-eye"></i> Student Answers';
   document.getElementById('answersModalBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   openModal('answersModal');
-  $.get('classwork_data.php',{action:'student_answers',quiz_id:quizId,student_code:studentCode},function(r){
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  $.get(postUrl,{action:'student_answers',quiz_id:quizId,student_code:studentCode},function(r){
+    if(typeof r === 'string'){ try { r = JSON.parse(r.trim()); } catch(e){} }
     if(!r.success){ document.getElementById('answersModalBody').innerHTML='<p style="color:#ef4444;padding:20px;">'+r.msg+'</p>'; return; }
 
     var pct = r.total_points>0?Math.round((r.score/r.total_points)*100):0;
@@ -2374,7 +2235,7 @@ function viewStudentAnswers(quizId, studentCode){
       html+='</div>';
     });
 
-    document.getElementById('answersModalTitle').innerHTML='<i class="fa fa-eye"></i> '+r.student_name+' — Answers';
+    document.getElementById('answersModalTitle').innerHTML='<i class="fa fa-eye"></i> '+(r.student_name||'Student')+' — Answers';
     document.getElementById('answersModalBody').innerHTML=html;
   },'json');
 }
@@ -2445,7 +2306,6 @@ function startProctoring(){
   document.addEventListener('visibilitychange', _onVisibilityChange);
   document.addEventListener('fullscreenchange', _onFsChange);
   document.addEventListener('webkitfullscreenchange', _onFsChange);
-  // Request fullscreen on document.documentElement for best cross-browser support
   var el = document.documentElement;
   if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
   else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
@@ -2461,106 +2321,143 @@ function stopProctoring(){
   if(bar) bar.classList.remove('show');
 }
 
+function escapeCqHtml(str){ return (str||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
+function escapeCqAttr(str){ return (str||'').toString().replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
+
 function takeQuiz(id){
   _quizId=id; _quizAnswers={}; _quizTotal=0; _tabSwitches=0; _fsExits=0;
-  document.getElementById('takeQuizBody').innerHTML='<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:12px;font-size:13px;">Loading quiz...</p></div>';
-  document.getElementById('takeQuizFoot').style.display='none';
-  document.getElementById('quizTimer').style.display='none';
-  document.getElementById('quizViolationBar').classList.remove('show');
+  var bodyEl = document.getElementById('takeQuizBody');
+  var footEl = document.getElementById('takeQuizFoot');
+  var timerEl = document.getElementById('quizTimer');
+  var violEl = document.getElementById('quizViolationBar');
+
+  if(bodyEl) bodyEl.innerHTML='<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:12px;font-size:13px;">Loading quiz...</p></div>';
+  if(footEl) footEl.style.display='none';
+  if(timerEl) timerEl.style.display='none';
+  if(violEl) violEl.classList.remove('show');
   openModal('takeQuizModal');
-  $.post('quiz_handler.php',{action:'get_questions',quiz_id:id},function(r){
-    if(!r.success){
-      document.getElementById('takeQuizBody').innerHTML='<div style="padding:32px;text-align:center;"><div style="width:60px;height:60px;border-radius:50%;background:#fef2f2;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;"><i class="fa fa-exclamation-circle" style="color:#ef4444;font-size:24px;"></i></div><p style="color:#374151;font-weight:600;margin:0 0 4px;">'+r.msg+'</p></div>';
+
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+
+  $.post(postUrl,{action:'get_questions',quiz_id:id},function(r){
+    if(typeof r === 'string'){
+      try { r = JSON.parse(r.trim()); } catch(e){ r = {success:false, msg:'Invalid quiz data'}; }
+    }
+    if(!r || !r.success){
+      if(bodyEl) bodyEl.innerHTML='<div style="padding:32px;text-align:center;"><div style="width:60px;height:60px;border-radius:50%;background:#fef2f2;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;"><i class="fa fa-exclamation-circle" style="color:#ef4444;font-size:24px;"></i></div><p style="color:#374151;font-weight:600;margin:0 0 4px;">'+(r && r.msg ? r.msg : 'Failed to load quiz')+'</p></div>';
       return;
     }
-    _quizTotal = r.questions.length;
-    document.getElementById('takeQuizTitle').innerHTML='<i class="fa fa-question-circle"></i> '+r.quiz.title;
+
+    if(r.already_submitted){
+      var pct = r.total > 0 ? Math.round(r.score / r.total * 100) : 0;
+      var grade, gclr, gbg;
+      if(pct>=90){grade='A';gclr='#166534';gbg='#dcfce7';}
+      else if(pct>=80){grade='B';gclr='#1d4ed8';gbg='#dbeafe';}
+      else if(pct>=70){grade='C';gclr='#92400e';gbg='#fef3c7';}
+      else if(pct>=60){grade='D';gclr='#c2410c';gbg='#ffedd5';}
+      else{grade='F';gclr='#991b1b';gbg='#fee2e2';}
+      if(bodyEl) bodyEl.innerHTML=
+        '<div style="text-align:center;padding:32px 24px;">'
+        +'<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 8px 24px rgba(139,92,246,.35);">'
+        +'<i class="fa fa-check" style="color:#fff;font-size:32px;"></i></div>'
+        +'<h3 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 4px;">Quiz Already Completed</h3>'
+        +'<p style="font-size:13px;color:#64748b;margin:0 0 24px;">You have already submitted this quiz.</p>'
+        +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;">'
+        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
+        +'<div style="font-size:24px;font-weight:800;color:#0f172a;">'+r.score+'<span style="font-size:14px;color:#94a3b8;font-weight:400;"> / '+r.total+'</span></div>'
+        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Score</div></div>'
+        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
+        +'<div style="font-size:24px;font-weight:800;color:#8b5cf6;">'+pct+'%</div>'
+        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Percentage</div></div>'
+        +'<div style="background:'+gbg+';border:1px solid '+gbg+';border-radius:12px;padding:16px;">'
+        +'<div style="font-size:24px;font-weight:800;color:'+gclr+';">'+grade+'</div>'
+        +'<div style="font-size:11px;color:'+gclr+';font-weight:600;margin-top:2px;opacity:.7;">Grade</div></div>'
+        +'</div></div>';
+      if(footEl) footEl.style.display='none';
+      return;
+    }
+
+    _quizTotal = (r.questions && r.questions.length) ? r.questions.length : 0;
+    var titleEl = document.getElementById('takeQuizTitle');
+    if(titleEl) titleEl.innerHTML='<i class="fa fa-question-circle"></i> '+ escapeCqHtml(r.quiz ? r.quiz.title : 'Quiz');
 
     var html='';
-    // Proctoring notice
     html+='<div style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;display:flex;align-items:flex-start;gap:8px;">'
       +'<i class="fa fa-shield" style="margin-top:1px;flex-shrink:0;"></i>'
       +'<span><strong>Proctored Quiz</strong> — This quiz is monitored. Switching tabs or exiting fullscreen will be recorded and visible to your teacher.</span>'
       +'</div>';
-    // Progress bar
     html+='<div id="quizProgress" style="margin-bottom:16px;">'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;font-weight:600;margin-bottom:6px;">'
-      +'<span id="progressLabel">0 / '+r.questions.length+' answered</span>'
-      +'<span>'+r.questions.length+' question'+(r.questions.length!==1?'s':'')+'</span>'
+      +'<span id="progressLabel">0 / '+_quizTotal+' answered</span>'
+      +'<span>'+_quizTotal+' question'+(_quizTotal!==1?'s':'')+'</span>'
       +'</div>'
       +'<div style="background:#e2e8f0;border-radius:99px;height:5px;overflow:hidden;">'
       +'<div id="progressFill" style="height:100%;border-radius:99px;width:0%;background:linear-gradient(90deg,#8b5cf6,#6d28d9);transition:width .3s;"></div>'
       +'</div></div>';
 
-    if(r.quiz.instructions){
+    if(r.quiz && r.quiz.instructions){
       html+='<div style="background:#f5f3ff;border:1px solid #e9d5ff;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#374151;display:flex;gap:10px;align-items:flex-start;">'
-        +'<i class="fa fa-info-circle" style="color:#8b5cf6;margin-top:1px;flex-shrink:0;"></i><span>'+r.quiz.instructions+'</span></div>';
+        +'<i class="fa fa-info-circle" style="color:#8b5cf6;margin-top:1px;flex-shrink:0;"></i><span>'+escapeCqHtml(r.quiz.instructions)+'</span></div>';
     }
 
-    r.questions.forEach(function(q,i){
-      html+='<div class="quiz-q-block" id="qblock_'+q.id+'">'
-        +'<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">'
-        +'<span style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">'+(i+1)+'</span>'
-        +'<div style="flex:1;">'
-        +'<div class="quiz-q-text">'+q.question_text+'</div>'
-        +'<div class="quiz-q-pts"><i class="fa fa-star-o"></i> '+q.points+' point'+(q.points!==1?'s':'')+'</div>'
-        +'</div></div>';
+    if(r.questions && r.questions.length > 0){
+      r.questions.forEach(function(q,i){
+        var qtype = String(q.question_type || 'multiple_choice').toLowerCase();
+        html+='<div class="quiz-q-block" id="qblock_'+q.id+'">'
+          +'<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">'
+          +'<span style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">'+(i+1)+'</span>'
+          +'<div style="flex:1;">'
+          +'<div class="quiz-q-text">'+escapeCqHtml(q.question_text)+'</div>'
+          +'<div class="quiz-q-pts"><i class="fa fa-star-o"></i> '+q.points+' point'+(q.points!==1?'s':'')+'</div>'
+          +'</div></div>';
 
-      if(q.question_type==='multiple_choice'){
-        q.options.forEach(function(opt,oi){
-          var safeOpt = opt.replace(/'/g,"\\'").replace(/"/g,'&quot;');
-          html+='<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\''+safeOpt+'\')" data-qid="'+q.id+'">'
-            +'<span style="width:22px;height:22px;border-radius:50%;border:2px solid #d1d5db;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;font-weight:700;color:#94a3b8;">'+String.fromCharCode(65+oi)+'</span>'
-            +'<span style="flex:1;">'+opt+'</span>'
+        var opts = Array.isArray(q.options) ? q.options : [];
+        if(qtype === 'true_false' || qtype === 'tf' || qtype === 'boolean'){
+          html+='<div class="quiz-tf">'
+            +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'true\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
+            +'<i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
+            +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'false\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
+            +'<i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
             +'</div>';
-        });
-      } else if(q.question_type==='true_false'){
-        html+='<div class="quiz-tf">'
-          +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'true\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
-          +'<i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
-          +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'false\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
-          +'<i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
-          +'</div>';
-      } else if(q.question_type==='modified_true_false'){
-        html+='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#92400e;">'
-          +'<i class="fa fa-info-circle"></i> If the statement is <strong>True</strong>, write True. If <strong>False</strong>, write: False — [corrected word/phrase]'
-          +'</div>'
-          +'<input type="text" class="quiz-id-input" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
-      } else if(q.question_type==='enumeration'){
-        html+='<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#1d4ed8;">'
-          +'<i class="fa fa-info-circle"></i> List all items separated by commas. Partial credit is given for each correct item.'
-          +'</div>'
-          +'<input type="text" class="quiz-id-input" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
-      } else if(q.question_type==='essay'){
-        html+='<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 12px;margin-bottom:6px;font-size:12px;color:#64748b;">'
-          +'<i class="fa fa-pencil"></i> Write your answer below. This will be manually graded by your teacher.'
-          +'</div>'
-          +'<textarea class="quiz-id-input" rows="5" placeholder="Write your essay answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;"></textarea>';
-      } else {
-        // identification
-        html+='<input type="text" class="quiz-id-input" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
-      }
-      html+='</div>';
-    });
+        } else if(qtype === 'multiple_choice' && opts.length > 0){
+          opts.forEach(function(opt,oi){
+            var strOpt = String(opt || '');
+            html+='<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\''+escapeCqAttr(strOpt)+'\')" data-qid="'+q.id+'">'
+              +'<span style="width:22px;height:22px;border-radius:50%;border:2px solid #d1d5db;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;font-weight:700;color:#94a3b8;">'+String.fromCharCode(65+oi)+'</span>'
+              +'<span style="flex:1;">'+escapeCqHtml(strOpt)+'</span>'
+              +'</div>';
+          });
+        } else if(qtype === 'modified_true_false'){
+          html+='<input type="text" class="quiz-id-input" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+        } else if(qtype === 'enumeration'){
+          html+='<input type="text" class="quiz-id-input" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+        } else if(qtype === 'essay'){
+          html+='<textarea class="quiz-id-input" rows="5" placeholder="Write your answer..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;"></textarea>';
+        } else {
+          html+='<input type="text" class="quiz-id-input" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+        }
+        html+='</div>';
+      });
+    }
 
     document.getElementById('takeQuizBody').innerHTML=html;
     document.getElementById('takeQuizFoot').style.display='flex';
-
-    // Start proctoring
     startProctoring();
 
-    if(r.quiz.time_limit && r.quiz.time_limit>0){
+    if(r.quiz && r.quiz.time_limit && r.quiz.time_limit>0){
       var secs=r.quiz.time_limit*60;
       var timerEl=document.getElementById('quizTimer');
-      timerEl.style.display='inline-flex';
-      _timerInterval=setInterval(function(){
-        secs--;
-        var m=Math.floor(secs/60), s=secs%60;
-        timerEl.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
-        timerEl.style.background = secs<=60 ? '#fef2f2' : '#f5f3ff';
-        timerEl.style.color      = secs<=60 ? '#ef4444' : '#7c3aed';
-        if(secs<=0){ clearInterval(_timerInterval); document.getElementById('btnSubmitQuiz').click(); }
-      },1000);
+      if(timerEl){
+        timerEl.style.display='inline-flex';
+        _timerInterval=setInterval(function(){
+          secs--;
+          var m=Math.floor(secs/60), s=secs%60;
+          timerEl.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+          timerEl.style.background = secs<=60 ? '#fef2f2' : '#f5f3ff';
+          timerEl.style.color      = secs<=60 ? '#ef4444' : '#7c3aed';
+          if(secs<=0){ clearInterval(_timerInterval); document.getElementById('btnSubmitQuiz').click(); }
+        },1000);
+      }
     }
   },'json');
 }
@@ -2575,7 +2472,7 @@ function updateProgress(){
 }
 
 function selectOpt(el, qid, val){
-  document.querySelectorAll('[data-qid="'+qid+'"]').forEach(function(e){ e.classList.remove('selected'); });
+  document.querySelectorAll('.quiz-opt[data-qid="'+qid+'"]').forEach(function(e){ e.classList.remove('selected'); });
   el.classList.add('selected');
   _quizAnswers[qid]=val;
   updateProgress();
@@ -2586,15 +2483,18 @@ function updateIdAnswer(qid, val){
   updateProgress();
 }
 
-document.getElementById('btnSubmitQuiz').addEventListener('click', function(){
-  if(!_quizId) return;
-  var unanswered = _quizTotal - Object.keys(_quizAnswers).filter(function(k){ return _quizAnswers[k]!==undefined&&_quizAnswers[k]!==''; }).length;
-  if(unanswered>0 && !confirm(unanswered+' question'+(unanswered!==1?'s':'')+' unanswered. Submit anyway?')) return;
-  if(_timerInterval) clearInterval(_timerInterval);
-  stopProctoring();
-  this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Submitting...';
-  var btn=this;
-  $.post('quiz_handler.php',{action:'submit',quiz_id:_quizId,answers:JSON.stringify(_quizAnswers),tab_switches:_tabSwitches,fullscreen_exits:_fsExits},function(r){
+var btnSubmitQuizEl = document.getElementById('btnSubmitQuiz');
+if(btnSubmitQuizEl){
+  btnSubmitQuizEl.addEventListener('click', function(){
+    if(!_quizId) return;
+    var unanswered = _quizTotal - Object.keys(_quizAnswers).filter(function(k){ return _quizAnswers[k]!==undefined&&_quizAnswers[k]!==''; }).length;
+    if(unanswered>0 && !confirm(unanswered+' question'+(unanswered!==1?'s':'')+' unanswered. Submit anyway?')) return;
+    if(_timerInterval) clearInterval(_timerInterval);
+    stopProctoring();
+    this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Submitting...';
+    var btn=this;
+    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    $.post(postUrl,{action:'submit',quiz_id:_quizId,answers:JSON.stringify(_quizAnswers),tab_switches:_tabSwitches,fullscreen_exits:_fsExits},function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-check"></i> Submit Quiz';
     if(r.success){
       var pct = r.total>0?Math.round(r.score/r.total*100):0;
@@ -2640,6 +2540,12 @@ document.getElementById('btnSubmitQuiz').addEventListener('click', function(){
     }
   },'json');
 });
+}
+<?php if(isset($_GET['take']) && intval($_GET['take']) > 0): ?>
+document.addEventListener('DOMContentLoaded', function(){
+  takeQuiz(<?php echo intval($_GET['take']); ?>);
+});
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if($isTeacher && $tab === 'performance'): ?>
@@ -2717,6 +2623,9 @@ $(document).ready(function(){
   },'json');
 });
 <?php endif; ?>
+function takeQuiz(quizId) {
+  window.location.href = '../student/quizzes.php?take=' + quizId;
+}
 </script>
 </body>
 </html>

@@ -14,37 +14,55 @@ safeAddColumns($conn, 'classes', [
     'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0'
 ]);
 
-// Active classes
+// Active classes (High-Speed Single Pass JOIN)
 $classes = $conn->query("
-    SELECT c.*, COUNT(cm.id)-1 AS student_count
-    FROM classes c LEFT JOIN class_members cm ON c.id=cm.class_id
+    SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
+           COALESCE(
+             (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
+             c.class_code
+           ) AS display_code
+    FROM classes c 
+    LEFT JOIN (
+        SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
+        FROM class_members 
+        GROUP BY class_id
+    ) cm ON cm.class_id = c.id
     WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-    GROUP BY c.id ORDER BY c.created_at DESC
+    ORDER BY c.id DESC
 ");
-$totalClasses = $classes->num_rows;
+$totalClasses = $classes ? $classes->num_rows : 0;
 $classRows = [];
-while($r = $classes->fetch_assoc()) $classRows[] = $r;
+if($classes) while($r = $classes->fetch_assoc()) $classRows[] = $r;
 $totalStudents = array_sum(array_map(fn($r) => max(0,(int)$r['student_count']), $classRows));
 
 // Archived classes
 $archived = $conn->query("
-    SELECT c.*, COUNT(cm.id)-1 AS student_count
-    FROM classes c LEFT JOIN class_members cm ON c.id=cm.class_id
+    SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
+           COALESCE(
+             (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
+             c.class_code
+           ) AS display_code
+    FROM classes c 
+    LEFT JOIN (
+        SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
+        FROM class_members 
+        GROUP BY class_id
+    ) cm ON cm.class_id = c.id
     WHERE c.teacher_code='$tc' AND c.is_archived=1 AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-    GROUP BY c.id ORDER BY c.archived_at DESC
+    ORDER BY c.id DESC
 ");
 $archivedRows = [];
-while($r = $archived->fetch_assoc()) $archivedRows[] = $r;
+if($archived) while($r = $archived->fetch_assoc()) $archivedRows[] = $r;
 
 $subjects_query = $conn->query("
-    SELECT DISTINCT subject FROM classes 
+    SELECT id, class_code, subject, class_name, program_code FROM classes 
     WHERE teacher_code='$tc' AND is_subject_only=1 
     ORDER BY subject ASC
 ");
 $managed_subjects = [];
 if ($subjects_query) {
     while($row = $subjects_query->fetch_assoc()) {
-        $managed_subjects[] = $row['subject'];
+        $managed_subjects[] = $row;
     }
 }
 
@@ -109,68 +127,275 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .t-topbar h3{font-size:16px;font-weight:700;color:#0f172a;margin:0;}
     .t-topbar p{font-size:12px;color:#64748b;margin:0;}
     .t-content{padding:26px 28px 52px;flex:1;}
-    .stats-strip{display:flex;gap:14px;margin-bottom:24px;flex-wrap:wrap;}
-    .stat-pill{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;flex:1;min-width:130px;}
-    .sp-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-    .sp-icon i{font-size:16px;}
-    .stat-pill strong{display:block;font-size:22px;font-weight:800;color:#0f172a;line-height:1;}
-    .stat-pill span{font-size:11px;color:#64748b;font-weight:500;}
-    .search-row{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
-    .search-box{position:relative;flex:1;}
-    .search-box input{width:100%;padding:10px 14px 10px 40px;border:1.5px solid #e2e8f0;border-radius:11px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;color:#1e293b;transition:border-color .2s,box-shadow .2s;}
-    .search-box input:focus{outline:none;border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.1);}
-    .search-box i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;}
-    .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
-    .sec-hdr h4{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;}
-    .badge-count{background:#f1f5f9;color:#64748b;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;}
-    .classes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;}
-    .cc{background:#fff;border-radius:18px;border:1px solid #e2e8f0;overflow:hidden;display:flex;flex-direction:column;transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1);box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);}
-    .cc:hover{box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);transform:translateY(-4px);border-color:#10b981;}
-    .cc-banner{height:96px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:14px 18px;}
-    .cc-banner::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.18) 0%,transparent 60%);}
-    .cc-dots{position:absolute;inset:0;opacity:.1;background-image:radial-gradient(circle,#fff 1px,transparent 1px);background-size:16px 16px;}
-    .cc-icon{position:absolute;top:14px;right:16px;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.22);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;}
-    .cc-icon i{color:#fff;font-size:16px;}
-    .cc-title{position:relative;z-index:1;padding-right:52px;}
-    .cc-title h5{color:#fff;font-size:16px;font-weight:800;margin:0;line-height:1.25;text-shadow:0 1px 8px rgba(0,0,0,.25);}
-    .cc-title p{color:rgba(255,255,255,.8);font-size:11px;margin:3px 0 0;}
-    .cc-body{padding:14px 18px 10px;flex:1;}
-    .cc-chips{display:flex;flex-wrap:wrap;gap:6px;}
-    .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600;transition:all 0.15s;}
-    .chip:hover{transform:translateY(-1px);}
-    .chip i{font-size:9px;}
-    .chip-prog{background:#f0fdf4;color:#166534;}
-    .chip-year{background:#fef3c7;color:#92400e;}
-    .chip-sec{background:#fdf4ff;color:#7e22ce;}
-    .chip-stu{background:#eff6ff;color:#1d4ed8;}
-    .chip-date{background:#f8fafc;color:#64748b;}
-    .cc-footer{padding:12px 18px;border-top:1px solid #f1f5f9;display:flex;gap:8px;align-items:center;}
-    .btn-cc{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;text-decoration:none;cursor:pointer;border:none;transition:all .18s;}
-    .btn-cc:hover{text-decoration:none;transform:translateY(-1px);}
-    .btn-cc.teal{background:#f0fdf4;color:#059669;}
-    .btn-cc.teal:hover{background:#dcfce7;}
-    .btn-cc.indigo{background:#eef2ff;color:#4338ca;}
-    .btn-cc.indigo:hover{background:#e0e7ff;}
-    .btn-cc.danger{background:#fef2f2;color:#991b1b;margin-left:auto;}
-    .btn-cc.danger:hover{background:#fee2e2;}
-    .btn-cc.amber{background:#fffbeb;color:#92400e;}
-    .btn-cc.amber:hover{background:#fef3c7;}
-    /* ── Tab switcher ── */
-    .tab-bar{display:flex;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:5px;margin-bottom:20px;}
-    .tab-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border:none;background:transparent;border-radius:8px;font-size:13px;font-weight:600;color:#64748b;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;white-space:nowrap;}
-    .tab-btn:hover{background:#f1f5f9;color:#0f172a;}
-    .tab-btn.active{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 8px rgba(16,185,129,.3);}
-    .tab-btn .tab-badge{background:rgba(255,255,255,.25);color:#fff;padding:1px 7px;border-radius:99px;font-size:10px;font-weight:700;}
-    .tab-btn:not(.active) .tab-badge{background:#f1f5f9;color:#64748b;}
+    .top-stats-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+    }
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .stat-item:not(:last-child) {
+      border-right: 1px solid #f1f5f9;
+      padding-right: 20px;
+    }
+    .stat-item:not(:first-child) {
+      padding-left: 20px;
+    }
+    .stat-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .stat-info span {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .stat-info strong {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    /* Filter & Tab bar container */
+    .filter-tabs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .search-box-modern {
+      position: relative;
+      flex: 1;
+      min-width: 280px;
+    }
+    .search-box-modern input {
+      width: 100%;
+      padding: 11px 16px 11px 42px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 11px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      background: #ffffff;
+      color: #1e293b;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+      transition: all 0.2s;
+    }
+    .search-box-modern input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+    }
+    .search-box-modern i {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    .tabs-wrapper {
+      display: flex;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+    }
+    .tab-btn-modern {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.15s;
+    }
+    .tab-btn-modern:hover {
+      color: #0f172a;
+    }
+    .tab-btn-modern.active {
+      color: #10b981;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      border-bottom: 2px solid #10b981;
+    }
+    .tab-btn-modern .badge-num {
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .tab-btn-modern.active .badge-num {
+      background: #10b981;
+      color: #ffffff;
+    }
+    .tab-btn-modern:not(.active) .badge-num {
+      background: #e2e8f0;
+      color: #64748b;
+    }
+
+    /* Horizontal Class Row Cards with shadowing & margins */
+    .class-row-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.02);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .class-row-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      border-color: #cbd5e1;
+    }
+    .crc-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .crc-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+    }
+    .crc-info h5 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 3px 0;
+      letter-spacing: -0.2px;
+    }
+    .crc-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #475569;
+      font-weight: 500;
+    }
+    .crc-meta .dot {
+      color: #10b981;
+      font-size: 8px;
+    }
+    .code-badge-green {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      border: 1px solid #bbf7d0;
+      transition: background 0.15s;
+    }
+    .code-badge-green:hover {
+      background: #bbf7d0;
+    }
+    .crc-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .crc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+    }
+    .crc-btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+    .crc-btn.icon-only {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+      font-size: 13px;
+    }
+    .crc-btn.open-btn {
+      border: 1.5px solid #10b981;
+      background: #f0fdf4;
+      color: #059669;
+    }
+    .crc-btn.open-btn:hover {
+      background: #dcfce7;
+    }
+    .crc-btn.record-btn {
+      border: 1.5px solid #8b5cf6;
+      background: #f5f3ff;
+      color: #7c3aed;
+    }
+    .crc-btn.record-btn:hover {
+      background: #ede9fe;
+    }
+    .crc-btn.archive-btn {
+      border: 1.5px solid #f59e0b;
+      background: #fffbe6;
+      color: #d97706;
+    }
+    .crc-btn.archive-btn:hover {
+      background: #fef3c7;
+    }
+    .crc-btn.delete-btn {
+      border: 1.5px solid #f87171;
+      background: #fef2f2;
+      color: #dc2626;
+    }
+    .crc-btn.delete-btn:hover {
+      background: #fee2e2;
+    }
     .tab-panel{display:none;}
     .tab-panel.active{display:block;}
-    /* ── Archived card overlay ── */
-    .cc.archived{opacity:.85;}
-    .cc.archived .cc-banner::after{content:'ARCHIVED';position:absolute;top:10px;left:12px;background:rgba(0,0,0,.55);color:#fff;font-size:9px;font-weight:800;letter-spacing:1.5px;padding:3px 8px;border-radius:5px;backdrop-filter:blur(4px);}
-    .chip-archive{background:#fef3c7;color:#92400e;}
-    .btn-primary-t{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .18s;}
+
+    .btn-primary-t{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .18s;box-shadow:0 4px 14px rgba(16,185,129,.25);}
     .btn-primary-t:hover{opacity:.88;color:#fff;}
-    .empty-state{text-align:center;padding:72px 24px;background:#fff;border-radius:18px;border:1px solid #e2e8f0;}
+    .empty-state{text-align:center;padding:72px 24px;background:#fff;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(0,0,0,.03);}
     .empty-icon{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(16,185,129,.03));border:2px dashed rgba(16,185,129,.22);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;}
     .empty-icon i{font-size:32px;color:rgba(16,185,129,.45);}
     .empty-state h5{font-size:17px;font-weight:700;color:#374151;margin:0 0 8px;}
@@ -179,20 +404,32 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .m-alert.success{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;}
     .m-alert.danger{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
     footer.t-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
-    @media(max-width:960px){
-      .stats-strip{gap:10px;}
-      .stat-pill{min-width:100px;}
+
+    @media(max-width: 768px) {
+      .top-stats-card {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .stat-item:not(:last-child) {
+        border-right: none;
+        border-bottom: 1px solid #f1f5f9;
+        padding-right: 0;
+        padding-bottom: 12px;
+      }
+      .stat-item:not(:first-child) {
+        padding-left: 0;
+      }
+      .class-row-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .crc-actions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
     }
-    @media(max-width:540px){
-      .t-topbar{padding:0 14px;flex-direction:column;gap:8px;height:auto;padding:10px 14px;}
-      .t-content{padding:16px 14px 40px;}
-      .tab-bar{overflow-x:auto;padding:6px;}
-      .classes-grid{grid-template-columns:1fr;}
-      .search-row{flex-direction:column;}
-      .stats-strip{grid-template-columns:1fr 1fr;display:grid;}
-      .stat-pill{padding:10px 12px;}
-      .cc-footer{flex-wrap:wrap;}
-      .btn-cc{flex:1;justify-content:center;}
+  </style>:center;}
     }
   </style>
 </head>
@@ -209,9 +446,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-
     </ul>
   </nav>
   <div class="sb-footer">
@@ -231,92 +470,105 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div>
         <h3>Classes</h3>
-        <p><?php echo $totalClasses; ?> class<?php echo $totalClasses!==1?'es':''; ?> &bull; <?php echo $totalStudents; ?> student<?php echo $totalStudents!==1?'s':''; ?> total</p>
+        <p>Manage and organize your classes</p>
       </div>
     </div>
     <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
   </header>
   <div class="t-content">
-    <div class="stats-strip">
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#f0fdf4;"><i class="fa fa-book" style="color:#10b981;"></i></div>
-        <div><strong><?php echo $totalClasses; ?></strong><span>Active Classes</span></div>
+    <div class="top-stats-card">
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dcfce7; color:#10b981;"><i class="fa fa-book"></i></div>
+        <div class="stat-info">
+          <span>Active Classes</span>
+          <strong style="color:#10b981;"><?php echo $totalClasses; ?></strong>
+        </div>
       </div>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#eff6ff;"><i class="fa fa-users" style="color:#1792bb;"></i></div>
-        <div><strong><?php echo $totalStudents; ?></strong><span>Total Students</span></div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dbeafe; color:#3b82f6;"><i class="fa fa-users"></i></div>
+        <div class="stat-info">
+          <span>Total Students</span>
+          <strong style="color:#3b82f6;"><?php echo $totalStudents; ?></strong>
+        </div>
       </div>
-      <div class="stat-pill">
-        <div class="sp-icon" style="background:#fef3c7;"><i class="fa fa-archive" style="color:#92400e;"></i></div>
-        <div><strong><?php echo count($archivedRows); ?></strong><span>Archived</span></div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#ffedd5; color:#f59e0b;"><i class="fa fa-archive"></i></div>
+        <div class="stat-info">
+          <span>Archived Classes</span>
+          <strong style="color:#f59e0b;"><?php echo count($archivedRows); ?></strong>
+        </div>
       </div>
     </div>
 
-    <!-- Tab bar -->
-    <div class="tab-bar">
-      <button class="tab-btn active" onclick="switchTab('tab-active',this)">
-        <i class="fa fa-book"></i> Active Classes
-        <span class="tab-badge"><?php echo $totalClasses; ?></span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('tab-history',this)">
-        <i class="fa fa-history"></i> History / Archive
-        <span class="tab-badge"><?php echo count($archivedRows); ?></span>
-      </button>
+    <!-- Filter & Tab bar row -->
+    <div class="filter-tabs-row">
+      <div class="search-box-modern">
+        <i class="fa fa-search"></i>
+        <input type="text" id="classSearch" placeholder="Search classes by name or subject..." oninput="filterCards()">
+      </div>
+
+      <div class="tabs-wrapper">
+        <button class="tab-btn-modern active" onclick="switchTab('tab-active',this)">
+          Active Classes
+          <span class="badge-num"><?php echo $totalClasses; ?></span>
+        </button>
+        <button class="tab-btn-modern" onclick="switchTab('tab-history',this)">
+          Archived
+          <span class="badge-num"><?php echo count($archivedRows); ?></span>
+        </button>
+      </div>
     </div>
 
     <!-- ── ACTIVE CLASSES TAB ── -->
     <div class="tab-panel active" id="tab-active">
       <?php if(!empty($classRows)): ?>
-      <div class="search-row">
-        <div class="search-box">
-          <i class="fa fa-search"></i>
-          <input type="text" id="classSearch" placeholder="Search classes by name or subject..." oninput="filterCards()">
-        </div>
+      <div class="sec-hdr" style="margin-bottom:16px;">
+        <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
+          <i class="fa fa-book" style="color:#10b981;"></i> Your Classes
+        </h4>
+        <span style="font-size:13px; color:#64748b; font-weight:500;" id="visibleCount"><?php echo $totalClasses; ?> class<?php echo $totalClasses!==1?'es':''; ?></span>
       </div>
-      <div class="sec-hdr">
-        <h4><i class="fa fa-book" style="color:#10b981;"></i> Your Classes</h4>
-        <span class="badge-count" id="visibleCount"><?php echo $totalClasses; ?> classes</span>
-      </div>
-      <div class="classes-grid" id="classesGrid">
+      <div id="classesGrid">
         <?php foreach($classRows as $i => $c):
-          $grad = $palette[$i % count($palette)];
-          $icon = $icons[$i % count($icons)];
-          $sc   = max(0,(int)$c['student_count']);
+          $sc = max(0,(int)$c['student_count']);
         ?>
-        <div class="cc" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'])); ?>">
-          <div class="cc-banner" style="background:<?php echo $grad; ?>;">
-            <div class="cc-dots"></div>
-            <div class="cc-icon"><i class="fa <?php echo $icon; ?>"></i></div>
-            <div class="cc-title">
-              <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <?php if($c['subject']): ?><p><?php echo htmlspecialchars($c['subject']); ?></p><?php endif; ?>
+        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'])); ?>">
+          <div class="crc-left">
+            <div class="crc-icon">
+              <i class="fa fa-book"></i>
+            </div>
+            <div class="crc-info">
+              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+              <div class="crc-meta">
+                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                <span class="dot">&bull;</span>
+                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
+                <span class="dot">&bull;</span>
+                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                <?php if(!empty($c['display_code'])): ?>
+                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars($c['display_code']); ?>'); alert('Subject code copied: <?php echo htmlspecialchars($c['display_code']); ?>');" title="Click to copy subject code">
+                  <?php echo htmlspecialchars($c['display_code']); ?>
+                </span>
+                <?php endif; ?>
+                <?php if($sc > 0): ?>
+                <span style="margin-left:6px; color:#3b82f6; font-size:11px; font-weight:600; background:#eff6ff; padding:2px 7px; border-radius:6px;">
+                  <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
+                </span>
+                <?php endif; ?>
+              </div>
             </div>
           </div>
-          <div class="cc-body">
-            <div class="cc-chips">
-              <?php if($c['program_code']): ?><span class="chip chip-prog"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-              <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-              <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-tag"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-              <span class="chip chip-stu"><i class="fa fa-users"></i><?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?></span>
-              <span class="chip chip-code" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;cursor:pointer;" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars($c['class_code']); ?>'); alert('Class code copied: <?php echo htmlspecialchars($c['class_code']); ?>');" title="Click to copy class code"><i class="fa fa-key"></i><?php echo htmlspecialchars($c['class_code']); ?></span>
-              <?php
-              $schedArr = !empty($c['schedule_json']) ? json_decode($c['schedule_json'], true) : [];
-              if(!empty($schedArr)): foreach($schedArr as $s):
-                $ts = date('g:i A', strtotime($s['start']));
-                $te = date('g:i A', strtotime($s['end']));
-              ?>
-              <span class="chip" style="background:#fff7ed;color:#c2410c;"><i class="fa fa-clock-o"></i><?php echo htmlspecialchars($s['day']); ?> <?php echo $ts; ?>–<?php echo $te; ?></span>
-              <?php endforeach; endif; ?>
-              <?php if(!empty($c['schedule_room'])): ?>
-              <span class="chip" style="background:#f0f9ff;color:#0369a1;"><i class="fa fa-map-marker"></i><?php echo htmlspecialchars($c['schedule_room']); ?></span>
-              <?php endif; ?>
-            </div>
-          </div>
-          <div class="cc-footer">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-cc teal"><i class="fa fa-folder-open"></i> Open</a>
-            <a href="../shared/class_record_detail.php?id=<?php echo $c['id']; ?>" class="btn-cc indigo"><i class="fa fa-users"></i> Record</a>
-            <button class="btn-cc amber" onclick="openArchiveModal(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" title="Move to History"><i class="fa fa-archive"></i></button>
-            <button class="btn-cc danger" onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')"><i class="fa fa-trash"></i></button>
+
+          <div class="crc-actions">
+            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+              <i class="fa fa-folder-open"></i> Open
+            </a>
+            <button onclick="openArchiveModal(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" title="Archive">
+              <i class="fa fa-archive"></i>
+            </button>
+            <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete">
+              <i class="fa fa-trash"></i>
+            </button>
           </div>
         </div>
         <?php endforeach; ?>
@@ -334,45 +586,45 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <!-- ── HISTORY / ARCHIVE TAB ── -->
     <div class="tab-panel" id="tab-history">
       <?php if(!empty($archivedRows)): ?>
-      <div class="search-row">
-        <div class="search-box">
-          <i class="fa fa-search"></i>
-          <input type="text" id="archiveSearch" placeholder="Search archived classes..." oninput="filterArchive()">
-        </div>
+      <div class="sec-hdr" style="margin-bottom:16px;">
+        <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
+          <i class="fa fa-history" style="color:#92400e;"></i> Archived Classes
+        </h4>
+        <span style="font-size:13px; color:#64748b; font-weight:500;"><?php echo count($archivedRows); ?> archived</span>
       </div>
-      <div class="sec-hdr">
-        <h4><i class="fa fa-history" style="color:#92400e;"></i> Archived Classes</h4>
-        <span class="badge-count"><?php echo count($archivedRows); ?> archived</span>
-      </div>
-      <div class="classes-grid" id="archiveGrid">
+      <div id="archiveGrid">
         <?php foreach($archivedRows as $i => $c):
-          $grad = $palette[$i % count($palette)];
-          $icon = $icons[$i % count($icons)];
-          $sc   = max(0,(int)$c['student_count']);
+          $sc = max(0,(int)$c['student_count']);
         ?>
-        <div class="cc archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.($c['school_year']??''))); ?>">
-          <div class="cc-banner" style="background:<?php echo $grad; ?>;filter:grayscale(30%);">
-            <div class="cc-dots"></div>
-            <div class="cc-icon"><i class="fa <?php echo $icon; ?>"></i></div>
-            <div class="cc-title">
-              <h5><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <?php if($c['subject']): ?><p><?php echo htmlspecialchars($c['subject']); ?></p><?php endif; ?>
+        <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.($c['school_year']??''))); ?>" style="opacity:0.88;">
+          <div class="crc-left">
+            <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b);">
+              <i class="fa fa-archive"></i>
+            </div>
+            <div class="crc-info">
+              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+              <div class="crc-meta">
+                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                <span class="dot">&bull;</span>
+                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
+                <span class="dot">&bull;</span>
+                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                <?php if(!empty($c['school_year'])): ?>
+                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:4px;">
+                  S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
+                </span>
+                <?php endif; ?>
+              </div>
             </div>
           </div>
-          <div class="cc-body">
-            <div class="cc-chips">
-              <?php if($c['school_year']): ?><span class="chip chip-archive"><i class="fa fa-calendar"></i>S.Y. <?php echo htmlspecialchars($c['school_year']); ?></span><?php endif; ?>
-              <?php if($c['program_code']): ?><span class="chip chip-prog"><i class="fa fa-university"></i><?php echo htmlspecialchars($c['program_code']); ?></span><?php endif; ?>
-              <?php if($c['year_level']): ?><span class="chip chip-year"><i class="fa fa-calendar"></i>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-              <?php if($c['section']): ?><span class="chip chip-sec"><i class="fa fa-tag"></i>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-              <span class="chip chip-stu"><i class="fa fa-users"></i><?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?></span>
-              <?php if($c['archived_at']): ?><span class="chip chip-date"><i class="fa fa-archive"></i>Archived <?php echo date('M d, Y', strtotime($c['archived_at'])); ?></span><?php endif; ?>
-            </div>
-          </div>
-          <div class="cc-footer">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="btn-cc teal"><i class="fa fa-eye"></i> View</a>
-            <a href="../shared/class_record_detail.php?id=<?php echo $c['id']; ?>" class="btn-cc indigo"><i class="fa fa-users"></i> Record</a>
-            <button class="btn-cc amber" onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" title="Restore to Active"><i class="fa fa-undo"></i> Restore</button>
+
+          <div class="crc-actions">
+            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+              <i class="fa fa-eye"></i> View
+            </a>
+            <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
+              <i class="fa fa-undo"></i>
+            </button>
           </div>
         </div>
         <?php endforeach; ?>
@@ -399,13 +651,27 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
       <div class="modal-body" style="padding:22px 24px;">
 
+        <!-- Program / Course -->
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Course / Program <span style="color:#ef4444;">*</span></label>
+          <select id="create_program" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;">
+            <option value="">— Select course / program —</option>
+            <option value="IS">IS — Information Systems</option>
+            <option value="CRIM">CRIM — Criminology</option>
+            <option value="ARTS">ARTS — Arts (BSOA, AB)</option>
+            <option value="EDUCATION">EDUCATION — Education (BEED, BSED, BPED)</option>
+          </select>
+        </div>
+
         <!-- Subject -->
         <div style="margin-bottom:16px;">
           <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Subject Name <span style="color:#ef4444;">*</span></label>
           <select id="create_subject" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;">
             <option value="">— Select subject —</option>
             <?php foreach($managed_subjects as $subj): ?>
-            <option value="<?php echo htmlspecialchars($subj); ?>"><?php echo htmlspecialchars($subj); ?></option>
+            <option value="<?php echo htmlspecialchars($subj['subject']); ?>" data-program="<?php echo htmlspecialchars($subj['program_code'] ?? ''); ?>">
+              <?php echo htmlspecialchars($subj['subject']); ?><?php if(!empty($subj['class_code'])): ?> (<?php echo htmlspecialchars($subj['class_code']); ?>)<?php endif; ?><?php if(!empty($subj['program_code'])): ?> [<?php echo htmlspecialchars($subj['program_code']); ?>]<?php endif; ?>
+            </option>
             <?php endforeach; ?>
           </select>
           <?php if (empty($managed_subjects)): ?>
@@ -415,27 +681,16 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           <?php endif; ?>
         </div>
 
-
-
         <!-- Enrollment Restrictions -->
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
           <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Class Restrictions
+            <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Class Restrictions & Options
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-            <div>
-              <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Program <span style="color:#ef4444;">*</span></label>
-              <select id="create_program" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
-                <option value="">— Select program —</option>
-                <?php foreach($BCC_PROGRAMS as $p): ?>
-                <option value="<?php echo htmlspecialchars($p['code']); ?>"><?php echo htmlspecialchars($p['code']); ?></option>
-                <?php endforeach; ?>
-              </select>
-            </div>
+          <div style="display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px;">
             <div>
               <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Year Level <span style="color:#ef4444;">*</span></label>
               <select id="create_year" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
-                <option value="">— Select year —</option>
+                <option value="">— Select year level —</option>
                 <option value="1">Year 1</option><option value="2">Year 2</option>
                 <option value="3">Year 3</option><option value="4">Year 4</option>
               </select>
@@ -516,24 +771,24 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
-  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.querySelectorAll('.tab-btn-modern').forEach(function(b){ b.classList.remove('active'); });
   document.getElementById(tabId).classList.add('active');
   btn.classList.add('active');
 }
 
 function filterCards(){
   var q=document.getElementById('classSearch').value.toLowerCase();
-  var cards=document.querySelectorAll('#classesGrid .cc');
+  var cards=document.querySelectorAll('#classesGrid .class-row-card');
   var visible=0;
-  cards.forEach(function(c){var match=c.dataset.name.includes(q);c.style.display=match?'':'none';if(match)visible++;});
+  cards.forEach(function(c){var match=c.dataset.name.includes(q);c.style.display=match?'flex':'none';if(match)visible++;});
   var el=document.getElementById('visibleCount');
   if(el) el.textContent=visible+' class'+(visible!==1?'es':'');
 }
 
 function filterArchive(){
-  var q=document.getElementById('archiveSearch').value.toLowerCase();
-  document.querySelectorAll('#archiveGrid .cc').forEach(function(c){
-    c.style.display=c.dataset.name.includes(q)?'':'none';
+  var q=document.getElementById('classSearch').value.toLowerCase();
+  document.querySelectorAll('#archiveGrid .class-row-card').forEach(function(c){
+    c.style.display=c.dataset.name.includes(q)?'flex':'none';
   });
 }
 
@@ -588,7 +843,7 @@ $('#btnCreate').on('click',function(){
     schedule_room:''
   },function(res){
     $('#btnCreate').prop('disabled',false).html('<i class="fa fa-save"></i> Create Class');
-    if(res.success){showAlert('#createAlert','success','Class created!'+(res.auto_enrolled>0?' &mdash; <b>'+res.auto_enrolled+'</b> student'+(res.auto_enrolled!==1?'s':'')+' auto-enrolled':''));setTimeout(function(){location.reload();},1600);}
+    if(res.success){showAlert('#createAlert','success','Class created!'+(res.auto_enrolled>0?' &mdash; <b>'+res.auto_enrolled+'</b> student'+(res.auto_enrolled!==1?'s':'')+' auto-enrolled':''));setTimeout(function(){location.reload();},300);}
     else showAlert('#createAlert','danger',res.msg);
   },'json');
 });
@@ -614,9 +869,78 @@ document.querySelectorAll('.sec-lbl').forEach(function(lbl){
 
 
 
+// ── Dynamic Subject Filter by Selected Program/Course ──────────────────────
+var rawManagedSubjects = <?php echo json_encode($managed_subjects); ?>;
+
+function filterSubjectsByProgram() {
+  var selectedProg = ($('#create_program').val() || '').trim().toUpperCase();
+  var subjectSelect = $('#create_subject');
+  var currentVal = subjectSelect.val();
+
+  subjectSelect.empty();
+  subjectSelect.append('<option value="">— Select subject —</option>');
+
+  var count = 0;
+  rawManagedSubjects.forEach(function(s) {
+    var sProg = (s.program_code || '').trim().toUpperCase();
+    var isMatch = false;
+
+    if (!selectedProg) {
+      isMatch = true;
+    } else if (sProg === selectedProg) {
+      isMatch = true;
+    } else if (selectedProg === 'ARTS' && ['ARTS', 'BSOA', 'AB ENGLISH', 'AB HISTORY', 'AB'].indexOf(sProg) !== -1) {
+      isMatch = true;
+    } else if (selectedProg === 'EDUCATION' && ['EDUCATION', 'BEED', 'BPED', 'BSED', 'BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES'].indexOf(sProg) !== -1) {
+      isMatch = true;
+    } else if ((sProg === 'ARTS' && ['BSOA', 'AB ENGLISH', 'AB HISTORY', 'AB'].indexOf(selectedProg) !== -1) ||
+               (sProg === 'EDUCATION' && ['BEED', 'BPED', 'BSED', 'BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES'].indexOf(selectedProg) !== -1)) {
+      isMatch = true;
+    }
+
+    if (isMatch) {
+      var codeTag = s.class_code ? ' (' + s.class_code + ')' : '';
+      var progTag = s.program_code ? ' [' + s.program_code + ']' : '';
+      subjectSelect.append($('<option>', {
+        value: s.subject,
+        text: s.subject + codeTag + progTag,
+        'data-program': s.program_code || ''
+      }));
+      count++;
+    }
+  });
+
+  if (count === 0 && selectedProg) {
+    subjectSelect.append($('<option>', {
+      value: '',
+      text: '⚠️ No subjects created for ' + selectedProg + ' yet',
+      disabled: true
+    }));
+  } else if (currentVal) {
+    subjectSelect.val(currentVal);
+  }
+}
+
+$('#create_program').on('change', filterSubjectsByProgram);
+
+$('#create_subject').on('change', function(){
+  var selectedOpt = $(this).find('option:selected');
+  var prog = selectedOpt.attr('data-program');
+  if (prog && !$('#create_program').val()) {
+    $('#create_program').val(prog);
+    filterSubjectsByProgram();
+    $(this).val(selectedOpt.val());
+  }
+});
+
+$('#createClassModal').on('show.bs.modal', function(){
+  filterSubjectsByProgram();
+});
+
 $('#createClassModal').on('hidden.bs.modal',function(){
   $('#create_subject').val('');
   $('#create_program').val('');
+  filterSubjectsByProgram();
   $('#create_year').val('');
   document.querySelectorAll('.sec-cb').forEach(function(cb){
     cb.checked=false;
