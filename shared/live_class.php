@@ -28,7 +28,7 @@ while($s = $sessQ->fetch_assoc()) $sessions[] = $s;
 
 // Fetch class modules for PowerPoint / presentation share
 $pptModules = [];
-$pmQ = $conn->query("SELECT id, title, file_name, original_name, file_size FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
+$pmQ = $conn->query("SELECT id, title, filename, filename AS file_name, original_name, file_size FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
 if($pmQ) while($pm = $pmQ->fetch_assoc()) $pptModules[] = $pm;
 
 $accent    = $isTeacher ? '#10b981' : '#1792bb';
@@ -161,32 +161,124 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #videoGrid.in-call { display: grid; }
     body.in-call #videoGrid { left: 0; }
     /* ── Screen share layout ── */
-    /* ── Screen share layout ── */
+    /* ── Screen share / PowerPoint presentation mode layout ── */
     #videoGrid.screen-mode {
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
-      grid-template-rows: 65vh auto !important;
-      grid-auto-rows: minmax(135px, auto) !important;
-      align-items: stretch;
-      align-content: stretch;
-      justify-content: stretch;
-      overflow-y: auto;
+      display: flex !important;
+      flex-direction: row !important;
+      gap: 0 !important;
+      padding: 12px !important;
+      overflow: hidden !important;
+      align-items: stretch !important;
+      justify-content: stretch !important;
     }
-    /* Screen tile — takes the main top row, full width */
+    
+    /* Screen / PowerPoint Main Stage Container */
+    .screen-stage-wrap {
+      flex: 0 0 var(--ppt-split-percent, 75%);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-width: 260px;
+      transition: flex-basis 0.05s ease-out;
+    }
+    
+    /* Screen tile styling inside stage wrapper */
     #videoGrid.screen-mode .screen-tile {
-      grid-row: 1 !important;
-      grid-column: 1 / -1 !important;
-      aspect-ratio: unset;
-      height: 65vh !important;
+      width: 100% !important;
+      height: 100% !important;
       border-color: <?php echo $accent; ?>;
-      box-shadow: 0 0 0 2px rgba(<?php echo $accentRgb; ?>,.3);
+      box-shadow: 0 8px 28px rgba(0,0,0,.6);
+      border-radius: 14px;
       z-index: 10;
+      flex: 1;
     }
-    /* Camera tiles in screen mode flow below */
-    #videoGrid.screen-mode .video-tile:not(.screen-tile) {
-      aspect-ratio: 16/9 !important;
-      width: auto !important;
-      grid-column: auto !important;
-      grid-row: auto !important;
+    
+    /* Resizable Divider Handle between PowerPoint stage and Student tiles */
+    .lc-resize-divider {
+      width: 12px;
+      height: 100%;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      z-index: 15;
+      flex-shrink: 0;
+      user-select: none;
+      touch-action: none;
+      transition: background 0.2s;
+    }
+    .lc-resize-divider::after {
+      content: '';
+      width: 4px;
+      height: 38px;
+      border-radius: 99px;
+      background: rgba(255,255,255,.25);
+      transition: background 0.2s, height 0.2s;
+    }
+    .lc-resize-divider:hover::after,
+    .lc-resize-divider.dragging::after {
+      background: <?php echo $accent; ?>;
+      height: 60px;
+    }
+
+    /* Student / Participant Videos Side Column */
+    .screen-students-wrap {
+      flex: 1;
+      height: 100%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-left: 6px;
+      min-width: 160px;
+    }
+    .screen-students-wrap .video-tile:not(.screen-tile) {
+      width: 100% !important;
+      height: auto !important;
+      aspect-ratio: 16 / 9 !important;
+      flex-shrink: 0;
+    }
+
+    /* Responsive Mobile & Tablet Adjustments (< 900px) */
+    @media (max-width: 900px) {
+      #videoGrid.screen-mode {
+        flex-direction: column !important;
+      }
+      .screen-stage-wrap {
+        flex: 0 0 var(--ppt-split-percent, 60%) !important;
+        width: 100% !important;
+        min-height: 180px !important;
+      }
+      .lc-resize-divider {
+        width: 100% !important;
+        height: 12px !important;
+        cursor: row-resize !important;
+      }
+      .lc-resize-divider::after {
+        width: 38px !important;
+        height: 4px !important;
+      }
+      .lc-resize-divider:hover::after,
+      .lc-resize-divider.dragging::after {
+        width: 60px !important;
+        height: 4px !important;
+      }
+      .screen-students-wrap {
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        padding-left: 0 !important;
+        padding-top: 6px !important;
+        height: auto !important;
+        flex: 1 !important;
+      }
+      .screen-students-wrap .video-tile:not(.screen-tile) {
+        width: 160px !important;
+        height: 100% !important;
+        aspect-ratio: 16 / 9 !important;
+      }
     }
 
     /* ── Video tile ── */
@@ -330,6 +422,38 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     }
     .screen-fs-exit.show { display: flex; }
 
+    /* ── Floating Screen Share Badge Icon ── */
+    .sharing-floating-badge {
+      position: fixed; top: 70px; right: 20px; z-index: 999999;
+      background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(56, 189, 248, 0.45);
+      color: #fff; padding: 7px 16px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px; cursor: pointer;
+      backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); animation: slideInRight 0.3s ease-out;
+    }
+    @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .sharing-floating-badge:hover {
+      background: rgba(239, 68, 68, 0.95); border-color: #ef4444;
+      transform: translateY(-2px); box-shadow: 0 8px 28px rgba(239, 68, 68, 0.5);
+    }
+    .sharing-floating-badge .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #10b981;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); animation: pulse-green 1.5s infinite;
+    }
+    @keyframes pulse-green {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .sharing-floating-badge .stop-btn-tag {
+      background: rgba(239, 68, 68, 0.28); color: #fca5a5;
+      padding: 3px 9px; border-radius: 99px; font-size: 10px; margin-left: 4px;
+      display: flex; align-items: center; gap: 4px; border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .sharing-floating-badge:hover .stop-btn-tag {
+      background: rgba(255, 255, 255, 0.25); color: #fff; border-color: transparent;
+    }
+
     /* ── Connecting overlay ── */
     #connectingOverlay {
       position: absolute; inset: 0; background: rgba(10,15,30,.92);
@@ -351,7 +475,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       display: none; position: fixed; bottom: 0; left: 0; right: 0;
       height: 72px;
       background: rgba(10,15,30,.98); border-top: 1px solid rgba(255,255,255,.07);
-      backdrop-filter: blur(12px); z-index: 20;
+      backdrop-filter: blur(12px); z-index: 99999 !important;
     }
     #lcControls.show { display: flex; align-items: center; justify-content: center; }
     /* Offset center to account for sidebar width */
@@ -1390,12 +1514,67 @@ function updateGrid(){
     grid.style.gridAutoRows = '';
     grid.style.justifyContent = '';
     grid.style.alignContent = '';
-    
-    grid.querySelectorAll('.video-tile').forEach(function(tile) {
+
+    // Build or get wrappers
+    var stageWrap = document.getElementById('screenStageWrap');
+    if(!stageWrap) {
+      stageWrap = document.createElement('div');
+      stageWrap.className = 'screen-stage-wrap';
+      stageWrap.id = 'screenStageWrap';
+      grid.appendChild(stageWrap);
+    }
+
+    var divider = document.getElementById('lcResizeDivider');
+    if(!divider) {
+      divider = document.createElement('div');
+      divider.className = 'lc-resize-divider';
+      divider.id = 'lcResizeDivider';
+      divider.title = 'Drag to resize PowerPoint presentation / Double-click to reset';
+      grid.appendChild(divider);
+      initResizeDivider();
+    }
+
+    var studentsWrap = document.getElementById('screenStudentsWrap');
+    if(!studentsWrap) {
+      studentsWrap = document.createElement('div');
+      studentsWrap.className = 'screen-students-wrap';
+      studentsWrap.id = 'screenStudentsWrap';
+      grid.appendChild(studentsWrap);
+    }
+
+    // Move screen/PowerPoint tiles to stageWrap
+    var screenTiles = grid.querySelectorAll('.screen-tile');
+    screenTiles.forEach(function(tile) {
+      if(tile.parentElement !== stageWrap) stageWrap.appendChild(tile);
+    });
+
+    // Move camera tiles to studentsWrap
+    var cameraTiles = grid.querySelectorAll('.video-tile:not(.screen-tile)');
+    cameraTiles.forEach(function(tile) {
+      if(tile.parentElement !== studentsWrap) studentsWrap.appendChild(tile);
       tile.style.width = '';
       tile.style.height = '';
     });
     return;
+  } else {
+    // If exiting screen mode, unpack tiles back to main grid
+    var stageWrap = document.getElementById('screenStageWrap');
+    var divider = document.getElementById('lcResizeDivider');
+    var studentsWrap = document.getElementById('screenStudentsWrap');
+
+    if(studentsWrap) {
+      Array.from(studentsWrap.children).forEach(function(tile) {
+        grid.appendChild(tile);
+      });
+      studentsWrap.remove();
+    }
+    if(stageWrap) {
+      Array.from(stageWrap.children).forEach(function(tile) {
+        grid.appendChild(tile);
+      });
+      stageWrap.remove();
+    }
+    if(divider) divider.remove();
   }
   
   var containerWidth = grid.clientWidth - 32; // padding offset
@@ -1447,6 +1626,65 @@ function updateGrid(){
   tiles.forEach(function(tile){
     tile.style.width = Math.floor(bestWidth) + 'px';
     tile.style.height = Math.floor(bestHeight) + 'px';
+  });
+}
+
+/* ── Resizable Presentation Divider Drag Handler ── */
+var _isDraggingDivider = false;
+function initResizeDivider() {
+  var divider = document.getElementById('lcResizeDivider');
+  if(!divider || divider.dataset.initialized) return;
+  divider.dataset.initialized = 'true';
+
+  function onPointerDown(e) {
+    _isDraggingDivider = true;
+    divider.classList.add('dragging');
+    document.body.style.userSelect = 'none';
+    if(e.cancelable) e.preventDefault();
+  }
+
+  function onPointerMove(e) {
+    if(!_isDraggingDivider) return;
+    var grid = document.getElementById('videoGrid');
+    if(!grid) return;
+
+    var rect = grid.getBoundingClientRect();
+    var isMobile = window.innerWidth <= 900;
+    var pct;
+
+    if(!isMobile) {
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      var relativeX = clientX - rect.left;
+      pct = (relativeX / rect.width) * 100;
+      pct = Math.max(25, Math.min(88, pct));
+    } else {
+      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      var relativeY = clientY - rect.top;
+      pct = (relativeY / rect.height) * 100;
+      pct = Math.max(25, Math.min(85, pct));
+    }
+
+    grid.style.setProperty('--ppt-split-percent', pct.toFixed(1) + '%');
+  }
+
+  function onPointerUp() {
+    if(_isDraggingDivider) {
+      _isDraggingDivider = false;
+      divider.classList.remove('dragging');
+      document.body.style.userSelect = '';
+    }
+  }
+
+  divider.addEventListener('mousedown', onPointerDown);
+  divider.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('mouseup', onPointerUp);
+  window.addEventListener('touchend', onPointerUp);
+
+  divider.addEventListener('dblclick', function() {
+    var isMobile = window.innerWidth <= 900;
+    document.getElementById('videoGrid').style.setProperty('--ppt-split-percent', isMobile ? '60%' : '75%');
   });
 }
 
@@ -1908,7 +2146,15 @@ function handleDataMsg(raw, peerId){
           }
           badge.innerHTML = '<i class="fa fa-file-powerpoint-o" style="color:#f97316;"></i> ' + escHtml(data.name || 'Presenter') + ' — Slide ' + data.slide + ' of ' + data.total;
           grid.classList.add('screen-mode');
+        } else {
+          peerTile.classList.remove('screen-tile');
+          var badge = peerTile.querySelector('.screen-badge');
+          if(badge) badge.remove();
+          if(grid.querySelectorAll('.screen-tile').length === 0){
+            grid.classList.remove('screen-mode');
+          }
         }
+        updateGrid();
       }
     }
   } catch(err){}
@@ -1962,6 +2208,28 @@ function toggleCam(){
   });
 }
 
+/* ── Floating Screen Share Badge Helper ── */
+function showSharingBadge(title) {
+  removeSharingBadge();
+  var badge = document.createElement('div');
+  badge.id = 'sharingFloatingBadge';
+  badge.className = 'sharing-floating-badge';
+  badge.title = 'Click to Stop Sharing and return to Live Class view';
+  badge.innerHTML = '<span class="pulse-dot"></span>'
+                  + '<i class="fa ' + (title && title.indexOf('PowerPoint') !== -1 ? 'fa-file-powerpoint-o' : 'fa-desktop') + '" style="color:' + (title && title.indexOf('PowerPoint') !== -1 ? '#f97316' : '#38bdf8') + ';"></i>'
+                  + '<span>' + escHtml(title || 'Sharing Screen') + '</span>'
+                  + '<span class="stop-btn-tag"><i class="fa fa-stop"></i> Stop</span>';
+  badge.onclick = function() {
+    stopScreen();
+  };
+  document.body.appendChild(badge);
+}
+
+function removeSharingBadge() {
+  var existing = document.getElementById('sharingFloatingBadge');
+  if(existing) existing.remove();
+}
+
 function toggleScreen(){
   if(!screenOn){
     navigator.mediaDevices.getDisplayMedia({
@@ -1977,12 +2245,13 @@ function toggleScreen(){
       document.getElementById('btnScreen').className  = 'ctrl-btn on';
       document.getElementById('screenIcon').className = 'fa fa-desktop';
 
+      showSharingBadge('Sharing Screen');
+
       var grid = document.getElementById('videoGrid');
       var tile = document.createElement('div');
       tile.className = 'video-tile screen-tile';
       tile.id = 'tile_screen';
 
-      // Local video stream element is kept hidden to prevent the infinite hall-of-mirrors effect
       var vid = document.createElement('video');
       vid.setAttribute('autoplay', '');
       vid.setAttribute('playsinline', '');
@@ -1991,7 +2260,6 @@ function toggleScreen(){
       vid.style.display = 'none';
       tile.appendChild(vid);
 
-      // Presenter placeholder card
       var placeholder = document.createElement('div');
       placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:#0b0f19;color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
       placeholder.innerHTML = '<div style="width:48px;height:48px;border-radius:50%;background:rgba(56,189,248,.12);display:flex;align-items:center;justify-content:center;color:#38bdf8;font-size:20px;margin-bottom:4px;"><i class="fa fa-desktop"></i></div>'
@@ -2002,12 +2270,11 @@ function toggleScreen(){
 
       grid.insertBefore(tile, grid.firstChild);
       grid.classList.add('screen-mode');
+      updateGrid();
 
-      /* Set srcObject AFTER appending */
       vid.srcObject = stream;
       vid.play().catch(function(){});
 
-      /* Replace video track for all current peers */
       var screenTrack = stream.getVideoTracks()[0];
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
@@ -2015,7 +2282,6 @@ function toggleScreen(){
       });
       screenTrack.onended = function(){ stopScreen(); };
 
-      /* Broadcast screen sharing state */
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
         if(dc && dc.readyState === 'open'){
@@ -2029,17 +2295,29 @@ function toggleScreen(){
 }
 
 function stopScreen(){
-  if(!screenStream) return;
-  screenStream.getTracks().forEach(function(t){ t.stop(); });
-  screenStream = null;
+  removeSharingBadge();
+
+  if(screenStream){
+    screenStream.getTracks().forEach(function(t){ t.stop(); });
+    screenStream = null;
+  }
   screenOn = false;
   document.getElementById('btnScreen').className  = 'ctrl-btn';
   document.getElementById('screenIcon').className = 'fa fa-desktop';
+  var btnPpt = document.getElementById('btnPpt');
+  if(btnPpt) btnPpt.className = 'ctrl-btn';
+
   var screenTile = document.getElementById('tile_screen');
   if(screenTile) screenTile.remove();
-  document.getElementById('videoGrid').classList.remove('screen-mode');
-  // BUG 11 FIX: only replaceTrack on peers whose sender currently holds the screen
-  // track — avoids a no-op replaceTrack on late-joining peers that never got it
+
+  var pptTile = document.getElementById('tile_ppt');
+  if(pptTile) pptTile.remove();
+  pptState.active = false;
+  pptState.pdfDoc = null;
+
+  var grid = document.getElementById('videoGrid');
+  if(grid) grid.classList.remove('screen-mode');
+
   if(myStream){
     var camTrack = myStream.getVideoTracks()[0];
     if(camTrack){
@@ -2048,8 +2326,6 @@ function stopScreen(){
           return s.track && s.track.kind === 'video';
         });
         if(!sender) return;
-        // Only replace if the sender is currently carrying a non-camera track
-        // (i.e. the screen track). If it already has the camera track, skip.
         if(sender.track !== camTrack){
           sender.replaceTrack(camTrack).catch(function(e){ console.warn('[stopScreen replaceTrack]', e); });
         }
@@ -2064,6 +2340,10 @@ function stopScreen(){
       try { dc.send(JSON.stringify({type:'screen', sharing:false})); } catch(e){}
     }
   });
+
+  updateGrid();
+  try { window.focus(); } catch(e){}
+  showToast('Returned to Live Class view', 'green');
 }
 
 /* ── BUG 11 FIX: when a new peer joins while screen share is active,
@@ -2092,11 +2372,12 @@ function openPptModal() {
     } else {
       var html = '';
       CLASS_MODULES.forEach(function(m) {
-        var isPpt = m.file_name && (m.file_name.endsWith('.ppt') || m.file_name.endsWith('.pptx') || m.file_name.endsWith('.pdf'));
-        var fileUrl = '../uploads/modules/' + m.file_name;
+        var fname = m.filename || m.file_name || '';
+        var isPdf = fname.toLowerCase().endsWith('.pdf');
+        var fileUrl = '../uploads/modules/' + fname;
         html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #334155;gap:10px;">'
           + '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'
-          + '<i class="fa ' + (m.file_name.endsWith('.pdf') ? 'fa-file-pdf-o' : 'fa-file-powerpoint-o') + '" style="color:' + (m.file_name.endsWith('.pdf') ? '#ef4444' : '#ea580c') + ';font-size:16px;"></i>'
+          + '<i class="fa ' + (isPdf ? 'fa-file-pdf-o' : 'fa-file-powerpoint-o') + '" style="color:' + (isPdf ? '#ef4444' : '#ea580c') + ';font-size:16px;"></i>'
           + '<div style="font-size:12px;color:#f8fafc;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.title || m.original_name) + '</div>'
           + '</div>'
           + '<button class="btn-lc accent sm" onclick="closeModal(\'pptModal\'); startPptFromUrl(\'' + escHtml(fileUrl) + '\', \'' + escHtml(m.title || m.original_name) + '\')" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:none;">'
@@ -2124,6 +2405,8 @@ function launchPowerPointScreenShare() {
       screenOn = true;
       document.getElementById('btnScreen').className = 'ctrl-btn on';
       document.getElementById('btnPpt').className    = 'ctrl-btn on';
+
+      showSharingBadge('Sharing PowerPoint Window');
 
       var grid = document.getElementById('videoGrid');
       var tile = document.createElement('div');
@@ -2188,6 +2471,8 @@ function startPptFromUrl(url, title) {
   pptState.title = title || 'Presentation';
   pptState.currentSlide = 1;
   pptState.isPresenter = true;
+
+  showSharingBadge('Presenting: ' + pptState.title);
 
   if (typeof pdfjsLib !== 'undefined') {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
