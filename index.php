@@ -316,9 +316,7 @@ session_destroy();
     <div class="hero-bg" id="heroBg"></div>
     <div class="hero-overlay"></div>
     <!-- Floating Particles -->
-    <div id="particles"></div>
-
-    <nav class="landing-nav">
+        <nav class="landing-nav">
       <a href="#" class="nav-logo">
         <img src="dist/img/bcc_logo.jpg" alt="BCC" class="nav-logo-img">
         <span class="nav-logo-text">Cen<span>Learn</span></span>
@@ -326,6 +324,7 @@ session_destroy();
       <div class="nav-links">
         <a href="#about-section" class="nav-link" onclick="scrollToSection(event, 'about-section')">About</a>
         <a href="#contact-section" class="nav-link" onclick="scrollToSection(event, 'contact-section')">Contact</a>
+        <a href="register.php" class="nav-link" style="color:#2dd4bf;font-weight:600;"><i class="fa fa-user-plus"></i> Register</a>
         <button class="nav-btn" onclick="openLogin()">
           <i class="fa fa-sign-in"></i> Login
         </button>
@@ -429,8 +428,13 @@ session_destroy();
 
       <div id="errBox" class="lc-err"></div>
       <button id="btnLogin" class="lc-btn-login" onclick="login()">Log in</button>
-    </div>
 
+      <div style="margin-top:20px; padding-top:16px; border-top:1px solid #f1f5f9; text-align:center; font-size:13px; color:#64748b;">
+        Don't have an account? Register as<br>
+        <a href="teacher/register.php" style="color:#0d9488; font-weight:700; text-decoration:none; margin-right:6px;"><i class="fa fa-graduation-cap"></i> Teacher</a> | 
+        <a href="superadmin/register.php" style="color:#8b5cf6; font-weight:700; text-decoration:none; margin-left:6px;"><i class="fa fa-shield"></i> Super Admin</a>
+      </div>
+    </div>
 
   </div>
 </div>
