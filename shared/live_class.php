@@ -2186,6 +2186,14 @@ function toggleCam(){
   document.getElementById('camIcon').className = camOn ? 'fa fa-video-camera' : 'fa fa-ban';
   document.getElementById('btnCam').className  = camOn ? 'ctrl-btn on' : 'ctrl-btn';
 
+  if (camOn) {
+    _startFaceDetectionLoop();
+  } else {
+    _stopFaceDetectionLoop();
+    _lastFaceDetected = false;
+    _faceReason = 'Cam Off';
+  }
+
   // Update own local tile avatar/video visibility
   var av  = document.getElementById('avatar_local');
   var vid = document.querySelector('#tile_local video');
@@ -2773,6 +2781,117 @@ function _stopAudioMonitor(){
 */
 var _lastFaceDetected = true;
 var _faceReason = '';
+var _faceCheckTimer = null;
+var _faceCanvas = null;
+var _faceCtx = null;
+var _consecutiveAwayFrames = 0;
+
+/* ── Real-time Webcam Face & Focus Detection Loop ── */
+function _startFaceDetectionLoop() {
+  _stopFaceDetectionLoop();
+
+  if (!_faceCanvas) {
+    _faceCanvas = document.createElement('canvas');
+    _faceCanvas.width = 160;
+    _faceCanvas.height = 120;
+    _faceCtx = _faceCanvas.getContext('2d', { willReadFrequently: true });
+  }
+
+  _faceCheckTimer = setInterval(function() {
+    if (!inCall || !camOn || IS_TEACHER) return;
+    var vid = document.querySelector('#tile_local video');
+    if (!vid || vid.paused || vid.ended || vid.readyState < 2) return;
+
+    try {
+      _faceCtx.drawImage(vid, 0, 0, 160, 120);
+      var imgData = _faceCtx.getImageData(0, 0, 160, 120);
+      var data = imgData.data;
+      var totalPixels = 160 * 120;
+
+      var skinPixels = 0;
+      var leftFacePixels = 0;
+      var rightFacePixels = 0;
+
+      // Skin-tone & face feature analysis in YCbCr / RGB space
+      for (var i = 0; i < data.length; i += 4) {
+        var r = data[i];
+        var g = data[i+1];
+        var b = data[i+2];
+
+        var isSkin = (r > 60 && g > 35 && b > 20 && 
+                      (Math.max(r,g,b) - Math.min(r,g,b) > 12) && 
+                      Math.abs(r - g) > 12 && r > g && r > b);
+
+        if (isSkin) {
+          skinPixels++;
+          var pxIndex = i / 4;
+          var x = pxIndex % 160;
+          if (x < 80) leftFacePixels++;
+          else rightFacePixels++;
+        }
+      }
+
+      var skinRatio = skinPixels / totalPixels;
+
+      if (skinRatio < 0.035) {
+        _consecutiveAwayFrames++;
+        if (_consecutiveAwayFrames >= 2) {
+          _lastFaceDetected = false;
+          _faceReason = 'No Face Detected';
+        }
+      } else {
+        var lrRatio = (leftFacePixels > 0 && rightFacePixels > 0) 
+          ? Math.min(leftFacePixels, rightFacePixels) / Math.max(leftFacePixels, rightFacePixels)
+          : 0;
+
+        if (lrRatio < 0.35) {
+          _consecutiveAwayFrames++;
+          if (_consecutiveAwayFrames >= 2) {
+            _lastFaceDetected = false;
+            _faceReason = 'Looking Away';
+          }
+        } else {
+          _consecutiveAwayFrames = 0;
+          _lastFaceDetected = true;
+          _faceReason = '';
+        }
+      }
+
+      // Query Python ML API /detect_face endpoint for high-accuracy OpenCV AI analysis
+      var base64Img = _faceCanvas.toDataURL('image/jpeg', 0.5);
+      var apiEndpoint = 'http://127.0.0.1:5001/detect_face';
+
+      fetch(apiEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image: base64Img,
+          tab_visible: _tabVisible,
+          window_focused: _windowFocused,
+          mic_active: (micOn && _audioActive)
+        })
+      }).then(function(r){ return r.json(); }).then(function(res){
+        if (res && res.success) {
+          _lastFaceDetected = res.face_detected;
+          _faceReason = res.face_reason;
+        }
+        _broadcastEngagement();
+      }).catch(function(){
+        // Fallback to client-side detection if Python API is offline
+        _broadcastEngagement();
+      });
+    } catch (e) {
+      console.warn('[FaceDetect]', e);
+    }
+  }, 2000);
+}
+
+function _stopFaceDetectionLoop() {
+  if (_faceCheckTimer) {
+    clearInterval(_faceCheckTimer);
+    _faceCheckTimer = null;
+  }
+}
 
 function _computeEngagement(){
   var score = 0;
@@ -2782,8 +2901,13 @@ function _computeEngagement(){
     // Camera is ON: face detection is the main signal (40 pts)
     if(_tabVisible)    score += 25;
     if(_windowFocused) score += 15;
+    
     if(_lastFaceDetected) {
       score += 40;
+    } else if(_faceReason === 'Looking Away') {
+      score += 15;
+    } else {
+      score += 0;
     }
     
     // Interaction/Voice: up to 20 pts
@@ -2819,8 +2943,6 @@ function _broadcastEngagement(){
   else if(score >= 40)                level = 'partial';
   else                                level = 'away';
 
-  // BUG FIX: only send to the teacher peer (currentRoomId), not to all peers.
-  // Previously iterated all dataChannels including student→student channels.
   var dc = dataChannels[currentRoomId];
   if(dc && dc.readyState === 'open'){
     try {
@@ -2888,16 +3010,17 @@ function startActivityDetection(){
   document.addEventListener('scroll',     _scrollHandler, true);
   document.addEventListener('click',      _clickHandler);
 
-  /* Start audio monitor on the student's mic stream */
-  if(myStream) _startAudioMonitor(myStream);
+  /* Start audio monitor & real-time face detection on student webcam */
+  if(myStream) {
+    _startAudioMonitor(myStream);
+    _startFaceDetectionLoop();
+  }
 
-  /* Periodic broadcast every 15 s — also checks idle so we only need ONE interval */
+  /* Periodic broadcast every 15 s */
   _engagementTimer = setInterval(function(){
     if(!inCall) return;
     _broadcastEngagement();
   }, 15000);
-
-  /* _idleInterval removed — merged into _engagementTimer above to avoid double broadcasts */
 }
 
 var _idleInterval = null;
@@ -2905,6 +3028,7 @@ function stopActivityDetection(){
   if(_idleInterval)    { clearInterval(_idleInterval);    _idleInterval    = null; }
   if(_engagementTimer) { clearInterval(_engagementTimer); _engagementTimer = null; }
   _stopAudioMonitor();
+  _stopFaceDetectionLoop();
   if(_visibilityHandler){ document.removeEventListener('visibilitychange', _visibilityHandler); _visibilityHandler = null; }
   if(_blurHandler)      { window.removeEventListener('blur',  _blurHandler);  _blurHandler  = null; }
   if(_focusHandler)     { window.removeEventListener('focus', _focusHandler); _focusHandler = null; }

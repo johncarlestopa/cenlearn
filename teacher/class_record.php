@@ -31,7 +31,7 @@ while($r = $classesQ->fetch_assoc()) $classRows[] = $r;
 $classSummary = [];
 foreach($classRows as $c) {
     $cid = (int)$c['id'];
-    $colCount   = $conn->query("SELECT COUNT(*) AS n FROM class_record_columns WHERE class_id=$cid AND session_id IS NULL")->fetch_assoc()['n'];
+    $colCount   = $conn->query("SELECT COUNT(*) AS n FROM class_record_columns WHERE class_id=$cid")->fetch_assoc()['n'];
     $scoredCount= $conn->query("SELECT COUNT(DISTINCT s.student_code) AS n FROM class_record_scores s JOIN class_record_columns col ON s.column_id=col.id WHERE col.class_id=$cid AND s.score IS NOT NULL")->fetch_assoc()['n'];
     $classSummary[$cid] = ['columns' => (int)$colCount, 'scored_students' => (int)$scoredCount];
 }
@@ -271,10 +271,10 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
+      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li class="active"><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-
     </ul>
   </nav>
   <div class="sb-footer">

@@ -219,15 +219,39 @@ if(!isset($weights['written_pct']) && isset($weights['written_works_pct']))   $w
 if(!isset($weights['exam_pct'])    && isset($weights['term_exam_pct']))        $weights['exam_pct']    = $weights['term_exam_pct'];
 
 // Organize columns by component for current term
-$colsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($columns as $col) $colsByComp[$col['component']][] = $col;
+$colsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($columns as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $colsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($colsByComp[$compKey])) $colsByComp[$compKey] = [];
+        $colsByComp[$compKey][] = $col;
+    }
+}
 
 // Organize columns by component for both terms
-$midtermColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($midtermCols as $col) $midtermColsByComp[$col['component']][] = $col;
+$midtermColsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($midtermCols as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $midtermColsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($midtermColsByComp[$compKey])) $midtermColsByComp[$compKey] = [];
+        $midtermColsByComp[$compKey][] = $col;
+    }
+}
 
-$finalColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($finalCols as $col) $finalColsByComp[$col['component']][] = $col;
+$finalColsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($finalCols as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $finalColsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($finalColsByComp[$compKey])) $finalColsByComp[$compKey] = [];
+        $finalColsByComp[$compKey][] = $col;
+    }
+}
 
 if(!function_exists('computeGrade')):
 function computeGrade($studentCode, $colsByComp, $scores, $weights) {
@@ -254,8 +278,11 @@ function computeGrade($studentCode, $colsByComp, $scores, $weights) {
                 $total = 0; $max = 0; $hasAny = false;
                 foreach($regularCols as $col) {
                     $sc = $scores[$col['id']][$studentCode] ?? null;
-                    if($sc !== null){ $total += $sc; $hasAny = true; }
-                    $max += $col['max_score'];
+                    if($sc !== null){ 
+                        $total += $sc; 
+                        $max += $col['max_score']; 
+                        $hasAny = true; 
+                    }
                 }
                 $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
             }
@@ -291,8 +318,11 @@ function computeGrade($studentCode, $colsByComp, $scores, $weights) {
             $attTotal = 0; $attMax = 0; $attHas = false;
             foreach($attCols as $col) {
                 $sc = $scores[$col['id']][$studentCode] ?? null;
-                if($sc !== null){ $attTotal += $sc; $attHas = true; }
-                $attMax += $col['max_score'];
+                if($sc !== null){ 
+                    $attTotal += $sc; 
+                    $attMax += $col['max_score']; 
+                    $attHas = true; 
+                }
             }
             $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
         }
@@ -378,9 +408,15 @@ function gradeStatus($grade) {
 }
 endif;
 
-// Bug 5 fix: KPI cards were using term-specific grades ($studentGrades)
-// but the table shows Overall Grade — KPIs must match what the table displays.
-$finals   = array_filter($studentOverallGrades, fn($v) => $v !== null);
+// KPI cards reflect active term grades or overall fallback
+$activeTermGradesMap = $term === 'midterm' ? $studentMidtermGrades : $studentFinalGrades;
+$activeTermGradesArr = [];
+foreach($activeTermGradesMap as $uc => $gData) {
+    if(isset($gData['final']) && $gData['final'] !== null) {
+        $activeTermGradesArr[] = $gData['final'];
+    }
+}
+$finals   = !empty($activeTermGradesArr) ? $activeTermGradesArr : array_filter($studentOverallGrades, fn($v) => $v !== null);
 $classAvg = count($finals) ? round(array_sum($finals)/count($finals),1) : null;
 $passing  = count(array_filter($finals, fn($v) => $v >= 75));
 $failing  = count(array_filter($finals, fn($v) => $v < 75));
@@ -418,15 +454,12 @@ foreach($assignList as $as) {
 }
 
 // Categorize columns for active term
-$termDeportmentCols = [];
 $termAttendanceCols = [];
 $termQuizCols = [];
 $termAssignCols = [];
 $termExamCols = [];
 foreach($columns as $col) {
-    if(!empty($col['is_f2f'])) {
-        $termDeportmentCols[] = $col;
-    } elseif(!empty($col['session_id'])) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
         $termAttendanceCols[] = $col;
     } elseif($col['component'] === 'written') {
         $termQuizCols[] = $col;
@@ -437,8 +470,9 @@ foreach($columns as $col) {
     }
 }
 
-// Pre-compute Deportment KPIs based on active term deportment columns (only F2F behavior)
-$totalSessions = count($termDeportmentCols);
+// Pre-compute Attendance KPIs based on active term attendance columns
+$termDeportmentCols = [];
+$totalSessions = count($termAttendanceCols);
 $attPcts = [];
 $perfectAtt = 0;
 foreach($studentRows as $s) {
@@ -668,6 +702,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     <div class="nav-section">Navigation</div>
     <ul style="list-style:none;margin:0;padding:0;">
       <li class="nav-item"><a href="../teacher/dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="nav-item"><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id; ?>"><i class="fa fa-folder-open"></i> Class Materials</a></li>
       <li class="nav-item active"><a href="class_record_detail.php?id=<?php echo $class_id; ?>"><i class="fa fa-book"></i> Class Record</a></li>
     </ul>
@@ -754,9 +789,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span style="font-size:12px;color:#64748b;font-weight:600;"><i class="fa fa-table" style="color:#10b981;"></i> Consolidated Grade Book</span>
-          <button type="button" class="btn-ghost-sm" style="border: 1px dashed #3b82f6; color: #3b82f6; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openModal('addF2FModal')">
-            <i class="fa fa-plus"></i> Add F2F Attendance
-          </button>
           <button type="button" class="btn-ghost-sm" style="border: 1px dashed #10b981; color: #10b981; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openAddCol('written')">
             <i class="fa fa-plus"></i> Add Written Column
           </button>
@@ -777,8 +809,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
               <tr>
                 <th rowspan="2" class="col-no">#</th>
                 <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
-                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#f1f5f9;color:#475569;border-bottom:2px solid #94a3b8;font-weight:700;">Attendance Log (Record)</th>
-                <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">Deportment (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
+                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;"><i class="fa fa-calendar-check-o"></i> Attendance Log (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
                 <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">Quiz (<?php echo $weights['written_pct']; ?>%)</th>
                 <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">Performance Task (<?php echo $weights['performance_pct']; ?>%)</th>
                 <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">Exam (<?php echo $weights['exam_pct']; ?>%)</th>
@@ -793,34 +824,19 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                    } elseif(!empty($col['created_at'])){
                        $colDate = date('M d', strtotime($col['created_at']));
                    }
+                   $badgeLabel = !empty($col['session_id']) ? 'LIVE' : 'F2F';
+                   $badgeBg    = !empty($col['session_id']) ? '#e2e8f0' : '#dbeafe';
+                   $badgeColor = !empty($col['session_id']) ? '#475569' : '#1e4ed8';
                 ?>
                 <th style="min-width:90px;background:#f8fafc;">
-                  <span style="display:inline-flex;align-items:center;gap:2px;background:#e2e8f0;color:#475569;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">LIVE</span><br>
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:<?php echo $badgeBg; ?>;color:<?php echo $badgeColor; ?>;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;"><?php echo $badgeLabel; ?></span><br>
                   <?php echo htmlspecialchars($col['title']); ?><br>
                   <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
-                <th style="min-width:65px;background:#f1f5f9;color:#475569;font-weight:700;">Att %</th>
-
-                <!-- Deportment Header Columns -->
-                <?php foreach($termDeportmentCols as $col): 
-                   $colDate = '';
-                   if(!empty($col['created_at'])){
-                       $colDate = date('M d', strtotime($col['created_at']));
-                   }
-                ?>
-                <th style="min-width:90px;background:#f8fbff;">
-                  <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span><br>
-                  <?php echo htmlspecialchars($col['title']); ?><br>
-                  <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
-                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
-                  <?php endif; ?>
-                  <button class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
-                </th>
-                <?php endforeach; ?>
-                <th style="min-width:65px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Avg %</th>
+                <th style="min-width:65px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Att %</th>
 
                 <!-- Quizzes Header Columns -->
                 <?php foreach($termQuizCols as $col): 
@@ -924,48 +940,34 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
                 <!-- Attendance Values -->
                 <?php 
-                $attTotalPoints = 0;
-                $attMaxPoints = 0;
+                $attTotalEarned = 0;
+                $attTotalMax = 0;
                 foreach($termAttendanceCols as $col):
                   $sc = $scores[$col['id']][$uc] ?? '';
                   $scVal = ($sc !== '') ? floatval($sc) : null;
+                  $maxScore = floatval($col['max_score'] ?: 1.00);
                   if ($scVal !== null) {
-                      $attTotalPoints += $scVal;
-                      $attMaxPoints += floatval($col['max_score'] ?: 2.00);
+                      $attTotalEarned += $scVal;
+                      $attTotalMax += $maxScore;
                   }
+                  $pct = ($scVal !== null && $maxScore > 0) ? ($scVal / $maxScore) * 100 : null;
                 ?>
                 <td>
-                  <?php if($scVal !== null && $scVal >= 2.0): ?>
-                    <span style="font-weight:700;color:#166534;"><i class="fa fa-check"></i> Present (2 pts)</span>
-                  <?php elseif($scVal !== null && $scVal >= 1.0 && $scVal < 2.0): ?>
-                    <span style="font-weight:700;color:#d97706;"><i class="fa fa-exclamation-triangle"></i> Late (1 pt)</span>
-                  <?php elseif($scVal !== null && $scVal < 1.0): ?>
-                    <span style="font-weight:700;color:#991b1b;"><i class="fa fa-times"></i> Absent</span>
+                  <?php if($scVal !== null): ?>
+                    <?php if($pct >= 75): ?>
+                      <span style="display:inline-block;padding:3px 8px;background:#dcfce7;color:#15803d;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-check"></i> Present</span>
+                    <?php elseif($pct >= 40): ?>
+                      <span style="display:inline-block;padding:3px 8px;background:#fffbeb;color:#b45309;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-clock-o"></i> Late</span>
+                    <?php else: ?>
+                      <span style="display:inline-block;padding:3px 8px;background:#fef2f2;color:#b91c1c;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-times"></i> Absent</span>
+                    <?php endif; ?>
                   <?php else: ?>
                     <span style="color:#cbd5e1;">—</span>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
-                <td style="background:#f8fafc; font-weight: 600; color:#475569;">
-                  <?php echo $attMaxPoints > 0 ? round(($attTotalPoints / $attMaxPoints) * 100) . '%' : '—'; ?>
-                </td>
-
-                <!-- Deportment Values -->
-                <?php foreach($termDeportmentCols as $col):
-                  $sc = $scores[$col['id']][$uc] ?? '';
-                ?>
-                <td>
-                  <?php if($sc !== '' && $sc == 1): ?>
-                    <button class="btn-f2f present" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
-                  <?php elseif($sc !== '' && $sc == 0): ?>
-                    <button class="btn-f2f absent" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
-                  <?php else: ?>
-                    <button class="btn-f2f unrecorded" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> Unrecorded</button>
-                  <?php endif; ?>
-                </td>
-                <?php endforeach; ?>
-                <td class="grade-cell <?php echo $g['components']['attendance']!==null&&$g['components']['attendance']>=75?'grade-pass':'grade-fail'; ?>" style="background:#f8fbff;">
-                  <?php echo $g['components']['attendance'] !== null ? $g['components']['attendance'].'%' : '—'; ?>
+                <td class="grade-cell <?php echo ($attTotalMax > 0 && ($attTotalEarned/$attTotalMax)>=0.75) ? 'grade-pass' : 'grade-fail'; ?>" style="background:#eff6ff;color:#1d4ed8;font-weight:800;">
+                  <?php echo $attTotalMax > 0 ? round(($attTotalEarned / $attTotalMax) * 100, 1) . '%' : '—'; ?>
                 </td>
 
                 <!-- Quiz Values -->

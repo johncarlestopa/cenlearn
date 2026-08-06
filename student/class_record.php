@@ -57,16 +57,40 @@ $scores = [];
 while($r = $scoresQ->fetch_assoc()) $scores[$r['column_id']] = $r['score'];
 
 // Organize columns by component for current term
-$colsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($columns as $col) $colsByComp[$col['component']][] = $col;
+$colsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($columns as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $colsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($colsByComp[$compKey])) $colsByComp[$compKey] = [];
+        $colsByComp[$compKey][] = $col;
+    }
+}
 
 // Organize columns by component for both terms
-$midtermColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($midtermCols as $col) $midtermColsByComp[$col['component']][] = $col;
+$midtermColsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($midtermCols as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $midtermColsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($midtermColsByComp[$compKey])) $midtermColsByComp[$compKey] = [];
+        $midtermColsByComp[$compKey][] = $col;
+    }
+}
 
 // Organize columns by component for both terms
-$finalColsByComp = ['written'=>[],'performance'=>[],'exam'=>[]];
-foreach($finalCols as $col) $finalColsByComp[$col['component']][] = $col;
+$finalColsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'attendance'=>[]];
+foreach($finalCols as $col) {
+    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+        $finalColsByComp['attendance'][] = $col;
+    } else {
+        $compKey = $col['component'];
+        if(!isset($finalColsByComp[$compKey])) $finalColsByComp[$compKey] = [];
+        $finalColsByComp[$compKey][] = $col;
+    }
+}
 
 // Compute grades
 function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
@@ -93,8 +117,11 @@ function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
                 $total = 0; $max = 0; $hasAny = false;
                 foreach($regularCols as $col) {
                     $sc = $scores[$col['id']] ?? null;
-                    if($sc !== null){ $total += $sc; $hasAny = true; }
-                    $max += $col['max_score'];
+                    if($sc !== null){ 
+                        $total += $sc; 
+                        $max += $col['max_score']; 
+                        $hasAny = true; 
+                    }
                 }
                 $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
             }
@@ -110,7 +137,7 @@ function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
     $attCols = [];
     foreach($colsByComp as $comp => $cols) {
         foreach($cols as $col) {
-            if(!empty($col['is_f2f']) || !empty($col['session_id'])) {
+            if(!empty($col['is_f2f']) || !empty($col['session_id']) || $comp === 'attendance' || ($col['component'] ?? '') === 'attendance') {
                 $attCols[] = $col;
             }
         }
@@ -129,8 +156,11 @@ function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
             $attTotal = 0; $attMax = 0; $attHas = false;
             foreach($attCols as $col) {
                 $sc = $scores[$col['id']] ?? null;
-                if($sc !== null){ $attTotal += $sc; $attHas = true; }
-                $attMax += $col['max_score'];
+                if($sc !== null){ 
+                    $attTotal += $sc; 
+                    $attMax += $col['max_score']; 
+                    $attHas = true; 
+                }
             }
             $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
         }

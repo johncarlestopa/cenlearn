@@ -170,7 +170,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
+      <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
     </ul>

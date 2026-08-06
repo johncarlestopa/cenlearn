@@ -196,8 +196,11 @@ if($action === 'publish_grades'){
                     $total = 0; $max = 0; $hasAny = false;
                     foreach($regularCols as $col) {
                         $sc = $scores[$col['id']][$studentCode] ?? null;
-                        if($sc !== null){ $total += $sc; $hasAny = true; }
-                        $max += $col['max_score'];
+                        if($sc !== null){ 
+                            $total += $sc; 
+                            $max += $col['max_score']; 
+                            $hasAny = true; 
+                        }
                     }
                     $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
                 }
@@ -213,7 +216,7 @@ if($action === 'publish_grades'){
         $attCols = [];
         foreach($colsByComp as $comp => $cols) {
             foreach($cols as $col) {
-                if(!empty($col['is_f2f']) || !empty($col['session_id'])) {
+                if(!empty($col['is_f2f']) || !empty($col['session_id']) || $comp === 'attendance' || ($col['component'] ?? '') === 'attendance') {
                     $attCols[] = $col;
                 }
             }
@@ -232,8 +235,11 @@ if($action === 'publish_grades'){
                 $attTotal = 0; $attMax = 0; $attHas = false;
                 foreach($attCols as $col) {
                     $sc = $scores[$col['id']][$studentCode] ?? null;
-                    if($sc !== null){ $attTotal += $sc; $attHas = true; }
-                    $attMax += $col['max_score'];
+                    if($sc !== null){ 
+                        $attTotal += $sc; 
+                        $attMax += $col['max_score']; 
+                        $attHas = true; 
+                    }
                 }
                 $raw = ($attHas && $attMax > 0) ? ($attTotal / $attMax) * 100 : null;
             }
