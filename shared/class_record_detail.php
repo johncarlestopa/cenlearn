@@ -46,6 +46,43 @@ $conn->query("CREATE TABLE IF NOT EXISTS `published_grades` (
   UNIQUE KEY `class_term_student` (`class_id`,`term`,`student_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+// Self-heal any student names in users table that contain concatenated email or section markers
+$corrCheck = $conn->query("
+    SELECT u.id, u.first_name, u.last_name 
+    FROM class_members cm 
+    JOIN users u ON cm.user_code = u.user_code 
+    WHERE cm.class_id = $class_id 
+      AND u.user_group = 'STUDENT' 
+      AND (u.first_name LIKE '%@%' OR u.last_name LIKE '%@%' OR u.first_name REGEXP 'IS-[0-9]' OR u.last_name REGEXP 'IS-[0-9]' OR u.first_name LIKE '%Is-%' OR u.last_name LIKE '%Is-%')
+");
+if ($corrCheck && $corrCheck->num_rows > 0) {
+    if (!function_exists('cleanStudentNameField')) {
+        function cleanStudentNameField($str) {
+            if (empty($str)) return '';
+            $str = preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i', '', $str);
+            $str = preg_replace('/\b\S+@\S*\b/i', '', $str);
+            $str = preg_replace('/\b(?:BSIS|BSIT|BEED|BSED|BSCRIM|ARTS|BSOA|ACT|BLIS|BTVTED|BSNE|CS|IT)[-\s]?\d?[-\s]?[A-Z0-9]*\b/i', '', $str);
+            $str = preg_replace('/\bIS[-\s]?\d*[-A-Z0-9]*\b/i', '', $str);
+            $str = preg_replace('/\bIs-?\d*[-A-Z0-9]*\b/i', '', $str);
+            $str = preg_replace('/\bSec(?:tion)?[-\s]?[A-Z0-9]+\b/i', '', $str);
+            $str = preg_replace('/\bYr(?:ear)?[-\s]?\d+\b/i', '', $str);
+            $str = preg_replace('/\bIs-?\b/i', '', $str);
+            $str = preg_replace('/\bI\b$/i', '', $str);
+            return trim(preg_replace('/\s+/', ' ', $str), " \t\n\r\0\x0B,-");
+        }
+    }
+    while ($cRow = $corrCheck->fetch_assoc()) {
+        $cid = (int)$cRow['id'];
+        $cleanFn = cleanStudentNameField($cRow['first_name']);
+        $cleanLn = cleanStudentNameField($cRow['last_name']);
+        if (!empty($cleanFn) || !empty($cleanLn)) {
+            $fnEsc = $conn->real_escape_string($cleanFn);
+            $lnEsc = $conn->real_escape_string($cleanLn);
+            $conn->query("UPDATE users SET first_name='$fnEsc', last_name='$lnEsc' WHERE id=$cid");
+        }
+    }
+}
+
 $students = $conn->query("SELECT u.user_code, u.first_name, u.middle_name, u.last_name, u.year_level, u.section, u.program_code FROM class_members cm LEFT JOIN users u ON cm.user_code=u.user_code WHERE cm.class_id=$class_id AND u.user_group='STUDENT' ORDER BY u.last_name, u.first_name");
 $studentRows = [];
 while($s = $students->fetch_assoc()) $studentRows[] = $s;
