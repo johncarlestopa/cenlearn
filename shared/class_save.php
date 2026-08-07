@@ -280,16 +280,43 @@ if($action === 'create'){
             exit;
         }
 
-        // Use exact subject code from Manage Subject without modifications or suffixes
-        $code = !empty($subject_code) ? $subject_code : strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($sb, 0, 8)));
+        // Base subject code from Manage Subject
+        $baseCode = !empty($subject_code) ? $subject_code : strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($sb, 0, 8)));
+        $code = $baseCode;
+
+        // Ensure unique class_code in database to prevent UNIQUE constraint error on live server
+        $cEsc = $conn->real_escape_string($code);
+        $ck = $conn->query("SELECT id FROM classes WHERE class_code='$cEsc' LIMIT 1");
+        if ($ck && $ck->num_rows > 0) {
+            $code = $baseCode . '-' . strtoupper($sc);
+            $counter = 1;
+            while (true) {
+                $cEsc2 = $conn->real_escape_string($code);
+                $ck2 = $conn->query("SELECT id FROM classes WHERE class_code='$cEsc2' LIMIT 1");
+                if (!$ck2 || $ck2->num_rows === 0) {
+                    break;
+                }
+                $code = $baseCode . '-' . strtoupper($sc ?: 'SEC') . '-' . $counter;
+                $counter++;
+            }
+        }
 
         $cr   = $conn->real_escape_string($course);
         $yl   = $year_level > 0 ? $year_level : 'NULL';
         $sjson = $conn->real_escape_string($schedule_json);
         $srm  = $conn->real_escape_string($schedule_room);
 
-        $insRes = $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
-                      VALUES ('$code','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+        $codeEsc = $conn->real_escape_string($code);
+        $insRes = @$conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
+                      VALUES ('$codeEsc','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+
+        if (!$insRes) {
+            // Fallback for duplicate key error on live server: append random unique suffix and retry
+            $codeEsc = $conn->real_escape_string($baseCode . '-' . strtoupper($sc) . '-' . substr(md5(uniqid()), 0, 4));
+            $insRes = $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
+                          VALUES ('$codeEsc','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+        }
+
         if(!$insRes) {
             echo json_encode(['success'=>false, 'msg'=>'Failed to create class: ' . $conn->error]);
             exit;
