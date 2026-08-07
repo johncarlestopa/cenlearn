@@ -16,6 +16,17 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
   UNIQUE KEY `class_student` (`class_id`,`student_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+// Auto-confirm all enrolled subject classes for this student
+$conn->query("
+    INSERT INTO class_confirmations (class_id, student_code, status, responded_at)
+    SELECT cm.class_id, '$uc', 'accepted', NOW()
+    FROM class_members cm
+    JOIN classes c ON cm.class_id = c.id
+    LEFT JOIN class_confirmations cc ON cc.class_id = cm.class_id AND cc.student_code = '$uc'
+    WHERE cm.user_code = '$uc' AND (cc.status IS NULL OR cc.status = 'pending')
+    ON DUPLICATE KEY UPDATE status='accepted', responded_at=NOW()
+");
+
 // Get all class confirmations for this student
 $confirmations = $conn->query("
     SELECT c.id AS class_id, c.class_name, c.subject, c.section, c.year_level,
@@ -251,6 +262,11 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
         <i class="fa fa-check-double"></i> <span class="hide-mobile">Accept All</span>
       </button>
       <?php endif; ?>
+      <?php if($totalCount > 0): ?>
+      <button class="filter-btn" onclick="clearAllNotifications()" style="background:#fff;border:1.5px solid #fca5a5;color:#dc2626;border-radius:10px;padding:9px 14px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11px;font-weight:700;">
+        <i class="fa fa-trash-o"></i> <span class="hide-mobile">Clear All</span>
+      </button>
+      <?php endif; ?>
     </div>
   </header>
 
@@ -406,6 +422,9 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
           <button class="btn-accept" onclick="respond(<?php echo $r['class_id']; ?>, 'accepted', this)">
             <i class="fa fa-check"></i> Accept Schedule
           </button>
+          <button type="button" class="btn btn-default" onclick="deleteNotification(<?php echo $r['class_id']; ?>)" title="Delete Notification" style="border-radius:10px; padding:9px 12px; color:#ef4444; border:1px solid #fca5a5; background:#fff;">
+            <i class="fa fa-trash-o"></i>
+          </button>
         </div>
         <?php else: ?>
         <div class="responded-info">
@@ -416,6 +435,9 @@ $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899
           <?php if($r['responded_at']): ?>
           <span><?php echo date('M d, Y \a\t g:i A', strtotime($r['responded_at'])); ?></span>
           <?php endif; ?>
+          <button type="button" class="btn btn-default btn-xs" onclick="deleteNotification(<?php echo $r['class_id']; ?>)" title="Delete Notification" style="border-radius:6px; color:#ef4444; border:1px solid #fca5a5; margin-left:8px; padding:3px 8px;">
+            <i class="fa fa-trash-o"></i> Delete
+          </button>
         </div>
         <?php endif; ?>
       </div>
@@ -510,6 +532,40 @@ function acceptAll(){
   }
 
   next(0);
+}
+
+// ── Delete single notification ───────────────────────────────────────────
+function deleteNotification(classId){
+  if(!confirm('Are you sure you want to delete this notification?')) return;
+  $.post('../shared/confirmation_handler.php', { action: 'delete_notification', class_id: classId }, function(res){
+    if(res && res.success){
+      showToast('Notification deleted successfully.', 'success');
+      var card = document.getElementById('item-' + classId);
+      if(card) {
+        card.style.transition = 'all .3s';
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(-10px)';
+        setTimeout(function(){ location.reload(); }, 400);
+      } else {
+        location.reload();
+      }
+    } else {
+      showToast(res.msg || 'Failed to delete notification.', 'error');
+    }
+  }, 'json');
+}
+
+// ── Clear all notifications ─────────────────────────────────────────────
+function clearAllNotifications(){
+  if(!confirm('Are you sure you want to clear all your notifications?')) return;
+  $.post('../shared/confirmation_handler.php', { action: 'clear_all_notifications' }, function(res){
+    if(res && res.success){
+      showToast('All notifications cleared.', 'success');
+      setTimeout(function(){ location.reload(); }, 600);
+    } else {
+      showToast(res.msg || 'Failed to clear notifications.', 'error');
+    }
+  }, 'json');
 }
 
 // ── Filter tabs ───────────────────────────────────────────────────────────

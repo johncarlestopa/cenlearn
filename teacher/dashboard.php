@@ -195,25 +195,6 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         <p><?php echo date('l, F j, Y'); ?></p>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <?php
-      $tcTopbar = $conn->real_escape_string($user['user_code']);
-      $pendingBadgeTopbar = $conn->query("
-          SELECT COUNT(*) AS c FROM class_confirmations cc
-          JOIN classes c ON cc.class_id=c.id
-          WHERE c.teacher_code='$tcTopbar' AND cc.status='pending'
-            AND (c.is_archived=0 OR c.is_archived IS NULL)
-            AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-      ");
-      $pendingCountTopbar = $pendingBadgeTopbar ? (int)$pendingBadgeTopbar->fetch_assoc()['c'] : 0;
-      ?>
-      <a href="inbox.php" class="btn-green-sm" style="background:#fff;color:#059669;border:1.5px solid #10b981;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
-        <i class="fa fa-bell" style="font-size:14px;color:#059669;"></i>
-        <?php if($pendingCountTopbar > 0): ?>
-        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingCountTopbar; ?></span>
-        <?php endif; ?>
-      </a>
-    </div>
   </header>
   <div class="td-content">
 

@@ -17,10 +17,7 @@ safeAddColumns($conn, 'classes', [
 // Active classes (High-Speed Single Pass JOIN)
 $classes = $conn->query("
     SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
-           COALESCE(
-             (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
-             c.class_code
-           ) AS display_code
+           c.class_code AS display_code
     FROM classes c 
     LEFT JOIN (
         SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
@@ -38,10 +35,7 @@ $totalStudents = array_sum(array_map(fn($r) => max(0,(int)$r['student_count']), 
 // Archived classes
 $archived = $conn->query("
     SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
-           COALESCE(
-             (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
-             c.class_code
-           ) AS display_code
+           c.class_code AS display_code
     FROM classes c 
     LEFT JOIN (
         SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
@@ -547,7 +541,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
                 <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
                 <?php if(!empty($c['display_code'])): ?>
                 <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars($c['display_code']); ?>'); alert('Subject code copied: <?php echo htmlspecialchars($c['display_code']); ?>');" title="Click to copy subject code">
-                  <?php echo htmlspecialchars($c['display_code']); ?>
+                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($c['display_code']); ?>
                 </span>
                 <?php endif; ?>
                 <?php if($sc > 0): ?>
@@ -563,11 +557,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open
             </a>
+            <button onclick="leaveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn leave-btn icon-only" style="border:1.5px solid #fdba74; background:#fff7ed; color:#ea580c;" title="Leave Class">
+              <i class="fa fa-sign-out"></i>
+            </button>
             <button onclick="openArchiveModal(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" title="Archive">
               <i class="fa fa-archive"></i>
-            </button>
-            <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete">
-              <i class="fa fa-trash"></i>
             </button>
           </div>
         </div>
@@ -651,6 +645,16 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
       <div class="modal-body" style="padding:22px 24px;">
 
+        <!-- Creation Mode Switcher -->
+        <div style="display:flex;gap:8px;margin-bottom:16px;background:#f1f5f9;padding:4px;border-radius:10px;">
+          <button type="button" class="mode-tab-btn active" id="btnModeStandard" onclick="switchCreateMode('standard')" style="flex:1;padding:8px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;background:#fff;color:#0f172a;box-shadow:0 2px 6px rgba(0,0,0,0.06);transition:all .15s;">
+            <i class="fa fa-sliders"></i> Standard (Section Auto-Enroll)
+          </button>
+          <button type="button" class="mode-tab-btn" id="btnModeMasterList" onclick="switchCreateMode('masterlist')" style="flex:1;padding:8px 12px;border:none;border-radius:8px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;background:transparent;color:#64748b;transition:all .15s;">
+            <i class="fa fa-file-text-o"></i> Create via Master List
+          </button>
+        </div>
+
         <!-- Program / Course -->
         <div style="margin-bottom:14px;">
           <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Course / Program <span style="color:#ef4444;">*</span></label>
@@ -669,7 +673,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           <select id="create_subject" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;">
             <option value="">— Select subject —</option>
             <?php foreach($managed_subjects as $subj): ?>
-            <option value="<?php echo htmlspecialchars($subj['subject']); ?>" data-program="<?php echo htmlspecialchars($subj['program_code'] ?? ''); ?>">
+            <option value="<?php echo htmlspecialchars($subj['subject']); ?>" data-code="<?php echo htmlspecialchars($subj['class_code'] ?? ''); ?>" data-program="<?php echo htmlspecialchars($subj['program_code'] ?? ''); ?>">
               <?php echo htmlspecialchars($subj['subject']); ?><?php if(!empty($subj['class_code'])): ?> (<?php echo htmlspecialchars($subj['class_code']); ?>)<?php endif; ?><?php if(!empty($subj['program_code'])): ?> [<?php echo htmlspecialchars($subj['program_code']); ?>]<?php endif; ?>
             </option>
             <?php endforeach; ?>
@@ -681,20 +685,22 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           <?php endif; ?>
         </div>
 
-        <!-- Enrollment Restrictions -->
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
+        <!-- Year Level (Applies to both Standard & Master List modes) -->
+        <div style="margin-bottom:16px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Year Level <span style="color:#ef4444;">*</span></label>
+          <select id="create_year" style="width:100%;padding:10px 13px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;">
+            <option value="">— Select year level —</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+        </div>
+
+        <!-- Enrollment Restrictions (Standard Mode) -->
+        <div id="standardRestrictionContainer" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
           <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Class Restrictions & Options
-          </div>
-          <div style="display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px;">
-            <div>
-              <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:5px;">Year Level <span style="color:#ef4444;">*</span></label>
-              <select id="create_year" style="width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:12px;font-family:'Inter',sans-serif;background:#fff;">
-                <option value="">— Select year level —</option>
-                <option value="1">Year 1</option><option value="2">Year 2</option>
-                <option value="3">Year 3</option><option value="4">Year 4</option>
-              </select>
-            </div>
+            <i class="fa fa-filter" style="color:#1792bb;font-size:12px;"></i> Auto-Enrollment Restrictions
           </div>
           <div>
             <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">Select Sections <span style="color:#ef4444;">*</span></label>
@@ -709,7 +715,20 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
             </div>
           </div>
           <div style="margin-top:10px;padding:8px 11px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:11px;color:#1d4ed8;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-info-circle"></i> Only students matching all three criteria will be auto-enrolled and allowed to join.
+            <i class="fa fa-info-circle"></i> Only students matching course, year level, and selected sections will be auto-enrolled.
+          </div>
+        </div>
+
+        <!-- Master List Container (Master List Mode) -->
+        <div id="masterListContainer" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-top:14px;">
+          <div style="font-size:11px;font-weight:700;color:#059669;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+            <i class="fa fa-users" style="font-size:13px;"></i> Student Master List Upload
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;">Upload Master List File (CSV / TXT / Excel) <span style="color:#ef4444;">*</span></label>
+            <input type="file" id="master_list_file" accept=".csv,.txt,.xlsx,.xls" style="width:100%;padding:8px;border:1.5px dashed #cbd5e1;border-radius:8px;font-size:12px;background:#fff;">
+            <small style="color:#64748b;font-size:11px;margin-top:4px;display:block;">Upload your roster file containing Student IDs / Codes and Names.</small>
           </div>
         </div>
 
@@ -722,27 +741,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     </div>
   </div>
 </div>
-<!-- Delete Modal -->
-<div class="modal fade" id="deleteClassModal" tabindex="-1">
-  <div class="modal-dialog modal-sm">
-    <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.18);">
-      <div style="padding:18px 22px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#ef4444,#dc2626);">
-        <h4 style="color:#fff;font-size:15px;font-weight:700;margin:0;"><i class="fa fa-trash"></i> Delete Class</h4>
-        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;font-size:20px;background:none;border:none;">&times;</button>
-      </div>
-      <div class="modal-body" style="padding:22px;">
-        <p style="font-size:13px;color:#374151;margin:0 0 5px;">You are about to delete:</p>
-        <p style="font-size:15px;font-weight:700;color:#0f172a;margin:0 0 14px;" id="deleteClassName"></p>
-        <div class="m-alert danger" style="margin:0;"><i class="fa fa-exclamation-triangle"></i><span>This permanently removes the class, all students, and all materials.</span></div>
-        <div id="deleteAlert" style="display:none;margin-top:10px;"></div>
-      </div>
-      <div style="padding:14px 22px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:10px;">
-        <button type="button" style="padding:9px 18px;background:#f1f5f9;color:#475569;border:none;border-radius:9px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;" data-dismiss="modal">Cancel</button>
-        <button type="button" id="btnDeleteConfirm" style="padding:9px 20px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px;"><i class="fa fa-trash"></i> Delete</button>
-      </div>
-    </div>
-  </div>
-</div>
+
 
 <!-- Archive Modal -->
 <div class="modal fade" id="archiveModal" tabindex="-1">
@@ -822,6 +821,23 @@ function unarchiveClass(id, name){
     else alert(res.msg||'Failed to restore.');
   },'json');
 }
+var currentCreateMode = 'standard';
+
+function switchCreateMode(mode) {
+  currentCreateMode = mode;
+  if (mode === 'masterlist') {
+    $('#btnModeStandard').removeClass('active').css({ background: 'transparent', color: '#64748b', boxShadow: 'none' });
+    $('#btnModeMasterList').addClass('active').css({ background: '#fff', color: '#0f172a', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' });
+    $('#standardRestrictionContainer').slideUp(150);
+    $('#masterListContainer').slideDown(150);
+  } else {
+    $('#btnModeMasterList').removeClass('active').css({ background: 'transparent', color: '#64748b', boxShadow: 'none' });
+    $('#btnModeStandard').addClass('active').css({ background: '#fff', color: '#0f172a', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' });
+    $('#masterListContainer').slideUp(150);
+    $('#standardRestrictionContainer').slideDown(150);
+  }
+}
+
 $('#btnCreate').on('click',function(){
   var subject=$('#create_subject').val().trim();
   if(!subject){showAlert('#createAlert','danger','Subject name is required.');return;}
@@ -833,19 +849,59 @@ $('#btnCreate').on('click',function(){
   });
   var section = checkedSecs.join(',');
   if(!program){showAlert('#createAlert','danger','Program is required.');return;}
-  if(!year){showAlert('#createAlert','danger','Year level is required.');return;}
-  if(!section){showAlert('#createAlert','danger','Section is required.');return;}
-  $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
-  $.post('../shared/class_save.php',{
-    action:'create',subject:subject,
-    program_code:program,year_level:year,section:section,
-    schedule_json:'[]',
-    schedule_room:''
-  },function(res){
-    $('#btnCreate').prop('disabled',false).html('<i class="fa fa-save"></i> Create Class');
-    if(res.success){showAlert('#createAlert','success','Class created!'+(res.auto_enrolled>0?' &mdash; <b>'+res.auto_enrolled+'</b> student'+(res.auto_enrolled!==1?'s':'')+' auto-enrolled':''));setTimeout(function(){location.reload();},300);}
-    else showAlert('#createAlert','danger',res.msg);
-  },'json');
+
+  if(currentCreateMode === 'standard') {
+    if(!year){showAlert('#createAlert','danger','Year level is required.');return;}
+    if(!section){showAlert('#createAlert','danger','Section is required.');return;}
+  }
+
+  var subjectCode = $('#create_subject option:selected').data('code') || '';
+
+  var fd = new FormData();
+  fd.append('action', 'create');
+  fd.append('creation_type', currentCreateMode);
+  fd.append('subject', subject);
+  fd.append('subject_code', subjectCode);
+  fd.append('program_code', program);
+  fd.append('year_level', year || '1');
+  fd.append('section', section || 'A');
+  fd.append('schedule_json', '[]');
+  fd.append('schedule_room', '');
+
+  if (currentCreateMode === 'masterlist') {
+    var mlFileInput = document.getElementById('master_list_file');
+    if (mlFileInput && mlFileInput.files.length > 0) {
+      fd.append('master_list_file', mlFileInput.files[0]);
+    } else {
+      showAlert('#createAlert', 'danger', 'Please select and upload a master list file (CSV, TXT, or Excel).');
+      return;
+    }
+  }
+
+  $('#btnCreate').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
+
+  $.ajax({
+    url: '../shared/class_save.php',
+    type: 'POST',
+    data: fd,
+    processData: false,
+    contentType: false,
+    dataType: 'json',
+    success: function(res) {
+      $('#btnCreate').prop('disabled', false).html('<i class="fa fa-save"></i> Create Class');
+      if(res.success){
+        var enrollMsg = res.auto_enrolled > 0 ? ' &mdash; <b>' + res.auto_enrolled + '</b> student' + (res.auto_enrolled !== 1 ? 's' : '') + ' enrolled' : '';
+        showAlert('#createAlert', 'success', 'Class created!' + enrollMsg);
+        setTimeout(function(){ location.reload(); }, 600);
+      } else {
+        showAlert('#createAlert', 'danger', res.msg);
+      }
+    },
+    error: function() {
+      $('#btnCreate').prop('disabled', false).html('<i class="fa fa-save"></i> Create Class');
+      showAlert('#createAlert', 'danger', 'Error processing request.');
+    }
+  });
 });
 function showAlert(el,type,msg){$(el).attr('class','m-alert '+type).html('<i class="fa fa-'+(type==='success'?'check-circle':'exclamation-circle')+'"></i> <span>'+msg+'</span>').show();}
 
@@ -961,6 +1017,18 @@ $('#btnDeleteConfirm').on('click',function(){
     else{$('#btnDeleteConfirm').prop('disabled',false).html('<i class="fa fa-trash"></i> Delete');showAlert('#deleteAlert','danger',res.msg);}
   },'json');
 });
+function leaveClass(id, name){
+  if(confirm("Are you sure you want to leave '" + name + "'?")){
+    $.post('../shared/class_save.php', { action: 'leave_class', class_id: id }, function(res){
+      if(res.success){
+        alert(res.msg || 'You have left the class.');
+        location.reload();
+      } else {
+        alert(res.msg || 'Could not leave class.');
+      }
+    }, 'json');
+  }
+}
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebarOverlay').classList.add('active');}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('active');}
 </script>

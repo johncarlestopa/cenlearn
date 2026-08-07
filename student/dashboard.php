@@ -375,6 +375,13 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     footer.sd-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
  
     @media(max-width:960px){.sd-grid{grid-template-columns:1fr;}}
+    @media(max-width:768px){
+      .profile-hero-inner{padding:20px; flex-direction:column; text-align:center; align-items:center;}
+      .profile-pills{justify-content:center;}
+      .profile-stats{width:100%; justify-content:center; gap:10px;}
+      .pstat{flex:1; min-width:70px; padding:10px 10px;}
+      .sd-content{padding:16px 14px 32px;}
+    }
     @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
 </head>
@@ -420,21 +427,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
         <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
       </a>
-      <?php
-      $pendingBadge = $conn->query("
-          SELECT COUNT(*) AS c FROM class_confirmations cc
-          JOIN classes c ON cc.class_id=c.id
-          WHERE cc.student_code='$uc' AND cc.status='pending'
-            AND (c.is_archived=0 OR c.is_archived IS NULL)
-      ");
-      $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
-      ?>
-      <a href="inbox.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
-        <i class="fa fa-bell" style="font-size:14px;color:#1792bb;"></i>
-        <?php if($pendingBadgeCount > 0): ?>
-        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingBadgeCount; ?></span>
-        <?php endif; ?>
-      </a>
     </div>
   </header>
 
@@ -468,6 +460,11 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     </div>
 
     <!-- Profile Hero -->
+    <?php
+      $yrVal = intval($user['year_level'] ?? 0);
+      $yrLabel = $yrVal == 1 ? '1st Year' : ($yrVal == 2 ? '2nd Year' : ($yrVal == 3 ? '3rd Year' : ($yrVal == 4 ? '4th Year' : ($yrVal > 0 ? $yrVal.'th Year' : ''))));
+      $courseStanding = trim(($user['program_code'] ?? '').($yrLabel ? ' • '.$yrLabel : '').($user['section'] ? ' (Sec '.$user['section'].')' : ''));
+    ?>
     <div class="profile-hero">
       <div class="profile-hero-dots"></div>
       <div class="profile-hero-inner">
@@ -476,19 +473,18 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           <h2><?php echo htmlspecialchars($fullName); ?></h2>
           <div class="uid"><?php echo htmlspecialchars($user['user_code']); ?></div>
           <div class="profile-pills">
-            <?php if($user['program_code']): ?>
-            <span class="ppill"><i class="fa fa-university"></i><?php echo htmlspecialchars($user['program_code']); ?><?php if($user['program_description']): ?> &mdash; <?php echo htmlspecialchars($user['program_description']); ?><?php endif; ?></span>
+            <?php if(!empty($courseStanding)): ?>
+            <span class="ppill" style="background:rgba(56,189,248,0.25); border-color:rgba(56,189,248,0.4); color:#ffffff; font-weight:700;">
+              <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($courseStanding); ?>
+            </span>
             <?php endif; ?>
-            <?php if($user['year_level']): ?>
-            <span class="ppill"><i class="fa fa-calendar"></i>Year <?php echo htmlspecialchars($user['year_level']); ?></span>
-            <?php endif; ?>
-            <?php if($user['section']): ?>
-            <span class="ppill"><i class="fa fa-tag"></i>Section <?php echo htmlspecialchars($user['section']); ?></span>
+            <?php if($user['program_description']): ?>
+            <span class="ppill" title="Program Description"><i class="fa fa-university"></i> <?php echo htmlspecialchars($user['program_description']); ?></span>
             <?php endif; ?>
             <?php if($user['gender']): ?>
-            <span class="ppill"><i class="fa fa-user"></i><?php echo htmlspecialchars($user['gender']); ?></span>
+            <span class="ppill"><i class="fa fa-user"></i> <?php echo htmlspecialchars($user['gender']); ?></span>
             <?php endif; ?>
-            <span class="ppill"><i class="fa fa-circle" style="color:#4ade80;font-size:7px;"></i><?php echo $isGraduated?'Graduate':'Enrolled'; ?></span>
+            <span class="ppill"><i class="fa fa-circle" style="color:#4ade80;font-size:7px;"></i> <?php echo $isGraduated?'Graduate':'Enrolled'; ?></span>
           </div>
         </div>
         <div class="profile-stats">
@@ -632,11 +628,18 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                     <div style="font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo htmlspecialchars($mod['title']); ?></div>
                     <div style="font-size:10px;color:#64748b;"><?php echo htmlspecialchars($mod['original_name']); ?> &bull; <?php echo htmlspecialchars($mod['class_name']); ?></div>
                   </div>
-                  <a href="../shared/module_download.php?id=<?php echo $mod['id']; ?>" target="_blank"
-                     style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;flex-shrink:0;transition:opacity .2s;"
-                     onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
-                    <i class="fa fa-download"></i> Download
-                  </a>
+                  <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <a href="../shared/module_view.php?id=<?php echo $mod['id']; ?>" target="_blank"
+                       style="display:inline-flex;align-items:center;gap:4px;padding:5px 12px;background:linear-gradient(135deg,#1792bb,#0f5f80);color:#fff;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;transition:opacity .2s;"
+                       onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+                      <i class="fa fa-eye"></i> View
+                    </a>
+                    <a href="../shared/module_download.php?id=<?php echo $mod['id']; ?>" target="_blank"
+                       style="display:inline-flex;align-items:center;gap:4px;padding:5px 12px;background:rgba(23,146,187,.12);color:#0f5f80;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;transition:background .2s;"
+                       onmouseover="this.style.background='rgba(23,146,187,.22)'" onmouseout="this.style.background='rgba(23,146,187,.12)'">
+                      <i class="fa fa-download"></i> Download
+                    </a>
+                  </div>
                 </div>
                 <?php endforeach; ?>
               <?php else: ?>

@@ -46,9 +46,21 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
     if($sec) $where[] = "(c.section='' OR c.section IS NULL OR UPPER(c.section)='$sec')";
     $restrict = "((c.program_code!='' AND c.program_code IS NOT NULL) OR (c.year_level!=0 AND c.year_level IS NOT NULL) OR (c.section!='' AND c.section IS NOT NULL))";
     $clause = $restrict . (!empty($where) ? ' AND '.implode(' AND ',$where) : '');
-    $res = $conn->query("SELECT c.id FROM classes c WHERE $clause AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code='$uc')");
-    if($res) while($cl=$res->fetch_assoc())
-        $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ({$cl['id']},'$uc')");
+    $res = $conn->query("
+        SELECT c.id FROM classes c 
+        WHERE $clause 
+          AND NOT EXISTS (
+              SELECT 1 FROM class_members cm 
+              JOIN classes c2 ON cm.class_id = c2.id 
+              WHERE cm.user_code = '$uc' 
+                AND (cm.class_id = c.id OR UPPER(TRIM(c2.class_name)) = UPPER(TRIM(c.class_name)))
+          )
+    ");
+    if($res) while($cl=$res->fetch_assoc()){
+        $cid = intval($cl['id']);
+        $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($cid,'$uc')");
+        $conn->query("INSERT INTO class_confirmations (class_id, student_code, status, responded_at) VALUES ($cid, '$uc', 'accepted', NOW()) ON DUPLICATE KEY UPDATE status='accepted', responded_at=NOW()");
+    }
 }
 
 function buildSession($conn, $user_code, $user_group, $data){

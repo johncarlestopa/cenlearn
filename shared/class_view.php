@@ -234,6 +234,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .mod-card-meta { display:flex;align-items:center;gap:14px;flex-wrap:wrap; }
     .mod-card-meta span { font-size:11px;color:#94a3b8;font-weight:500;display:flex;align-items:center;gap:4px; }
     .mod-card-actions { display:flex;align-items:center;gap:8px;flex-shrink:0; }
+    .btn-view { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);color:#fff;box-shadow:0 3px 10px rgba(<?php echo $accentRgb;?>,.25);transition:opacity .15s; }
+    .btn-view:hover { opacity:.9;text-decoration:none;color:#fff; }
     .btn-download { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:rgba(<?php echo $accentRgb;?>,.1);color:<?php echo $accentDk;?>;transition:background .15s; }
     .btn-download:hover { background:rgba(<?php echo $accentRgb;?>,.2);text-decoration:none;color:<?php echo $accentDk;?>; }
     .btn-icon-del { display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:#fef2f2;color:#dc2626;border:none;cursor:pointer;font-size:13px;transition:background .15s;text-decoration:none; }
@@ -961,10 +963,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           </div>
         </div>
         <div class="mod-card-actions">
+          <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view"><i class="fa fa-eye"></i> View Module</a>
           <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
-          <?php if($isTeacher): ?>
-          <a href="module_delete.php?id=<?php echo $m['id']; ?>&class_id=<?php echo $class_id; ?>" class="btn-icon-del" title="Delete" onclick="return confirm('Delete this module?')"><i class="fa fa-trash"></i></a>
-          <?php endif; ?>
         </div>
       </div>
       <?php endforeach; ?>

@@ -83,30 +83,24 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
   UNIQUE KEY `class_student` (`class_id`,`student_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// Active classes — only show accepted (confirmed) classes
+// Active classes — show all enrolled classes where student is a member
 $my_classes = $conn->query("
     SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
-           COALESCE(cc.status,'pending') AS confirm_status
+           COALESCE(cc.status,'accepted') AS confirm_status,
+           c.class_code AS display_code
     FROM class_members cm JOIN classes c ON cm.class_id=c.id
     LEFT JOIN users u ON c.teacher_code=u.user_code
     LEFT JOIN class_confirmations cc ON cc.class_id=c.id AND cc.student_code='$uc'
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
-      AND COALESCE(cc.status,'pending') = 'accepted'
+      AND (cc.status IS NULL OR cc.status = 'accepted')
+    GROUP BY c.id
     ORDER BY cm.joined_at DESC
 ");
 $classCount = $my_classes->num_rows;
 
 // Count pending confirmations for the inbox badge
-$pendingConfirmQ = $conn->query("
-    SELECT COUNT(*) AS c FROM class_members cm
-    JOIN classes c ON cm.class_id=c.id
-    LEFT JOIN class_confirmations cc ON cc.class_id=c.id AND cc.student_code='$uc'
-    WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
-      AND (c.is_archived=0 OR c.is_archived IS NULL)
-      AND (cc.status='pending' OR cc.status IS NULL)
-");
-$pendingConfirmCount = $pendingConfirmQ ? (int)$pendingConfirmQ->fetch_assoc()['c'] : 0;
+$pendingConfirmCount = 0;
 
 // Archived enrolled classes (history)
 $archived_classes = $conn->query("
@@ -115,6 +109,7 @@ $archived_classes = $conn->query("
     LEFT JOIN users u ON c.teacher_code=u.user_code
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND c.is_archived=1
+    GROUP BY UPPER(TRIM(c.class_name))
     ORDER BY c.archived_at DESC
 ");
 $archivedCount = $archived_classes->num_rows;
@@ -532,21 +527,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
         <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
       </a>
-      <?php
-      $pendingBadge = $conn->query("
-          SELECT COUNT(*) AS c FROM class_confirmations cc
-          JOIN classes c ON cc.class_id=c.id
-          WHERE cc.student_code='$uc' AND cc.status='pending'
-            AND (c.is_archived=0 OR c.is_archived IS NULL)
-      ");
-      $pendingBadgeCount = $pendingBadge ? (int)$pendingBadge->fetch_assoc()['c'] : 0;
-      ?>
-      <a href="inbox.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="Notifications">
-        <i class="fa fa-bell" style="font-size:14px;color:#1792bb;"></i>
-        <?php if($pendingBadgeCount > 0): ?>
-        <span style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1px solid #fff;line-height:1;"><?php echo $pendingBadgeCount; ?></span>
-        <?php endif; ?>
-      </a>
     </div>
   </header>
 
@@ -628,6 +608,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
               <div class="crc-meta">
+                <span class="code-badge-green"><i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($c['display_code'] ?: $c['class_code']); ?></span>
+                <span class="dot">&bull;</span>
                 <span><i class="fa fa-user" style="color:#3b82f6; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName); ?></span>
                 <span class="dot">&bull;</span>
                 <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
@@ -678,6 +660,9 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open Class
             </a>
+            <button type="button" class="crc-btn" onclick="leaveClass(<?php echo $c['id']; ?>, '<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" style="border:1.5px solid #fca5a5; background:#fff; color:#ef4444; margin-left:4px;" title="Leave this class">
+              <i class="fa fa-sign-out"></i> Leave
+            </button>
             <?php endif; ?>
           </div>
         </div>
@@ -792,6 +777,18 @@ function quickJoin(classId, btn){
       alert(res.msg || 'Could not join.');
     }
   }, 'json');
+}
+function leaveClass(classId, className){
+  if(confirm("Are you sure you want to leave '" + className + "'? You will no longer have access to this class.")){
+    $.post('../shared/class_save.php', { action: 'leave_class', class_id: classId }, function(res){
+      if(res.success){
+        alert(res.msg || 'You have left the class.');
+        location.reload();
+      } else {
+        alert(res.msg || 'Could not leave class.');
+      }
+    }, 'json');
+  }
 }
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }

@@ -37,15 +37,51 @@ if(!defined('DB_HOST')){
 }
 
 if(!isset($conn)){
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-    if($conn->connect_error){
-        // Never expose the raw error in production
+    mysqli_report(MYSQLI_REPORT_OFF);
+    $errMsg = null;
+    try {
+        $conn = @new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    } catch (\Throwable $e) {
+        $conn = null;
+        $errMsg = $e->getMessage();
+    }
+
+    if(!$conn || $conn->connect_error){
         $isLocal = strpos(($_SERVER['HTTP_HOST']??''),'localhost')!==false
                 || strpos(($_SERVER['HTTP_HOST']??''),'127.0.0.1')!==false;
-        $errDetail = $isLocal ? ': '.$conn->connect_error : '';
-        header('Content-Type: application/json');
-        http_response_code(503);
-        die(json_encode(['is_valid'=>false,'err_msg'=>'DB_CONNECTION_ERROR'.$errDetail]));
+        $errDetail = ($conn && $conn->connect_error) ? $conn->connect_error : ($errMsg ?? 'Connection refused');
+
+        $isJson = (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
+               || (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
+
+        if($isJson){
+            header('Content-Type: application/json');
+            http_response_code(503);
+            die(json_encode(['is_valid'=>false,'err_msg'=>'DB_CONNECTION_ERROR: '.$errDetail]));
+        } else {
+            http_response_code(503);
+            die('
+            <!DOCTYPE html>
+            <html>
+            <head><title>Database Connection Error — CenLearn</title>
+            <style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}
+            .card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:32px;max-width:500px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,0.4);}
+            h2{color:#ef4444;margin-top:0;}p{color:#94a3b8;font-size:14px;line-height:1.6;}
+            .code{background:#090d16;color:#38bdf8;padding:12px;border-radius:8px;font-family:monospace;font-size:12px;margin:16px 0;word-break:break-all;text-align:left;}
+            .btn{display:inline-block;padding:10px 20px;background:#10b981;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;margin-top:10px;cursor:pointer;}
+            </style></head>
+            <body>
+            <div class="card">
+                <h2>⚠️ MySQL Database Offline</h2>
+                <p>Could not connect to MySQL database <strong>'.DB_NAME.'</strong>.</p>
+                <p>If you are running locally, please open <strong>XAMPP Control Panel</strong> and click <strong>Start</strong> next to <strong>MySQL</strong>.</p>
+                <div class="code">Error: '.htmlspecialchars($errDetail).'</div>
+                <a href="javascript:location.reload()" class="btn">🔄 Retry Connection</a>
+            </div>
+            </body>
+            </html>
+            ');
+        }
     }
     $conn->set_charset('utf8mb4');
 }

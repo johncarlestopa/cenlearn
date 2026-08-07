@@ -14,6 +14,7 @@ $action = $_POST['action'] ?? '';
 // ── Create Class ──────────────────────────────────────────────────────────
 if($action === 'create'){
     $subject      = trim($_POST['subject']      ?? '');
+    $subject_code = trim($_POST['subject_code'] ?? '');
     $course       = trim($_POST['course']       ?? '');
     $section      = trim($_POST['section']      ?? '');
     $year_level   = intval($_POST['year_level'] ?? 0);
@@ -23,10 +24,188 @@ if($action === 'create'){
     $schedule_json       = trim($_POST['schedule_json'] ?? '');
     $schedule_room       = trim($_POST['schedule_room'] ?? '');
 
+    $creation_type    = trim($_POST['creation_type'] ?? 'standard');
+    $master_list_text = trim($_POST['master_list_text'] ?? '');
+
+    // Smart Master List Parsing
+    $master_student_records = []; // Stores array of ['user_code', 'first_name', 'last_name', 'cp_number']
+    if ($creation_type === 'masterlist') {
+        if (isset($_FILES['master_list_file']) && $_FILES['master_list_file']['error'] === UPLOAD_ERR_OK) {
+            $fileContent = @file_get_contents($_FILES['master_list_file']['tmp_name']);
+            if ($fileContent) {
+                $master_list_text .= "\n" . $fileContent;
+            }
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $master_list_text);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (empty($line)) continue;
+
+            // Use str_getcsv for robust CSV line parsing
+            $rawParts = str_getcsv($line);
+            $parts = [];
+            foreach ($rawParts as $rp) {
+                $clean = trim($rp, " \t\n\r\0\x0B\"'");
+                if ($clean !== '') {
+                    $parts[] = $clean;
+                }
+            }
+
+            if (empty($parts)) continue;
+
+            // Skip table header rows
+            $headerString = strtolower(implode(' ', $parts));
+            if (preg_match('/(student\s*id|user\s*code|student\s*name|last\s*name|first\s*name|mobile\s*number|course|section|year\s*level)/i', $headerString)) {
+                continue;
+            }
+
+            // Strip row index numbers (e.g. "1.", "10.", "1", "2")
+            if (isset($parts[0]) && preg_match('/^\d{1,3}\.?$/', $parts[0])) {
+                array_shift($parts);
+            }
+
+            if (empty($parts)) continue;
+
+            $user_code  = '';
+            $first_name = '';
+            $last_name  = '';
+            $cp_number  = '';
+
+            // 1. Extract phone number if present
+            foreach ($parts as $idx => $p) {
+                $numOnly = preg_replace('/[^\d\+]/', '', $p);
+                if (preg_match('/^(09|\+639)\d{9}$/', $numOnly)) {
+                    $cp_number = $numOnly;
+                    unset($parts[$idx]);
+                }
+            }
+            $parts = array_values($parts);
+            if (empty($parts)) continue;
+
+            // 2. Extract Student ID / Code & Names
+            foreach ($parts as $idx => $p) {
+                if (empty($user_code) && (preg_match('/^\d{6,15}$/', $p) || preg_match('/^[A-Z0-9\-_]{5,20}$/i', $p))) {
+                    $user_code = strtoupper($p);
+                    unset($parts[$idx]);
+                }
+            }
+            $parts = array_values($parts);
+
+            // 3. Name fields remaining
+            if (!empty($parts)) {
+                if (count($parts) === 1) {
+                    $nameStr = $parts[0];
+                    if (strpos($nameStr, ',') !== false) {
+                        [$ln, $fn] = explode(',', $nameStr, 2) + ['', ''];
+                        $last_name  = trim($ln);
+                        $first_name = trim($fn);
+                    } else {
+                        $nParts = preg_split('/\s+/', $nameStr);
+                        if (count($nParts) >= 2) {
+                            $last_name  = array_shift($nParts);
+                            $first_name = implode(' ', $nParts);
+                        } else {
+                            $last_name  = $nameStr;
+                        }
+                    }
+                } else {
+                    $last_name  = $parts[0];
+                    $first_name = implode(' ', array_slice($parts, 1));
+                }
+            }
+
+            if ($last_name)  $last_name  = mb_convert_case($last_name, MB_CASE_TITLE, "UTF-8");
+            if ($first_name) $first_name = mb_convert_case($first_name, MB_CASE_TITLE, "UTF-8");
+
+            // 4. Resolve Student Record from Database or TechnoPal API
+            $matchedUser = null;
+
+            if (!empty($user_code)) {
+                $ucEsc = $conn->real_escape_string($user_code);
+                $q = $conn->query("SELECT user_code, first_name, last_name FROM users WHERE user_code='$ucEsc' LIMIT 1");
+                if ($q && $q->num_rows > 0) {
+                    $matchedUser = $q->fetch_assoc();
+                }
+            }
+
+            if (!$matchedUser && (!empty($last_name) || !empty($first_name))) {
+                $lnEsc = $conn->real_escape_string($last_name);
+                $fnEsc = $conn->real_escape_string($first_name);
+                $where = [];
+                if ($lnEsc) $where[] = "UPPER(last_name) = UPPER('$lnEsc')";
+                if ($fnEsc) $where[] = "UPPER(first_name) = UPPER('$fnEsc')";
+                if (!empty($where)) {
+                    $q = $conn->query("SELECT user_code, first_name, last_name FROM users WHERE " . implode(' AND ', $where) . " LIMIT 1");
+                    if ($q && $q->num_rows > 0) {
+                        $matchedUser = $q->fetch_assoc();
+                    }
+                }
+            }
+
+            // If student name is empty but user_code is present, fetch student name from TechnoPal API
+            if ((!$matchedUser || empty($matchedUser['first_name'])) && !empty($user_code)) {
+                $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => true,
+                    CURLOPT_POSTFIELDS     => http_build_query(['txtUserName' => $user_code, 'txtPassword' => '']),
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_SSL_VERIFYPEER => false,
+                    CURLOPT_SSL_VERIFYHOST => false,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_TIMEOUT        => 4,
+                ]);
+                $tpRaw = curl_exec($ch);
+                curl_close($ch);
+                if ($tpRaw) {
+                    $tpData = json_decode(trim($tpRaw), true);
+                    if (!empty($tpData['first_name']) || !empty($tpData['last_name'])) {
+                        $first_name = mb_convert_case(trim($tpData['first_name'] ?? $first_name), MB_CASE_TITLE, "UTF-8");
+                        $last_name  = mb_convert_case(trim($tpData['last_name']  ?? $last_name),  MB_CASE_TITLE, "UTF-8");
+                    }
+                }
+            }
+
+            if ($matchedUser && !empty($matchedUser['first_name'])) {
+                $master_student_records[$matchedUser['user_code']] = $matchedUser;
+            } else {
+                if (empty($user_code)) {
+                    $user_code = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $last_name . ($first_name ? '_' . $first_name : '')));
+                    if (empty($user_code)) {
+                        $user_code = 'STU_' . rand(10000, 99999);
+                    }
+                }
+
+                $master_student_records[$user_code] = [
+                    'user_code'  => $user_code,
+                    'first_name' => $first_name,
+                    'last_name'  => $last_name,
+                    'cp_number'  => $cp_number
+                ];
+            }
+        }
+    }
+
+    // Auto-detect Year Level from text if masterlist text contains year indicators
+    if ($creation_type === 'masterlist') {
+        if (preg_match('/(?:3rd|year\s*3|3\-?[a-z]|BSIS\s*3|BSCRIM\s*3|BEED\s*3|BSED\s*3)/i', $master_list_text)) {
+            if (!$year_level || $year_level == 1) $year_level = 3;
+        } elseif (preg_match('/(?:2nd|year\s*2|2\-?[a-z]|BSIS\s*2|BSCRIM\s*2|BEED\s*2|BSED\s*2)/i', $master_list_text)) {
+            if (!$year_level || $year_level == 1) $year_level = 2;
+        } elseif (preg_match('/(?:4th|year\s*4|4\-?[a-z]|BSIS\s*4|BSCRIM\s*4|BEED\s*4|BSED\s*4)/i', $master_list_text)) {
+            if (!$year_level || $year_level == 1) $year_level = 4;
+        }
+    }
+
     if(!$subject){ echo json_encode(['success'=>false,'msg'=>'Subject is required']); exit; }
     if(!$program_code){ echo json_encode(['success'=>false,'msg'=>'Program is required']); exit; }
     if(!$year_level){ echo json_encode(['success'=>false,'msg'=>'Year level is required']); exit; }
-    if(!$section){ echo json_encode(['success'=>false,'msg'=>'Section is required']); exit; }
+
+    if($creation_type !== 'masterlist') {
+        if(!$section){ echo json_encode(['success'=>false,'msg'=>'Section is required']); exit; }
+    } else {
+        if(!$section) $section = 'A';
+    }
 
 
     $sec_parts = explode(',', $section);
@@ -57,17 +236,55 @@ if($action === 'create'){
 
         $tc   = $conn->real_escape_string($user['user_code']);
         $sb   = $conn->real_escape_string($subject);
+        $sc   = $conn->real_escape_string($sec_part);
+        $yl_val = $year_level > 0 ? $year_level : 0;
+        $pc   = $conn->real_escape_string($program_code);
 
-        // Always generate a unique 6-character class code to satisfy UNIQUE constraint
-        do {
-            $code  = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 6));
-            $check = $conn->query("SELECT id FROM classes WHERE class_code='$code'");
-        } while($check && $check->num_rows > 0);
+        // Fetch official Subject Code from Manage Subject catalog if not explicitly sent
+        if (empty($subject_code)) {
+            $managedSubjQ = $conn->query("
+                SELECT class_code FROM classes 
+                WHERE (UPPER(TRIM(class_name)) = UPPER(TRIM('$sb')) OR UPPER(TRIM(subject)) = UPPER(TRIM('$sb'))) 
+                  AND teacher_code = '$tc' 
+                  AND is_subject_only = 1 
+                LIMIT 1
+            ");
+            if ($managedSubjQ && $managedSubjQ->num_rows > 0) {
+                $subject_code = trim($managedSubjQ->fetch_assoc()['class_code']);
+            }
+        }
+
+        // Check if class with same subject name, program, year level, and section already exists
+        $dupCheck = $conn->query("
+            SELECT c.class_code, 
+                   COALESCE(
+                     (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
+                     c.class_code
+                   ) AS subject_code
+            FROM classes c
+            WHERE UPPER(TRIM(c.class_name)) = UPPER(TRIM('$sb'))
+              AND UPPER(TRIM(c.program_code)) = UPPER(TRIM('$pc'))
+              AND c.year_level = $yl_val
+              AND UPPER(TRIM(c.section)) = UPPER(TRIM('$sc'))
+              AND (c.is_archived = 0 OR c.is_archived IS NULL)
+            LIMIT 1
+        ");
+
+        if ($dupCheck && $dupCheck->num_rows > 0) {
+            $existingRow = $dupCheck->fetch_assoc();
+            $displaySubjCode = !empty($subject_code) ? $subject_code : (!empty($existingRow['subject_code']) ? $existingRow['subject_code'] : $existingRow['class_code']);
+            echo json_encode([
+                'success' => false,
+                'msg'     => "A class for '$subject' already exists for $program_code Year $year_level Sec $sec_part (Subject Code: {$displaySubjCode}). Creation blocked because this section and year level already has this class."
+            ]);
+            exit;
+        }
+
+        // Use exact subject code from Manage Subject without modifications or suffixes
+        $code = !empty($subject_code) ? $subject_code : strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($sb, 0, 8)));
 
         $cr   = $conn->real_escape_string($course);
-        $sc   = $conn->real_escape_string($sec_part);
         $yl   = $year_level > 0 ? $year_level : 'NULL';
-        $pc   = $conn->real_escape_string($program_code);
         $sjson = $conn->real_escape_string($schedule_json);
         $srm  = $conn->real_escape_string($schedule_room);
 
@@ -82,9 +299,41 @@ if($action === 'create'){
         // Auto-add teacher as member
         $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES ($class_id,'$tc')");
 
-        // Auto-enroll students for this section only (Bulk Batch Insertion for Instant Speed)
+        // Auto-enroll students
         $autoEnrolled = 0;
-        if($program_code || $year_level > 0 || $sec_part){
+        if ($creation_type === 'masterlist' && !empty($master_student_records)) {
+            $memVals = [];
+            $confVals = [];
+            foreach ($master_student_records as $mRec) {
+                $sc2 = $conn->real_escape_string($mRec['user_code']);
+                if ($sc2 === $tc) continue;
+
+                $fnEsc = $conn->real_escape_string($mRec['first_name'] ?? '');
+                $lnEsc = $conn->real_escape_string($mRec['last_name'] ?? '');
+                $cpEsc = $conn->real_escape_string($mRec['cp_number'] ?? '');
+
+                // Ensure user account exists with proper first_name and last_name!
+                $userCheck = $conn->query("SELECT id, first_name, last_name FROM users WHERE user_code='$sc2' LIMIT 1");
+                if (!$userCheck || $userCheck->num_rows === 0) {
+                    $conn->query("INSERT IGNORE INTO users (user_code, first_name, last_name, cp_number, user_group, program_code, year_level, section, is_active)
+                                  VALUES ('$sc2', '$fnEsc', '$lnEsc', '$cpEsc', 'STUDENT', '$pc', ".($yl==='NULL'?0:$yl).", '$sc', 1)");
+                } else {
+                    $existing = $userCheck->fetch_assoc();
+                    if ((empty($existing['first_name']) && $fnEsc) || (empty($existing['last_name']) && $lnEsc)) {
+                        $conn->query("UPDATE users SET first_name=IF(first_name='' OR first_name IS NULL,'$fnEsc',first_name), last_name=IF(last_name='' OR last_name IS NULL,'$lnEsc',last_name) WHERE user_code='$sc2'");
+                    }
+                }
+
+                $memVals[]  = "($class_id,'$sc2')";
+                $confVals[] = "($class_id,'$sc2','accepted')";
+                $autoEnrolled++;
+            }
+
+            if (!empty($memVals)) {
+                $conn->query("INSERT IGNORE INTO class_members (class_id,user_code) VALUES " . implode(',', $memVals));
+                $conn->query("INSERT INTO class_confirmations (class_id,student_code,status,responded_at) VALUES " . implode(',', $confVals) . " ON DUPLICATE KEY UPDATE status='accepted', responded_at=NOW()");
+            }
+        } elseif ($program_code || $year_level > 0 || $sec_part) {
             $where = ["user_group='STUDENT'", "user_code != '$tc'", "(graduated_at IS NULL OR graduated_at = '')", "is_active = 1"];
             if($program_code) $where[] = "UPPER(program_code) = '".strtoupper($conn->real_escape_string($program_code))."'";
             if($year_level > 0) $where[] = "year_level = $year_level";
@@ -259,6 +508,39 @@ if($action === 'join_by_id'){
                   VALUES ($class_id,'$uc','accepted',NOW())");
 
     echo json_encode(['success'=>true,'class_name'=>$class['class_name']]);
+    exit;
+}
+
+// ── Leave Class (Student or Teacher) ──────────────────────────────────────
+if($action === 'leave_class'){
+    $class_id = intval($_POST['class_id'] ?? 0);
+    $uc       = $conn->real_escape_string($user['user_code']);
+    $role     = strtoupper($user['user_group'] ?? '');
+
+    if(!$class_id){
+        echo json_encode(['success'=>false,'msg'=>'Missing class_id']); exit;
+    }
+
+    $q = $conn->query("SELECT * FROM classes WHERE id=$class_id");
+    if(!$q || $q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Class not found']); exit; }
+    $class = $q->fetch_assoc();
+
+    // If student: unenroll student from class
+    if($role === 'STUDENT'){
+        $conn->query("DELETE FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
+        $conn->query("DELETE FROM class_confirmations WHERE class_id=$class_id AND student_code='$uc'");
+        echo json_encode(['success'=>true, 'msg'=>'You have left the class successfully.']);
+        exit;
+    }
+
+    // If teacher: unassign teacher from class
+    if(in_array($role, ['TEACHER', 'FACULTY', 'INSTRUCTOR'])){
+        $conn->query("DELETE FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
+        echo json_encode(['success'=>true, 'msg'=>'You have left the class.']);
+        exit;
+    }
+
+    echo json_encode(['success'=>false, 'msg'=>'Unauthorized']);
     exit;
 }
 

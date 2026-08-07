@@ -1,19 +1,25 @@
 <?php
 session_start();
+ob_start(); // Buffer output to prevent unexpected warnings from corrupting JSON output
 include '../includes/conn.php';
 header('Content-Type: application/json');
 
-if(empty($_SESSION['user'])){
-    echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit;
+if (empty($_SESSION['user'])) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => 'Not logged in']);
+    exit;
 }
 
 $user = $_SESSION['user'];
+$role = strtoupper($user['user_group'] ?? '');
 
-if(strtoupper($user['user_group']) !== 'TEACHER'){
-    echo json_encode(['success'=>false,'msg'=>'Only teachers can upload modules']); exit;
+if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => 'Only teachers and admins can upload modules']);
+    exit;
 }
 
-// Ensure table exists
+// Ensure class_modules table exists
 $conn->query("CREATE TABLE IF NOT EXISTS `class_modules` (
     `id` int(11) NOT NULL AUTO_INCREMENT,
     `class_id` int(11) NOT NULL,
@@ -28,66 +34,113 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_modules` (
     KEY `class_id` (`class_id`),
     KEY `topic` (`topic`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 safeAddColumns($conn, 'class_modules', ['topic' => 'varchar(200) DEFAULT NULL AFTER `original_name`']);
 
 $class_id = intval($_POST['class_id'] ?? 0);
 $title    = trim($_POST['title'] ?? '');
 $topic    = trim($_POST['topic'] ?? '');
 
-if(!$class_id || !$title){
-    echo json_encode(['success'=>false,'msg'=>'Class and title are required']); exit;
+if (!$class_id || !$title) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => 'Class and title are required']);
+    exit;
 }
 
-// Verify teacher owns this class
+// Verify authorization
 $tc = $conn->real_escape_string($user['user_code']);
-$q  = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$tc'");
-if($q->num_rows === 0){
-    echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit;
+if (!in_array($role, ['ADMIN', 'SUPERADMIN'])) {
+    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$tc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$tc'))");
+    if (!$q || $q->num_rows === 0) {
+        ob_end_clean();
+        echo json_encode(['success' => false, 'msg' => 'Unauthorized for this class']);
+        exit;
+    }
 }
 
-if(empty($_FILES['file']['name'])){
-    echo json_encode(['success'=>false,'msg'=>'No file selected']); exit;
+// Check PHP file upload errors
+if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+    $errCode = $_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE;
+    $errMsgs = [
+        UPLOAD_ERR_INI_SIZE   => 'File exceeds upload_max_filesize limit in php.ini',
+        UPLOAD_ERR_FORM_SIZE  => 'File exceeds MAX_FILE_SIZE limit',
+        UPLOAD_ERR_PARTIAL    => 'File was only partially uploaded',
+        UPLOAD_ERR_NO_FILE    => 'No file was selected for upload',
+        UPLOAD_ERR_NO_TMP_DIR => 'Missing temporary folder on server',
+        UPLOAD_ERR_CANT_WRITE => 'Failed to write file to disk. Check folder permissions.',
+        UPLOAD_ERR_EXTENSION  => 'PHP extension stopped file upload'
+    ];
+    $errMsg = $errMsgs[$errCode] ?? 'File upload error occurred';
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => $errMsg]);
+    exit;
 }
 
-$allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','zip','png','jpg','jpeg'];
+$allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','csv','zip','rar','png','jpg','jpeg','gif','webp','svg','mp4','webm','mp3','wav'];
 $orig    = $_FILES['file']['name'];
 $ext     = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
 
-if(!in_array($ext, $allowed)){
-    echo json_encode(['success'=>false,'msg'=>'File type not allowed']); exit;
+if (!in_array($ext, $allowed)) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => "File type (.$ext) is not allowed"]);
+    exit;
 }
 
-if($_FILES['file']['size'] > 20 * 1024 * 1024){
-    echo json_encode(['success'=>false,'msg'=>'File too large (max 20MB)']); exit;
+// Max 50MB
+if ($_FILES['file']['size'] > 50 * 1024 * 1024) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => 'File too large (max 50MB)']);
+    exit;
 }
 
-$filename = uniqid('mod_').'.'.$ext;
-$uploadDir = __DIR__.'/../uploads/modules/';
-if(!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-$dest = $uploadDir.$filename;
+$filename  = uniqid('mod_') . '.' . $ext;
+$uploadDir = __DIR__ . '/../uploads/modules/';
 
-if(!move_uploaded_file($_FILES['file']['tmp_name'], $dest)){
-    echo json_encode(['success'=>false,'msg'=>'Upload failed. Check server permissions.']); exit;
+if (!is_dir($uploadDir)) {
+    @mkdir($uploadDir, 0777, true);
 }
 
-$t  = $conn->real_escape_string($title);
-$fn = $conn->real_escape_string($filename);
-$on = $conn->real_escape_string($orig);
-$sz = intval($_FILES['file']['size']);
+$dest = $uploadDir . $filename;
 
+if (!move_uploaded_file($_FILES['file']['tmp_name'], $dest)) {
+    ob_end_clean();
+    echo json_encode(['success' => false, 'msg' => 'Upload failed. Check permissions on uploads/modules/ folder']);
+    exit;
+}
+
+$t             = $conn->real_escape_string($title);
+$fn            = $conn->real_escape_string($filename);
+$on            = $conn->real_escape_string($orig);
+$sz            = intval($_FILES['file']['size']);
 $topic_escaped = $conn->real_escape_string($topic);
 
-$conn->query("INSERT INTO class_modules (class_id,uploaded_by,title,filename,original_name,file_size,topic)
-              VALUES ($class_id,'$tc','$t','$fn','$on',$sz,'$topic_escaped')");
+$conn->query("INSERT INTO class_modules (class_id, uploaded_by, title, filename, original_name, file_size, topic)
+              VALUES ($class_id, '$tc', '$t', '$fn', '$on', $sz, '$topic_escaped')");
 $module_id = $conn->insert_id;
 
-// Trigger AI material concept extraction
-require_once __DIR__.'/material_analyzer.php';
-analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $t, $fn, $dest);
+// Background tasks wrapped safely to avoid breaking file upload
+try {
+    if (file_exists(__DIR__ . '/material_analyzer.php')) {
+        require_once __DIR__ . '/material_analyzer.php';
+        if (function_exists('analyzeAndStoreMaterialContent')) {
+            analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $t, $fn, $dest);
+        }
+    }
+} catch (\Throwable $e) {
+    error_log("Material Analyzer Warning: " . $e->getMessage());
+}
 
-// Auto-sync into class_syllabus (deduplicated)
-require_once __DIR__.'/syllabus_handler.php';
-syncClassMaterialsToSyllabus($conn, $class_id, $tc);
+try {
+    if (file_exists(__DIR__ . '/syllabus_handler.php')) {
+        require_once __DIR__ . '/syllabus_handler.php';
+        if (function_exists('syncClassMaterialsToSyllabus')) {
+            syncClassMaterialsToSyllabus($conn, $class_id, $tc);
+        }
+    }
+} catch (\Throwable $e) {
+    error_log("Syllabus Handler Warning: " . $e->getMessage());
+}
 
-echo json_encode(['success'=>true,'msg'=>'Module uploaded and AI-analyzed successfully']);
-?>
+ob_end_clean();
+echo json_encode(['success' => true, 'msg' => 'Module uploaded successfully']);
+exit;

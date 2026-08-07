@@ -151,5 +151,22 @@ if($action === 'pending' && $role === 'STUDENT'){
     exit;
 }
 
+// ── Student: delete a single notification ─────────────────────────────────
+if(($action === 'delete' || $action === 'delete_notification') && $role === 'STUDENT'){
+    $class_id = intval($_POST['class_id'] ?? 0);
+    if(!$class_id){ echo json_encode(['success'=>false,'msg'=>'Missing class_id']); exit; }
+
+    $conn->query("DELETE FROM class_confirmations WHERE class_id=$class_id AND student_code='$uc'");
+    echo json_encode(['success'=>true, 'class_id'=>$class_id]);
+    exit;
+}
+
+// ── Student: clear all notifications ────────────────────────────────────
+if(($action === 'clear_all' || $action === 'clear_all_notifications') && $role === 'STUDENT'){
+    $conn->query("DELETE FROM class_confirmations WHERE student_code='$uc'");
+    echo json_encode(['success'=>true]);
+    exit;
+}
+
 echo json_encode(['success'=>false,'msg'=>'Invalid action or insufficient permissions']);
 ?>
