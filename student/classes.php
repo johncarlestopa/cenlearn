@@ -344,61 +344,88 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       color: #64748b;
     }
 
-    /* Horizontal Class Row Cards with compact small resize */
+    /* Horizontal Class Row Cards with modern comfortable styling */
     .class-row-card {
       background: #ffffff;
-      border: 1.5px solid #e2e8f0;
+      border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 12px 18px;
       margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .class-row-card:hover {
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-      border-color: #cbd5e1;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(23, 146, 187, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      border-color: #7dd3fc;
     }
     .crc-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       flex: 1;
       min-width: 0;
     }
-    .crc-icon { display: none !important; }
+    .crc-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
     .crc-info h5 {
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       color: #0f172a;
-      margin: 0 0 3px 0;
-      letter-spacing: -0.2px;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.1px;
     }
     .crc-meta {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       font-size: 12px;
       color: #475569;
       font-weight: 500;
       flex-wrap: wrap;
     }
     .crc-meta .dot {
-      color: #10b981;
-      font-size: 9px;
+      color: #cbd5e1;
+      font-size: 8px;
     }
     .code-badge-green {
-      background: #dcfce7;
-      color: #15803d;
-      font-size: 10px;
+      background: #ecfdf5;
+      color: #047857;
+      font-size: 11px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-family: monospace;
-      letter-spacing: 0.4px;
-      border: 1px solid #bbf7d0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: 'Inter', sans-serif;
+      border: 1px solid #a7f3d0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .student-badge-blue {
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .crc-actions {
       display: flex;
@@ -408,6 +435,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     .crc-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       padding: 6px 14px;
       border-radius: 8px;
@@ -417,6 +445,11 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
+      border: none;
+    }
+    .crc-btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
     }
     .crc-btn:hover {
       text-decoration: none;

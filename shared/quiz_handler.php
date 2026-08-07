@@ -21,8 +21,24 @@ $conn->query("ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS topic VARCHAR(
 // Create topic performance tables if not exists
 $conn->query("CREATE TABLE IF NOT EXISTS topic_performance (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,student_code VARCHAR(50) NOT NULL,topic VARCHAR(255) NOT NULL,total_points_earned DECIMAL(7,2) DEFAULT 0,total_points_available DECIMAL(7,2) DEFAULT 0,attempts INT(11) DEFAULT 0,last_attempt DATETIME DEFAULT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_student_topic (class_id, student_code, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS class_topic_difficulty (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,topic VARCHAR(255) NOT NULL,avg_score_pct DECIMAL(5,2) DEFAULT 0,total_attempts INT(11) DEFAULT 0,last_updated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_class_topic (class_id, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS teacher_violations (id int(11) NOT NULL AUTO_INCREMENT,teacher_code varchar(50) NOT NULL,class_id int(11) NOT NULL,violation_type varchar(50) NOT NULL,description text NOT NULL,related_topic varchar(200) DEFAULT NULL,related_quiz_id int(11) DEFAULT NULL,resolved_at datetime DEFAULT NULL,resolved_by varchar(50) DEFAULT NULL,created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (id),KEY teacher_code (teacher_code),KEY class_id (class_id),KEY violation_type (violation_type)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quiz_submissions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`answers` text DEFAULT NULL,`score` decimal(5,2) DEFAULT NULL,`total_points` int(11) DEFAULT NULL,`submitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `quiz_student` (`quiz_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `quiz_attempts` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `quiz_id` int(11) NOT NULL,
+  `student_code` varchar(50) NOT NULL,
+  `started_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `last_heartbeat` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `total_paused_seconds` int(11) DEFAULT 0,
+  `tab_switches` int(11) DEFAULT 0,
+  `fullscreen_exits` int(11) DEFAULT 0,
+  `answers` text DEFAULT NULL,
+  `status` enum('in_progress','submitted','terminated') NOT NULL DEFAULT 'in_progress',
+  PRIMARY KEY (`id`),
+  KEY `idx_quiz_student` (`quiz_id`,`student_code`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+$conn->query("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS last_heartbeat datetime NOT NULL DEFAULT CURRENT_TIMESTAMP");
+$conn->query("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS total_paused_seconds int(11) DEFAULT 0");
+
 $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
@@ -294,6 +310,126 @@ if($action === 'get_questions'){
         }
     }
 
+    // ── Attempt & Continuous Time / Violation Limit Tracking for Student ──
+    $remaining_seconds = null;
+    $current_tab_switches = 0;
+    $saved_answers = new stdClass();
+
+    if(!$isTeacherOrAdmin){
+        $attQ = $conn->query("SELECT * FROM quiz_attempts WHERE quiz_id=$id AND student_code='$uc' AND status='in_progress' ORDER BY id DESC LIMIT 1");
+        if($attQ && $attQ->num_rows > 0){
+            $attempt = $attQ->fetch_assoc();
+            $attempt_id = intval($attempt['id']);
+            $started_time = strtotime($attempt['started_at']);
+            $last_hb = !empty($attempt['last_heartbeat']) ? strtotime($attempt['last_heartbeat']) : $started_time;
+            $now = time();
+
+            // Disconnection gap in seconds since last active heartbeat/ping
+            $disconnect_gap = $now - $last_hb;
+            $total_paused = intval($attempt['total_paused_seconds'] ?? 0);
+
+            // If disconnected for more than 15 seconds (connection drop / brownout / browser close):
+            if($disconnect_gap > 15){
+                // 15-minute max grace pause window = 900 seconds
+                $max_grace_pause = 900;
+                if($disconnect_gap <= $max_grace_pause){
+                    // Disconnected for <= 15 minutes: entire disconnection duration is PAUSED (saved)
+                    $total_paused += $disconnect_gap;
+                } else {
+                    // Disconnected for > 15 minutes: max 15 minutes (900s) are paused.
+                    // Any offline time beyond 15 minutes continues running against quiz time limit.
+                    $total_paused += $max_grace_pause;
+                }
+            }
+
+            // Reconnecting/reloading page (brownout/internet loss) counts as +1 violation attempt towards 3 max limit
+            $current_tab_switches = intval($attempt['tab_switches'] ?? 0) + 1;
+
+            // Calculate active elapsed seconds (total wall time minus accumulated pause grace seconds)
+            $total_wall_seconds = $now - $started_time;
+            $active_elapsed_seconds = max(0, $total_wall_seconds - $total_paused);
+            $time_limit_mins = intval($quiz['time_limit'] ?? 0);
+
+            // Check if 3 violations reached
+            if($current_tab_switches >= 3){
+                $conn->query("UPDATE quiz_attempts SET tab_switches=$current_tab_switches, status='terminated' WHERE id=$attempt_id");
+                $saved_ans_arr = json_decode($attempt['answers'] ?? '{}', true) ?: [];
+                $auto_submit_score = 0; $auto_submit_total = 0;
+                $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points FROM quiz_questions WHERE quiz_id=$id");
+                while($qrow = $qs_sc->fetch_assoc()){
+                    $auto_submit_total += $qrow['points'];
+                    $g_ans = strtolower(trim($saved_ans_arr[$qrow['id']] ?? ''));
+                    $c_ans = strtolower(trim($qrow['correct_answer'] ?? ''));
+                    if($g_ans !== '' && $g_ans === $c_ans){
+                        $auto_submit_score += $qrow['points'];
+                    }
+                }
+                $ans_json = $conn->real_escape_string(json_encode($saved_ans_arr));
+                $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
+                              VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0)
+                              ON DUPLICATE KEY UPDATE score=$auto_submit_score, tab_switches=$current_tab_switches");
+
+                echo json_encode([
+                    'success' => true,
+                    'already_submitted' => true,
+                    'max_violations_exceeded' => true,
+                    'msg' => 'Maximum 3 violations (tab switches / page reloads) reached! Quiz automatically submitted.',
+                    'score' => $auto_submit_score,
+                    'total' => $auto_submit_total,
+                    'quiz' => ['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']]
+                ]);
+                exit;
+            }
+
+            // Calculate remaining time with 15-min pause grace applied
+            if($time_limit_mins > 0){
+                $total_limit_secs = $time_limit_mins * 60;
+                $remaining_seconds = $total_limit_secs - $active_elapsed_seconds;
+
+                if($remaining_seconds <= 0){
+                    $conn->query("UPDATE quiz_attempts SET status='submitted' WHERE id=$attempt_id");
+                    $saved_ans_arr = json_decode($attempt['answers'] ?? '{}', true) ?: [];
+                    $auto_submit_score = 0; $auto_submit_total = 0;
+                    $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points FROM quiz_questions WHERE quiz_id=$id");
+                    while($qrow = $qs_sc->fetch_assoc()){
+                        $auto_submit_total += $qrow['points'];
+                        $g_ans = strtolower(trim($saved_ans_arr[$qrow['id']] ?? ''));
+                        $c_ans = strtolower(trim($qrow['correct_answer'] ?? ''));
+                        if($g_ans !== '' && $g_ans === $c_ans){
+                            $auto_submit_score += $qrow['points'];
+                        }
+                    }
+                    $ans_json = $conn->real_escape_string(json_encode($saved_ans_arr));
+                    $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
+                                  VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0)
+                                  ON DUPLICATE KEY UPDATE score=$auto_submit_score");
+
+                    echo json_encode([
+                        'success' => true,
+                        'already_submitted' => true,
+                        'time_expired' => true,
+                        'msg' => 'Quiz time expired! Your answers have been submitted.',
+                        'score' => $auto_submit_score,
+                        'total' => $auto_submit_total,
+                        'quiz' => ['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']]
+                    ]);
+                    exit;
+                }
+            }
+
+            $conn->query("UPDATE quiz_attempts SET last_heartbeat=NOW(), total_paused_seconds=$total_paused, tab_switches=$current_tab_switches WHERE id=$attempt_id");
+            $saved_answers = json_decode($attempt['answers'] ?? '{}') ?: new stdClass();
+        } else {
+            // First time starting attempt
+            $conn->query("INSERT INTO quiz_attempts (quiz_id, student_code, started_at, last_heartbeat, total_paused_seconds, tab_switches, status)
+                          VALUES ($id, '$uc', NOW(), NOW(), 0, 0, 'in_progress')");
+            $time_limit_mins = intval($quiz['time_limit'] ?? 0);
+            $remaining_seconds = $time_limit_mins > 0 ? ($time_limit_mins * 60) : null;
+            $current_tab_switches = 0;
+            $saved_answers = new stdClass();
+        }
+    }
+
     $qs = $conn->query("SELECT id,question_text,question_type,options,points FROM quiz_questions WHERE quiz_id=$id ORDER BY id");
     $questions = [];
     $questionGroups = []; // Key: question_type, Value: array of questions
@@ -340,7 +476,42 @@ if($action === 'get_questions'){
         unset($q);
     }
 
-    echo json_encode(['success'=>true,'quiz'=>['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']],'questions'=>$questions]);
+    echo json_encode([
+        'success' => true,
+        'quiz' => ['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']],
+        'questions' => $questions,
+        'remaining_seconds' => $remaining_seconds,
+        'tab_switches' => $current_tab_switches,
+        'saved_answers' => $saved_answers
+    ]);
+    exit;
+}
+
+// ── Student: Heartbeat Ping & Save Draft Answers ───────────────────────────
+if($action === 'heartbeat' || $action === 'save_draft'){
+    $quiz_id = intval($_POST['quiz_id'] ?? 0);
+    $answers = isset($_POST['answers']) ? json_decode($_POST['answers'], true) : null;
+    if($answers !== null){
+        $ans_json = $conn->real_escape_string(json_encode($answers));
+        $conn->query("UPDATE quiz_attempts SET answers='$ans_json', last_heartbeat=NOW() WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    } else {
+        $conn->query("UPDATE quiz_attempts SET last_heartbeat=NOW() WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    }
+    echo json_encode(['success'=>true]);
+    exit;
+}
+
+// ── Student: Log Violation (Tab Switch) ───────────────────────────────────
+if($action === 'log_violation'){
+    $quiz_id = intval($_POST['quiz_id'] ?? 0);
+    $conn->query("UPDATE quiz_attempts SET tab_switches = tab_switches + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    $chk = $conn->query("SELECT tab_switches FROM quiz_attempts WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress' ORDER BY id DESC LIMIT 1");
+    $sw = 0;
+    if($chk && $chk->num_rows > 0){
+        $sw = intval($chk->fetch_assoc()['tab_switches']);
+    }
+    $limit_reached = ($sw >= 3);
+    echo json_encode(['success'=>true, 'tab_switches'=>$sw, 'limit_reached'=>$limit_reached]);
     exit;
 }
 
@@ -440,6 +611,7 @@ if($action === 'submit'){
     $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS fullscreen_exits int(11) DEFAULT 0");
     $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
                   VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits)");
+    $conn->query("UPDATE quiz_attempts SET status='submitted', tab_switches=$tab_sw WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
 
     // ── Auto-sync quiz score into class_record_scores ────────────────────
     // Find the class_record_columns entry linked to this quiz

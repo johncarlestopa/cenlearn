@@ -374,12 +374,13 @@ function filterQuizCards(cat, btn){
 }
 
 // ── Take Quiz Logic ──────────────────────────────────────────────────────────
-var _quizId = null, _answers = {}, _quizQuestions = [], _timerInt = null, _tabSwitches = 0, _fsExits = 0;
+var _quizId = null, _answers = {}, _quizQuestions = [], _timerInt = null, _heartbeatInt = null, _tabSwitches = 0, _fsExits = 0;
 
 function closeQuizModal(){
-  if(confirm("Exit quiz? Your progress will be lost.")){
+  if(confirm("Exit quiz? Your progress will be saved.")){
     document.getElementById('takeQuizModal').style.display='none';
     if(_timerInt) clearInterval(_timerInt);
+    if(_heartbeatInt) clearInterval(_heartbeatInt);
   }
 }
 
@@ -393,6 +394,13 @@ function takeQuiz(id){
   footEl.style.display='none';
   if(tEl) tEl.style.display='none';
   document.getElementById('takeQuizModal').style.display='flex';
+
+  if (_heartbeatInt) clearInterval(_heartbeatInt);
+  _heartbeatInt = setInterval(function(){
+    if (_quizId && document.getElementById('takeQuizModal') && document.getElementById('takeQuizModal').style.display === 'flex') {
+      $.post('../shared/quiz_handler.php', { action: 'heartbeat', quiz_id: _quizId });
+    }
+  }, 10000);
   document.getElementById('quizProgress').innerHTML = '<i class="fa fa-pencil-square-o"></i> 0/0 Answered';
 
   $.post('../shared/quiz_handler.php', {action:'get_questions', quiz_id:id}, function(r){
@@ -426,21 +434,33 @@ function takeQuiz(id){
         +'<div style="font-size:24px;font-weight:800;color:#8b5cf6;">'+pct+'%</div>'
         +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Percentage</div></div>'
         +'<div style="background:'+gbg+';border:1px solid '+gbg+';border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:'+gclr+';">'+grade+'</div>'
-        +'<div style="font-size:11px;color:'+gclr+';font-weight:600;margin-top:2px;opacity:.7;">Grade</div></div>'
-        +'</div></div>';
-      footEl.style.display='none';
-      return;
-    }
+        +'<div style="font-size:24px;font-weight:800;color:'+gclr+';">'+grade+    _quizQuestions = r.questions || [];
+    _tabSwitches = parseInt(r.tab_switches) || 0;
+    _answers = r.saved_answers || {};
 
-    _quizQuestions = r.questions || [];
     document.getElementById('takeQuizTitle').innerHTML='<i class="fa fa-question-circle"></i> ' + escapeCqHtml(r.quiz ? r.quiz.title : 'Quiz');
     updateQuizProgress();
 
-    // Timer setup
-    var tLim = parseInt(r.quiz.time_limit)||0;
-    if(tLim > 0 && tEl){
-      var secsLeft = tLim * 60;
+    // Violation Warning Bar
+    var vBar = document.getElementById('quizViolationBar');
+    var vMsg = document.getElementById('quizViolationMsg');
+    if (_tabSwitches > 0 && vBar && vMsg) {
+      vMsg.textContent = 'Warning: ' + _tabSwitches + ' of 3 allowed violations (tab switches / page reloads) recorded!';
+      vBar.style.display = 'flex';
+    } else if (vBar) {
+      vBar.style.display = 'none';
+    }
+
+    // Timer setup (continuous timer from server started_at)
+    var secsLeft = 0;
+    if (r.remaining_seconds !== undefined && r.remaining_seconds !== null) {
+      secsLeft = parseInt(r.remaining_seconds) || 0;
+    } else {
+      var tLim = parseInt(r.quiz ? r.quiz.time_limit : 0) || 0;
+      secsLeft = tLim * 60;
+    }
+
+    if(secsLeft > 0 && tEl){
       tEl.style.display = 'inline-block';
       if(_timerInt) clearInterval(_timerInt);
       _timerInt = setInterval(function(){
@@ -457,10 +477,11 @@ function takeQuiz(id){
       tEl.style.display = 'none';
     }
 
-    // Render questions
+    // Render questions (with pre-filled saved answers if resuming after disconnect/reload)
     var html = '';
     _quizQuestions.forEach(function(q, i){
       var qtype = String(q.question_type || 'multiple_choice').toLowerCase();
+      var savedVal = _answers[q.id];
       html += '<div class="quiz-q-block" id="qblock_'+q.id+'">'
         + '<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">'
         + '<span style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">'+(i+1)+'</span>'
@@ -472,32 +493,37 @@ function takeQuiz(id){
       var opts = Array.isArray(q.options) ? q.options : [];
 
       if(qtype === 'true_false' || qtype === 'tf' || qtype === 'boolean'){
+        var isTrueSel = (savedVal === 'true');
+        var isFalseSel = (savedVal === 'false');
         html += '<div class="quiz-tf">'
-          + '<div class="quiz-opt" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="true" style="justify-content:center;gap:8px;"><i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
-          + '<div class="quiz-opt" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="false" style="justify-content:center;gap:8px;"><i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
+          + '<div class="quiz-opt '+(isTrueSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="true" style="justify-content:center;gap:8px;"><i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
+          + '<div class="quiz-opt '+(isFalseSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="false" style="justify-content:center;gap:8px;"><i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
           + '</div>';
       } else if(qtype === 'multiple_choice' && opts.length > 0){
         opts.forEach(function(opt, oi){
           var strOpt = String(opt || '');
-          html += '<div class="quiz-opt" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="'+escapeCqAttr(strOpt)+'">'
+          var isOptSel = (savedVal === strOpt);
+          html += '<div class="quiz-opt '+(isOptSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="'+escapeCqAttr(strOpt)+'">'
             + '<span style="width:22px;height:22px;border-radius:50%;border:2px solid #d1d5db;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;font-weight:700;color:#94a3b8;">'+String.fromCharCode(65+oi)+'</span>'
             + '<span style="flex:1;">'+escapeCqHtml(strOpt)+'</span>'
             + '</div>';
         });
       } else if(qtype === 'modified_true_false'){
-        html += '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#92400e;"><i class="fa fa-info-circle"></i> If True, write True. If False, write: False — [corrected word]</div><input type="text" class="quiz-id-input" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+        html += '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#92400e;"><i class="fa fa-info-circle"></i> If True, write True. If False, write: False — [corrected word]</div><input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
       } else if(qtype === 'enumeration'){
-        html += '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#1d4ed8;"><i class="fa fa-info-circle"></i> List items separated by commas</div><input type="text" class="quiz-id-input" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+        html += '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px 13px;margin-bottom:6px;font-size:12px;color:#1d4ed8;"><i class="fa fa-info-circle"></i> List items separated by commas</div><input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
       } else if(qtype === 'essay'){
-        html += '<textarea class="quiz-id-input" rows="5" placeholder="Write your essay answer..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;"></textarea>';
+        html += '<textarea class="quiz-id-input" rows="5" placeholder="Write your essay answer..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;">'+escapeCqHtml(savedVal || '')+'</textarea>';
       } else {
         if(qtype === 'multiple_choice' && opts.length === 0){
+          var isTrueSel = (savedVal === 'true');
+          var isFalseSel = (savedVal === 'false');
           html += '<div class="quiz-tf">'
-            + '<div class="quiz-opt" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="true" style="justify-content:center;gap:8px;"><i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
-            + '<div class="quiz-opt" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="false" style="justify-content:center;gap:8px;"><i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
+            + '<div class="quiz-opt '+(isTrueSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="true" style="justify-content:center;gap:8px;"><i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
+            + '<div class="quiz-opt '+(isFalseSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+')" data-qid="'+q.id+'" data-val="false" style="justify-content:center;gap:8px;"><i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
             + '</div>';
         } else {
-          html += '<input type="text" class="quiz-id-input" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+          html += '<input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
         }
       }
       html += '</div>';
@@ -516,6 +542,7 @@ function selectOpt(el, qid){
     _answers[qid] = val;
   }
   updateQuizProgress();
+  saveDraftAnswers();
 }
 
 function updateIdAnswer(qid, val){
@@ -526,6 +553,17 @@ function updateIdAnswer(qid, val){
     delete _answers[qid];
   }
   updateQuizProgress();
+  saveDraftAnswers();
+}
+
+function saveDraftAnswers(){
+  if(_quizId && _answers){
+    $.post('../shared/quiz_handler.php', {
+      action: 'save_draft',
+      quiz_id: _quizId,
+      answers: JSON.stringify(_answers)
+    });
+  }
 }
 
 function updateQuizProgress(){
@@ -581,12 +619,24 @@ function submitQuizAnswers(auto){
   }, 'json');
 }
 
-// Anti-Cheat Tab Switch Detection
+// Anti-Cheat Tab Switch Detection (Max 3 Allowed Violations)
 document.addEventListener('visibilitychange', function() {
   if (document.hidden && document.getElementById('takeQuizModal') && document.getElementById('takeQuizModal').style.display === 'flex') {
     _tabSwitches++;
     var vBar = document.getElementById('quizViolationBar');
     var vMsg = document.getElementById('quizViolationMsg');
+    if (vBar && vMsg) {
+      vMsg.textContent = 'Warning: Tab switch or page reload detected! (' + _tabSwitches + ' of 3 allowed violations recorded)';
+      vBar.style.display = 'flex';
+    }
+    $.post('../shared/quiz_handler.php', { action: 'log_violation', quiz_id: _quizId }, function(res){
+      if(res && res.limit_reached){
+        alert('Maximum 3 violations reached! Your quiz is automatically being submitted.');
+        submitQuizAnswers(true);
+      }
+    }, 'json');
+  }
+});');
     if (vBar && vMsg) {
       vMsg.textContent = 'Warning: Tab switch detected! (' + _tabSwitches + ' switch' + (_tabSwitches > 1 ? 'es' : '') + ' recorded)';
       vBar.style.display = 'block';

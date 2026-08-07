@@ -252,76 +252,95 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       color: #64748b;
     }
 
-    /* Horizontal Class Row Cards with shadowing & margins */
+    /* Horizontal Class Row Cards with modern comfortable styling */
     .class-row-card {
       background: #ffffff;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 18px;
       margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.02);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .class-row-card:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
-      border-color: #cbd5e1;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      border-color: #a7f3d0;
     }
     .crc-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
     }
     .crc-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
       background: linear-gradient(135deg, #10b981, #059669);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 15px;
+      font-size: 16px;
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
     }
     .crc-info h5 {
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       color: #0f172a;
-      margin: 0 0 3px 0;
-      letter-spacing: -0.2px;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.1px;
     }
     .crc-meta {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       font-size: 12px;
       color: #475569;
       font-weight: 500;
+      flex-wrap: wrap;
     }
     .crc-meta .dot {
-      color: #10b981;
+      color: #cbd5e1;
       font-size: 8px;
     }
     .code-badge-green {
-      background: #dcfce7;
-      color: #15803d;
-      font-size: 10px;
+      background: #ecfdf5;
+      color: #047857;
+      font-size: 11px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-family: monospace;
-      letter-spacing: 0.5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-family: 'Inter', sans-serif;
       cursor: pointer;
-      border: 1px solid #bbf7d0;
-      transition: background 0.15s;
+      border: 1px solid #a7f3d0;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .code-badge-green:hover {
-      background: #bbf7d0;
+      background: #d1fae5;
+      border-color: #6ee7b7;
+      color: #065f46;
+      transform: translateY(-1px);
+    }
+    .student-badge-blue {
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
     }
     .crc-actions {
       display: flex;
@@ -331,58 +350,75 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .crc-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 5px 12px;
-      border-radius: 7px;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
       font-family: 'Inter', sans-serif;
       text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
+      border: none;
     }
     .crc-btn:hover {
       text-decoration: none;
       transform: translateY(-1px);
     }
     .crc-btn.icon-only {
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       padding: 0;
-      justify-content: center;
-      font-size: 13px;
+      font-size: 12.5px;
+      border-radius: 8px;
     }
     .crc-btn.open-btn {
-      border: 1.5px solid #10b981;
-      background: #f0fdf4;
-      color: #059669;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.22);
+      font-weight: 700;
     }
     .crc-btn.open-btn:hover {
-      background: #dcfce7;
+      opacity: .92;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.32);
+      color: #ffffff;
     }
     .crc-btn.record-btn {
-      border: 1.5px solid #8b5cf6;
+      border: 1px solid #ddd6fe;
       background: #f5f3ff;
       color: #7c3aed;
     }
     .crc-btn.record-btn:hover {
       background: #ede9fe;
+      border-color: #c4b5fd;
+    }
+    .crc-btn.leave-btn {
+      border: 1px solid #fed7aa;
+      background: #fff7ed;
+      color: #ea580c;
+    }
+    .crc-btn.leave-btn:hover {
+      background: #ffedd5;
+      border-color: #fdba74;
     }
     .crc-btn.archive-btn {
-      border: 1.5px solid #f59e0b;
-      background: #fffbe6;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
       color: #d97706;
     }
     .crc-btn.archive-btn:hover {
       background: #fef3c7;
+      border-color: #fcd34d;
     }
     .crc-btn.delete-btn {
-      border: 1.5px solid #f87171;
+      border: 1px solid #fecaca;
       background: #fef2f2;
       color: #dc2626;
     }
     .crc-btn.delete-btn:hover {
       background: #fee2e2;
+      border-color: #fca5a5;
     }
     .tab-panel{display:none;}
     .tab-panel.active{display:block;}
@@ -545,7 +581,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
                 </span>
                 <?php endif; ?>
                 <?php if($sc > 0): ?>
-                <span style="margin-left:6px; color:#3b82f6; font-size:11px; font-weight:600; background:#eff6ff; padding:2px 7px; border-radius:6px;">
+                <span class="student-badge-blue">
                   <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
                 </span>
                 <?php endif; ?>

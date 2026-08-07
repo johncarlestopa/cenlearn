@@ -179,16 +179,18 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .page-hero p { font-size: 12px; color: rgba(255,255,255,.75); margin: 0; }
 
     /* Filter Bar */
-    .filter-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.02); }
+    .filter-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.03); }
     .filter-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .filter-label { font-size: 12px; font-weight: 700; color: #475569; display: flex; align-items: center; gap: 6px; }
-    .select-custom { padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13px; font-family: 'Inter',sans-serif; background: #fff; color: #0f172a; font-weight: 600; cursor: pointer; outline: none; transition: border-color .2s; }
-    .select-custom:focus { border-color: #10b981; }
+    .filter-item { display: inline-flex; align-items: center; gap: 6px; }
+    .filter-label { font-size: 11.5px; font-weight: 700; color: #475569; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .select-custom { height: 32px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 11.5px; font-family: 'Inter',sans-serif; background: #fff; color: #0f172a; font-weight: 600; cursor: pointer; outline: none; transition: all .2s; max-width: 260px; text-overflow: ellipsis; }
+    .select-custom:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.12); }
+    .filter-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* View Switcher */
-    .view-switcher { display: flex; gap: 4px; background: #f1f5f9; border-radius: 10px; padding: 4px; border: 1px solid #e2e8f0; }
-    .view-tab-btn { border: none; background: transparent; padding: 6px 14px; border-radius: 7px; font-size: 12px; font-weight: 700; color: #64748b; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; font-family: 'Inter',sans-serif; }
-    .view-tab-btn.active { background: #fff; color: #10b981; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+    .view-switcher { display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border-radius: 8px; padding: 2px; border: 1px solid #e2e8f0; height: 32px; }
+    .view-tab-btn { border: none; background: transparent; height: 100%; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 5px; font-family: 'Inter',sans-serif; white-space: nowrap; }
+    .view-tab-btn.active { background: #fff; color: #10b981; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 
     /* KPI Grid */
     .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
@@ -243,60 +245,113 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .status-pill.unrecorded { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
 
     /* Action Buttons */
-    .btn-green { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; background: linear-gradient(135deg,#10b981,#059669); color: #fff; border: none; border-radius: 10px; font-size: 12px; font-weight: 700; font-family: 'Inter',sans-serif; cursor: pointer; text-decoration: none; transition: opacity .2s; }
+    .btn-green { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px; background: linear-gradient(135deg,#10b981,#059669); color: #fff; border: none; border-radius: 7px; font-size: 11px; font-weight: 700; font-family: 'Inter',sans-serif; cursor: pointer; text-decoration: none; transition: opacity .2s; white-space: nowrap; }
     .btn-green:hover { opacity: .9; color: #fff; text-decoration: none; }
-    .btn-outline { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; background: #fff; color: #475569; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 12px; font-weight: 600; font-family: 'Inter',sans-serif; cursor: pointer; transition: all .15s; }
-    .btn-outline:hover { border-color: #10b981; color: #10b981; }
+    .btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 11px; background: #fff; color: #475569; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 11px; font-weight: 600; font-family: 'Inter',sans-serif; cursor: pointer; transition: all .15s; text-decoration: none; white-space: nowrap; }
+    .btn-outline:hover { border-color: #10b981; color: #10b981; text-decoration: none; }
 
     /* FULL-SCREEN SPACIOUS ATTENDANCE MODAL */
-    .cr-modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.6); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s; backdrop-filter: blur(5px); }
+    .cr-modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.65); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s; backdrop-filter: blur(5px); padding: 4px; }
     .cr-modal-overlay.open { opacity: 1; pointer-events: all; }
     
     .cr-modal { 
       background: #fff; 
-      border-radius: 20px; 
-      width: 96vw; 
-      max-width: 1350px; 
-      height: 94vh; 
-      margin: 12px; 
-      box-shadow: 0 25px 70px rgba(0,0,0,.3); 
-      transform: translateY(16px); 
+      border-radius: 12px; 
+      width: 99vw; 
+      height: 98vh;
+      max-width: 100vw; 
+      max-height: 98vh; 
+      margin: auto; 
+      box-shadow: 0 25px 70px rgba(0,0,0,.35); 
+      transform: translateY(6px); 
       transition: all .25s ease-in-out; 
       overflow: hidden; 
       display: flex; 
       flex-direction: column; 
     }
-    .cr-modal.is-fullscreen {
-      width: 100vw;
-      height: 100vh;
-      max-width: 100vw;
-      margin: 0;
-      border-radius: 0;
-    }
     .cr-modal-overlay.open .cr-modal { transform: translateY(0); }
-    .cr-modal-head { padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg,#10b981,#059669); flex-shrink: 0; }
-    .cr-modal-head h4 { color: #fff; font-size: 16px; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px; }
-    .cr-modal-tools { display: flex; align-items: center; gap: 8px; }
-    .cr-modal-btn { width: 30px; height: 30px; border-radius: 8px; border: none; cursor: pointer; background: rgba(255,255,255,.2); color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: background .15s; }
-    .cr-modal-btn:hover { background: rgba(255,255,255,.35); }
     
-    .cr-modal-body { padding: 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; }
-    .cr-modal-foot { padding: 16px 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 12px; background: #f8fafc; flex-shrink: 0; }
-    .cr-field { margin-bottom: 14px; }
-    .cr-field label { display: block; font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 5px; }
-    .cr-fc { width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13px; font-family: 'Inter',sans-serif; background: #fff; font-weight: 600; color: #0f172a; }
+    .cr-modal-body { padding: 10px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; }
+    .cr-modal-foot { padding: 8px 16px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; background: #f8fafc; flex-shrink: 0; }
+    .cr-field { margin-bottom: 4px; }
+    .cr-field label { display: block; font-size: 11px; font-weight: 700; color: #374151; margin-bottom: 2px; }
+    .cr-fc { width: 100%; padding: 6px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-family: 'Inter',sans-serif; background: #fff; font-weight: 600; color: #0f172a; }
     .cr-fc:focus { outline: none; border-color: #10b981; }
 
-    /* Student Roster Table in Modal (Spacious Fullscreen Layout) */
-    .roster-container { flex: 1; overflow-y: auto; border: 1.5px solid #e2e8f0; border-radius: 14px; margin-top: 12px; background: #fff; }
-    .roster-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .roster-table th, .roster-table td { border-bottom: 1px solid #e2e8f0; padding: 12px 16px; text-align: left; }
-    .roster-table th { background: #f8fafc; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .5px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #cbd5e1; }
-    .roster-table tr:hover td { background: #f8fafc; }
+    /* Student Roster Table in Modal (Single 1-Column Full-Width Roster Layout) */
+    .roster-container { 
+      flex: 1; 
+      overflow-y: auto; 
+      border: 1px solid #e2e8f0; 
+      border-radius: 12px; 
+      margin-top: 6px; 
+      background: #fff; 
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+    }
+    .roster-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .roster-table th, .roster-table td { border-bottom: 1px solid #f1f5f9; padding: 8px 16px; text-align: left; vertical-align: middle; }
+    .roster-table th { 
+      background: #f8fafc; 
+      font-size: 11px; 
+      font-weight: 800; 
+      color: #475569; 
+      text-transform: uppercase; 
+      letter-spacing: .6px; 
+      position: sticky; 
+      top: 0; 
+      z-index: 10; 
+      border-bottom: 2px solid #e2e8f0; 
+      padding: 10px 16px; 
+    }
+    .roster-table tr { transition: background 0.15s ease; }
+    .roster-table tbody tr:nth-child(even) { background: #fafafa; }
+    .roster-table tbody tr:hover { background: #f0fdf4 !important; }
 
-    .status-radio-group { display: inline-flex; align-items: center; gap: 5px; background: #f8fafc; padding: 4px 6px; border-radius: 10px; border: 1.5px solid #e2e8f0; white-space: nowrap; flex-wrap: nowrap; }
-    .status-radio-item { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; user-select: none; transition: all .15s; border: 1px solid transparent; white-space: nowrap; }
-    .status-radio-item input[type=radio] { cursor: pointer; width: 14px; height: 14px; margin: 0; flex-shrink: 0; }
+    .st-avatar-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+    }
+
+    .status-radio-group { 
+      display: inline-flex; 
+      align-items: center; 
+      gap: 4px; 
+      background: #f1f5f9; 
+      padding: 3px; 
+      border-radius: 9px; 
+      border: 1px solid #e2e8f0; 
+      white-space: nowrap; 
+      flex-wrap: nowrap; 
+      margin: 1px 0; 
+    }
+    .status-radio-item { 
+      display: inline-flex; 
+      align-items: center; 
+      gap: 5px; 
+      padding: 4px 10px; 
+      border-radius: 7px; 
+      font-size: 11px; 
+      font-weight: 700; 
+      cursor: pointer; 
+      user-select: none; 
+      transition: all .15s ease; 
+      border: 1px solid transparent; 
+      white-space: nowrap; 
+      background: #fff;
+      color: #475569;
+    }
+    .status-radio-item input[type=radio] { cursor: pointer; width: 13px; height: 13px; margin: 0; flex-shrink: 0; }
+    
     .status-radio-item.opt-present { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
     .status-radio-item.opt-present input[type=radio] { accent-color: #166534; }
     .status-radio-item.opt-late { color: #b45309; border-color: #fde68a; background: #fffbeb; }
@@ -305,18 +360,23 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .status-radio-item.opt-absent input[type=radio] { accent-color: #b91c1c; }
     .status-radio-item.opt-excused { color: #0369a1; border-color: #bae6fd; background: #f0f9ff; }
     .status-radio-item.opt-excused input[type=radio] { accent-color: #0369a1; }
-    .status-radio-item:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.04); }
+    
+    .status-radio-item:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
 
     @media(max-width: 900px){
       .td-main { margin-left: 0; }
       .td-sidebar { transform: translateX(-100%); }
       .td-sidebar.open { transform: translateX(0); }
+      .filter-card { padding: 10px; gap: 8px; }
+      .filter-group, .filter-actions { width: 100%; justify-content: flex-start; }
+      .filter-item { flex: 1 1 auto; min-width: 140px; }
+      .select-custom { width: 100%; max-width: 100%; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .cal-day-cell { min-height: 58px; padding: 4px; }
       .cal-day-num { font-size: 11px; }
       .cal-event-pill { font-size: 9px; padding: 2px 4px; }
       .cal-add-prompt { font-size: 8.5px; padding: 2px; }
-      .cr-modal { width: 100vw; height: 100vh; max-width: 100vw; margin: 0; border-radius: 0; }
+      .cr-modal { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; margin: 0; border-radius: 0; }
     }
   </style>
 </head>
@@ -379,23 +439,27 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     <!-- Filter Card & View Switcher -->
     <div class="filter-card">
       <div class="filter-group">
-        <span class="filter-label"><i class="fa fa-book" style="color:#10b981;"></i> Select Class:</span>
-        <select class="select-custom" id="selectClassFilter" onchange="changeFilters()">
-          <?php foreach($classes as $c): ?>
-            <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] == $selected_class_id ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($c['class_name'] . ' (' . ($c['class_code']?:$c['subject']) . ')'); ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
+        <div class="filter-item">
+          <span class="filter-label"><i class="fa fa-book" style="color:#10b981;"></i> Select Class:</span>
+          <select class="select-custom" id="selectClassFilter" onchange="changeFilters()">
+            <?php foreach($classes as $c): ?>
+              <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] == $selected_class_id ? 'selected' : ''; ?>>
+                <?php echo htmlspecialchars($c['class_name'] . ' (' . ($c['class_code']?:$c['subject']) . ')'); ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
 
-        <span class="filter-label" style="margin-left:14px;"><i class="fa fa-clock-o" style="color:#3b82f6;"></i> Term:</span>
-        <select class="select-custom" id="selectTermFilter" onchange="changeFilters()">
-          <option value="midterm" <?php echo $active_term === 'midterm' ? 'selected' : ''; ?>>Midterm Term</option>
-          <option value="final" <?php echo $active_term === 'final' ? 'selected' : ''; ?>>Final Term</option>
-        </select>
+        <div class="filter-item">
+          <span class="filter-label"><i class="fa fa-clock-o" style="color:#3b82f6;"></i> Term:</span>
+          <select class="select-custom" id="selectTermFilter" onchange="changeFilters()">
+            <option value="midterm" <?php echo $active_term === 'midterm' ? 'selected' : ''; ?>>Midterm Term</option>
+            <option value="final" <?php echo $active_term === 'final' ? 'selected' : ''; ?>>Final Term</option>
+          </select>
+        </div>
       </div>
 
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="filter-actions">
         <div class="view-switcher">
           <button class="view-tab-btn active" id="btnTabCalendar" onclick="switchView('calendar')"><i class="fa fa-calendar"></i> Attendance Calendar</button>
           <button class="view-tab-btn" id="btnTabMatrix" onclick="switchView('matrix')"><i class="fa fa-th"></i> Matrix Sheet</button>
@@ -531,7 +595,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                       <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initialsSt; ?></div>
                       <div>
                         <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></div>
-                        <div style="font-size:10px;color:#94a3b8;font-family:monospace;"><?php echo htmlspecialchars($uc); ?></div>
                       </div>
                     </div>
                   </td>
@@ -567,16 +630,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   </div>
 </div>
 
-<!-- Modal: Take / Edit Attendance Session (Full Screen Layout) -->
+<!-- Modal: Take / Edit Attendance Session -->
 <div class="cr-modal-overlay" id="takeAttModal">
   <div class="cr-modal" id="takeAttModalContainer">
-    <div class="cr-modal-head">
-      <h4 id="attModalHeaderTitle"><i class="fa fa-calendar-plus-o"></i> Record Attendance</h4>
-      <div class="cr-modal-tools">
-        <button class="cr-modal-btn" onclick="toggleModalFullscreen()" title="Toggle Fullscreen"><i class="fa fa-expand" id="modalFsIcon"></i></button>
-        <button class="cr-modal-btn" onclick="closeModal('takeAttModal')" title="Close">&times;</button>
-      </div>
-    </div>
     <div class="cr-modal-body">
       <input type="hidden" id="attModalSessionId" value="0">
       
@@ -594,32 +650,42 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px;flex-wrap:wrap;gap:8px;">
         <strong style="font-size:14px;color:#0f172a;"><i class="fa fa-users" style="color:#10b981;"></i> Enrolled Student Roster (<?php echo count($studentRows); ?>)</strong>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;" onclick="markAllRoster('present')"><i class="fa fa-check-circle" style="color:#10b981;"></i> Mark All Present</button>
+          <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;" onclick="clearAllRoster()"><i class="fa fa-times-circle" style="color:#64748b;"></i> Clear Selection</button>
+        </div>
       </div>
 
-      <!-- Spacious Roster Table -->
+      <!-- Single 1-Column Full-Width Roster Layout -->
       <div class="roster-container">
         <table class="roster-table">
           <thead>
             <tr>
               <th style="width:40px;text-align:center;">#</th>
               <th>STUDENT NAME</th>
-              <th style="text-align:center;min-width:380px;">ATTENDANCE STATUS</th>
+              <th style="text-align:center;">ATTENDANCE STATUS</th>
             </tr>
           </thead>
           <tbody>
-            <?php foreach($studentRows as $i => $st): ?>
+            <?php foreach($studentRows as $i => $st): 
+              $stInitials = strtoupper(substr($st['first_name'],0,1).substr($st['last_name'],0,1));
+            ?>
               <tr>
-                <td style="color:#94a3b8;font-weight:700;text-align:center;"><?php echo $i+1; ?></td>
+                <td style="color:#94a3b8;font-weight:700;text-align:center;font-size:11.5px;"><?php echo $i + 1; ?></td>
                 <td>
-                  <strong style="font-size:13px;color:#0f172a;"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></strong><br>
-                  <span style="font-size:11px;color:#94a3b8;font-family:monospace;"><?php echo htmlspecialchars($st['user_code']); ?></span>
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <div class="st-avatar-badge"><?php echo $stInitials; ?></div>
+                    <div>
+                      <strong style="font-size:12.5px;color:#0f172a;display:block;"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></strong>
+                    </div>
+                  </div>
                 </td>
                 <td style="text-align:center;">
                   <div class="status-radio-group">
                     <label class="status-radio-item opt-present">
-                      <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="present" checked>
+                      <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="present">
                       <span>Present</span>
                     </label>
                     <label class="status-radio-item opt-late">
@@ -720,7 +786,8 @@ function formatDateTitle(dateStr) {
 
 function onModalDateChange(newDate) {
   var formatted = formatDateTitle(newDate);
-  document.getElementById('attModalHeaderTitle').innerHTML = '<i class="fa fa-calendar-check-o"></i> Record Attendance for ' + formatted;
+  var titleEl = document.getElementById('attModalHeaderTitle');
+  if (titleEl) titleEl.innerHTML = '<i class="fa fa-calendar-check-o"></i> Record Attendance for ' + formatted;
 }
 
 function openTakeAttendanceModal(){
@@ -732,6 +799,15 @@ function openTakeAttendanceModal(){
   openModal('takeAttModal');
 }
 
+function clearAllRoster() {
+  STUDENTS.forEach(function(code){
+    var radios = document.getElementsByName('roster_status_' + code);
+    for(var i=0; i<radios.length; i++){
+      radios[i].checked = false;
+    }
+  });
+}
+
 function openTakeAttendanceModalWithDate(dateStr, defaultTitle, sessionId) {
   if(!CLASS_ID){ alert('Please select a class first.'); return; }
 
@@ -741,19 +817,23 @@ function openTakeAttendanceModalWithDate(dateStr, defaultTitle, sessionId) {
   document.getElementById('attModalAlert').style.display = 'none';
 
   if(sessionId > 0) {
-    document.getElementById('attModalHeaderTitle').innerHTML = '<i class="fa fa-pencil-square-o"></i> Edit Attendance for ' + formatDateTitle(dateStr);
+    var titleEl = document.getElementById('attModalHeaderTitle');
+    if (titleEl) titleEl.innerHTML = '<i class="fa fa-pencil-square-o"></i> Edit Attendance for ' + formatDateTitle(dateStr);
     var sessRecs = ATT_MAP[sessionId] || {};
     STUDENTS.forEach(function(code){
-      var stStatus = sessRecs[code] || 'present';
+      var stStatus = sessRecs[code] || '';
       var radios = document.getElementsByName('roster_status_' + code);
       for(var i=0; i<radios.length; i++){
         if(radios[i].value === stStatus){
           radios[i].checked = true;
+        } else {
+          radios[i].checked = false;
         }
       }
     });
   } else {
-    markAllRoster('present');
+    // Clear all radio choices so NO student is auto-marked Present by default
+    clearAllRoster();
   }
 
   openModal('takeAttModal');

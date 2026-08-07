@@ -2279,7 +2279,14 @@ function _onVisibilityChange(){
   if(!_proctoringActive) return;
   if(document.hidden){
     _tabSwitches++;
-    _showViolation('Tab switch detected! <span class="violation-count">'+_tabSwitches+'x</span>');
+    _showViolation('Warning: Tab switch or page reload detected! <span class="violation-count">'+_tabSwitches+' of 3 allowed violations</span>');
+    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    $.post(postUrl, { action: 'log_violation', quiz_id: _quizId }, function(res){
+      if(res && res.limit_reached){
+        alert('Maximum 3 violations reached! Your quiz is automatically being submitted.');
+        if(document.getElementById('btnSubmitQuiz')) document.getElementById('btnSubmitQuiz').click();
+      }
+    }, 'json');
   }
 }
 function _onFsChange(){
@@ -2301,17 +2308,24 @@ function _showViolation(msg){
   var txt = document.getElementById('quizViolationMsg');
   if(bar && txt){ txt.innerHTML = msg; bar.classList.add('show'); }
 }
-function startProctoring(){
-  _tabSwitches=0; _fsExits=0; _proctoringActive=true;
+function startProctoring(initSwitches){
+  _tabSwitches = initSwitches || 0; _fsExits=0; _proctoringActive=true;
+  if (_tabSwitches > 0) {
+    _showViolation('Warning: ' + _tabSwitches + ' of 3 allowed violations (tab switches / page reloads) recorded!');
+  }
   document.addEventListener('visibilitychange', _onVisibilityChange);
   document.addEventListener('fullscreenchange', _onFsChange);
   document.addEventListener('webkitfullscreenchange', _onFsChange);
   var el = document.documentElement;
-  if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+  if(el && el.requestFullscreen) el.requestFullscreen().catch(function(){});
+}
   else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
 }
+var _timerInterval = null, _heartbeatInt = null;
+
 function stopProctoring(){
   _proctoringActive=false;
+  if(_heartbeatInt) clearInterval(_heartbeatInt);
   document.removeEventListener('visibilitychange', _onVisibilityChange);
   document.removeEventListener('fullscreenchange', _onFsChange);
   document.removeEventListener('webkitfullscreenchange', _onFsChange);
@@ -2338,6 +2352,13 @@ function takeQuiz(id){
   openModal('takeQuizModal');
 
   var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+
+  if(_heartbeatInt) clearInterval(_heartbeatInt);
+  _heartbeatInt = setInterval(function(){
+    if(_quizId && document.getElementById('takeQuizModal') && document.getElementById('takeQuizModal').style.display === 'flex'){
+      $.post(postUrl, { action: 'heartbeat', quiz_id: _quizId });
+    }
+  }, 10000);
 
   $.post(postUrl,{action:'get_questions',quiz_id:id},function(r){
     if(typeof r === 'string'){
@@ -2378,13 +2399,16 @@ function takeQuiz(id){
     }
 
     _quizTotal = (r.questions && r.questions.length) ? r.questions.length : 0;
+    _quizAnswers = r.saved_answers || {};
+    _tabSwitches = parseInt(r.tab_switches) || 0;
+
     var titleEl = document.getElementById('takeQuizTitle');
     if(titleEl) titleEl.innerHTML='<i class="fa fa-question-circle"></i> '+ escapeCqHtml(r.quiz ? r.quiz.title : 'Quiz');
 
     var html='';
     html+='<div style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;display:flex;align-items:flex-start;gap:8px;">'
       +'<i class="fa fa-shield" style="margin-top:1px;flex-shrink:0;"></i>'
-      +'<span><strong>Proctored Quiz</strong> — This quiz is monitored. Switching tabs or exiting fullscreen will be recorded and visible to your teacher.</span>'
+      +'<span><strong>Proctored Quiz</strong> — Maximum 3 violation attempts (tab switches / page reloads) allowed before auto-submission.</span>'
       +'</div>';
     html+='<div id="quizProgress" style="margin-bottom:16px;">'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;font-weight:600;margin-bottom:6px;">'
@@ -2403,6 +2427,7 @@ function takeQuiz(id){
     if(r.questions && r.questions.length > 0){
       r.questions.forEach(function(q,i){
         var qtype = String(q.question_type || 'multiple_choice').toLowerCase();
+        var savedVal = _quizAnswers[q.id];
         html+='<div class="quiz-q-block" id="qblock_'+q.id+'">'
           +'<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">'
           +'<span style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">'+(i+1)+'</span>'
@@ -2413,28 +2438,31 @@ function takeQuiz(id){
 
         var opts = Array.isArray(q.options) ? q.options : [];
         if(qtype === 'true_false' || qtype === 'tf' || qtype === 'boolean'){
+          var isTrueSel = (savedVal === 'true');
+          var isFalseSel = (savedVal === 'false');
           html+='<div class="quiz-tf">'
-            +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'true\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
+            +'<div class="quiz-opt '+(isTrueSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+',\'true\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
             +'<i class="fa fa-check" style="color:#10b981;"></i> <strong>True</strong></div>'
-            +'<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\'false\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
+            +'<div class="quiz-opt '+(isFalseSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+',\'false\')" data-qid="'+q.id+'" style="justify-content:center;gap:8px;">'
             +'<i class="fa fa-times" style="color:#ef4444;"></i> <strong>False</strong></div>'
             +'</div>';
         } else if(qtype === 'multiple_choice' && opts.length > 0){
           opts.forEach(function(opt,oi){
             var strOpt = String(opt || '');
-            html+='<div class="quiz-opt" onclick="selectOpt(this,'+q.id+',\''+escapeCqAttr(strOpt)+'\')" data-qid="'+q.id+'">'
+            var isOptSel = (savedVal === strOpt);
+            html+='<div class="quiz-opt '+(isOptSel?'selected':'')+'" onclick="selectOpt(this,'+q.id+',\''+escapeCqAttr(strOpt)+'\')" data-qid="'+q.id+'">'
               +'<span style="width:22px;height:22px;border-radius:50%;border:2px solid #d1d5db;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:10px;font-weight:700;color:#94a3b8;">'+String.fromCharCode(65+oi)+'</span>'
               +'<span style="flex:1;">'+escapeCqHtml(strOpt)+'</span>'
               +'</div>';
           });
         } else if(qtype === 'modified_true_false'){
-          html+='<input type="text" class="quiz-id-input" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+          html+='<input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="e.g. True  or  False — corrected word" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
         } else if(qtype === 'enumeration'){
-          html+='<input type="text" class="quiz-id-input" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+          html+='<input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="item1, item2, item3" oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
         } else if(qtype === 'essay'){
-          html+='<textarea class="quiz-id-input" rows="5" placeholder="Write your answer..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;"></textarea>';
+          html+='<textarea class="quiz-id-input" rows="5" placeholder="Write your answer..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'" style="resize:vertical;min-height:100px;">'+escapeCqHtml(savedVal || '')+'</textarea>';
         } else {
-          html+='<input type="text" class="quiz-id-input" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
+          html+='<input type="text" class="quiz-id-input" value="'+escapeCqAttr(savedVal || '')+'" placeholder="Type your answer here..." oninput="updateIdAnswer('+q.id+',this.value)" data-qid="'+q.id+'">';
         }
         html+='</div>';
       });
@@ -2442,13 +2470,21 @@ function takeQuiz(id){
 
     document.getElementById('takeQuizBody').innerHTML=html;
     document.getElementById('takeQuizFoot').style.display='flex';
-    startProctoring();
+    updateProgress();
+    startProctoring(_tabSwitches);
 
-    if(r.quiz && r.quiz.time_limit && r.quiz.time_limit>0){
-      var secs=r.quiz.time_limit*60;
+    var secs = 0;
+    if (r.remaining_seconds !== undefined && r.remaining_seconds !== null) {
+      secs = parseInt(r.remaining_seconds) || 0;
+    } else if (r.quiz && r.quiz.time_limit && r.quiz.time_limit > 0) {
+      secs = r.quiz.time_limit * 60;
+    }
+
+    if(secs > 0){
       var timerEl=document.getElementById('quizTimer');
       if(timerEl){
         timerEl.style.display='inline-flex';
+        if(_timerInterval) clearInterval(_timerInterval);
         _timerInterval=setInterval(function(){
           secs--;
           var m=Math.floor(secs/60), s=secs%60;
@@ -2476,11 +2512,24 @@ function selectOpt(el, qid, val){
   el.classList.add('selected');
   _quizAnswers[qid]=val;
   updateProgress();
+  saveDraftAnswers();
 }
 
 function updateIdAnswer(qid, val){
   _quizAnswers[qid]=val;
   updateProgress();
+  saveDraftAnswers();
+}
+
+function saveDraftAnswers(){
+  if(_quizId && _quizAnswers){
+    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    $.post(postUrl, {
+      action: 'save_draft',
+      quiz_id: _quizId,
+      answers: JSON.stringify(_quizAnswers)
+    });
+  }
 }
 
 var btnSubmitQuizEl = document.getElementById('btnSubmitQuiz');
