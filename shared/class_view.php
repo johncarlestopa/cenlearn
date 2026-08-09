@@ -1535,13 +1535,11 @@ Essay: (teacher grades)</pre>
       <h4 id="takeQuizTitle"><i class="fa fa-question-circle"></i> Quiz</h4>
       <div style="display:flex;align-items:center;gap:10px;">
         <span id="quizTimer" style="display:none;"></span>
-        <button class="cv-modal-x" onclick="closeModal('takeQuizModal')">&times;</button>
       </div>
     </div>
     <div id="quizViolationBar"><i class="fa fa-exclamation-triangle"></i> <span id="quizViolationMsg">Warning: suspicious activity detected</span></div>
     <div class="cv-modal-body" id="takeQuizBody" style="flex:1;overflow-y:auto;max-height:none;"><div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div></div>
     <div class="cv-modal-foot" id="takeQuizFoot" style="display:none;flex-shrink:0;">
-      <button class="btn-modal-cancel" onclick="closeModal('takeQuizModal')">Cancel</button>
       <button class="btn-modal-ok" id="btnSubmitQuiz" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 3px 10px rgba(139,92,246,.3);"><i class="fa fa-check"></i> Submit Quiz</button>
     </div>
   </div>
@@ -2317,9 +2315,11 @@ function startProctoring(initSwitches){
   document.addEventListener('fullscreenchange', _onFsChange);
   document.addEventListener('webkitfullscreenchange', _onFsChange);
   var el = document.documentElement;
-  if(el && el.requestFullscreen) el.requestFullscreen().catch(function(){});
-}
-  else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  if(el && el.requestFullscreen) {
+    el.requestFullscreen().catch(function(){});
+  } else if(el && el.webkitRequestFullscreen) {
+    el.webkitRequestFullscreen();
+  }
 }
 var _timerInterval = null, _heartbeatInt = null;
 
@@ -2333,6 +2333,15 @@ function stopProctoring(){
   else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
   var bar = document.getElementById('quizViolationBar');
   if(bar) bar.classList.remove('show');
+}
+
+function closeQuizModalDirect(){
+  document.getElementById('takeQuizModal').style.display='none';
+  if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
+  else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+  stopProctoring();
+  if(_timerInterval) clearInterval(_timerInterval);
+  location.reload();
 }
 
 function escapeCqHtml(str){ return (str||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
@@ -2370,30 +2379,43 @@ function takeQuiz(id){
     }
 
     if(r.already_submitted){
-      var pct = r.total > 0 ? Math.round(r.score / r.total * 100) : 0;
+      var totalPts = parseFloat(r.total) || 0;
+      var earnedScore = parseFloat(r.score) || 0;
+      var pct = totalPts > 0 ? Math.round((earnedScore / totalPts) * 100) : 0;
       var grade, gclr, gbg;
       if(pct>=90){grade='A';gclr='#166534';gbg='#dcfce7';}
       else if(pct>=80){grade='B';gclr='#1d4ed8';gbg='#dbeafe';}
       else if(pct>=70){grade='C';gclr='#92400e';gbg='#fef3c7';}
       else if(pct>=60){grade='D';gclr='#c2410c';gbg='#ffedd5';}
       else{grade='F';gclr='#991b1b';gbg='#fee2e2';}
+
+      var modalHead = document.querySelector('#takeQuizModal .cv-modal-head div');
+      if(modalHead){
+        modalHead.innerHTML = '<button class="cv-modal-x" style="background:none;border:none;color:#fff;font-size:24px;cursor:pointer;line-height:1;" onclick="closeQuizModalDirect()">&times;</button>';
+      }
+
       if(bodyEl) bodyEl.innerHTML=
-        '<div style="text-align:center;padding:32px 24px;">'
-        +'<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 8px 24px rgba(139,92,246,.35);">'
-        +'<i class="fa fa-check" style="color:#fff;font-size:32px;"></i></div>'
-        +'<h3 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 4px;">Quiz Already Completed</h3>'
-        +'<p style="font-size:13px;color:#64748b;margin:0 0 24px;">You have already submitted this quiz.</p>'
-        +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;">'
-        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:#0f172a;">'+r.score+'<span style="font-size:14px;color:#94a3b8;font-weight:400;"> / '+r.total+'</span></div>'
-        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Score</div></div>'
-        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:#8b5cf6;">'+pct+'%</div>'
-        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Percentage</div></div>'
-        +'<div style="background:'+gbg+';border:1px solid '+gbg+';border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:'+gclr+';">'+grade+'</div>'
-        +'<div style="font-size:11px;color:'+gclr+';font-weight:600;margin-top:2px;opacity:.7;">Grade</div></div>'
-        +'</div></div>';
+        '<div style="text-align:center;padding:36px 20px;max-width:620px;margin:0 auto;">'
+        +'<div style="width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 8px 24px rgba(139,92,246,.35);">'
+        +'<i class="fa fa-check" style="color:#fff;font-size:36px;"></i></div>'
+        +'<h3 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 6px;">Quiz Already Completed</h3>'
+        +'<p style="font-size:13.5px;color:#64748b;margin:0 0 28px;">Your submission has been recorded in the class record.</p>'
+        +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:28px;">'
+        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:18px 12px;box-shadow:0 2px 8px rgba(0,0,0,.03);">'
+        +'<div style="font-size:26px;font-weight:800;color:#0f172a;">'+earnedScore+'<span style="font-size:14px;color:#94a3b8;font-weight:400;"> / '+totalPts+'</span></div>'
+        +'<div style="font-size:11.5px;color:#64748b;font-weight:600;margin-top:4px;text-transform:uppercase;letter-spacing:.5px;">Score</div></div>'
+        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:18px 12px;box-shadow:0 2px 8px rgba(0,0,0,.03);">'
+        +'<div style="font-size:26px;font-weight:800;color:#8b5cf6;">'+pct+'%</div>'
+        +'<div style="font-size:11.5px;color:#64748b;font-weight:600;margin-top:4px;text-transform:uppercase;letter-spacing:.5px;">Percentage</div></div>'
+        +'<div style="background:'+gbg+';border:1px solid '+gbg+';border-radius:14px;padding:18px 12px;box-shadow:0 2px 8px rgba(0,0,0,.03);">'
+        +'<div style="font-size:26px;font-weight:800;color:'+gclr+';">'+grade+'</div>'
+        +'<div style="font-size:11.5px;color:'+gclr+';font-weight:600;margin-top:4px;text-transform:uppercase;letter-spacing:.5px;">Grade</div></div>'
+        +'</div>'
+        +'<div style="display:flex;align-items:center;justify-content:center;gap:12px;">'
+        +'<button type="button" onclick="closeQuizModalDirect()" style="padding:12px 28px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(139,92,246,.4);display:inline-flex;align-items:center;gap:8px;">'
+        +'<i class="fa fa-times-circle"></i> Close & Return to Class</button>'
+        +'</div>'
+        +'</div>';
       if(footEl) footEl.style.display='none';
       return;
     }

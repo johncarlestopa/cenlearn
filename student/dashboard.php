@@ -95,22 +95,27 @@ $graduatedAt = $user['graduated_at'] ?? null;
 
 $classCount = $conn->query("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'")->fetch_assoc()['c'];
 
+// Quiz & Assignment KPI stats
+$totalQuizzesCount = (int)($conn->query("SELECT COUNT(*) AS c FROM quizzes q JOIN class_members cm ON cm.class_id=q.class_id WHERE cm.user_code='$uc' AND q.is_active=1")->fetch_assoc()['c'] ?? 0);
+$completedQuizzesCount = (int)($conn->query("SELECT COUNT(DISTINCT quiz_id) AS c FROM quiz_submissions WHERE student_code='$uc'")->fetch_assoc()['c'] ?? 0);
+
+$totalAssignCount = (int)($conn->query("SELECT COUNT(*) AS c FROM assignments a JOIN class_members cm ON cm.class_id=a.class_id WHERE cm.user_code='$uc'")->fetch_assoc()['c'] ?? 0);
+$completedAssignCount = (int)($conn->query("SELECT COUNT(DISTINCT assignment_id) AS c FROM assignment_submissions WHERE student_code='$uc'")->fetch_assoc()['c'] ?? 0);
+
 $pendingAssign = $conn->query("
-    SELECT a.title, a.due_date, c.class_name, c.id AS class_id
+    SELECT a.id AS assignment_id, a.title, a.due_date, a.points, a.instructions, c.class_name, c.id AS class_id
     FROM assignments a JOIN classes c ON a.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc'
       AND NOT EXISTS (SELECT 1 FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_code='$uc')
-      AND (a.due_date IS NULL OR a.due_date > NOW())
-    ORDER BY a.due_date ASC LIMIT 6
+    ORDER BY a.due_date IS NULL, a.due_date ASC LIMIT 10
 ");
 
 $pendingQuiz = $conn->query("
-    SELECT q.id, q.title, q.due_date, q.time_limit, c.class_name, c.id AS class_id
+    SELECT q.id, q.title, q.due_date, q.time_limit, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS q_count, c.class_name, c.id AS class_id
     FROM quizzes q JOIN classes c ON q.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc' AND q.is_active=1
       AND NOT EXISTS (SELECT 1 FROM quiz_submissions s WHERE s.quiz_id=q.id AND s.student_code='$uc')
-      AND (q.due_date IS NULL OR q.due_date > NOW())
-    ORDER BY q.due_date ASC LIMIT 6
+    ORDER BY q.due_date IS NULL, q.due_date ASC LIMIT 10
 ");
 
 $recentGrades = $conn->query("
@@ -400,6 +405,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     <ul>
       <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -785,61 +791,111 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
 
 
+    <!-- Quiz & Assignment Dashboard Overview Hub -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:14px;margin-bottom:24px;">
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.02);">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#8b5cf6;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-question-circle"></i> Open Quizzes</div>
+          <div style="font-size:24px;font-weight:800;color:#0f172a;"><?php echo $pendingQuiz->num_rows; ?> <span style="font-size:13px;color:#94a3b8;font-weight:500;">/ <?php echo $totalQuizzesCount; ?> Available</span></div>
+        </div>
+        <a href="quizzes.php" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(139,92,246,.3);" title="Go to My Quizzes">
+          <i class="fa fa-play" style="font-size:12px;"></i>
+        </a>
+      </div>
+
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.02);">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-pencil-square-o"></i> Pending Tasks</div>
+          <div style="font-size:24px;font-weight:800;color:#0f172a;"><?php echo $pendingAssign->num_rows; ?> <span style="font-size:13px;color:#94a3b8;font-weight:500;">/ <?php echo $totalAssignCount; ?> Total</span></div>
+        </div>
+        <a href="classes.php" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(245,158,11,.3);" title="View Assignments">
+          <i class="fa fa-pencil" style="font-size:12px;"></i>
+        </a>
+      </div>
+
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.02);">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-check-circle"></i> Completed Quizzes</div>
+          <div style="font-size:24px;font-weight:800;color:#166534;"><?php echo $completedQuizzesCount; ?></div>
+        </div>
+        <div style="width:38px;height:38px;border-radius:10px;background:#dcfce7;display:flex;align-items:center;justify-content:center;color:#166534;">
+          <i class="fa fa-trophy" style="font-size:15px;"></i>
+        </div>
+      </div>
+
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.02);">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-folder-open"></i> Submitted Tasks</div>
+          <div style="font-size:24px;font-weight:800;color:#0369a1;"><?php echo $completedAssignCount; ?></div>
+        </div>
+        <div style="width:38px;height:38px;border-radius:10px;background:#e0f2fe;display:flex;align-items:center;justify-content:center;color:#0284c7;">
+          <i class="fa fa-file-text-o" style="font-size:14px;"></i>
+        </div>
+      </div>
+    </div>
+
     <!-- Main grid -->
     <div class="sd-grid">
 
-      <!-- Pending Assignments -->
-      <div class="sd-card">
-        <div class="sd-card-hdr">
-          <h4><i class="fa fa-pencil-square-o" style="color:#f59e0b;"></i> Pending Assignments</h4>
-          <a href="classes.php">View all</a>
-        </div>
-        <?php if($pendingAssign->num_rows === 0): ?>
-        <div class="empty-msg"><i class="fa fa-check-circle"></i>All caught up!</div>
-        <?php else: ?>
-        <?php while($a = $pendingAssign->fetch_assoc()):
-          $soon = $a['due_date'] && strtotime($a['due_date']) < strtotime('+2 days');
-        ?>
-        <div class="todo-row">
-          <div class="todo-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fa fa-pencil"></i></div>
-          <div class="todo-body">
-            <strong><?php echo htmlspecialchars($a['title']); ?></strong>
-            <span><?php echo htmlspecialchars($a['class_name']); ?></span>
-          </div>
-          <?php if($a['due_date']): ?>
-          <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',$soon?strtotime($a['due_date']):strtotime($a['due_date'])); ?></span>
-          <?php endif; ?>
-        </div>
-        <?php endwhile; ?>
-        <?php endif; ?>
-      </div>
-
-      <!-- Open Quizzes -->
+      <!-- Open Quizzes Card -->
       <div class="sd-card">
         <div class="sd-card-hdr">
           <h4><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Open Quizzes</h4>
-          <a href="classes.php">View all</a>
+          <a href="quizzes.php" style="color:#8b5cf6;font-weight:700;text-decoration:none;font-size:12px;">View All Quizzes &rarr;</a>
         </div>
         <?php if($pendingQuiz->num_rows === 0): ?>
-        <div class="empty-msg"><i class="fa fa-check-circle"></i>No open quizzes.</div>
+        <div class="empty-msg"><i class="fa fa-check-circle"></i>No open quizzes right now!</div>
         <?php else: ?>
         <?php while($q = $pendingQuiz->fetch_assoc()):
           $soon = $q['due_date'] && strtotime($q['due_date']) < strtotime('+2 days');
         ?>
-        <div class="todo-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div class="todo-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid #f1f5f9;">
           <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
             <div class="todo-ico" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fa fa-question"></i></div>
             <div class="todo-body">
-              <strong><?php echo htmlspecialchars($q['title']); ?></strong>
-              <span><?php echo htmlspecialchars($q['class_name']); ?><?php echo $q['time_limit']?' &bull; '.$q['time_limit'].' min':''; ?></span>
+              <strong style="color:#0f172a;font-size:13px;"><?php echo htmlspecialchars($q['title']); ?></strong>
+              <span style="font-size:11.5px;color:#64748b;"><?php echo htmlspecialchars($q['class_name']); ?><?php echo !empty($q['q_count'])?' &bull; '.$q['q_count'].' questions':''; ?><?php echo $q['time_limit']?' &bull; '.$q['time_limit'].' min':''; ?></span>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
             <?php if($q['due_date']): ?>
             <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
             <?php endif; ?>
-            <a href="../shared/class_view.php?id=<?php echo $q['class_id']; ?>&tab=classwork&take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
+            <a href="quizzes.php?take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
               <i class="fa fa-pencil"></i> Take Quiz
+            </a>
+          </div>
+        </div>
+        <?php endwhile; ?>
+        <?php endif; ?>
+      </div>
+
+      <!-- Pending Assignments Card -->
+      <div class="sd-card">
+        <div class="sd-card-hdr">
+          <h4><i class="fa fa-pencil-square-o" style="color:#f59e0b;"></i> Pending Assignments</h4>
+          <a href="classes.php" style="color:#f59e0b;font-weight:700;text-decoration:none;font-size:12px;">View All Classes &rarr;</a>
+        </div>
+        <?php if($pendingAssign->num_rows === 0): ?>
+        <div class="empty-msg"><i class="fa fa-check-circle"></i>All assignments completed!</div>
+        <?php else: ?>
+        <?php while($a = $pendingAssign->fetch_assoc()):
+          $soon = $a['due_date'] && strtotime($a['due_date']) < strtotime('+2 days');
+        ?>
+        <div class="todo-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid #f1f5f9;">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+            <div class="todo-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fa fa-pencil"></i></div>
+            <div class="todo-body">
+              <strong style="color:#0f172a;font-size:13px;"><?php echo htmlspecialchars($a['title']); ?></strong>
+              <span style="font-size:11.5px;color:#64748b;"><?php echo htmlspecialchars($a['class_name']); ?><?php echo !empty($a['points'])?' &bull; '.$a['points'].' pts':''; ?></span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <?php if($a['due_date']): ?>
+            <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',$soon?strtotime($a['due_date']):strtotime($a['due_date'])); ?></span>
+            <?php endif; ?>
+            <a href="../shared/class_view.php?id=<?php echo $a['class_id']; ?>&tab=classwork" style="padding:6px 12px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              <i class="fa fa-upload"></i> Submit
             </a>
           </div>
         </div>

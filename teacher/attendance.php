@@ -635,27 +635,11 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   <div class="cr-modal" id="takeAttModalContainer">
     <div class="cr-modal-body">
       <input type="hidden" id="attModalSessionId" value="0">
+      <input type="hidden" id="attModalDate" value="<?php echo date('Y-m-d'); ?>">
+      <input type="hidden" id="attModalTerm" value="<?php echo $active_term; ?>">
       
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:8px;">
-        <div class="cr-field">
-          <label>Attendance Date <span style="color:#ef4444;">*</span></label>
-          <input type="date" id="attModalDate" class="cr-fc" value="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d'); ?>" onchange="onModalDateChange(this.value)">
-        </div>
-        <div class="cr-field">
-          <label>Term</label>
-          <select id="attModalTerm" class="cr-fc">
-            <option value="midterm" <?php echo $active_term === 'midterm' ? 'selected' : ''; ?>>Midterm</option>
-            <option value="final" <?php echo $active_term === 'final' ? 'selected' : ''; ?>>Final</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;">
         <strong style="font-size:14px;color:#0f172a;"><i class="fa fa-users" style="color:#10b981;"></i> Enrolled Student Roster (<?php echo count($studentRows); ?>)</strong>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;" onclick="markAllRoster('present')"><i class="fa fa-check-circle" style="color:#10b981;"></i> Mark All Present</button>
-          <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;" onclick="clearAllRoster()"><i class="fa fa-times-circle" style="color:#64748b;"></i> Clear Selection</button>
-        </div>
       </div>
 
       <!-- Single 1-Column Full-Width Roster Layout -->
