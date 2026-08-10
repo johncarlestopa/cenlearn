@@ -283,6 +283,111 @@ if($action === 'get_submissions'){
     exit;
 }
 
+// ── Teacher / Student: Get detailed student answers for a submission ────────
+if($action === 'get_student_answers'){
+    $quiz_id      = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
+    $student_code = $conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? '');
+
+    if(!$quiz_id || !$student_code){
+        echo json_encode(['success'=>false, 'msg'=>'Quiz ID and Student Code required']);
+        exit;
+    }
+
+    $q = $conn->query("SELECT id, title, class_id, teacher_code FROM quizzes WHERE id=$quiz_id");
+    if(!$q || $q->num_rows === 0){ echo json_encode(['success'=>false, 'msg'=>'Quiz not found']); exit; }
+    $quiz = $q->fetch_assoc();
+
+    // Verify permission: Teacher of quiz or the student themselves
+    $isOwnerTeacher = ($role === 'TEACHER' && strcasecmp($quiz['teacher_code'], $uc) === 0) || in_array($role, ['ADMIN', 'SUPERADMIN']);
+    $isStudentOwner = ($role === 'STUDENT' && strcasecmp($student_code, $uc) === 0);
+
+    if(!$isOwnerTeacher && !$isStudentOwner){
+        echo json_encode(['success'=>false, 'msg'=>'Unauthorized']);
+        exit;
+    }
+
+    $subQ = $conn->query("
+        SELECT s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at,
+               u.first_name, u.last_name, u.user_code
+        FROM quiz_submissions s
+        LEFT JOIN users u ON s.student_code = u.user_code
+        WHERE s.quiz_id=$quiz_id AND s.student_code='$student_code'
+        LIMIT 1
+    ");
+    if(!$subQ || $subQ->num_rows === 0){
+        echo json_encode(['success'=>false, 'msg'=>'No submission found for this student']);
+        exit;
+    }
+    $sub = $subQ->fetch_assoc();
+    $answers = json_decode($sub['answers'] ?? '{}', true);
+    if(!is_array($answers)) $answers = [];
+
+    $qs = $conn->query("SELECT id, question_text, topic, question_type, options, correct_answer, points FROM quiz_questions WHERE quiz_id=$quiz_id ORDER BY id ASC");
+    $questions = [];
+    while($r = $qs->fetch_assoc()){
+        $rawOpts = $r['options'] ?? '';
+        $opts = json_decode($rawOpts, true);
+        if(!is_array($opts) && !empty($rawOpts)){
+            $opts = (strpos($rawOpts, ',') !== false) ? array_map('trim', explode(',', $rawOpts)) : [$rawOpts];
+        }
+        $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
+
+        $given   = trim((string)($answers[$r['id']] ?? ''));
+        $correct = trim((string)($r['correct_answer'] ?? ''));
+        $type    = strtolower(trim($r['question_type'] ?? 'multiple_choice'));
+        $pts     = intval($r['points'] ?? 1);
+
+        $isCorrect = false;
+        $earnedPts = 0;
+
+        if($type === 'essay'){
+            $isCorrect = null;
+            $earnedPts = $pts;
+        } elseif($type === 'enumeration'){
+            $correctItems = array_map('trim', explode(',', strtolower($correct)));
+            $givenItems   = array_map('trim', explode(',', strtolower($given)));
+            $matched = 0;
+            foreach($correctItems as $ci){ if(in_array($ci, $givenItems)) $matched++; }
+            $earnedPts = count($correctItems) > 0 ? round($pts * ($matched / count($correctItems)), 2) : 0;
+            $isCorrect = $earnedPts >= $pts;
+        } elseif($type === 'modified_true_false'){
+            $isCorrect = (strtolower($given) === strtolower($correct));
+            $earnedPts = $isCorrect ? $pts : 0;
+        } else {
+            $isCorrect = (strtolower($given) === strtolower($correct));
+            $earnedPts = $isCorrect ? $pts : 0;
+        }
+
+        $questions[] = [
+            'id'             => intval($r['id']),
+            'question_text'  => $r['question_text'],
+            'topic'          => $r['topic'] ?: 'General',
+            'question_type'  => $type,
+            'options'        => $opts,
+            'correct_answer' => $correct,
+            'points'         => $pts,
+            'given_answer'   => $given,
+            'is_correct'     => $isCorrect,
+            'earned_points'  => $earnedPts
+        ];
+    }
+
+    echo json_encode([
+        'success'          => true,
+        'quiz_title'       => $quiz['title'],
+        'student_name'     => trim(($sub['first_name'] ?? '').' '.($sub['last_name'] ?? '')),
+        'student_code'     => $sub['user_code'] ?: $student_code,
+        'score'            => floatval($sub['score']),
+        'total_points'     => intval($sub['total_points']),
+        'percentage'       => $sub['total_points'] > 0 ? round(($sub['score'] / $sub['total_points']) * 100, 1) : 0,
+        'submitted_at'     => $sub['submitted_at'] ? date('M d, Y g:i A', strtotime($sub['submitted_at'])) : '—',
+        'tab_switches'     => intval($sub['tab_switches'] ?? 0),
+        'fullscreen_exits' => intval($sub['fullscreen_exits'] ?? 0),
+        'questions'        => $questions
+    ]);
+    exit;
+}
+
 // ── Student / Teacher: Get quiz questions ───────────────────────────────────
 if($action === 'get_questions'){
     $id = intval($_POST['quiz_id'] ?? 0);
@@ -536,6 +641,9 @@ if($action === 'submit'){
     while($q = $qs->fetch_assoc()){
         $total += $q['points'];
         $topic = trim($q['topic'] ?? '');
+        if(!$topic || strtolower($topic) === 'general') {
+            $topic = trim($quiz['title'] ?? 'General');
+        }
         $q_earned = 0;
         $given  = strtolower(trim($answers[$q['id']] ?? ''));
         $correct= strtolower(trim($q['correct_answer'] ?? ''));

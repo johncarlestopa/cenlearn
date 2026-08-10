@@ -756,15 +756,35 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         </div>
 
         <!-- Master List Container (Master List Mode) -->
-        <div id="masterListContainer" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-top:14px;">
-          <div style="font-size:11px;font-weight:700;color:#059669;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
-            <i class="fa fa-users" style="font-size:13px;"></i> Student Master List Upload
+        <div id="masterListContainer" style="display:none;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:16px;margin-top:14px;">
+          <div style="font-size:12px;font-weight:700;color:#059669;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            <i class="fa fa-users" style="font-size:14px;"></i> Student Master List Roster
           </div>
 
-          <div>
-            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;">Upload Master List File (CSV / TXT / Excel) <span style="color:#ef4444;">*</span></label>
+          <div style="margin-bottom:12px;padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:11.5px;color:#1e40af;line-height:1.5;">
+            <i class="fa fa-info-circle"></i> <b>Required Format:</b> <code>Lastname, Firstname, Middle Name</code> (e.g. <i>Ablaza, John Paul, Esto</i>). CenLearn tracks and auto-enrolls all students without limits.
+          </div>
+
+          <!-- File Upload -->
+          <div style="margin-bottom:12px;">
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;">Upload Master List File (Excel / CSV / TXT)</label>
             <input type="file" id="master_list_file" accept=".csv,.txt,.xlsx,.xls" style="width:100%;padding:8px;border:1.5px dashed #cbd5e1;border-radius:8px;font-size:12px;background:#fff;">
-            <small style="color:#64748b;font-size:11px;margin-top:4px;display:block;">Upload your roster file containing Student IDs / Codes and Names.</small>
+          </div>
+
+          <!-- Direct Paste Area -->
+          <div style="margin-bottom:8px;">
+            <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;">Or Paste Student Names (One student per line)</label>
+            <textarea id="master_list_text" rows="4" style="width:100%;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:monospace;background:#fff;resize:vertical;" placeholder="Ablaza, John Paul, Esto&#10;Alameda, Cris Rainier, Villares&#10;Alojado, Andrew, Villanueva" oninput="updateMasterListPreview()"></textarea>
+            <small style="color:#64748b;font-size:11px;margin-top:2px;display:block;">You can copy-paste columns directly from Excel or Google Sheets.</small>
+          </div>
+
+          <!-- Live Preview & Counter -->
+          <div id="mlPreviewCard" style="display:none;margin-top:10px;padding:10px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span id="mlCounterBadge" style="font-size:12px;font-weight:700;color:#065f46;"><i class="fa fa-check-circle"></i> <span id="mlCountNumber">0</span> students detected</span>
+              <button type="button" id="mlToggleListBtn" onclick="$('#mlPreviewList').slideToggle(120);" style="font-size:11px;background:none;border:none;color:#059669;font-weight:600;text-decoration:underline;cursor:pointer;">View Detected Names</button>
+            </div>
+            <div id="mlPreviewList" style="display:none;max-height:140px;overflow-y:auto;margin-top:8px;padding-top:8px;border-top:1px dashed #a7f3d0;font-size:11.5px;color:#047857;"></div>
           </div>
         </div>
 
@@ -802,6 +822,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
   </div>
 </div>
 <?php include '../includes/scripts.php'; ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){
@@ -874,6 +895,141 @@ function switchCreateMode(mode) {
   }
 }
 
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function parseClientMasterLine(raw) {
+  var line = (raw || '').trim();
+  if (!line) return null;
+  if (/^(no\.?|#|student\s*id|id\s*number|user\s*code|last\s*name|student\s*name|name)/i.test(line) && /(name|first|middle|course|program|section|year)/i.test(line)) return null;
+
+  // strip email
+  line = line.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi, ' ');
+  line = line.replace(/\b\S+@\S*\b/gi, ' ');
+
+  // extract student id
+  var codeMatch = line.match(/\b\d{6,15}\b/);
+  var code = codeMatch ? codeMatch[0] : '';
+  if (code) line = line.replace(code, ' ');
+
+  // strip section / course
+  line = line.replace(/\b(?:BSIS|BSIT|BEED|BSED|BSCRIM|ARTS|BSOA|ACT|BLIS|BTVTED|BSNE|CS|IT)[-\s]?\d?[-\s]?[A-Z0-9]*\b/gi, ' ');
+  line = line.replace(/\bIS[-\s]?\d*[-A-Z0-9]*\b/gi, ' ');
+  line = line.replace(/\bIs-?\d*[-A-Z0-9]*\b/gi, ' ');
+  line = line.replace(/\bSec(?:tion)?[-\s]?[A-Z0-9]+\b/gi, ' ');
+  line = line.replace(/\bYr(?:ear)?[-\s]?\d+\b/gi, ' ');
+
+  // strip leading row numbers (e.g. "1.", "2)", "3 -")
+  line = line.replace(/^\s*#?\d{1,4}(?:[\.\)\:\-]\s*|\s+)/, '').trim();
+
+  var cols = [];
+  if (line.indexOf('\t') !== -1) cols = line.split('\t');
+  else if (line.indexOf(';') !== -1) cols = line.split(';');
+  else if (line.indexOf(',') !== -1) cols = line.split(',');
+  else cols = [line];
+
+  cols = cols.map(function(c){ return c.trim(); }).filter(function(c){ return c !== ''; });
+  if (cols.length > 0 && /^\d{1,4}[\.\)]?$/.test(cols[0])) cols.shift();
+
+  var ln = '', fn = '', mn = '';
+  if (cols.length >= 3) {
+    ln = cols[0];
+    fn = cols[1];
+    mn = cols[2];
+  } else if (cols.length === 2) {
+    ln = cols[0];
+    var rest = cols[1].split(/\s+/);
+    if (rest.length > 1) {
+      var lastP = rest[rest.length - 1];
+      if (/^[A-Z]\.?$/i.test(lastP) || rest.length >= 2) {
+        mn = rest.pop().replace(/\.$/, '');
+        fn = rest.join(' ');
+      } else {
+        fn = cols[1];
+      }
+    } else {
+      fn = cols[1];
+    }
+  } else if (cols.length === 1) {
+    var parts = cols[0].split(/\s+/);
+    if (parts.length >= 3) {
+      ln = parts.shift();
+      mn = parts.pop().replace(/\.$/, '');
+      fn = parts.join(' ');
+    } else if (parts.length === 2) {
+      ln = parts[0];
+      fn = parts[1];
+    } else {
+      ln = cols[0];
+    }
+  }
+
+  if (!ln && !fn) return null;
+  return { last: ln, first: fn, middle: mn, code: code };
+}
+
+function updateMasterListPreview() {
+  var text = $('#master_list_text').val() || '';
+  var lines = text.split(/\r\n|\r|\n/);
+  var valid = [];
+  lines.forEach(function(l){
+    var p = parseClientMasterLine(l);
+    if (p) valid.push(p);
+  });
+
+  if (valid.length > 0) {
+    $('#mlCountNumber').text(valid.length);
+    var html = '<div style="display:flex;flex-direction:column;gap:3px;">';
+    valid.forEach(function(s, idx){
+      var nameStr = '<b>' + (idx+1) + '. ' + escapeHtml(s.last) + '</b>, ' + escapeHtml(s.first) + (s.middle ? ' ' + escapeHtml(s.middle) : '');
+      var codeStr = s.code ? ' <span style="background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:4px;font-size:10px;">ID: ' + escapeHtml(s.code) + '</span>' : '';
+      html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;"><span>' + nameStr + '</span>' + codeStr + '</div>';
+    });
+    html += '</div>';
+    $('#mlPreviewList').html(html);
+    $('#mlPreviewCard').slideDown(150);
+  } else {
+    $('#mlPreviewCard').slideUp(150);
+  }
+}
+
+// File change event for instant Excel / CSV reading
+$('#master_list_file').on('change', function(e){
+  var file = e.target.files[0];
+  if (!file) return;
+
+  var ext = file.name.split('.').pop().toLowerCase();
+  if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        var data = new Uint8Array(evt.target.result);
+        var workbook = XLSX.read(data, {type: 'array'});
+        var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        var csv = XLSX.utils.sheet_to_csv(firstSheet);
+        if (csv && csv.trim()) {
+          $('#master_list_text').val(csv.trim());
+          updateMasterListPreview();
+        }
+      } catch(err) {
+        console.log('Client sheet parsing fallback to server:', err);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  } else {
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      var content = evt.target.result;
+      if (content && content.trim()) {
+        $('#master_list_text').val(content.trim());
+        updateMasterListPreview();
+      }
+    };
+    reader.readAsText(file);
+  }
+});
+
 $('#btnCreate').on('click',function(){
   var subject=$('#create_subject').val().trim();
   if(!subject){showAlert('#createAlert','danger','Subject name is required.');return;}
@@ -906,10 +1062,15 @@ $('#btnCreate').on('click',function(){
 
   if (currentCreateMode === 'masterlist') {
     var mlFileInput = document.getElementById('master_list_file');
+    var mlText = ($('#master_list_text').val() || '').trim();
+    if (mlText) {
+      fd.append('master_list_text', mlText);
+    }
     if (mlFileInput && mlFileInput.files.length > 0) {
       fd.append('master_list_file', mlFileInput.files[0]);
-    } else {
-      showAlert('#createAlert', 'danger', 'Please select and upload a master list file (CSV, TXT, or Excel).');
+    }
+    if (!mlText && (!mlFileInput || mlFileInput.files.length === 0)) {
+      showAlert('#createAlert', 'danger', 'Please upload a master list file or paste student names (Lastname, Firstname, Middle Name).');
       return;
     }
   }
@@ -1034,6 +1195,10 @@ $('#createClassModal').on('hidden.bs.modal',function(){
   $('#create_program').val('');
   filterSubjectsByProgram();
   $('#create_year').val('');
+  $('#master_list_file').val('');
+  $('#master_list_text').val('');
+  $('#mlPreviewCard').hide();
+  $('#mlPreviewList').empty().hide();
   document.querySelectorAll('.sec-cb').forEach(function(cb){
     cb.checked=false;
     var lbl=cb.closest('.sec-lbl');

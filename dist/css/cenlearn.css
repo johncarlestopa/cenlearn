@@ -339,3 +339,60 @@ body { font-family: 'Inter', sans-serif; background: #f1f5f9; margin: 0; color: 
   .live-banner { padding: 10px 14px !important; gap: 8px !important; }
   .live-banner .live-title { font-size: 12px !important; }
 }
+
+/* ══════════════════════════════════════════
+   CROSS-DEVICE FLUID ACCURACY & UTILITIES
+   ══════════════════════════════════════════ */
+.table-responsive,
+.table-scroll,
+.cv-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1rem;
+}
+
+/* Smooth Touch Buttons & Inputs */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"],
+select,
+textarea,
+.form-control,
+.form-control-cl {
+  font-size: 14px !important;
+  border-radius: 8px;
+  -webkit-appearance: none;
+}
+
+@media (max-width: 600px) {
+  input, select, textarea, .btn, .btn-cl {
+    min-height: 42px;
+  }
+  .modal-dialog {
+    margin: 10px !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+}
+
+/* Responsive Embeds & Frames */
+.responsive-iframe-wrap {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: 56.25%; /* 16:9 */
+  overflow: hidden;
+}
+.responsive-iframe-wrap iframe,
+.responsive-iframe-wrap embed,
+.responsive-iframe-wrap object {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}

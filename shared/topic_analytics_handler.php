@@ -30,10 +30,20 @@ if($action === 'get_class_analytics' && $role === 'TEACHER'){
         ];
     }
 
-    // Get student-level weak topics
+    // Fetch class modules for predictive recommendations
+    $modQ = $conn->query("SELECT id, title, original_name, topic FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
+    $classMods = [];
+    if($modQ){
+        while($m = $modQ->fetch_assoc()){
+            $classMods[] = $m;
+        }
+    }
+
+    // Get student-level weak topics with predictive recommendations
     $student_weak_topics = [];
     $stq = $conn->query("SELECT tp.student_code, u.first_name, u.last_name, tp.topic, 
-                                (1 - (tp.total_points_earned / NULLIF(tp.total_points_available, 0))) * 100 AS weakness_score,
+                                ROUND((1 - (tp.total_points_earned / NULLIF(tp.total_points_available, 0))) * 100, 1) AS weakness_score,
+                                ROUND((tp.total_points_earned / NULLIF(tp.total_points_available, 0)) * 100, 1) AS mastery_score,
                                 tp.total_points_earned, tp.total_points_available, tp.attempts
                          FROM topic_performance tp
                          JOIN users u ON tp.student_code = u.user_code
@@ -41,14 +51,46 @@ if($action === 'get_class_analytics' && $role === 'TEACHER'){
                          AND tp.total_points_available > 0
                          ORDER BY weakness_score DESC");
     while($st = $stq->fetch_assoc()){
+        $tName = $st['topic'];
+        $tLower = strtolower(trim($tName));
+        $weakness = floatval($st['weakness_score']);
+        $mastery = floatval($st['mastery_score']);
+
+        // Find relevant modules
+        $matchedMods = [];
+        foreach($classMods as $cm){
+            $cmTopic = strtolower(trim($cm['topic'] ?? ''));
+            $cmTitle = strtolower(trim($cm['title'] ?? ''));
+            if(($cmTopic && strpos($cmTopic, $tLower) !== false) || strpos($cmTitle, $tLower) !== false || strpos($tLower, $cmTitle) !== false){
+                $matchedMods[] = [
+                    'id' => $cm['id'],
+                    'title' => $cm['title'],
+                    'original_name' => $cm['original_name']
+                ];
+            }
+        }
+
+        $recText = '';
+        if($mastery < 40){
+            $recText = "Critical weakness ($mastery%). Recommend urgent review of " . (!empty($matchedMods) ? "Module '{$matchedMods[0]['title']}'" : "topic material") . " and remedial 1-on-1 guidance.";
+        } elseif($mastery < 75){
+            $recText = "Needs practice ($mastery%). Recommend assigning follow-up quiz or reviewing " . (!empty($matchedMods) ? "'{$matchedMods[0]['title']}'" : "topic notes") . ".";
+        } else {
+            $recText = "Proficient ($mastery%). Keep up the good performance!";
+        }
+
         $student_weak_topics[] = [
             'student_code' => $st['student_code'],
             'student_name' => trim($st['first_name'] . ' ' . $st['last_name']),
             'topic' => $st['topic'],
-            'weakness_score' => floatval($st['weakness_score']),
+            'weakness_score' => $weakness,
+            'mastery_score' => $mastery,
             'total_points_earned' => floatval($st['total_points_earned']),
             'total_points_available' => floatval($st['total_points_available']),
-            'attempts' => intval($st['attempts'])
+            'attempts' => intval($st['attempts']),
+            'matched_modules' => $matchedMods,
+            'recommendation' => $recText,
+            'risk_level' => $mastery < 40 ? 'critical' : ($mastery < 75 ? 'warning' : 'good')
         ];
     }
 

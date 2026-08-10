@@ -656,12 +656,12 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                   $sCode = trim($firstSub['code'] ?? '');
                   $sName = trim($firstSub['name'] ?? '');
                   $sLabel = (!empty($sCode) && strtolower($sCode) !== 'general' && strtolower($sCode) !== strtolower($sName))
-                    ? '<strong>' . htmlspecialchars($sCode) . '</strong>: ' . htmlspecialchars($sName)
+                    ? '<strong>' . htmlspecialchars($sCode) . '</strong> : ' . htmlspecialchars($sName)
                     : htmlspecialchars($sName);
                   if(!empty($sLabel)):
                 ?>
                   <span class="qz-class-badge" style="cursor:pointer;" onclick="viewAssignedClasses('<?php echo addslashes($q['title']); ?>', <?php echo $subjectsJson; ?>)" title="Click to view class details">
-                    <i class="fa fa-book"></i> <?php echo $sLabel; ?>
+                    <i class="fa fa-graduation-cap"></i> <?php echo $sLabel; ?>
                   </span>
                 <?php endif; endif; ?>
                 <span class="qz-term-badge <?php echo $termClass; ?>"><?php echo strtoupper($q['term']); ?></span>
@@ -728,13 +728,13 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 <!-- ── View Submissions Modal ── -->
 <div class="modal fade" id="submissionsModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog modal-lg" role="document">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="subModalTitle"><i class="fa fa-eye"></i> Student Submissions</h5>
-        <button type="button" class="close" data-dismiss="modal">&times;</button>
+  <div class="modal-dialog modal-lg" role="document" style="max-width:900px;">
+    <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#0f2d4a,#1e3a5f);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;">
+        <h5 class="modal-title" id="subModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-eye" style="color:#60a5fa;"></i> Student Submissions</h5>
+        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;background:none;border:none;font-size:20px;">&times;</button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body" style="padding:22px;">
         <div id="subStatsHeader" class="row mb-3"></div>
         <div class="table-responsive">
           <table class="table table-hover table-striped" style="font-size:13px;">
@@ -746,11 +746,44 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 <th>Percentage</th>
                 <th>Anti-Cheat Log</th>
                 <th>Submitted Date</th>
+                <th style="text-align:center;">Action</th>
               </tr>
             </thead>
             <tbody id="subTableBody"></tbody>
           </table>
         </div>
+      </div>
+      <div class="modal-footer" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;">
+        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-weight:600;">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Detailed Student Answers Review Modal ── -->
+<div class="modal fade" id="studentAnswersModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg" role="document" style="max-width:850px;">
+    <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4f46e5,#4338ca);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;">
+        <h5 class="modal-title" id="saModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;">
+          <i class="fa fa-list-alt" style="color:#a5b4fc;"></i> Student Quiz Answers Review
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;background:none;border:none;font-size:20px;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:22px;background:#f8fafc;max-height:calc(85vh - 120px);overflow-y:auto;">
+        <!-- Student & Quiz Info Header Bar -->
+        <div id="saStudentHeader" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <!-- Filled dynamically -->
+        </div>
+        
+        <!-- Question-by-Question List -->
+        <div id="saQuestionsList" style="display:flex;flex-direction:column;gap:14px;">
+          <!-- Filled dynamically -->
+        </div>
+      </div>
+      <div class="modal-footer" style="background:#fff;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+        <button type="button" class="btn btn-default" onclick="$('#studentAnswersModal').modal('hide'); $('#submissionsModal').modal('show');" style="border-radius:8px;font-weight:600;"><i class="fa fa-arrow-left"></i> Back to Submissions</button>
+        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-weight:600;">Close</button>
       </div>
     </div>
   </div>
@@ -904,7 +937,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               <div class="cq-editor-container">
                 <div class="cq-editor-body">
                   <div class="cq-line-numbers" id="cqLineNumbers">1</div>
-                  <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. What is a variable in programming?&#10;   a) A container for storing data&#10;   b) A type of loop&#10;   c) A function&#10;   d) A class" oninput="updateCqEditorStats()"></textarea>
+                  <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. It is the largest land animal on Earth.&#10;Answer: Elephant&#10;points: 2&#10;&#10;4. Name the three states of matter.&#10;Answer: Solid, Liquid, Gas&#10;points: 2&#10;&#10;5. Why is water important to living things? (2–3 sentences)&#10;points: 10" oninput="updateCqEditorStats()"></textarea>
                 </div>
                 <div class="cq-editor-footer">
                   <span id="cqEditorLines">Lines: 1</span>
@@ -1610,7 +1643,10 @@ function submitCqQuiz() {
   }, 'json');
 }
 
+var currentActiveQuizId = 0;
+
 function viewSubmissions(quizId) {
+  currentActiveQuizId = quizId;
   $.post('../shared/quiz_handler.php', { action: 'get_submissions', quiz_id: quizId }, function(res) {
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
     if(!res || !res.success) {
@@ -1618,7 +1654,8 @@ function viewSubmissions(quizId) {
       return;
     }
     var qTitle = (res.quiz && res.quiz.title) ? res.quiz.title : 'Quiz';
-    $('#subModalTitle').html('<i class="fa fa-eye"></i> ' + qTitle + ' &bull; Submissions');
+    var actualQid = (res.quiz && res.quiz.id) ? res.quiz.id : quizId;
+    $('#subModalTitle').html('<i class="fa fa-eye"></i> ' + escapeCqHtml(qTitle) + ' &bull; Submissions');
 
     // Render Stats
     var stats = res.stats || { submission_count: 0, avg_pct: 0, high_score: 0, violation_count: 0 };
@@ -1642,7 +1679,7 @@ function viewSubmissions(quizId) {
     var rows = '';
     var subs = res.submissions || [];
     if(subs.length === 0) {
-      rows = `<tr><td colspan="6" class="text-center text-muted">No student submissions recorded yet.</td></tr>`;
+      rows = `<tr><td colspan="7" class="text-center text-muted" style="padding:24px;">No student submissions recorded yet.</td></tr>`;
     } else {
       subs.forEach(s => {
         const tabSw = parseInt(s.tab_switches || 0);
@@ -1657,20 +1694,171 @@ function viewSubmissions(quizId) {
         if(pct < 60) pctBadge = 'label-danger';
         else if(pct < 75) pctBadge = 'label-warning';
 
+        const subQid = s.quiz_id || actualQid;
+        const uCode = s.user_code || s.student_code;
+
         rows += `
           <tr>
-            <td><strong>${s.first_name || ''} ${s.last_name || ''}</strong></td>
-            <td><code>${s.user_code || ''}</code></td>
+            <td><strong>${escapeCqHtml(s.first_name || '')} ${escapeCqHtml(s.last_name || '')}</strong></td>
+            <td><code>${escapeCqHtml(uCode)}</code></td>
             <td><strong>${s.score || 0}</strong> / ${s.total_points || 0}</td>
             <td><span class="label ${pctBadge}">${pct}%</span></td>
             <td>${alertBadge}</td>
             <td>${s.submitted_at || '—'}</td>
+            <td style="text-align:center;">
+              <button type="button" class="btn btn-xs" onclick="viewStudentAnswers(${subQid}, '${escapeCqHtml(uCode)}')" style="border-radius:6px;font-weight:700;padding:5px 12px;background:linear-gradient(135deg,#4f46e5,#4338ca);color:#fff;border:none;box-shadow:0 2px 5px rgba(79,70,229,0.25);display:inline-flex;align-items:center;gap:4px;">
+                <i class="fa fa-list-alt"></i> View Answers
+              </button>
+            </td>
           </tr>
         `;
       });
     }
     $('#subTableBody').html(rows);
     $('#submissionsModal').modal('show');
+  }, 'json');
+}
+
+function viewStudentAnswers(quizId, studentCode) {
+  $('#saQuestionsList').html('<div style="text-align:center;padding:40px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;">Loading student answers...</p></div>');
+  $('#submissionsModal').modal('hide');
+  $('#studentAnswersModal').modal('show');
+
+  $.post('../shared/quiz_handler.php', {
+    action: 'get_student_answers',
+    quiz_id: quizId,
+    student_code: studentCode
+  }, function(res) {
+    if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
+    if(!res || !res.success) {
+      $('#saQuestionsList').html('<div class="alert alert-danger" style="margin:20px;">' + (res && res.msg ? res.msg : 'Failed to load student answers') + '</div>');
+      return;
+    }
+
+    const pct = parseFloat(res.percentage || 0);
+    let pctBadge = 'label-success';
+    if(pct < 60) pctBadge = 'label-danger';
+    else if(pct < 75) pctBadge = 'label-warning';
+
+    // Anti-cheat alert
+    let acAlert = '';
+    if(res.tab_switches > 0 || res.fullscreen_exits > 0) {
+      acAlert = `<span style="background:#fee2e2;color:#991b1b;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-exclamation-triangle"></i> Anti-Cheat Alerts: ${res.tab_switches} tab switches, ${res.fullscreen_exits} fullscreen exits</span>`;
+    }
+
+    $('#saStudentHeader').html(`
+      <div>
+        <h4 style="margin:0 0 4px 0;font-weight:800;color:#0f172a;font-size:15px;display:flex;align-items:center;gap:8px;">
+          <i class="fa fa-user-circle" style="color:#4f46e5;font-size:18px;"></i> ${escapeCqHtml(res.student_name)}
+        </h4>
+        <span style="font-size:12px;color:#64748b;">ID: <strong style="color:#0f172a;">${escapeCqHtml(res.student_code)}</strong> &bull; Quiz: <strong style="color:#0f172a;">${escapeCqHtml(res.quiz_title)}</strong></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        ${acAlert}
+        <span class="label ${pctBadge}" style="font-size:13px;padding:6px 12px;border-radius:8px;">
+          Score: <strong>${res.score}</strong> / ${res.total_points} (${pct}%)
+        </span>
+        <span style="font-size:11px;color:#64748b;background:#f1f5f9;padding:6px 10px;border-radius:8px;font-weight:600;">
+          <i class="fa fa-calendar"></i> ${res.submitted_at}
+        </span>
+      </div>
+    `);
+
+    // Render Question Cards
+    let qHtml = '';
+    const qList = res.questions || [];
+    if(qList.length === 0) {
+      qHtml = '<div class="alert alert-info">No questions found for this quiz.</div>';
+    } else {
+      qList.forEach((q, idx) => {
+        const isCorrect = q.is_correct;
+        const typeFormatted = (q.question_type || 'multiple_choice').replace(/_/g, ' ').toUpperCase();
+        
+        let statusBadge = '';
+        let cardBorder = '#e2e8f0';
+        if(isCorrect === true) {
+          statusBadge = `<span style="background:#dcfce7;color:#166534;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-check"></i> Correct (${q.earned_points}/${q.points} pts)</span>`;
+          cardBorder = '#86efac';
+        } else if(isCorrect === false) {
+          statusBadge = `<span style="background:#fee2e2;color:#991b1b;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-times"></i> Incorrect (${q.earned_points}/${q.points} pts)</span>`;
+          cardBorder = '#fca5a5';
+        } else {
+          statusBadge = `<span style="background:#fef3c7;color:#92400e;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-pencil"></i> Manual / Essay (${q.points} pts)</span>`;
+        }
+
+        const topicTag = q.topic && q.topic !== 'General' ? `<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:600;"><i class="fa fa-tag"></i> ${escapeCqHtml(q.topic)}</span>` : '';
+
+        let answerContent = '';
+        if(q.options && q.options.length > 0 && q.question_type === 'multiple_choice') {
+          // Multiple Choice Options list
+          answerContent = '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">';
+          q.options.forEach((opt, optIdx) => {
+            const letter = String.fromCharCode(65 + optIdx);
+            const isStudentChoice = (q.given_answer.toLowerCase() === letter.toLowerCase() || q.given_answer.toLowerCase() === opt.toLowerCase());
+            const isCorrectChoice = (q.correct_answer.toLowerCase() === letter.toLowerCase() || q.correct_answer.toLowerCase() === opt.toLowerCase());
+
+            let optStyle = 'background:#f8fafc;border:1px solid #e2e8f0;color:#334155;';
+            let optTag = '';
+
+            if(isStudentChoice && isCorrectChoice) {
+              optStyle = 'background:#f0fdf4;border:1.5px solid #22c55e;color:#166534;font-weight:700;';
+              optTag = '<span style="color:#166534;font-size:11px;margin-left:auto;"><i class="fa fa-check-circle"></i> Student Selected (Correct)</span>';
+            } else if(isStudentChoice && !isCorrectChoice) {
+              optStyle = 'background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b;font-weight:700;';
+              optTag = '<span style="color:#991b1b;font-size:11px;margin-left:auto;"><i class="fa fa-times-circle"></i> Student Selected</span>';
+            } else if(isCorrectChoice) {
+              optStyle = 'background:#f0fdf4;border:1.5px dashed #22c55e;color:#166534;font-weight:600;';
+              optTag = '<span style="color:#166534;font-size:11px;margin-left:auto;"><i class="fa fa-check"></i> Correct Answer</span>';
+            }
+
+            answerContent += `
+              <div style="${optStyle}padding:8px 12px;border-radius:8px;font-size:12.5px;display:flex;align-items:center;gap:8px;">
+                <span style="font-weight:700;width:20px;">${letter}.</span>
+                <span>${escapeCqHtml(opt)}</span>
+                ${optTag}
+              </div>
+            `;
+          });
+          answerContent += '</div>';
+        } else {
+          // Written / Identification / True-False / Enumeration / Essay
+          const givenClass = isCorrect === false ? 'background:#fef2f2;border:1px solid #fecaca;color:#991b1b;' : (isCorrect === true ? 'background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;' : 'background:#fffbeb;border:1px solid #fde68a;color:#92400e;');
+          const givenIcon = isCorrect === false ? '<i class="fa fa-times-circle" style="color:#ef4444;"></i>' : (isCorrect === true ? '<i class="fa fa-check-circle" style="color:#10b981;"></i>' : '<i class="fa fa-pencil"></i>');
+          
+          answerContent = `
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+              <div style="${givenClass}padding:9px 12px;border-radius:8px;font-size:12.5px;">
+                ${givenIcon} <strong>Student Answer:</strong> ${escapeCqHtml(q.given_answer || '(No answer submitted)')}
+              </div>
+              ${(isCorrect === false && q.correct_answer) ? `
+                <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:9px 12px;border-radius:8px;font-size:12.5px;">
+                  <i class="fa fa-check-circle"></i> <strong>Expected / Correct Answer:</strong> ${escapeCqHtml(q.correct_answer)}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        qHtml += `
+          <div style="background:#fff;border:1px solid ${cardBorder};border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:12px;font-weight:800;color:#0f172a;background:#f1f5f9;padding:2px 8px;border-radius:6px;">#${idx+1}</span>
+                <span style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">${typeFormatted}</span>
+                ${topicTag}
+              </div>
+              <div>${statusBadge}</div>
+            </div>
+            <div style="font-size:13.5px;font-weight:600;color:#0f172a;line-height:1.4;margin-bottom:4px;">
+              ${escapeCqHtml(q.question_text)}
+            </div>
+            ${answerContent}
+          </div>
+        `;
+      });
+    }
+
+    $('#saQuestionsList').html(qHtml);
   }, 'json');
 }
 

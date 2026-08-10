@@ -179,6 +179,56 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     .quiz-id-input:focus{border-color:#8b5cf6;}
     .quiz-tf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;}
 
+    /* ── High-Visibility Student Quiz Timer ── */
+    #quizTimer {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 30px;
+      font-size: 15px;
+      font-weight: 800;
+      font-family: 'Inter', -apple-system, monospace;
+      letter-spacing: 0.5px;
+      background: #ffffff;
+      color: #6d28d9;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18), 0 0 0 2px rgba(255, 255, 255, 0.4);
+      transition: all 0.25s ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+    #quizTimer .timer-icon {
+      font-size: 15px;
+      color: #7c3aed;
+    }
+    #quizTimer .timer-text {
+      font-size: 16px;
+      font-weight: 800;
+      font-family: 'Consolas', 'Courier New', monospace;
+      letter-spacing: 1px;
+    }
+    #quizTimer.timer-warning {
+      background: #fffbeb !important;
+      color: #b45309 !important;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35), 0 0 0 2px #f59e0b !important;
+    }
+    #quizTimer.timer-warning .timer-icon {
+      color: #d97706 !important;
+    }
+    #quizTimer.timer-danger {
+      background: #fef2f2 !important;
+      color: #dc2626 !important;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.45), 0 0 0 2px #ef4444 !important;
+      animation: timerPulse 0.8s ease-in-out infinite;
+    }
+    #quizTimer.timer-danger .timer-icon {
+      color: #dc2626 !important;
+    }
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
     footer.t-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
   </style>
 </head>
@@ -340,7 +390,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <h4 id="takeQuizTitle" style="color:#fff;margin:0;font-size:16px;font-weight:700;"><i class="fa fa-question-circle"></i> Quiz</h4>
       <div style="display:flex;align-items:center;gap:12px;">
         <span id="quizProgress" style="background:rgba(255,255,255,.2);padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;"><i class="fa fa-pencil-square-o"></i> 0/0 Answered</span>
-        <span id="quizTimer" style="display:none;background:rgba(255,255,255,.2);padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700;"></span>
+        <span id="quizTimer" style="display:none;"></span>
       </div>
     </div>
     <div id="quizViolationBar"><i class="fa fa-exclamation-triangle"></i> <span id="quizViolationMsg">Warning: suspicious activity detected</span></div>
@@ -375,12 +425,31 @@ function filterQuizCards(cat, btn){
 var _quizId = null, _answers = {}, _quizQuestions = [], _timerInt = null, _heartbeatInt = null, _tabSwitches = 0, _fsExits = 0;
 
 function closeQuizModalDirect(){
-  document.getElementById('takeQuizModal').style.display='none';
-  if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
-  else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
-  if(_timerInt) clearInterval(_timerInt);
-  if(_heartbeatInt) clearInterval(_heartbeatInt);
-  location.reload();
+  var modal = document.getElementById('takeQuizModal');
+  if(modal) modal.style.display = 'none';
+
+  var vBar = document.getElementById('quizViolationBar');
+  if(vBar) vBar.style.display = 'none';
+
+  if(document.fullscreenElement || document.webkitFullscreenElement){
+    if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
+    else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+
+  if(_timerInt) { clearInterval(_timerInt); _timerInt = null; }
+  if(_heartbeatInt) { clearInterval(_heartbeatInt); _heartbeatInt = null; }
+
+  _quizId = null;
+
+  // Clean URL: strip ?take=... so it doesn't re-trigger modal on reload
+  var cleanUrl = window.location.pathname;
+  var params = new URLSearchParams(window.location.search);
+  params.delete('take');
+  var pStr = params.toString();
+  if(pStr) cleanUrl += '?' + pStr;
+
+  window.history.replaceState({}, document.title, cleanUrl);
+  window.location.href = cleanUrl;
 }
 
 function closeQuizModal(){
@@ -431,6 +500,9 @@ function takeQuiz(id){
       else if(pct>=70){grade='C';gclr='#92400e';gbg='#fef3c7';}
       else if(pct>=60){grade='D';gclr='#c2410c';gbg='#ffedd5';}
       else{grade='F';gclr='#991b1b';gbg='#fee2e2';}
+
+      var vBar = document.getElementById('quizViolationBar');
+      if(vBar) vBar.style.display = 'none';
 
       var modalHead = document.querySelector('#takeQuizModal .cv-modal-head div');
       if(modalHead){
@@ -490,12 +562,30 @@ function takeQuiz(id){
     }
 
     if(secsLeft > 0 && tEl){
-      tEl.style.display = 'inline-block';
+      tEl.style.display = 'inline-flex';
       if(_timerInt) clearInterval(_timerInt);
+      
+      var renderTimerDisplay = function(){
+        var m = Math.floor(secsLeft / 60);
+        var s = secsLeft % 60;
+        var mStr = (m < 10 ? '0' : '') + m;
+        var sStr = (s < 10 ? '0' : '') + s;
+        tEl.innerHTML = '<i class="fa fa-clock-o timer-icon"></i> <span class="timer-text">' + mStr + ':' + sStr + '</span>';
+        
+        if (secsLeft <= 60) {
+          tEl.className = 'timer-danger';
+        } else if (secsLeft <= 300) {
+          tEl.className = 'timer-warning';
+        } else {
+          tEl.className = '';
+        }
+      };
+
+      renderTimerDisplay();
+
       _timerInt = setInterval(function(){
         secsLeft--;
-        var m = Math.floor(secsLeft/60), s = secsLeft%60;
-        tEl.textContent = '⏱ ' + m + ':' + (s<10?'0':'') + s;
+        renderTimerDisplay();
         if(secsLeft <= 0){
           clearInterval(_timerInt);
           alert('Time is up! Submitting quiz...');
@@ -641,7 +731,7 @@ function submitQuizAnswers(auto){
     btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz';
     if(r.success){
       alert('Quiz submitted! Your score: ' + r.score + ' / ' + r.total);
-      location.reload();
+      closeQuizModalDirect();
     } else {
       alert(r.msg || 'Submission failed');
     }

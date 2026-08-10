@@ -23,10 +23,16 @@
  *   76–100 = High Risk       (red)
  */
 
-// ── ML API endpoint (must match ml_api/config.py) ────────────────────────
-define('ML_API_URL', 'http://127.0.0.1:5001/predict');
-define('ML_API_BATCH_URL', 'http://127.0.0.1:5001/predict_batch');
-define('ML_API_TIMEOUT', 2);   // seconds — fast timeout so UI never hangs
+// ── ML API endpoint (configurable via environment or fallback to local port) ──
+if (!defined('ML_API_URL')) {
+    define('ML_API_URL', getenv('ML_API_URL') ?: 'http://127.0.0.1:5001/predict');
+}
+if (!defined('ML_API_BATCH_URL')) {
+    define('ML_API_BATCH_URL', getenv('ML_API_BATCH_URL') ?: 'http://127.0.0.1:5001/predict_batch');
+}
+if (!defined('ML_API_TIMEOUT')) {
+    define('ML_API_TIMEOUT', 2);   // seconds — fast timeout so UI never hangs
+}
 
 if (!function_exists('cenlearn_risk_score')):
 
@@ -671,29 +677,38 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         ];
     }
 
-    // ── Fetch ALL accessible modules, indexed by lower-cased topic ─────────────
+    // ── Fetch ALL accessible modules, indexed by topic, title, and filename ───
     $modRes = $conn->query("
         SELECT cm.id, cm.title AS mod_title, cm.original_name, cm.class_id,
                c.class_name AS mod_class_name,
-               LOWER(TRIM(cm.topic)) AS topic_key
+               LOWER(TRIM(COALESCE(cm.topic, ''))) AS topic_key,
+               LOWER(TRIM(COALESCE(cm.title, ''))) AS title_key,
+               LOWER(TRIM(COALESCE(cm.original_name, ''))) AS fname_key
         FROM class_modules cm
         JOIN classes c ON cm.class_id = c.id
         JOIN class_members mem ON mem.class_id = c.id AND mem.user_code = '$uc'
-        WHERE cm.topic IS NOT NULL AND cm.topic != ''
-        ORDER BY cm.topic, cm.uploaded_at DESC
+        ORDER BY cm.uploaded_at DESC
     ");
     $modulesByTopic = [];
+    $allAccessibleModules = [];
     if($modRes){
         while($mr = $modRes->fetch_assoc()){
-            $key = $mr['topic_key'];
-            if(!isset($modulesByTopic[$key])) $modulesByTopic[$key] = [];
-            $modulesByTopic[$key][] = [
+            $modItem = [
                 'id'            => intval($mr['id']),
                 'title'         => $mr['mod_title'],
                 'original_name' => $mr['original_name'],
                 'class_id'      => intval($mr['class_id']),
                 'class_name'    => $mr['mod_class_name'],
+                'topic_key'     => $mr['topic_key'],
+                'title_key'     => $mr['title_key'],
+                'fname_key'     => $mr['fname_key']
             ];
+            $allAccessibleModules[] = $modItem;
+            if(!empty($mr['topic_key'])){
+                $key = $mr['topic_key'];
+                if(!isset($modulesByTopic[$key])) $modulesByTopic[$key] = [];
+                $modulesByTopic[$key][] = $modItem;
+            }
         }
     }
 
@@ -739,7 +754,21 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
     // ── Attach modules + quiz context to every topic entry ────────────────────
     foreach($all_topics as &$t){
         $key = strtolower(trim($t['topic']));
-        $t['modules']      = $modulesByTopic[$key] ?? [];
+        $matchedMods = $modulesByTopic[$key] ?? [];
+
+        // If no direct topic match, match by module title or filename in same class
+        if(empty($matchedMods) && !empty($allAccessibleModules)){
+            foreach($allAccessibleModules as $aMod){
+                if($aMod['class_id'] === $t['class_id'] || empty($t['class_id'])){
+                    if(strpos($aMod['title_key'], $key) !== false || strpos($key, $aMod['title_key']) !== false ||
+                       strpos($aMod['fname_key'], $key) !== false || strpos($aMod['topic_key'], $key) !== false){
+                        $matchedMods[] = $aMod;
+                    }
+                }
+            }
+        }
+
+        $t['modules']      = $matchedMods;
         $t['quiz_context'] = array_slice($quizCtxByTopic[$key] ?? [], 0, 3);
     }
     unset($t);

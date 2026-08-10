@@ -1,4 +1,16 @@
 <?php
+// Set system timezone to ensure strict date & time synchronization across servers
+date_default_timezone_set('Asia/Manila');
+
+// Ensure upload directories exist with writable permissions
+$baseUploadDir = dirname(__DIR__) . '/uploads';
+foreach (['modules', 'submissions'] as $subDir) {
+    $targetDir = $baseUploadDir . '/' . $subDir;
+    if (!is_dir($targetDir)) {
+        @mkdir($targetDir, 0755, true);
+    }
+}
+
 if(!defined('DB_HOST')){
     if(file_exists(__DIR__ . '/db_config.php')){
         include_once __DIR__ . '/db_config.php';

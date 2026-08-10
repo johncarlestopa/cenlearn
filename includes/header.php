@@ -1,11 +1,18 @@
+<?php
+$callerDir = str_replace('\\', '/', realpath(dirname($_SERVER['SCRIPT_FILENAME'] ?? __FILE__)));
+$systemDir = str_replace('\\', '/', realpath(__DIR__ . '/..'));
+$rel = ltrim(str_replace($systemDir, '', $callerDir), '/');
+$depth = ($rel === '') ? 0 : (substr_count($rel, '/') + 1);
+$assetPrefix = str_repeat('../', $depth);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
   <title>CenLearn</title>
-  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link rel="stylesheet" href="<?php echo $assetPrefix; ?>bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="<?php echo $assetPrefix; ?>bower_components/font-awesome/css/font-awesome.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?php echo $assetPrefix; ?>dist/css/cenlearn.css">
 </head>

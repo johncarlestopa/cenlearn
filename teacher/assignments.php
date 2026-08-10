@@ -525,7 +525,7 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
                   if(!empty($sLabel)):
                 ?>
                   <span class="qz-class-badge" style="cursor:pointer;" onclick="viewAssignedClasses('<?php echo addslashes($a['title']); ?>', <?php echo $subjectsJson; ?>)" title="Click to view class details">
-                    <i class="fa fa-book"></i> <?php echo $sLabel; ?>
+                    <i class="fa fa-graduation-cap"></i> <?php echo $sLabel; ?>
                   </span>
                 <?php endif; endif; ?>
                 <span class="qz-term-badge <?php echo $termClass; ?>"><?php echo strtoupper($a['term']); ?></span>
@@ -999,12 +999,12 @@ function renderSubmissionsList(subs) {
     return;
   }
 
-  var html = '<table class="table table-hover align-middle" style="font-size:13px;">';
+  var html = '<div class="table-responsive"><table class="table table-hover align-middle" style="font-size:13px;width:100%;min-width:550px;">';
   html += '<thead><tr style="background:#f8fafc;"><th>Student</th><th>Submission Date</th><th>Attached File</th><th>Remarks</th><th style="width:150px;">Score / Grade</th></tr></thead><tbody>';
 
   subs.forEach(function(s){
     var studentName = s.first_name + ' ' + s.last_name + ' (' + s.student_code + ')';
-    var fileLink = s.file_name ? '<a href="../uploads/submissions/'+s.file_name+'" target="_blank" class="btn btn-xs btn-outline-info" style="font-size:11px;font-weight:600;"><i class="fa fa-download"></i> '+ (s.original_name || 'View File') +'</a>' : '<span class="text-muted" style="font-size:11px;">No File</span>';
+    var fileLink = s.file_name ? '<a href="../shared/submission_download.php?id='+s.id+'" class="btn btn-xs btn-outline-info" style="font-size:11px;font-weight:600;"><i class="fa fa-download"></i> '+ escapeHtml(s.original_name || 'Download File') +'</a>' : '<span class="text-muted" style="font-size:11px;">No File</span>';
     var gradeVal = s.grade !== null ? s.grade : '';
 
     html += '<tr>';
@@ -1023,7 +1023,7 @@ function renderSubmissionsList(subs) {
     html += '</tr>';
   });
 
-  html += '</tbody></table>';
+  html += '</tbody></table></div>';
   container.html(html);
 }
 

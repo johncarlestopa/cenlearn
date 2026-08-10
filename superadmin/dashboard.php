@@ -74,7 +74,7 @@ foreach($userRows as $u){
     <div class="nav-section">Admin Menu</div>
     <ul style="list-style:none;margin:0;padding:0;">
       <li class="nav-item active">
-        <a href="superadmin_dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a>
+        <a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a>
       </li>
       <li class="nav-item">
         <a href="students.php"><i class="fa fa-graduation-cap"></i> Student Management</a>

@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 header('Content-Type: application/json');
 
@@ -31,7 +31,7 @@ if($action === 'create'){
     if (!function_exists('cleanStudentNameField')) {
         function cleanStudentNameField($str) {
             if (empty($str)) return '';
-            // Strip email addresses (e.g. Jaypeeablaza29@Gmail.com or anything containing @)
+            // Strip email addresses (e.g. user@gmail.com or anything containing @)
             $str = preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i', '', $str);
             $str = preg_replace('/\b\S+@\S*\b/i', '', $str);
 
@@ -49,17 +49,256 @@ if($action === 'create'){
         }
     }
 
+    // Helper function to parse Excel .xlsx file rows
+    if (!function_exists('parseXlsxRosterFile')) {
+        function parseXlsxRosterFile($filePath) {
+            if (!class_exists('ZipArchive')) return null;
+            $zip = new ZipArchive();
+            if ($zip->open($filePath) !== true) return null;
+
+            $sharedStrings = [];
+            $ssXml = $zip->getFromName('xl/sharedStrings.xml');
+            if ($ssXml) {
+                $xml = @simplexml_load_string($ssXml);
+                if ($xml && isset($xml->si)) {
+                    foreach ($xml->si as $si) {
+                        if (isset($si->t)) {
+                            $sharedStrings[] = (string)$si->t;
+                        } elseif (isset($si->r)) {
+                            $t = '';
+                            foreach ($si->r as $r) $t .= (string)$r->t;
+                            $sharedStrings[] = $t;
+                        } else {
+                            $sharedStrings[] = '';
+                        }
+                    }
+                }
+            }
+
+            $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            if (!$sheetXml) {
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $name = $zip->getNameIndex($i);
+                    if (strpos($name, 'xl/worksheets/sheet') === 0 && substr($name, -4) === '.xml') {
+                        $sheetXml = $zip->getFromIndex($i);
+                        break;
+                    }
+                }
+            }
+
+            $lines = [];
+            if ($sheetXml) {
+                $xml = @simplexml_load_string($sheetXml);
+                if ($xml && isset($xml->sheetData->row)) {
+                    foreach ($xml->sheetData->row as $rowNode) {
+                        $rowData = [];
+                        $maxCol = 0;
+                        foreach ($rowNode->c as $cell) {
+                            $r = (string)$cell['r'];
+                            $colLetter = preg_replace('/[0-9]/', '', $r);
+                            $colIdx = 0;
+                            for ($ci = 0; $ci < strlen($colLetter); $ci++) {
+                                $colIdx = $colIdx * 26 + (ord(strtoupper($colLetter[$ci])) - ord('A') + 1);
+                            }
+                            $colIdx -= 1;
+
+                            $val = '';
+                            $type = (string)$cell['t'];
+                            if ($type === 's') {
+                                $ssIdx = intval((string)$cell->v);
+                                $val = $sharedStrings[$ssIdx] ?? '';
+                            } elseif ($type === 'inlineStr') {
+                                $val = (string)($cell->is->t ?? '');
+                            } else {
+                                $val = (string)($cell->v ?? '');
+                            }
+
+                            $rowData[$colIdx] = trim($val);
+                            if ($colIdx > $maxCol) $maxCol = $colIdx;
+                        }
+                        $filledRow = [];
+                        for ($ci = 0; $ci <= $maxCol; $ci++) {
+                            $filledRow[] = $rowData[$ci] ?? '';
+                        }
+                        $rowStr = implode("\t", $filledRow);
+                        if (trim($rowStr) !== '') {
+                            $lines[] = $rowStr;
+                        }
+                    }
+                }
+            }
+            $zip->close();
+            return $lines;
+        }
+    }
+
+    // Helper function to parse individual master list row
+    if (!function_exists('parseMasterListRowData')) {
+        function parseMasterListRowData($rawLine) {
+            $line = trim($rawLine);
+            if (empty($line)) return null;
+
+            // Skip table header rows
+            if (preg_match('/(student\s*id|user\s*code|student\s*name|last\s*name|first\s*name|middle\s*name|mobile\s*number|course|section|year\s*level|email|gmail)/i', $line)) {
+                return null;
+            }
+
+            $user_code   = '';
+            $last_name   = '';
+            $first_name  = '';
+            $middle_name = '';
+            $cp_number   = '';
+
+            // 1. Extract phone number (+639... or 09...)
+            if (preg_match('/(?:\+639|09)\d{9}\b/', $line, $mPhone)) {
+                $cp_number = $mPhone[0];
+                $line = str_replace($mPhone[0], ' ', $line);
+            }
+
+            // 2. Extract and STRIP Email addresses
+            $line = preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i', ' ', $line);
+            $line = preg_replace('/\b\S+@\S*\b/i', ' ', $line);
+
+            // 3. Extract Student ID (6 to 15 digits)
+            if (preg_match('/\b\d{6,15}\b/', $line, $mCode)) {
+                $user_code = $mCode[0];
+                $line = trim(preg_replace('/\b' . preg_quote($mCode[0], '/') . '\b/', ' ', $line));
+            }
+
+            // 4. Strip section / program markers (e.g. BSIS-3, IS-3, Sec A)
+            $secPatterns = [
+                '/\b(?:BSIS|BSIT|BEED|BSED|BSCRIM|ARTS|BSOA|ACT|BLIS|BTVTED|BSNE|CS|IT)[-\s]?\d?[-\s]?[A-Z0-9]*\b/i',
+                '/\bIS[-\s]?\d*[-A-Z0-9]*\b/i',
+                '/\bIs-?\d*[-A-Z0-9]*\b/i',
+                '/\bSec(?:tion)?[-\s]?[A-Z0-9]+\b/i',
+                '/\bYr(?:ear)?[-\s]?\d+\b/i',
+                '/\b\d{1,2}[-A-Z]\b/i',
+                '/\bI\b$/i'
+            ];
+            foreach ($secPatterns as $pat) {
+                $line = preg_replace($pat, ' ', $line);
+            }
+
+            // 5. Strip leading row numbers (e.g. "1.", "2)", "3 -", "#4", "1 ")
+            $line = preg_replace('/^\s*#?\d{1,4}(?:[\.\)\:\-]\s*|\s+)/', '', trim($line));
+
+            // 6. Delimiter detection (Tab, Semicolon, Comma)
+            if (strpos($line, "\t") !== false) {
+                $cols = array_values(array_filter(array_map('trim', explode("\t", $line)), fn($v) => $v !== ''));
+            } elseif (strpos($line, ";") !== false) {
+                $cols = array_values(array_filter(array_map('trim', explode(";", $line)), fn($v) => $v !== ''));
+            } elseif (strpos($line, ",") !== false) {
+                $cols = array_values(array_filter(array_map('trim', explode(",", $line)), fn($v) => $v !== ''));
+            } else {
+                $cols = [$line];
+            }
+
+            // Filter out any leftover index column
+            if (!empty($cols) && preg_match('/^\d{1,4}[\.\)]?$/', $cols[0])) {
+                array_shift($cols);
+            }
+
+            // Extract student ID from first col if numeric
+            if (!empty($cols) && empty($user_code) && preg_match('/^\d{6,15}$/', $cols[0])) {
+                $user_code = array_shift($cols);
+            }
+
+            if (count($cols) >= 3) {
+                // Format: Last Name, First Name, Middle Name
+                $last_name   = $cols[0];
+                $first_name  = $cols[1];
+                $middle_name = $cols[2];
+            } elseif (count($cols) == 2) {
+                // Format: Last Name, First Name (which might contain Middle Name/Initial)
+                $last_name = $cols[0];
+                $rest = $cols[1];
+                $parts = preg_split('/\s+/', $rest);
+                if (count($parts) > 1) {
+                    $lastPart = end($parts);
+                    if (preg_match('/^[A-Z]\.?$/i', $lastPart) || count($parts) >= 2) {
+                        $middle_name = array_pop($parts);
+                        $middle_name = rtrim($middle_name, '.');
+                        $first_name = implode(' ', $parts);
+                    } else {
+                        $first_name = $rest;
+                    }
+                } else {
+                    $first_name = $rest;
+                }
+            } elseif (count($cols) == 1) {
+                $str = $cols[0];
+                if (strpos($str, ',') !== false) {
+                    [$ln, $fn] = explode(',', $str, 2) + ['', ''];
+                    $last_name = trim($ln);
+                    $rest = trim($fn);
+                    $parts = preg_split('/\s+/', $rest);
+                    if (count($parts) > 1) {
+                        $middle_name = array_pop($parts);
+                        $middle_name = rtrim($middle_name, '.');
+                        $first_name = implode(' ', $parts);
+                    } else {
+                        $first_name = $rest;
+                    }
+                } else {
+                    $parts = preg_split('/\s+/', $str);
+                    if (count($parts) >= 3) {
+                        $last_name = array_shift($parts);
+                        $middle_name = array_pop($parts);
+                        $first_name = implode(' ', $parts);
+                    } elseif (count($parts) == 2) {
+                        $last_name = $parts[0];
+                        $first_name = $parts[1];
+                    } else {
+                        $last_name = $str;
+                    }
+                }
+            }
+
+            $last_name   = cleanStudentNameField($last_name);
+            $first_name  = cleanStudentNameField($first_name);
+            $middle_name = cleanStudentNameField($middle_name);
+
+            if (empty($last_name) && empty($first_name)) return null;
+
+            return [
+                'user_code'   => $user_code,
+                'last_name'   => mb_convert_case($last_name, MB_CASE_TITLE, "UTF-8"),
+                'first_name'  => mb_convert_case($first_name, MB_CASE_TITLE, "UTF-8"),
+                'middle_name' => mb_convert_case($middle_name, MB_CASE_TITLE, "UTF-8"),
+                'cp_number'   => $cp_number
+            ];
+        }
+    }
+
     // Smart Master List Parsing
-    $master_student_records = []; // Stores array of ['user_code', 'first_name', 'last_name', 'cp_number']
+    $master_student_records = []; // Stores array of ['user_code', 'first_name', 'middle_name', 'last_name', 'cp_number']
     if ($creation_type === 'masterlist') {
+        $extractedLines = [];
+
+        // Check if an Excel or CSV file was uploaded
         if (isset($_FILES['master_list_file']) && $_FILES['master_list_file']['error'] === UPLOAD_ERR_OK) {
-            $fileContent = @file_get_contents($_FILES['master_list_file']['tmp_name']);
-            if ($fileContent) {
-                $master_list_text .= "\n" . $fileContent;
+            $tmpPath = $_FILES['master_list_file']['tmp_name'];
+            $origName = strtolower($_FILES['master_list_file']['name'] ?? '');
+
+            if (substr($origName, -5) === '.xlsx') {
+                $xlsxRows = parseXlsxRosterFile($tmpPath);
+                if (!empty($xlsxRows)) {
+                    $extractedLines = array_merge($extractedLines, $xlsxRows);
+                }
+            } else {
+                $fileContent = @file_get_contents($tmpPath);
+                if ($fileContent) {
+                    $extractedLines = array_merge($extractedLines, preg_split('/\r\n|\r|\n/', $fileContent));
+                }
             }
         }
 
-        // Self-heal any existing student records in DB that contain email or section markers in first_name or last_name
+        // Also check if text was directly provided / pasted
+        if (!empty($master_list_text)) {
+            $extractedLines = array_merge($extractedLines, preg_split('/\r\n|\r|\n/', $master_list_text));
+        }
+
+        // Self-heal any existing student records in DB that contain email or section markers
         $corruptedUsers = $conn->query("SELECT id, user_code, first_name, last_name FROM users WHERE user_group='STUDENT' AND (first_name LIKE '%@%' OR last_name LIKE '%@%' OR first_name REGEXP 'IS-[0-9]' OR last_name REGEXP 'IS-[0-9]' OR first_name LIKE '%Is-%' OR last_name LIKE '%Is-%')");
         if ($corruptedUsers && $corruptedUsers->num_rows > 0) {
             while ($uRow = $corruptedUsers->fetch_assoc()) {
@@ -74,162 +313,87 @@ if($action === 'create'){
             }
         }
 
-        $lines = preg_split('/\r\n|\r|\n/', $master_list_text);
-        foreach ($lines as $line) {
-            $rawLine = trim($line);
-            if (empty($rawLine)) continue;
+        foreach ($extractedLines as $line) {
+            $parsed = parseMasterListRowData($line);
+            if (!$parsed) continue;
 
-            // Skip table header rows
-            if (preg_match('/(student\s*id|user\s*code|student\s*name|last\s*name|first\s*name|mobile\s*number|course|section|year\s*level|email|gmail)/i', $rawLine)) {
-                continue;
-            }
+            $user_code   = $parsed['user_code'];
+            $first_name  = $parsed['first_name'];
+            $middle_name = $parsed['middle_name'];
+            $last_name   = $parsed['last_name'];
+            $cp_number   = $parsed['cp_number'];
 
-            $user_code  = '';
-            $first_name = '';
-            $last_name  = '';
-            $cp_number  = '';
-            $workLine   = $rawLine;
-
-            // 1. Extract phone number if present (+639... or 09...)
-            if (preg_match('/(?:\+639|09)\d{9}\b/', $workLine, $mPhone)) {
-                $cp_number = $mPhone[0];
-                $workLine = str_replace($mPhone[0], ' ', $workLine);
-            }
-
-            // 2. Extract and STRIP Email / Gmail addresses so they never enter the student's name
-            if (preg_match_all('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i', $workLine, $mEmails)) {
-                foreach ($mEmails[0] as $em) {
-                    $workLine = str_replace($em, ' ', $workLine);
-                }
-            }
-            $workLine = preg_replace('/\b\S+@\S*\b/i', ' ', $workLine);
-
-            // 3. Extract Student ID (6 to 15 digit number like 2023119494)
-            if (preg_match('/\b\d{6,15}\b/', $workLine, $mCode)) {
-                $user_code = strtoupper($mCode[0]);
-                $workLine = preg_replace('/\b' . preg_quote($mCode[0], '/') . '\b/', ' ', $workLine);
-            }
-
-            // 4. Extract and STRIP Section & Course indicators (e.g. Is-3, IS-3, BSIS-3, Section A, Yr 3, Is-, Is)
-            $secPatterns = [
-                '/\b(?:BSIS|BSIT|BEED|BSED|BSCRIM|ARTS|BSOA|ACT|BLIS|BTVTED|BSNE|CS|IT)[-\s]?\d?[-\s]?[A-Z0-9]*\b/i',
-                '/\bIS[-\s]?\d*[-A-Z0-9]*\b/i',
-                '/\bIs-?\d*[-A-Z0-9]*\b/i',
-                '/\bSec(?:tion)?[-\s]?[A-Z0-9]+\b/i',
-                '/\bYr(?:ear)?[-\s]?\d+\b/i',
-                '/\b\d{1,2}[-A-Z]\b/i',
-                '/\bI\b$/i'
-            ];
-            foreach ($secPatterns as $pat) {
-                $workLine = preg_replace($pat, ' ', $workLine);
-            }
-
-            // 5. Remove row index numbers at beginning of line (e.g. "1.", "10.", "1 ", "1)")
-            $workLine = preg_replace('/^\s*#?\d{1,3}[\.\)\-]?\s+/', ' ', $workLine);
-
-            // 6. Clean up remaining characters
-            $workLine = trim(preg_replace('/\s+/', ' ', $workLine));
-            $workLine = trim($workLine, " \t\n\r\0\x0B,-");
-
-            if (empty($workLine)) continue;
-
-            // 7. Parse Name fields (Last Name, First Name)
-            if (strpos($workLine, ',') !== false) {
-                [$ln, $fn] = explode(',', $workLine, 2) + ['', ''];
-                $last_name  = trim($ln);
-                $first_name = trim($fn);
-            } else {
-                $nParts = preg_split('/\s+/', $workLine);
-                if (count($nParts) >= 2) {
-                    $last_name  = array_shift($nParts);
-                    $first_name = implode(' ', $nParts);
-                } else {
-                    $last_name  = $workLine;
-                    $first_name = '';
-                }
-            }
-
-            // Sanitize first_name and last_name with cleanStudentNameField
-            $last_name  = cleanStudentNameField($last_name);
-            $first_name = cleanStudentNameField($first_name);
-
-            if ($last_name)  $last_name  = mb_convert_case($last_name, MB_CASE_TITLE, "UTF-8");
-            if ($first_name) $first_name = mb_convert_case($first_name, MB_CASE_TITLE, "UTF-8");
-
-            if (empty($last_name) && empty($first_name)) continue;
-
-            // 8. Resolve Student Record from Database or TechnoPal API
             $matchedUser = null;
 
+            // 1. Match by Student ID / user_code in database if provided
             if (!empty($user_code)) {
                 $ucEsc = $conn->real_escape_string($user_code);
-                $q = $conn->query("SELECT user_code, first_name, last_name FROM users WHERE user_code='$ucEsc' LIMIT 1");
+                $q = $conn->query("SELECT user_code, first_name, middle_name, last_name, cp_number FROM users WHERE user_code='$ucEsc' LIMIT 1");
                 if ($q && $q->num_rows > 0) {
                     $matchedUser = $q->fetch_assoc();
-                    $cleanFn = cleanStudentNameField($matchedUser['first_name']);
-                    $cleanLn = cleanStudentNameField($matchedUser['last_name']);
-                    if ($cleanFn !== $matchedUser['first_name'] || $cleanLn !== $matchedUser['last_name']) {
-                        $matchedUser['first_name'] = $cleanFn ?: $first_name;
-                        $matchedUser['last_name']  = $cleanLn ?: $last_name;
+                    $cleanFn = cleanStudentNameField($matchedUser['first_name'] ?? '');
+                    $cleanLn = cleanStudentNameField($matchedUser['last_name'] ?? '');
+                    $cleanMn = cleanStudentNameField($matchedUser['middle_name'] ?? '');
+                    if ($cleanFn !== $matchedUser['first_name'] || $cleanLn !== $matchedUser['last_name'] || (empty($cleanMn) && !empty($middle_name))) {
+                        $matchedUser['first_name']  = $cleanFn ?: $first_name;
+                        $matchedUser['last_name']   = $cleanLn ?: $last_name;
+                        $matchedUser['middle_name'] = $cleanMn ?: $middle_name;
                         $fnEsc = $conn->real_escape_string($matchedUser['first_name']);
                         $lnEsc = $conn->real_escape_string($matchedUser['last_name']);
-                        $conn->query("UPDATE users SET first_name='$fnEsc', last_name='$lnEsc' WHERE user_code='$ucEsc'");
+                        $mnEsc = $conn->real_escape_string($matchedUser['middle_name']);
+                        $conn->query("UPDATE users SET first_name='$fnEsc', last_name='$lnEsc', middle_name='$mnEsc' WHERE user_code='$ucEsc'");
                     }
                 }
             }
 
+            // 2. Multi-strategy Match by Name (Last Name, First Name, Middle Name)
             if (!$matchedUser && (!empty($last_name) || !empty($first_name))) {
                 $lnEsc = $conn->real_escape_string($last_name);
                 $fnEsc = $conn->real_escape_string($first_name);
-                $where = [];
-                if ($lnEsc) $where[] = "UPPER(last_name) = UPPER('$lnEsc')";
-                if ($fnEsc) $where[] = "UPPER(first_name) = UPPER('$fnEsc')";
-                if (!empty($where)) {
-                    $q = $conn->query("SELECT user_code, first_name, last_name FROM users WHERE " . implode(' AND ', $where) . " LIMIT 1");
-                    if ($q && $q->num_rows > 0) {
-                        $matchedUser = $q->fetch_assoc();
+                $mnEsc = $conn->real_escape_string($middle_name);
+
+                $q = $conn->query("
+                    SELECT user_code, first_name, middle_name, last_name, cp_number 
+                    FROM users 
+                    WHERE UPPER(TRIM(last_name)) = UPPER('$lnEsc') 
+                      AND (
+                        UPPER(TRIM(first_name)) = UPPER('$fnEsc')
+                        OR UPPER(TRIM(CONCAT(first_name, ' ', COALESCE(middle_name,'')))) = UPPER('$fnEsc')
+                        OR UPPER(TRIM(CONCAT(first_name, ' ', COALESCE(middle_name,'')))) = UPPER(TRIM('$fnEsc $mnEsc'))
+                        OR (UPPER(TRIM(first_name)) = UPPER('$fnEsc') AND UPPER(TRIM(COALESCE(middle_name,''))) = UPPER('$mnEsc'))
+                        OR (UPPER(TRIM(first_name)) = UPPER('$fnEsc') AND UPPER(LEFT(TRIM(COALESCE(middle_name,'')), 1)) = UPPER(LEFT('$mnEsc', 1)))
+                      )
+                    LIMIT 1
+                ");
+                if ($q && $q->num_rows > 0) {
+                    $matchedUser = $q->fetch_assoc();
+                    if (empty($matchedUser['middle_name']) && !empty($middle_name)) {
+                        $matchedUser['middle_name'] = $middle_name;
+                        $ucEsc = $conn->real_escape_string($matchedUser['user_code']);
+                        $mnEsc = $conn->real_escape_string($middle_name);
+                        $conn->query("UPDATE users SET middle_name='$mnEsc' WHERE user_code='$ucEsc'");
                     }
                 }
             }
 
-            // Fetch student name from TechnoPal API if name is empty
-            if ((!$matchedUser || empty($matchedUser['first_name'])) && !empty($user_code)) {
-                $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
-                curl_setopt_array($ch, [
-                    CURLOPT_POST           => true,
-                    CURLOPT_POSTFIELDS     => http_build_query(['txtUserName' => $user_code, 'txtPassword' => '']),
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_SSL_VERIFYPEER => false,
-                    CURLOPT_SSL_VERIFYHOST => false,
-                    CURLOPT_CONNECTTIMEOUT => 3,
-                    CURLOPT_TIMEOUT        => 4,
-                ]);
-                $tpRaw = curl_exec($ch);
-                curl_close($ch);
-                if ($tpRaw) {
-                    $tpData = json_decode(trim($tpRaw), true);
-                    if (!empty($tpData['first_name']) || !empty($tpData['last_name'])) {
-                        $first_name = mb_convert_case(cleanStudentNameField(trim($tpData['first_name'] ?? $first_name)), MB_CASE_TITLE, "UTF-8");
-                        $last_name  = mb_convert_case(cleanStudentNameField(trim($tpData['last_name']  ?? $last_name)),  MB_CASE_TITLE, "UTF-8");
-                    }
-                }
-            }
-
-            if ($matchedUser && !empty($matchedUser['first_name'])) {
+            if ($matchedUser && !empty($matchedUser['user_code'])) {
                 $master_student_records[$matchedUser['user_code']] = $matchedUser;
             } else {
                 if (empty($user_code)) {
-                    $user_code = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $last_name . ($first_name ? '_' . $first_name : '')));
-                    if (empty($user_code)) {
-                        $user_code = 'STU_' . rand(10000, 99999);
+                    $nameSlug = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $last_name . '_' . $first_name));
+                    $user_code = !empty($nameSlug) ? $nameSlug : ('STU_' . rand(10000, 99999));
+                    // Ensure code is unique in our batch
+                    if (isset($master_student_records[$user_code])) {
+                        $user_code .= '_' . rand(100, 999);
                     }
                 }
 
                 $master_student_records[$user_code] = [
-                    'user_code'  => $user_code,
-                    'first_name' => $first_name,
-                    'last_name'  => $last_name,
-                    'cp_number'  => $cp_number
+                    'user_code'   => $user_code,
+                    'first_name'  => $first_name,
+                    'middle_name' => $middle_name,
+                    'last_name'   => $last_name,
+                    'cp_number'   => $cp_number
                 ];
             }
         }
@@ -385,26 +549,38 @@ if($action === 'create'){
                 if ($sc2 === $tc) continue;
 
                 $fnEsc = $conn->real_escape_string($mRec['first_name'] ?? '');
+                $mnEsc = $conn->real_escape_string($mRec['middle_name'] ?? '');
                 $lnEsc = $conn->real_escape_string($mRec['last_name'] ?? '');
                 $cpEsc = $conn->real_escape_string($mRec['cp_number'] ?? '');
 
-                // Ensure user account exists with proper first_name and last_name!
-                $userCheck = $conn->query("SELECT id, first_name, last_name FROM users WHERE user_code='$sc2' LIMIT 1");
+                // Ensure user account exists with proper first_name, middle_name, and last_name!
+                $userCheck = $conn->query("SELECT id, first_name, middle_name, last_name FROM users WHERE user_code='$sc2' LIMIT 1");
                 if (!$userCheck || $userCheck->num_rows === 0) {
-                    $conn->query("INSERT IGNORE INTO users (user_code, first_name, last_name, cp_number, user_group, program_code, year_level, section, is_active)
-                                  VALUES ('$sc2', '$fnEsc', '$lnEsc', '$cpEsc', 'STUDENT', '$pc', ".($yl==='NULL'?0:$yl).", '$sc', 1)");
+                    $conn->query("INSERT IGNORE INTO users (user_code, first_name, middle_name, last_name, cp_number, user_group, program_code, year_level, section, is_active)
+                                  VALUES ('$sc2', '$fnEsc', '$mnEsc', '$lnEsc', '$cpEsc', 'STUDENT', '$pc', ".($yl==='NULL'?0:$yl).", '$sc', 1)");
                 } else {
                     $existing = $userCheck->fetch_assoc();
                     $exFn = $existing['first_name'] ?? '';
+                    $exMn = $existing['middle_name'] ?? '';
                     $exLn = $existing['last_name'] ?? '';
-                    // Update user record if existing name is empty OR contains gmail/email or section markers
-                    if (empty($exFn) || empty($exLn) || strpos($exFn, '@') !== false || strpos($exLn, '@') !== false || preg_match('/\bIS-?\d*\b/i', $exFn) || preg_match('/\bIS-?\d*\b/i', $exLn) || preg_match('/\bIs-?\b/i', $exFn) || preg_match('/\bIs-?\b/i', $exLn)) {
-                        $conn->query("UPDATE users SET first_name='$fnEsc', last_name='$lnEsc' WHERE user_code='$sc2'");
+                    // Update user record if existing name is empty OR contains email or section markers
+                    $updates = [];
+                    if (empty($exFn) || strpos($exFn, '@') !== false || preg_match('/\bIS-?\d*\b/i', $exFn) || preg_match('/\bIs-?\b/i', $exFn)) {
+                        $updates[] = "first_name='$fnEsc'";
+                    }
+                    if (empty($exLn) || strpos($exLn, '@') !== false || preg_match('/\bIS-?\d*\b/i', $exLn) || preg_match('/\bIs-?\b/i', $exLn)) {
+                        $updates[] = "last_name='$lnEsc'";
+                    }
+                    if (empty($exMn) && !empty($mnEsc)) {
+                        $updates[] = "middle_name='$mnEsc'";
+                    }
+                    if (!empty($updates)) {
+                        $conn->query("UPDATE users SET " . implode(', ', $updates) . " WHERE user_code='$sc2'");
                     }
                 }
 
                 $memVals[]  = "($class_id,'$sc2')";
-                $confVals[] = "($class_id,'$sc2','accepted')";
+                $confVals[] = "($class_id,'$sc2','accepted',NOW())";
                 $autoEnrolled++;
             }
 

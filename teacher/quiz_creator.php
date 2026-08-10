@@ -363,7 +363,7 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="editor-container">
               <div class="editor-body">
                 <div class="line-numbers" id="lineNumbers">1</div>
-                <textarea class="code-input" id="pasteArea" placeholder="Paste questions copied from Excel/Sheets or use the insert shortcuts above...&#10;&#10;Example:&#10;1. Python is an interpreted language.&#10;Answer: True&#10;Points: 1" oninput="updateEditorStats()"></textarea>
+                <textarea class="code-input" id="pasteArea" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. It is the largest land animal on Earth.&#10;Answer: Elephant&#10;points: 2&#10;&#10;4. Name the three states of matter.&#10;Answer: Solid, Liquid, Gas&#10;points: 2&#10;&#10;5. Why is water important to living things? (2–3 sentences)&#10;points: 10" oninput="updateEditorStats()"></textarea>
               </div>
               <div class="editor-footer">
                 <span id="editorLines">Lines: 1</span>
@@ -942,74 +942,117 @@ function parsePastedSpreadsheet(text) {
     });
   } else {
     // Process Formatted Text Blocks
+    let currentSection = '';
     const blocks = text.split(/\n\s*\n/);
+
     blocks.forEach(block => {
       const bLines = block.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
       if(bLines.length === 0) return;
 
+      // Check for section headers (e.g. "Multiple Choice", "True or False", "Modified True or False", "Identification", "Enumeration", "Essay")
+      const firstLineLower = bLines[0].toLowerCase();
+      if(bLines.length <= 2 && !bLines[0].match(/^\d+[\.\)]/)) {
+        if(firstLineLower.includes('multiple choice')) { currentSection = 'mc'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('true or false') || firstLineLower.includes('true / false')) { currentSection = 'tf'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('modified true')) { currentSection = 'mtf'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('identification')) { currentSection = 'id'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('enumeration')) { currentSection = 'enum'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('essay') || firstLineLower.includes('short answer')) { currentSection = 'essay'; if(bLines.length === 1) return; }
+        else if(firstLineLower.includes('write true if') || firstLineLower.includes('instructions')) { if(bLines.length === 1) return; }
+      }
+
       let qStatement = '';
       let options = [];
       let correctAnswer = '';
-      let points = 1;
-      let explicitType = '';
+      let points = 2;
+      let topic = 'General';
 
       bLines.forEach(l => {
         const lowerL = l.toLowerCase();
+
+        // Filter out section titles/instructions inside a question block
+        if(lowerL.startsWith('(write true') || lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') {
+          return;
+        }
+
         if(lowerL.startsWith('answer:')) {
           correctAnswer = l.substring(7).trim();
         } else if(lowerL.startsWith('points:')) {
-          points = parseInt(l.substring(7).trim()) || 1;
-        } else if(lowerL === 'true / false' || lowerL === 'true or false') {
-          explicitType = 'true_false';
-        } else if(lowerL === 'identification') {
-          explicitType = 'identification';
-        } else if(lowerL === 'enumeration') {
-          explicitType = 'enumeration';
-        } else if(lowerL === 'essay') {
-          explicitType = 'essay';
-        } else if(l.match(/^[a-d][\.\)]/i)) {
+          points = parseInt(l.substring(7).trim()) || 2;
+        } else if(lowerL.startsWith('topic:')) {
+          topic = l.substring(6).trim() || 'General';
+        } else if(l.match(/^[a-d][\.\)]\s*/i)) {
           options.push(l.replace(/^[a-d][\.\)]\s*/i, '').trim());
-        } else if(!qStatement) {
-          qStatement = l.replace(/^\d+[\.\)]\s*/, '').trim();
+        } else {
+          const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
+          if(cleanL && !cleanL.toLowerCase().startsWith('answer:') && !cleanL.toLowerCase().startsWith('points:') && !cleanL.toLowerCase().startsWith('topic:')) {
+            qStatement = qStatement ? (qStatement + ' ' + cleanL) : cleanL;
+          }
         }
       });
 
       if(!qStatement) return;
 
-      let qType = explicitType || 'multiple_choice';
+      const lowerStmt = qStatement.toLowerCase();
+      const lowerAns = correctAnswer.toLowerCase();
 
-      if(!explicitType) {
-        if(options.length >= 2) {
-          qType = 'multiple_choice';
-          let idx = 0;
-          const lowerAns = correctAnswer.toLowerCase();
-          if(lowerAns === 'a' || lowerAns === '1') idx = 0;
-          else if(lowerAns === 'b' || lowerAns === '2') idx = 1;
-          else if(lowerAns === 'c' || lowerAns === '3') idx = 2;
-          else if(lowerAns === 'd' || lowerAns === '4') idx = 3;
-          else {
-            const found = options.findIndex(o => o.toLowerCase() === lowerAns);
-            if(found !== -1) idx = found;
+      let qType = 'multiple_choice';
+      let correctIndex = 0;
+
+      // 1. Intelligent Essay Detection
+      const isEssayKeyword = lowerStmt.startsWith('why ') || lowerStmt.startsWith('explain ') || lowerStmt.startsWith('describe ') || 
+                             lowerStmt.startsWith('discuss ') || lowerStmt.startsWith('summarize ') || lowerStmt.startsWith('elaborate ') || 
+                             lowerStmt.startsWith('compare ') || lowerStmt.includes('(2–3 sentences)') || lowerStmt.includes('(2-3 sentences)') || 
+                             lowerStmt.includes('sentence') || lowerStmt.includes('essay') || lowerStmt.includes('in your own words');
+
+      if(currentSection === 'essay' || isEssayKeyword || (options.length === 0 && !correctAnswer && points >= 5)) {
+        qType = 'essay';
+        options = [];
+      }
+      // 2. Multiple Choice
+      else if(options.length >= 2) {
+        qType = 'multiple_choice';
+        let idx = 0;
+        // Check if answer is "C. Heart" or "C" or "Heart"
+        const letterMatch = lowerAns.match(/^([a-d])[\.\:\)]?\s*(.*)$/i);
+        if(letterMatch) {
+          const char = letterMatch[1].toLowerCase();
+          idx = char.charCodeAt(0) - 97;
+          if(letterMatch[2] && options[idx]) {
+            correctAnswer = options[idx];
+          } else if(options[idx]) {
+            correctAnswer = options[idx];
           }
-          while(options.length < 4) options.push('');
-          correctAnswer = options[idx] || options[0] || '';
-        } else if(correctAnswer.toLowerCase() === 'true' || correctAnswer.toLowerCase() === 'false') {
-          qType = 'true_false';
-          options = ['True', 'False'];
-          correctAnswer = correctAnswer.toLowerCase() === 'false' ? 'False' : 'True';
-        } else if(correctAnswer.toLowerCase().startsWith('false')) {
-          qType = 'modified_true_false';
-          options = ['True', 'False'];
-        } else if(correctAnswer.includes(',') || correctAnswer.includes(';')) {
-          qType = 'enumeration';
-          options = [];
-        } else if(qStatement.toLowerCase().includes('essay') || correctAnswer.toLowerCase().includes('rubric')) {
-          qType = 'essay';
-          options = [];
         } else {
-          qType = 'identification';
-          options = [];
+          const found = options.findIndex(o => o.toLowerCase() === lowerAns);
+          if(found !== -1) idx = found;
+          correctAnswer = options[idx] || options[0] || '';
         }
+        correctIndex = (idx >= 0 && idx < options.length) ? idx : 0;
+        while(options.length < 4) options.push('');
+      }
+      // 3. True / False
+      else if(currentSection === 'tf' || lowerAns === 'true' || lowerAns === 'false' || lowerAns === 't' || lowerAns === 'f') {
+        qType = 'true_false';
+        options = ['True', 'False'];
+        correctAnswer = (lowerAns === 'false' || lowerAns === 'f') ? 'False' : 'True';
+        correctIndex = correctAnswer === 'True' ? 0 : 1;
+      }
+      // 4. Modified True / False
+      else if(currentSection === 'mtf') {
+        qType = 'modified_true_false';
+        options = ['True', 'False'];
+        correctIndex = (lowerAns.includes('false') || lowerAns === 'f') ? 1 : 0;
+      }
+      // 5. Enumeration
+      else if(currentSection === 'enum' || correctAnswer.includes(',') || lowerStmt.startsWith('name ') || lowerStmt.startsWith('give ') || lowerStmt.startsWith('enumerate ') || lowerStmt.startsWith('list ')) {
+        qType = 'enumeration';
+        options = [];
+      }
+      // 6. Identification
+      else {
+        qType = 'identification';
+        options = [];
       }
 
       questionsData.push({
@@ -1017,10 +1060,10 @@ function parsePastedSpreadsheet(text) {
         question_type: qType,
         question_text: qStatement,
         options: options,
-        correct_index: 0,
+        correct_index: correctIndex,
         correct_answer: correctAnswer,
         points: points,
-        topic: 'General',
+        topic: topic,
         difficulty: 'medium',
         image_url: ''
       });
@@ -1034,18 +1077,75 @@ function parsePastedSpreadsheet(text) {
 
 // ── Copy Sample Test Data to Paste Area ──────────────────────────────────────
 function copySamplePasteData() {
-  const sampleData = `8. Elephant is the largest land mammal.
+  const sampleData = `Multiple Choice
+
+1. Which organ pumps blood throughout the human body?
+A. Brain
+B. Lungs
+C. Heart
+D. Liver
+Answer: C. Heart
+points: 2
+
+2. What is the chemical symbol for water?
+A. CO₂
+B. H₂O
+C. O₂
+D. NaCl
+Answer: B. H₂O
+points: 2
+
+True or False
+
+3. The Earth revolves around the Sun.
+True / False
+Answer: True
+points: 2
+
+4. Fish can live without water.
+True / False
+Answer: False
+points: 2
+
+Modified True or False
+
+(Write TRUE if correct. If false, change the underlined word to make it correct.)
+
+5. The capital of Japan is Beijing.
+Answer: Tokyo
+points: 2
+
+6. Plants make their own food through photosynthesis.
+Answer: True
+points: 2
+
+Identification
+
+7. It is the largest land animal on Earth.
 Answer: Elephant
-Points: 1
+points: 2
 
 8. It is the process by which plants make food using sunlight.
 Answer: Photosynthesis
-Topic: e.g. Loops
-Points: 2
+points: 2
+
+Enumeration
 
 9. Name the three states of matter.
 Answer: Solid, Liquid, Gas
-Points: 2`;
+points: 2
+
+10. Give two primary colors.
+Answer: Red, Blue (also Yellow)
+points: 2
+
+Essay
+
+11. Why is water important to living things? (2–3 sentences)
+points: 10
+
+12. Explain why plants are important to humans. (2–3 sentences)
+points: 10`;
 
   $('#pasteArea').val(sampleData);
   updateEditorStats();

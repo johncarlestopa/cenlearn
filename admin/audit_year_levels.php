@@ -14,14 +14,17 @@ while($r = $q->fetch_assoc()) $students[] = $r;
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Year Level Audit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
+<title>Year Level Audit — CenLearn</title>
 <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  body{font-family:'Inter',sans-serif;background:#f0f4f8;padding:24px;}
-  h2{font-weight:800;color:#0f172a;margin-bottom:20px;}
-  .box{background:#fff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,.04);overflow:hidden;}
-  table{width:100%;border-collapse:collapse;}
+  body{font-family:'Inter',sans-serif;background:#f0f4f8;padding:24px;color:#1e293b;}
+  @media(max-width:768px){body{padding:14px;}}
+  h2{font-weight:800;color:#0f172a;margin-bottom:20px;font-size:20px;}
+  .box{background:#fff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,.04);overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  table{width:100%;min-width:640px;border-collapse:collapse;}
   thead th{background:#f1f5f9;font-size:11px;font-weight:700;color:#475569;padding:10px 14px;text-align:left;border-bottom:1px solid #e2e8f0;}
   tbody td{font-size:13px;color:#334155;padding:10px 14px;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
   tbody tr:last-child td{border-bottom:none;}
