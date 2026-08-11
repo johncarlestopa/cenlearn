@@ -410,8 +410,8 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
     /* Top Config Card Compact (Small Resize) */
     .cq-config-strip { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 18px; margin: 12px 20px 0; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
-    .cq-config-grid { display: grid; grid-template-columns: 2fr 1.8fr 1fr 1.3fr; gap: 10px; align-items: end; }
-    @media(max-width: 1200px) { .cq-config-grid { grid-template-columns: 1fr 1fr 1fr; } }
+    .cq-config-grid { display: grid; grid-template-columns: 1.8fr 1.5fr 1fr 1.2fr 1.5fr; gap: 10px; align-items: end; }
+    @media(max-width: 1200px) { .cq-config-grid { grid-template-columns: 1fr 1fr; } }
     @media(max-width: 768px) { .cq-config-grid { grid-template-columns: 1fr; } }
 
     .cq-label { font-size: 11px; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
@@ -864,7 +864,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <div>
             <label class="cq-label"><i class="fa fa-graduation-cap" style="color:#7c3aed;"></i> Target Class</label>
             <select class="cq-input-field" id="cqQuizClass">
-              <option value="">Select Target Class (Optional)...</option>
+              <option value="">Select Target Class...</option>
               <?php foreach($classes as $c): 
                 $secTag = !empty($c['section']) ? ' - Sec ' . $c['section'] : '';
                 $progTag = !empty($c['program_code']) ? ' [' . $c['program_code'] . ']' : '';
@@ -889,6 +889,10 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               <option value="none">Practice</option>
             </select>
           </div>
+          <div>
+            <label class="cq-label"><i class="fa fa-calendar" style="color:#7c3aed;"></i> Expiration Date &amp; Time</label>
+            <input type="datetime-local" class="cq-input-field" id="cqQuizDueDate">
+          </div>
         </div>
       </div>
 
@@ -906,6 +910,13 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             </div>
 
             <div id="cqTabContentPaste">
+              <div class="cq-info-box" style="margin-bottom:14px;margin-top:2px;">
+                <div class="cq-info-text">
+                  <i class="fa fa-info-circle"></i> Use the Insert buttons below or follow the format examples.
+                </div>
+                <button type="button" class="cq-btn-guide" onclick="copyCqSampleData()">View Format Guide</button>
+              </div>
+
               <div class="cq-shortcuts-section">
                 <span class="cq-shortcuts-title">Insert shortcut:</span>
                 <div class="cq-shortcuts-pills">
@@ -943,13 +954,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                   <span id="cqEditorLines">Lines: 1</span>
                   <span id="cqEditorChars">Characters: 0</span>
                 </div>
-              </div>
-
-              <div class="cq-info-box">
-                <div class="cq-info-text">
-                  <i class="fa fa-info-circle"></i> Use the Insert buttons above or follow the format examples.
-                </div>
-                <button type="button" class="cq-btn-guide" onclick="copyCqSampleData()">View Format Guide</button>
               </div>
 
               <div class="cq-left-actions">
@@ -1161,6 +1165,33 @@ function openCreateQuizModal() {
 $(document).ready(function() {
   if(window.location.search.includes('create=1')) {
     openCreateQuizModal();
+  }
+
+  const dropZone = document.getElementById('cqDropZone');
+  if(dropZone){
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = '#7c3aed';
+        dropZone.style.background = '#f5f3ff';
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.style.borderColor = '#cbd5e1';
+        dropZone.style.background = 'transparent';
+      }, false);
+    });
+
+    dropZone.addEventListener('drop', e => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      handleCqFileSelect(files);
+    }, false);
   }
 });
 
@@ -1578,6 +1609,7 @@ function handleCqFileSelect(files) {
     $('#cqPasteArea').val(e.target.result);
     updateCqEditorStats();
     parseAndPreviewCq();
+    switchCqTab('paste');
   };
   reader.readAsText(file);
 }
@@ -1626,7 +1658,7 @@ function submitCqQuiz() {
     title: title,
     instructions: '',
     time_limit: timeLimit,
-    due_date: '',
+    due_date: $('#cqQuizDueDate').val() || '',
     shuffle_questions: 1,
     shuffle_answers: 1,
     term: term,

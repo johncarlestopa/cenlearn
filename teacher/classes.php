@@ -108,6 +108,10 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
     .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
     .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
+    .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
+    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255,255,255,0.6) !important;border-left:none !important;}
+    .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
+    .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
     .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
     .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
     .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
@@ -384,6 +388,13 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       box-shadow: 0 4px 12px rgba(16, 185, 129, 0.32);
       color: #ffffff;
     }
+    .crc-btn.open-btn.close-state {
+      background: linear-gradient(135deg, #64748b, #475569);
+      box-shadow: 0 2px 8px rgba(100, 116, 139, 0.22);
+    }
+    .crc-btn.open-btn.close-state:hover {
+      box-shadow: 0 4px 12px rgba(100, 116, 139, 0.32);
+    }
     .crc-btn.record-btn {
       border: 1px solid #ddd6fe;
       background: #f5f3ff;
@@ -475,7 +486,16 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <div class="sb-nav-sec">Main</div>
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active"><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
+      <li class="active">
+        <a href="classes.php"><i class="fa fa-book"></i> Classes</a>
+        <ul class="sb-submenu" id="classSubmenu" style="display: none;">
+          <li><a href="#" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li><a href="#" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li><a href="#" id="subLiveClass"><i class="fa fa-video-camera"></i> Live Class</a></li>
+          <li><a href="#" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="#" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
+        </ul>
+      </li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
@@ -503,7 +523,10 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         <p>Manage and organize your classes</p>
       </div>
     </div>
-    <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="dashboard.php" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-primary-t" style="background:#fff;border:1px solid #cbd5e1;color:#475569;box-shadow:none;text-decoration:none;"><i class="fa fa-arrow-left"></i> Back</a>
+      <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
+    </div>
   </header>
   <div class="t-content">
     <div class="top-stats-card">
@@ -590,9 +613,9 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           </div>
 
           <div class="crc-actions">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
-              <i class="fa fa-folder-open"></i> Open
-            </a>
+            <button onclick="toggleSidebarClass(<?php echo $c['id']; ?>, this)" class="crc-btn open-btn toggle-class-btn" data-class-id="<?php echo $c['id']; ?>">
+              <i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>
+            </button>
             <button onclick="leaveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn leave-btn icon-only" style="border:1.5px solid #fdba74; background:#fff7ed; color:#ea580c;" title="Leave Class">
               <i class="fa fa-sign-out"></i>
             </button>
@@ -1230,6 +1253,49 @@ function leaveClass(id, name){
     }, 'json');
   }
 }
+var activeClassId = null;
+
+function toggleSidebarClass(classId, btn) {
+  var $btn = $(btn);
+  var submenu = $('#classSubmenu');
+
+  // If the same class is clicked, close it
+  if (activeClassId === classId) {
+    submenu.slideUp(200);
+    $btn.removeClass('close-state');
+    $btn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>');
+    activeClassId = null;
+    return;
+  }
+
+  // Restore any previously opened class button
+  if (activeClassId !== null) {
+    var prevBtn = $('.toggle-class-btn[data-class-id="' + activeClassId + '"]');
+    if (prevBtn.length) {
+      prevBtn.removeClass('close-state');
+      prevBtn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>');
+    }
+  }
+
+  // Update submenu URLs dynamically
+  $('#subMaterials').attr('href', '../shared/class_view.php?id=' + classId + '&tab=materials');
+  $('#subClasswork').attr('href', '../shared/class_view.php?id=' + classId + '&tab=classwork');
+  $('#subLiveClass').attr('href', '../shared/live_class.php?id=' + classId);
+  $('#subPerformance').attr('href', '../shared/class_view.php?id=' + classId + '&tab=performance');
+  $('#subRecord').attr('href', '../shared/class_record_detail.php?id=' + classId);
+
+  // Expand submenu
+  submenu.slideDown(200);
+  $btn.addClass('close-state');
+  $btn.html('<i class="fa fa-times-circle"></i> <span class="lbl-text">Close</span>');
+  activeClassId = classId;
+
+  // If responsive viewport (mobile), trigger sidebar expansion
+  if (window.innerWidth <= 900) {
+    openSidebar();
+  }
+}
+
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebarOverlay').classList.add('active');}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('active');}
 </script>

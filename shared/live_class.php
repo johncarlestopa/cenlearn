@@ -677,6 +677,36 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       /* Hide part-count on tiny screens to save topbar space */
       .part-count span { display: none; }
     }
+    <?php if ($isTeacher): ?>
+    .t-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    .t-sidebar.open{transform:translateX(0);}
+    @media(min-width: 901px) { .t-sidebar{transform:translateX(0);} }
+    .sb-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
+    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 4px 14px rgba(16,185,129,.4);}
+    .sb-logo i{color:#fff;font-size:17px;}
+    .sb-brand h2{color:#fff;font-size:18px;font-weight:800;margin:0;}
+    .sb-brand h2 span{color:#10b981;}
+    .sb-brand p{color:rgba(255,255,255,.3);font-size:10px;margin:2px 0 0;}
+    .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
+    .sb-nav-sec{padding:10px 20px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
+    .sb-nav ul{list-style:none;margin:0;padding:0;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.55);text-decoration:none;font-size:13px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
+    .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
+    .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
+    .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
+    .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
+    .sb-meta span{color:rgba(255,255,255,.38);font-size:10px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:all .18s;}
+    .sb-out:hover{background:rgba(255,255,255,.12);color:#fff;}
+    .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
+    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255, 255, 255, 0.6) !important;border-left:none !important;}
+    .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
+    .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
+    @media(min-width: 901px) { .cl-main{margin-left:260px !important;} }
+    <?php endif; ?>
   </style>
 </head>
 <body>
@@ -688,12 +718,51 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <i class="fa fa-compress"></i> Exit Fullscreen
 </button>
 
-<!-- Sidebar -->
+<?php if ($isTeacher): 
+  $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
+?>
+<aside class="t-sidebar" id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <h2>Cen<span>Learn</span></h2>
+    <p>Learning Management System</p>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-nav-sec">Main</div>
+    <ul>
+      <li><a href="../teacher/dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="active">
+        <a href="../teacher/classes.php"><i class="fa fa-book"></i> Classes</a>
+        <ul class="sb-submenu" id="classSubmenu" style="display: block;">
+          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li class="active"><a href="live_class.php?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Live Class</a></li>
+          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="class_record_detail.php?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
+        </ul>
+      </li>
+      <li><a href="../teacher/quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="../teacher/assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="../teacher/logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
+      <li><a href="../teacher/class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+    </ul>
+  </nav>
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av"><?php echo $initials; ?></div>
+      <div class="sb-meta">
+        <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
+        <span>Teacher</span>
+      </div>
+    </div>
+    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+  </div>
+</aside>
+<?php else: ?>
 <aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
   <div class="sidebar-brand">
-    <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);">
-      <i class="fa fa-graduation-cap"></i>
-    </div>
+    <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);"><i class="fa fa-graduation-cap"></i></div>
     <h2>Cen<span style="color:<?php echo $accent;?>">Learn</span></h2>
     <p>Learning Management System</p>
   </div>
@@ -711,9 +780,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </nav>
   <div class="sidebar-footer">
     <div class="user-info">
-      <div class="user-avatar" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);">
-        <i class="fa fa-user"></i>
-      </div>
+      <div class="user-avatar" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);"><i class="fa fa-user"></i></div>
       <div class="user-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
@@ -722,6 +789,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
+<?php endif; ?>
 
 <!-- Topbar -->
 <div class="lc-topbar">
@@ -733,6 +801,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </span>
   </div>
   <div class="lc-topbar-right">
+    <a href="class_view.php?id=<?php echo $class_id; ?>" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-lc ghost sm" style="text-decoration:none;margin-right:8px;"><i class="fa fa-arrow-left"></i> Back</a>
     <div class="part-count" id="partWrap" style="display:none;">
       <i class="fa fa-users"></i> <span id="partCount">1</span>
     </div>

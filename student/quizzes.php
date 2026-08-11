@@ -598,6 +598,14 @@ function takeQuiz(id){
 
     // Render questions (with pre-filled saved answers if resuming after disconnect/reload)
     var html = '';
+    if(r.quiz && r.quiz.due_date){
+      var d = new Date(r.quiz.due_date);
+      var formattedDue = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+      html+='<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#991b1b;display:flex;align-items:center;gap:8px;">'
+        +'<i class="fa fa-calendar-times-o" style="flex-shrink:0;"></i>'
+        +'<span><strong>Expiration Deadline:</strong> '+formattedDue+' (Submissions not allowed after this time)</span>'
+        +'</div>';
+    }
     _quizQuestions.forEach(function(q, i){
       var qtype = String(q.question_type || 'multiple_choice').toLowerCase();
       var savedVal = _answers[q.id];

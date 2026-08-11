@@ -399,6 +399,12 @@ if($action === 'get_questions'){
 
     if(!$isTeacherOrAdmin){
         if(empty($quiz['is_active'])){ echo json_encode(['success'=>false,'msg'=>'Quiz is currently inactive']); exit; }
+        if(!empty($quiz['due_date'])){
+            if(strtotime($quiz['due_date']) < time()){
+                echo json_encode(['success'=>false,'msg'=>'This quiz has expired and is no longer available']);
+                exit;
+            }
+        }
         if(!empty($quiz['cid'])){
             $mem = $conn->query("SELECT id FROM class_members WHERE class_id={$quiz['cid']} AND user_code='$uc'");
             if(!$mem || $mem->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Access denied']); exit; }
@@ -410,7 +416,7 @@ if($action === 'get_questions'){
         $done = $conn->query("SELECT score,total_points FROM quiz_submissions WHERE quiz_id=$id AND student_code='$uc'");
         if($done && $done->num_rows > 0){
             $sub = $done->fetch_assoc();
-            echo json_encode(['success'=>true, 'already_submitted'=>true, 'msg'=>'Already submitted', 'score'=>floatval($sub['score']), 'total'=>intval($sub['total_points']), 'quiz'=>['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']]]);
+            echo json_encode(['success'=>true, 'already_submitted'=>true, 'msg'=>'Already submitted', 'score'=>floatval($sub['score']), 'total'=>intval($sub['total_points']), 'quiz'=>['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions'],'due_date'=>$quiz['due_date']]]);
             exit;
         }
     }
@@ -583,7 +589,7 @@ if($action === 'get_questions'){
 
     echo json_encode([
         'success' => true,
-        'quiz' => ['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions']],
+        'quiz' => ['title'=>$quiz['title'],'time_limit'=>$quiz['time_limit'],'instructions'=>$quiz['instructions'],'due_date'=>$quiz['due_date']],
         'questions' => $questions,
         'remaining_seconds' => $remaining_seconds,
         'tab_switches' => $current_tab_switches,
@@ -628,10 +634,18 @@ if($action === 'submit'){
     $chk = $conn->query("SELECT id FROM quiz_submissions WHERE quiz_id=$quiz_id AND student_code='$uc'");
     if($chk->num_rows > 0){ echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; }
 
-    // Get quiz class_id first
-    $qz = $conn->query("SELECT q.class_id FROM quizzes q WHERE q.id=$quiz_id");
+    // Get quiz details and check expiration
+    $qz = $conn->query("SELECT q.class_id, q.due_date FROM quizzes q WHERE q.id=$quiz_id");
+    if(!$qz || $qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
     $quiz = $qz->fetch_assoc();
     $class_id = intval($quiz['class_id'] ?? 0);
+
+    if(!empty($quiz['due_date'])){
+        if(strtotime($quiz['due_date']) < time()){
+            echo json_encode(['success'=>false,'msg'=>'This quiz has expired. Submissions are no longer allowed.']);
+            exit;
+        }
+    }
 
     // Auto-grade + track per-topic performance
     $qs = $conn->query("SELECT id,question_type,correct_answer,points,topic FROM quiz_questions WHERE quiz_id=$quiz_id");

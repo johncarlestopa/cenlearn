@@ -13,7 +13,7 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc')");
+$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
 if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
@@ -141,12 +141,42 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     }
   </script>
   <style>
+    <?php if ($isTeacher): ?>
+    .t-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    .t-sidebar.open{transform:translateX(0);}
+    @media(min-width: 901px) { .t-sidebar{transform:translateX(0);} }
+    .sb-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
+    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 4px 14px rgba(16,185,129,.4);}
+    .sb-logo i{color:#fff;font-size:17px;}
+    .sb-brand h2{color:#fff;font-size:18px;font-weight:800;margin:0;}
+    .sb-brand h2 span{color:#10b981;}
+    .sb-brand p{color:rgba(255,255,255,.3);font-size:10px;margin:2px 0 0;}
+    .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
+    .sb-nav-sec{padding:10px 20px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
+    .sb-nav ul{list-style:none;margin:0;padding:0;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.55);text-decoration:none;font-size:13px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
+    .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
+    .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
+    .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
+    .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
+    .sb-meta span{color:rgba(255,255,255,.38);font-size:10px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:all .18s;}
+    .sb-out:hover{background:rgba(255,255,255,.12);color:#fff;}
+    .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
+    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255, 255, 255, 0.6) !important;border-left:none !important;}
+    .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
+    .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
+    @media(min-width: 901px) { .cl-main{margin-left:260px !important;} }
+    <?php endif; ?>
     html,body{margin:0;padding:0;overflow-x:hidden;}
-    .cv-cover { height:210px;position:relative;overflow:hidden;background:linear-gradient(135deg,<?php echo $accent;?> 0%,<?php echo $accentDk;?> 100%); }
+    .cv-cover { min-height:210px;position:relative;overflow:hidden;background:linear-gradient(135deg,<?php echo $accent;?> 0%,<?php echo $accentDk;?> 100%); display:flex; align-items:flex-end; padding:50px 40px 40px; }
     .cv-cover-dots { position:absolute;inset:0;opacity:.07;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:26px 26px; }
     .cv-cover-fade { position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,.3) 100%); }
-    .cv-cover-inner { position:absolute;bottom:0;left:0;right:0;padding:0 40px 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px; }
-    .cv-cover-left h1 { color:#fff;font-size:28px;font-weight:800;margin:0 0 6px;text-shadow:0 2px 8px rgba(0,0,0,.2);line-height:1.2; }
+    .cv-cover-inner { width:100%; display:flex;align-items:flex-end;justify-content:space-between;gap:20px; position:relative; z-index:2; }
+    .cv-cover-left h1 { color:#fff;font-size:28px;font-weight:800;margin:0 0 6px;text-shadow:0 2px 8px rgba(0,0,0,.2);line-height:1.2; word-break:break-word; }
     .cv-cover-meta { display:flex;align-items:center;gap:6px;flex-wrap:wrap; }
     .cv-meta-pill { display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.22);color:rgba(255,255,255,.92);padding:4px 11px;border-radius:99px;font-size:11px;font-weight:600;backdrop-filter:blur(4px); }
     .cv-meta-pill i { font-size:10px;opacity:.8; }
@@ -385,7 +415,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       .summary-grid { grid-template-columns: repeat(3, 1fr) !important; }
       .an-grid { grid-template-columns: 1fr !important; }
     }
-    @media(max-width:540px){ .cv-cover { height:170px; } .cv-cover-left h1 { font-size:20px; } .cv-cover-right { display:none; } .mod-card { flex-wrap:wrap; } 
+    @media(max-width:540px){ .cv-cover { min-height:170px; height:auto; padding:24px 20px 24px; } .cv-cover-left h1 { font-size:20px; } .cv-cover-right { display:none; } .mod-card { flex-wrap:wrap; } 
       .summary-grid { grid-template-columns: repeat(2, 1fr) !important; gap:10px !important; }
       .sum-card { padding:12px; }
       .sum-card .sc-num { font-size:20px; }
@@ -874,6 +904,48 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
 <!-- SIDEBAR -->
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<?php if ($isTeacher): 
+  $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
+?>
+<aside class="t-sidebar" id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <h2>Cen<span>Learn</span></h2>
+    <p>Learning Management System</p>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-nav-sec">Main</div>
+    <ul>
+      <li><a href="../teacher/dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="active">
+        <a href="../teacher/classes.php"><i class="fa fa-book"></i> Classes</a>
+        <ul class="sb-submenu" id="classSubmenu" style="display: block;">
+          <li class="<?php echo $tab==='materials'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li class="<?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li><a href="live_class.php?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Live Class</a></li>
+          <li class="<?php echo $tab==='performance'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="class_record_detail.php?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
+        </ul>
+      </li>
+      <li><a href="../teacher/quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="../teacher/assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="../teacher/logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
+      <li><a href="../teacher/class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+    </ul>
+  </nav>
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av"><?php echo $initials; ?></div>
+      <div class="sb-meta">
+        <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
+        <span>Teacher</span>
+      </div>
+    </div>
+    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+  </div>
+</aside>
+<?php else: ?>
 <aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
   <div class="sidebar-brand">
     <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);"><i class="fa fa-graduation-cap"></i></div>
@@ -903,6 +975,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
+<?php endif; ?>
 
 <!-- MAIN -->
 <div class="cl-main" style="background:#f1f5f9;">
@@ -948,7 +1021,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       </a>
     </div>
     <div class="cv-toolbar-right">
-      <a href="<?php echo $dashLink;?>" class="btn-cl btn-ghost sm"><i class="fa fa-arrow-left"></i> Back</a>
+      <a href="<?php echo $dashLink;?>" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-cl btn-ghost sm"><i class="fa fa-arrow-left"></i> Back</a>
       <?php if($tab === 'materials' && $isTeacher): ?>
       <button class="btn-accent btn-accent-sm" onclick="openModal('uplModal')"><i class="fa fa-upload"></i> Upload Module</button>
       <?php endif; ?>
@@ -2584,6 +2657,14 @@ function takeQuiz(id){
     if(titleEl) titleEl.innerHTML='<i class="fa fa-question-circle"></i> '+ escapeCqHtml(r.quiz ? r.quiz.title : 'Quiz');
 
     var html='';
+    if(r.quiz && r.quiz.due_date){
+      var d = new Date(r.quiz.due_date);
+      var formattedDue = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+      html+='<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#991b1b;display:flex;align-items:center;gap:8px;">'
+        +'<i class="fa fa-calendar-times-o" style="flex-shrink:0;"></i>'
+        +'<span><strong>Expiration Deadline:</strong> '+formattedDue+' (Submissions not allowed after this time)</span>'
+        +'</div>';
+    }
     html+='<div style="background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;display:flex;align-items:flex-start;gap:8px;">'
       +'<i class="fa fa-shield" style="margin-top:1px;flex-shrink:0;"></i>'
       +'<span><strong>Proctored Quiz</strong> — Maximum 3 violation attempts (tab switches / page reloads) allowed before auto-submission.</span>'
