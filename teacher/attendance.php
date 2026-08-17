@@ -10,35 +10,7 @@ if(strtoupper($user['user_group']) !== 'TEACHER'){
 $tc = $conn->real_escape_string($user['user_code']);
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 
-// Migration table check
-$conn->query("CREATE TABLE IF NOT EXISTS `class_attendance_sessions` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `class_id` int(11) NOT NULL,
-  `teacher_code` varchar(50) NOT NULL,
-  `title` varchar(150) NOT NULL,
-  `attendance_date` date NOT NULL,
-  `term` varchar(20) NOT NULL DEFAULT 'midterm',
-  `remarks` text DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_class_date` (`class_id`,`attendance_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-$conn->query("CREATE TABLE IF NOT EXISTS `class_attendance_records` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `session_id` int(11) NOT NULL,
-  `class_id` int(11) NOT NULL,
-  `student_code` varchar(50) NOT NULL,
-  `status` enum('present','late','absent','excused') NOT NULL DEFAULT 'present',
-  `remarks` varchar(255) DEFAULT NULL,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sess_student` (`session_id`,`student_code`),
-  KEY `idx_session` (`session_id`),
-  KEY `idx_student` (`student_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-// Fetch active classes for this teacher
+$action = $_POST['action'] ?? $_GET['action'] ?? '';// Fetch active classes for this teacher
 $classesQ = $conn->query("
     SELECT c.*,
            COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS student_count

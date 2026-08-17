@@ -14,26 +14,6 @@ $_isTeacherRole = ($role === 'TEACHER');
 $_accent   = $_isTeacherRole ? '#10b981' : '#1792bb';
 $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 
-// Auto-create tables
-$conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`room_id` varchar(100) NOT NULL,`title` varchar(200) DEFAULT NULL,`scheduled_at` datetime DEFAULT NULL,`started_at` datetime DEFAULT NULL,`ended_at` datetime DEFAULT NULL,`status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `live_peers` (
-    `id` int(11) NOT NULL AUTO_INCREMENT,
-    `session_id` int(11) NOT NULL,
-    `user_code` varchar(50) NOT NULL,
-    `peer_id` varchar(120) NOT NULL,
-    `name` varchar(120) NOT NULL,
-    `role` varchar(20) NOT NULL DEFAULT 'STUDENT',
-    `registered_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `last_seen` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id`),
-    UNIQUE KEY `session_user` (`session_id`,`user_code`),
-    KEY `session_seen` (`session_id`,`last_seen`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-// Migration: add term column to live_sessions (stores which term the session belongs to)
-safeAddColumns($conn, 'live_sessions', ['term' => "varchar(20) NOT NULL DEFAULT 'midterm'"]);
-
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Teacher: Schedule a session ───────────────────────────────────────────

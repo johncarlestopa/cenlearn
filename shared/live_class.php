@@ -13,12 +13,6 @@ if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
 $isTeacher = ($role === 'TEACHER' && $class['teacher_code'] === $user['user_code']);
 
-// Auto-create live tables
-$conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`room_id` varchar(100) NOT NULL,`title` varchar(200) DEFAULT NULL,`scheduled_at` datetime DEFAULT NULL,`started_at` datetime DEFAULT NULL,`ended_at` datetime DEFAULT NULL,`status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-// BUG 14+15 FIX: removed unused $roomId and $liveSession variables
 $userName = htmlspecialchars($user['first_name'].' '.$user['last_name']);
 
 // Get sessions

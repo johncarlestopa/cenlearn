@@ -14,19 +14,24 @@ $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
 if($uq && $uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
 
 // Always attempt to pull fresh data from TechnoPal to keep year_level/section/program current
-// Only sync if API returns valid data AND admin has not manually overridden year_level
+// Pull fresh data from TechnoPal if cache is older than 6 hours or explicitly requested
 $adminOverride = !empty($user['admin_override']);
-if(!$adminOverride){
+$isCacheStale  = empty($user['api_cached_at']) || (time() - strtotime($user['api_cached_at']) > 21600) || isset($_GET['sync']);
+
+if(!$adminOverride && $isCacheStale){
     $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
     curl_setopt_array($ch,[
         CURLOPT_POST=>true,
         CURLOPT_POSTFIELDS=>http_build_query(['txtUserName'=>$uc,'txtPassword'=>'']),
-        CURLOPT_RETURNTRANSFER=>true,CURLOPT_SSL_VERIFYPEER=>false,
-        CURLOPT_SSL_VERIFYHOST=>false,CURLOPT_FOLLOWLOCATION=>false,
-        CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>6,
+        CURLOPT_RETURNTRANSFER=>true,
+        CURLOPT_SSL_VERIFYPEER=>false,
+        CURLOPT_SSL_VERIFYHOST=>false,
+        CURLOPT_FOLLOWLOCATION=>false,
+        CURLOPT_CONNECTTIMEOUT=>2,
+        CURLOPT_TIMEOUT=>3,
         CURLOPT_USERAGENT=>'Mozilla/5.0',
     ]);
-    $raw=curl_exec($ch);
+    $raw=@curl_exec($ch);
     $http_code=curl_getinfo($ch,CURLINFO_HTTP_CODE);
     curl_close($ch);
     if($raw && $http_code==200){

@@ -10,8 +10,10 @@ session_destroy();
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Bago City College</title>
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="bower_components/jquery/dist/jquery.min.js"></script>
+  <script src="dist/js/cenlearn-network.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { font-family: 'Inter', sans-serif; overflow-x: hidden; }
@@ -225,7 +227,9 @@ session_destroy();
       position: fixed; inset: 0; z-index: 100;
       display: flex; align-items: center; justify-content: center;
       padding: 20px;
-      background: rgba(0,0,0,.45);
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       opacity: 0; pointer-events: none;
       transition: opacity .3s ease;
     }
@@ -233,14 +237,19 @@ session_destroy();
       opacity: 1; pointer-events: all;
     }
 
-    /* White card */
+    /* Modal Card */
     .login-card {
-      background: #fff; border-radius: 12px;
-      box-shadow: 0 24px 64px rgba(0,0,0,.35);
-      width: 100%; max-width: 500px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      width: 100%; max-width: 480px;
       overflow: hidden;
       transform: translateY(20px) scale(.97);
       transition: transform .35s cubic-bezier(.4,0,.2,1);
+      position: relative;
     }
     #loginModal.open .login-card {
       transform: translateY(0) scale(1);
@@ -250,54 +259,71 @@ session_destroy();
     .lc-left { padding: 44px 40px; }
     @media(max-width:600px){ .lc-left { padding: 32px 24px; } }
     .lc-header { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
-    .lc-logo { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; border: 2px solid rgba(0,0,0,.1); }
-    .lc-title { font-size: 26px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
-    .lc-subtitle { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 1.2px; text-transform: uppercase; }
-    .lc-label { display: block; font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 7px; }
+    .lc-logo { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+    .lc-title { font-size: 28px; font-weight: 800; color: #ffffff; margin-bottom: 4px; letter-spacing: -0.5px; }
+    .lc-subtitle { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.65); letter-spacing: 1.2px; text-transform: uppercase; }
+    .lc-label { display: block; font-size: 13px; font-weight: 600; color: #f1f5f9; margin-bottom: 7px; }
     .lc-input-wrap { position: relative; margin-bottom: 18px; }
     .lc-input {
-      width: 100%; padding: 12px 16px;
-      border: 1.5px solid #e2e8f0; border-radius: 7px;
+      width: 100%; padding: 13px 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.2); border-radius: 12px;
       font-size: 14px; font-family: 'Inter', sans-serif;
-      color: #1e293b; background: #fff;
-      transition: border-color .2s, box-shadow .2s; outline: none;
+      color: #ffffff; background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      transition: border-color .2s, box-shadow .2s, background .2s; outline: none;
     }
-    .lc-input::placeholder { color: #94a3b8; }
-    .lc-input:focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45,212,191,.12); }
+    .lc-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+    .lc-input:focus {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: #2dd4bf;
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3);
+      color: #ffffff;
+    }
     .lc-toggle-pw {
       position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-      background: none; border: none; cursor: pointer; color: #94a3b8;
+      background: none; border: none; cursor: pointer; color: rgba(255, 255, 255, 0.55);
       padding: 4px; transition: color .15s;
     }
     .lc-toggle-pw:hover { color: #2dd4bf; }
     .lc-toggle-pw:focus { outline: none; }
     .lc-err {
-      background: #fef2f2; border: 1px solid #fecaca; color: #dc2626;
-      border-radius: 7px; padding: 9px 13px; font-size: 13px;
-      margin-bottom: 14px; display: none;
+      background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5;
+      border-radius: 10px; padding: 10px 14px; font-size: 13px;
+      margin-bottom: 14px; display: none; backdrop-filter: none;
     }
     .lc-btn-login {
-      padding: 13px 36px; border: none; border-radius: 7px; cursor: pointer;
-      background: #2dd4bf; color: #fff;
-      font-size: 15px; font-weight: 700; font-family: 'Inter', sans-serif;
+      padding: 13px 36px; border: none; border-radius: 12px; cursor: pointer;
+      background: linear-gradient(135deg, #2dd4bf 0%, #0d9488 100%);
+      color: #0f172a;
+      font-size: 15px; font-weight: 800; font-family: 'Inter', sans-serif;
       transition: background .2s, transform .1s, box-shadow .2s;
-      box-shadow: 0 4px 14px rgba(45,212,191,.35);
-      display: block; margin-top: 4px;
+      box-shadow: 0 6px 20px rgba(45, 212, 191, 0.4);
+      display: block; margin-top: 6px;
     }
-    .lc-btn-login:hover { background: #14b8a6; box-shadow: 0 6px 20px rgba(45,212,191,.45); }
+    .lc-btn-login:hover {
+      background: linear-gradient(135deg, #5eead4 0%, #14b8a6 100%);
+      box-shadow: 0 8px 25px rgba(45, 212, 191, 0.55);
+      transform: translateY(-1px);
+    }
     .lc-btn-login:active { transform: scale(.98); }
     .lc-btn-login:disabled { opacity: .65; cursor: not-allowed; }
 
     /* Close button */
     .modal-close {
-      position: absolute; top: 14px; right: 16px;
-      width: 30px; height: 30px; border-radius: 50%;
-      background: #f1f5f9; border: none; cursor: pointer;
+      position: absolute; top: 16px; right: 18px;
+      width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      font-size: 15px; color: #64748b; transition: background .15s, color .15s;
+      font-size: 16px; color: rgba(255, 255, 255, 0.8);
+      transition: background .15s, color .15s, transform .15s;
       z-index: 3;
     }
-    .modal-close:hover { background: #e2e8f0; color: #0f172a; }
+    .modal-close:hover { background: rgba(255, 255, 255, 0.25); color: #ffffff; transform: scale(1.08); }
     .login-card { position: relative; }
 
     @media(max-width:480px){
@@ -429,10 +455,10 @@ session_destroy();
       <div id="errBox" class="lc-err"></div>
       <button id="btnLogin" type="submit" class="lc-btn-login">Log in</button>
 
-      <div style="margin-top:20px; padding-top:16px; border-top:1px solid #f1f5f9; text-align:center; font-size:13px; color:#64748b;">
+      <div style="margin-top:22px; padding-top:18px; border-top:1px solid rgba(255,255,255,0.12); text-align:center; font-size:13px; color:rgba(255,255,255,0.7);">
         Don't have an account? Register as<br>
-        <a href="teacher/register.php" style="color:#0d9488; font-weight:700; text-decoration:none; margin-right:6px;"><i class="fa fa-graduation-cap"></i> Teacher</a> | 
-        <a href="superadmin/register.php" style="color:#8b5cf6; font-weight:700; text-decoration:none; margin-left:6px;"><i class="fa fa-shield"></i> Super Admin</a>
+        <a href="teacher/register.php" style="color:#2dd4bf; font-weight:700; text-decoration:none; margin-right:6px;"><i class="fa fa-graduation-cap"></i> Teacher</a> | 
+        <a href="superadmin/register.php" style="color:#c084fc; font-weight:700; text-decoration:none; margin-left:6px;"><i class="fa fa-shield"></i> Super Admin</a>
       </div>
     </form>
 
@@ -588,13 +614,18 @@ function login(){
   var pass = $('#txtPassword').val().trim();
   if(!user || !pass){ showErr('Please enter your username and password.'); return; }
   $('#errBox').hide();
-  $('#btnLogin').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>&nbsp; Signing in...');
+
+  // Immediately close modal and show CenLearn loading screen
+  closeLogin();
+  showCenLoader('Loading');
+
   $.ajax({
     url: 'proxy.php', method: 'POST', dataType: 'JSON',
     data: { txtUserName: user, txtPassword: pass, txtCallback: $('#txtCallback').val(), txtRequestId: $('#txtRequestId').val() },
     success: function(res){
-      $('#btnLogin').prop('disabled', false).html('Log in');
       if(!res.is_valid){
+        hideCenLoader();
+        openLogin();
         if(res.err_msg === 'API_DOWN_NO_CACHE'){
           showErr('⚠ Authentication server is offline. <a href="set_password.php" style="color:#dc2626;font-weight:700;">Click here to set your password</a> and log in.');
         } else {
@@ -603,7 +634,6 @@ function login(){
       } else {
         var role = (res.user_group || '').toUpperCase();
         var isGrad = !!res.graduated_at;
-        // Check if student profile is incomplete (missing name, program, year, or section)
         var profileIncomplete = role === 'STUDENT'
           && (!res.first_name || !res.program_code || !res.year_level || !res.section);
         
@@ -615,14 +645,14 @@ function login(){
         else if(role === 'SUPERADMIN')                    targetUrl = 'superadmin/dashboard.php';
         else if(role === 'ADMIN')                         targetUrl = 'admin/dashboard.php';
 
-        document.getElementById('fullScreenLoader').style.display = 'flex';
         setTimeout(function() {
           window.location.href = targetUrl;
-        }, 6000);
+        }, 1200);
       }
     },
     error: function(xhr, status, err){
-      $('#btnLogin').prop('disabled', false).html('Log in');
+      hideCenLoader();
+      openLogin();
       if(xhr.status === 0){
         showErr('Cannot connect to server. Check your internet connection.');
       } else if(xhr.status === 500){
@@ -634,8 +664,8 @@ function login(){
   });
 }
 
-      function showErr(msg){ $('#errBox').html(msg).show(); }
-      $(document).keypress(function(e){ if(e.which === 13 && $('#loginModal').hasClass('open')) login(); });
+function showErr(msg){ $('#errBox').html(msg).show(); }
+$(document).keypress(function(e){ if(e.which === 13 && $('#loginModal').hasClass('open')) login(); });
 
 // Fill credentials for Superadmin helper
 function fillSuperadmin(){
@@ -677,51 +707,5 @@ document.addEventListener('DOMContentLoaded', function(){
 <?php endif; ?>
 </script>
 
-<div id="fullScreenLoader" style="display:none; position:fixed; inset:0; background-color:rgba(15, 23, 42, 0.75); z-index:99999; flex-direction:column; align-items:center; justify-content:center; font-family:'Inter', sans-serif; backdrop-filter: blur(4px);">
-  
-  <div style="font-size: 24px; font-weight: 700; margin-bottom: 28px; animation: pulseFade 2s infinite;">
-    <span style="color: #60a5fa;">Cen</span><span style="color: #fff;">Learn</span>
-  </div>
-  
-  <div class="interactive-loader" style="position: relative; width: 90px; height: 90px; margin-bottom: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.3s ease;">
-    <div style="position: absolute; inset: 0; border: 4px solid #1e3a8a; border-top-color: #60a5fa; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-    <img src="dist/img/bcc_logo.jpg" alt="Bago City College" style="width: 60px; height: 60px; object-fit: contain; border-radius: 50%; background-color: #fff; padding: 4px; animation: pulseLogo 2s infinite ease-in-out;">
-  </div>
-
-  <div style="font-size: 15px; color: #cbd5e1; font-weight: 500; letter-spacing: 0.5px; display: flex; align-items: flex-end;">
-    Loading your dashboard<span class="loading-dots"></span>
-  </div>
-
-</div>
-<style>
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-@keyframes pulseLogo {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
-}
-@keyframes pulseFade {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.75; }
-}
-.interactive-loader:hover {
-  transform: scale(1.1);
-}
-.loading-dots {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  animation: dotsWidth 1.5s steps(4, end) infinite;
-}
-.loading-dots::after {
-  content: '...';
-}
-@keyframes dotsWidth {
-  0% { width: 0px; }
-  100% { width: 1.25em; }
-}
-</style>
 </body>
 </html>

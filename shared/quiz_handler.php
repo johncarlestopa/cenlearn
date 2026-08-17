@@ -5,40 +5,6 @@ header('Content-Type: application/json');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
-$conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`time_limit` int(11) DEFAULT NULL,`due_date` datetime DEFAULT NULL,`is_active` tinyint(1) DEFAULT 1,`shuffle_questions` tinyint(1) DEFAULT 0,`shuffle_answers` tinyint(1) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-// Add shuffle columns if missing (migration)
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_questions tinyint(1) DEFAULT 0");
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_answers tinyint(1) DEFAULT 0");
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
-$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS start_date datetime DEFAULT NULL AFTER time_limit");
-// Create class_record tables if missing (needed for auto-sync)
-$conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
-$conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `term` varchar(20) NOT NULL DEFAULT 'midterm'");
-$conn->query("CREATE TABLE IF NOT EXISTS `class_record_scores` (`id` int(11) NOT NULL AUTO_INCREMENT,`column_id` int(11) NOT NULL,`class_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`score` decimal(6,2) DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `col_student` (`column_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quiz_questions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`question_text` text NOT NULL,`topic` varchar(255) DEFAULT NULL,`question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',`options` text DEFAULT NULL,`correct_answer` text DEFAULT NULL,`points` int(11) DEFAULT 1,PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS topic VARCHAR(255) DEFAULT NULL AFTER question_text");
-
-// Create topic performance tables if not exists
-$conn->query("CREATE TABLE IF NOT EXISTS topic_performance (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,student_code VARCHAR(50) NOT NULL,topic VARCHAR(255) NOT NULL,total_points_earned DECIMAL(7,2) DEFAULT 0,total_points_available DECIMAL(7,2) DEFAULT 0,attempts INT(11) DEFAULT 0,last_attempt DATETIME DEFAULT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_student_topic (class_id, student_code, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS class_topic_difficulty (id INT(11) NOT NULL AUTO_INCREMENT,class_id INT(11) NOT NULL,topic VARCHAR(255) NOT NULL,avg_score_pct DECIMAL(5,2) DEFAULT 0,total_attempts INT(11) DEFAULT 0,last_updated DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY (id),UNIQUE KEY unique_class_topic (class_id, topic)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quiz_attempts` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `quiz_id` int(11) NOT NULL,
-  `student_code` varchar(50) NOT NULL,
-  `started_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `last_heartbeat` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `total_paused_seconds` int(11) DEFAULT 0,
-  `tab_switches` int(11) DEFAULT 0,
-  `fullscreen_exits` int(11) DEFAULT 0,
-  `answers` text DEFAULT NULL,
-  `status` enum('in_progress','submitted','terminated') NOT NULL DEFAULT 'in_progress',
-  PRIMARY KEY (`id`),
-  KEY `idx_quiz_student` (`quiz_id`,`student_code`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-$conn->query("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS last_heartbeat datetime NOT NULL DEFAULT CURRENT_TIMESTAMP");
-$conn->query("ALTER TABLE quiz_attempts ADD COLUMN IF NOT EXISTS total_paused_seconds int(11) DEFAULT 0");
 
 $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);

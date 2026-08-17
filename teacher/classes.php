@@ -4,16 +4,6 @@ include '../includes/conn.php';
 
 $tc = $conn->real_escape_string($user['user_code']);
 
-// Auto-migrate history columns
-safeAddColumns($conn, 'classes', [
-    'schedule_json' => 'text DEFAULT NULL',
-    'schedule_room' => 'varchar(50) DEFAULT NULL',
-    'school_year'   => 'varchar(20) DEFAULT NULL',
-    'is_archived'   => 'tinyint(1) NOT NULL DEFAULT 0',
-    'archived_at'   => 'datetime DEFAULT NULL',
-    'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0'
-]);
-
 // Active classes (High-Speed Single Pass JOIN)
 $classes = $conn->query("
     SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,

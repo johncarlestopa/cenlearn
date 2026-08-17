@@ -2,33 +2,7 @@
 session_start();
 include '../includes/conn.php';
 
-// Migration for attendance tables if not present
-$conn->query("CREATE TABLE IF NOT EXISTS `class_attendance_sessions` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `class_id` int(11) NOT NULL,
-  `teacher_code` varchar(50) NOT NULL,
-  `title` varchar(150) NOT NULL,
-  `attendance_date` date NOT NULL,
-  `term` varchar(20) NOT NULL DEFAULT 'midterm',
-  `remarks` text DEFAULT NULL,
-  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_class_date` (`class_id`,`attendance_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-$conn->query("CREATE TABLE IF NOT EXISTS `class_attendance_records` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `session_id` int(11) NOT NULL,
-  `class_id` int(11) NOT NULL,
-  `student_code` varchar(50) NOT NULL,
-  `status` enum('present','late','absent','excused') NOT NULL DEFAULT 'present',
-  `remarks` varchar(255) DEFAULT NULL,
-  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sess_student` (`session_id`,`student_code`),
-  KEY `idx_session` (`session_id`),
-  KEY `idx_student` (`student_code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+// Session check
 
 header('Content-Type: application/json');
 

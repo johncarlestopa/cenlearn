@@ -34,27 +34,6 @@ if($isTeacher){
 }
 
 // ── Materials & Folders Setup ──────────────────────────────────────────────
-$conn->query("CREATE TABLE IF NOT EXISTS `class_material_folders` (
-    `id` int(11) NOT NULL AUTO_INCREMENT,
-    `class_id` int(11) NOT NULL,
-    `name` varchar(150) NOT NULL,
-    `folder_type` varchar(50) NOT NULL DEFAULT 'student_ppt',
-    `description` text DEFAULT NULL,
-    `is_shared` tinyint(1) NOT NULL DEFAULT 1,
-    `allow_student_view` tinyint(1) NOT NULL DEFAULT 1,
-    `created_by` varchar(50) NOT NULL,
-    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id`),
-    KEY `class_id` (`class_id`),
-    KEY `folder_type` (`folder_type`),
-    KEY `is_shared` (`is_shared`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-safeAddColumns($conn, 'class_modules', [
-    'folder_id' => 'int(11) DEFAULT NULL AFTER `class_id`'
-]);
-
 $current_folder_id = intval($_GET['folder_id'] ?? 0);
 $currentFolder = null;
 
@@ -93,13 +72,6 @@ if ($current_folder_id > 0) {
 }
 $modules = [];
 while($m = $mq->fetch_assoc()) $modules[] = $m;
-
-// ── Ensure classwork tables exist ─────────────────────────────────────────
-$conn->query("CREATE TABLE IF NOT EXISTS `assignments` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`points` int(11) DEFAULT 100,`due_date` datetime DEFAULT NULL,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `assignment_submissions` (`id` int(11) NOT NULL AUTO_INCREMENT,`assignment_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`file_name` varchar(255) DEFAULT NULL,`original_name` varchar(255) DEFAULT NULL,`file_size` int(11) DEFAULT NULL,`remarks` text DEFAULT NULL,`grade` decimal(5,2) DEFAULT NULL,`submitted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),UNIQUE KEY `assign_student` (`assignment_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`title` varchar(200) NOT NULL,`instructions` text DEFAULT NULL,`time_limit` int(11) DEFAULT NULL,`due_date` datetime DEFAULT NULL,`is_active` tinyint(1) DEFAULT 1,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quiz_questions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`question_text` text NOT NULL,`question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',`options` text DEFAULT NULL,`correct_answer` text DEFAULT NULL,`points` int(11) DEFAULT 1,PRIMARY KEY (`id`),KEY `quiz_id` (`quiz_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$conn->query("CREATE TABLE IF NOT EXISTS `quiz_submissions` (`id` int(11) NOT NULL AUTO_INCREMENT,`quiz_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`answers` text DEFAULT NULL,`score` decimal(5,2) DEFAULT NULL,`total_points` int(11) DEFAULT NULL,`submitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `quiz_student` (`quiz_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
 // ── Assignments ────────────────────────────────────────────────────────────
 $assignments = [];

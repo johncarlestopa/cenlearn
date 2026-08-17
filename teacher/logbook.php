@@ -5,26 +5,6 @@ include '../includes/programs.php';
 
 $tc = $conn->real_escape_string($user['user_code']);
 
-// 1. Self-healing DB check
-$conn->query("CREATE TABLE IF NOT EXISTS `subject_logbook` (
-  `id`            int(11)       NOT NULL AUTO_INCREMENT,
-  `class_id`      int(11)       NOT NULL,
-  `teacher_code`  varchar(50)   NOT NULL,
-  `log_date`      date          NOT NULL,
-  `start_time`    time          NOT NULL,
-  `end_time`      time          NOT NULL,
-  `topic_covered` varchar(255)  NOT NULL,
-  `activities`    text          DEFAULT NULL,
-  `remarks`       text          DEFAULT NULL,
-  `created_at`    datetime      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_logbook_class` (`class_id`),
-  KEY `idx_logbook_teacher` (`teacher_code`),
-  CONSTRAINT `fk_logbook_class` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-
-safeAddColumns($conn, 'classes', ['is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0']);
-
 // 2. Fetch selected class (if any)
 $class_id = isset($_GET['class_id']) ? intval($_GET['class_id']) : 0;
 $active_class = null;

@@ -14,15 +14,6 @@ if(!$username || !$password){
 
 include 'includes/conn.php';
 
-// Auto-migrate columns
-safeAddColumns($conn, 'users', [
-    'graduated_at'   => 'datetime DEFAULT NULL',
-    'user_status'    => 'varchar(20) DEFAULT NULL',
-    'session_token'  => 'varchar(64) DEFAULT NULL',
-    'api_cached_at'  => 'datetime DEFAULT NULL',
-    'admin_override' => 'tinyint(1) DEFAULT 0'
-]);
-
 // ── Helpers ───────────────────────────────────────────────────────────────
 function normalizeRole($raw){
     $map = [
@@ -117,8 +108,8 @@ function callTechnoPal($username, $password, $callback, $requestId){
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT        => 4,
         CURLOPT_USERAGENT      => 'Mozilla/5.0',
         CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
     ]);

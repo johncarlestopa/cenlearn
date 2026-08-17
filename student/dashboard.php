@@ -30,34 +30,31 @@ $topic_recs        = cenlearn_topic_recommendations($conn, $uc);
 $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
 if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
 
-// If program_code, year_level, or section is missing, try to fetch from TechnoPal API
-if(empty($user['program_code']) || empty($user['program_description']) || empty($user['year_level']) || empty($user['section'])){
-    $ch = curl_init('https://bagocitycollege.com/BCCWeb/TPLoginAPI');
+// Check if background sync is requested via AJAX
+if (($_GET['action'] ?? '') === 'sync_profile') {
+    header('Content-Type: application/json');
+    $synced = false;
+    $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query([
-            'txtUserName' => $uc,
-            'txtPassword' => '',
-        ]),
+        CURLOPT_POSTFIELDS     => http_build_query(['txtUserName' => $uc, 'txtPassword' => '']),
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT        => 3,
         CURLOPT_USERAGENT      => 'Mozilla/5.0',
         CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
     ]);
-    $raw = curl_exec($ch);
-    $curl_err = curl_error($ch);
+    $raw = @curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
-    if(!$curl_err && $http_code == 200 && $raw){
-        $cleaned = mb_convert_encoding($raw, 'UTF-8', 'UTF-8');
-        $cleaned = iconv('UTF-8', 'UTF-8//IGNORE', $cleaned);
+    if ($http_code == 200 && $raw) {
+        $cleaned = iconv('UTF-8', 'UTF-8//IGNORE', mb_convert_encoding($raw, 'UTF-8', 'UTF-8'));
         $api_data = json_decode(trim($cleaned), true);
-        if(is_array($api_data) && !empty($api_data['program_code'])){
+        if (is_array($api_data) && !empty($api_data['program_code'])) {
             $pc = $conn->real_escape_string($api_data['program_code'] ?? '');
             $pd = $conn->real_escape_string($api_data['program_description'] ?? '');
             $yl = intval($api_data['year_level'] ?? 0);
@@ -66,14 +63,12 @@ if(empty($user['program_code']) || empty($user['program_description']) || empty(
             $mn = $conn->real_escape_string($api_data['middle_name'] ?? '');
             $ln = $conn->real_escape_string($api_data['last_name'] ?? '');
             $now = date('Y-m-d H:i:s');
-            
             $conn->query("UPDATE users SET program_code='$pc', program_description='$pd', year_level=$yl, section='$sec', first_name='$fn', middle_name='$mn', last_name='$ln', api_cached_at='$now' WHERE user_code='$uc'");
-            
-            // Refresh user data with updated values
-            $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
-            if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
+            $synced = true;
         }
     }
+    echo json_encode(['success' => $synced]);
+    exit;
 }
 
 $user['program_code']        = $user['program_code']        ?? '';
@@ -84,11 +79,6 @@ $user['gender']              = $user['gender']              ?? '';
 $user['cp_number']           = $user['cp_number']           ?? '';
 $user['email_address']       = $user['email_address']       ?? '';
 $user['middle_name']         = $user['middle_name']         ?? '';
-
-safeAddColumns($conn, 'users', [
-    'graduated_at' => 'datetime DEFAULT NULL',
-    'user_status'  => "varchar(20) DEFAULT 'enrolled'"
-]);
 
 $isGraduated = !empty($user['graduated_at']) || strtoupper($user['user_group'] ?? '') === 'ALUMNI';
 $graduatedAt = $user['graduated_at'] ?? null;
