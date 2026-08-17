@@ -90,6 +90,8 @@ foreach($rawQuizzes as $row){
             'title' => $row['title'],
             'term' => $row['term'],
             'time_limit' => $row['time_limit'],
+            'start_date' => $row['start_date'] ?? null,
+            'due_date' => $row['due_date'] ?? null,
             'is_active' => $row['is_active'],
             'question_count' => intval($row['question_count']),
             'calculated_points' => intval($row['calculated_points']),
@@ -106,6 +108,8 @@ foreach($rawQuizzes as $row){
         $groupedQuizzes[$titleKey]['avg_score_pct_sum'] += floatval($row['avg_score_pct']) * intval($row['submission_count']);
         $groupedQuizzes[$titleKey]['anti_cheat_alerts'] += intval($row['anti_cheat_alerts']);
         if($row['is_active'] == 1) $groupedQuizzes[$titleKey]['is_active'] = 1;
+        if(empty($groupedQuizzes[$titleKey]['start_date']) && !empty($row['start_date'])) $groupedQuizzes[$titleKey]['start_date'] = $row['start_date'];
+        if(empty($groupedQuizzes[$titleKey]['due_date']) && !empty($row['due_date'])) $groupedQuizzes[$titleKey]['due_date'] = $row['due_date'];
     }
 
     $dispCode = trim($row['display_code'] ?? '');
@@ -165,98 +169,101 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     body { font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
 
     /* ── Sidebar Styling ── */
-    .td-sidebar { position: fixed; top: 0; left: 0; width: 260px; height: 100vh; background: linear-gradient(180deg, #0c1a2e 0%, #0f2d4a 55%, #0f5f80 100%); display: flex; flex-direction: column; z-index: 200; transition: transform .3s cubic-bezier(.4,0,.2,1); transform: translateX(-260px); }
+    /* ── Sidebar Styling ── */
+    .td-sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: linear-gradient(180deg, #0c1a2e 0%, #0f2d4a 55%, #0f5f80 100%); display: flex; flex-direction: column; z-index: 200; transition: transform .25s cubic-bezier(.4,0,.2,1); transform: translateX(-240px); }
     .td-sidebar.open { transform: translateX(0); }
     @media(min-width: 901px) { .td-sidebar { transform: translateX(0); } }
-    .sb-brand { padding: 24px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
-    .sb-logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #1792bb, #0f5f80); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; box-shadow: 0 4px 12px rgba(23,146,187,.4); }
-    .sb-logo i { color: #fff; font-size: 18px; }
-    .sb-brand h2 { color: #fff; font-size: 18px; font-weight: 800; margin: 0; }
+    .sb-brand { padding: 18px 18px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .sb-logo { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #1792bb, #0f5f80); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; box-shadow: 0 3px 10px rgba(23,146,187,.35); }
+    .sb-logo i { color: #fff; font-size: 15px; }
+    .sb-brand h2 { color: #fff; font-size: 16px; font-weight: 800; margin: 0; }
     .sb-brand h2 span { color: #38bdf8; }
-    .sb-brand p { color: rgba(255,255,255,.35); font-size: 10px; margin: 2px 0 0; }
-    .sb-nav { flex: 1; padding: 14px 0; overflow-y: auto; }
-    .sb-section { padding: 8px 20px 4px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,.25); letter-spacing: 1.4px; text-transform: uppercase; }
+    .sb-brand p { color: rgba(255,255,255,.35); font-size: 9.5px; margin: 2px 0 0; }
+    .sb-nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+    .sb-section { padding: 8px 18px 4px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,.25); letter-spacing: 1.4px; text-transform: uppercase; }
     .sb-nav ul { list-style: none; margin: 0; padding: 0; }
-    .sb-nav li a { display: flex; align-items: center; gap: 11px; padding: 10px 20px; color: rgba(255,255,255,.6); text-decoration: none; font-size: 13px; font-weight: 500; transition: all .2s; border-left: 3px solid transparent; }
+    .sb-nav li a { display: flex; align-items: center; gap: 10px; padding: 9px 18px; color: rgba(255,255,255,.6); text-decoration: none; font-size: 12.5px; font-weight: 500; transition: all .18s; border-left: 3px solid transparent; }
     .sb-nav li a:hover, .sb-nav li.active a { color: #fff; background: rgba(255,255,255,.07); border-left-color: #38bdf8; }
-    .sb-footer { padding: 14px 20px; border-top: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.15); }
-    .sb-user { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .sb-av { width: 34px; height: 34px; border-radius: 50%; background: #38bdf8; color: #0c1a2e; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px; }
-    .sb-meta strong { display: block; color: #fff; font-size: 12px; }
-    .sb-meta span { color: rgba(255,255,255,.4); font-size: 10px; }
-    .sb-out { display: block; width: 100%; text-align: center; padding: 7px; border-radius: 6px; background: rgba(239,68,68,.15); color: #fca5a5; font-size: 11px; text-decoration: none; font-weight: 600; border: 1px solid rgba(239,68,68,.3); }
+    .sb-footer { padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.15); }
+    .sb-user { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .sb-av { width: 32px; height: 32px; border-radius: 50%; background: #38bdf8; color: #0c1a2e; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .sb-meta strong { display: block; color: #fff; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+    .sb-meta span { color: rgba(255,255,255,.4); font-size: 9.5px; }
+    .sb-out { display: block; width: 100%; text-align: center; padding: 6px; border-radius: 6px; background: rgba(239,68,68,.15); color: #fca5a5; font-size: 11px; text-decoration: none; font-weight: 600; border: 1px solid rgba(239,68,68,.3); }
     .sb-out:hover { background: #ef4444; color: #fff; text-decoration: none; }
 
     /* ── Main Layout ── */
-    .td-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; transition: margin-left .3s; }
-    @media(min-width: 901px) { .td-main { margin-left: 260px; } }
+    .td-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; transition: margin-left 0s; }
+    @media(min-width: 901px) { .td-main { margin-left: 240px; } }
 
-    .td-topbar { height: 60px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,.03); }
-    .td-topbar-title h3 { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .td-topbar { height: auto; min-height: 52px; background: #fff; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; padding: 8px 18px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,.03); flex-wrap: wrap; gap: 8px; }
+    .td-topbar-title h3 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
     .td-topbar-title p { margin: 0; font-size: 11px; color: #64748b; }
     .cl-hamburger { background: none; border: none; font-size: 18px; color: #334155; cursor: pointer; display: none; }
     @media(max-width: 900px) { .cl-hamburger { display: inline-block; } }
 
-    .td-content { padding: 24px; flex: 1; }
+    .td-content { padding: 18px 20px 40px; flex: 1; }
 
     /* ── Header Banner ── */
-    .qz-banner { background: linear-gradient(135deg, #0c1a2e 0%, #0f4c75 50%, #1792bb 100%); border-radius: 18px; padding: 26px 30px; color: #fff; margin-bottom: 24px; box-shadow: 0 10px 25px -5px rgba(15,76,117,.3); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-    .qz-banner::before { content: ''; position: absolute; top: -50%; right: -10%; width: 300px; height: 300px; background: radial-gradient(circle, rgba(255,255,255,.1) 0%, transparent 70%); border-radius: 50%; pointer-events: none; }
-    .qz-banner-info h2 { font-size: 24px; font-weight: 800; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
-    .qz-banner-info p { margin: 0; color: rgba(255,255,255,.75); font-size: 13px; max-width: 540px; line-height: 1.5; }
+    .qz-banner { background: linear-gradient(135deg, #0c1a2e 0%, #0f4c75 50%, #1792bb 100%); border-radius: 14px; padding: 18px 22px; color: #fff; margin-bottom: 18px; box-shadow: 0 6px 20px -5px rgba(15,76,117,.25); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .qz-banner::before { content: ''; position: absolute; top: -50%; right: -10%; width: 250px; height: 250px; background: radial-gradient(circle, rgba(255,255,255,.1) 0%, transparent 70%); border-radius: 50%; pointer-events: none; }
+    .qz-banner-info h2 { font-size: 18px; font-weight: 800; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+    .qz-banner-info p { margin: 0; color: rgba(255,255,255,.78); font-size: 12px; max-width: 500px; line-height: 1.45; }
 
-    .btn-create-quiz { background: #38bdf8; color: #0c1a2e; border: none; padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all .2s cubic-bezier(.4,0,.2,1); box-shadow: 0 4px 14px rgba(56,189,248,.4); }
-    .btn-create-quiz:hover { background: #7dd3fc; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(56,189,248,.5); }
+    .btn-create-quiz { background: #38bdf8; color: #0c1a2e; border: none; padding: 8px 16px; border-radius: 9px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all .18s cubic-bezier(.4,0,.2,1); box-shadow: 0 3px 12px rgba(56,189,248,.35); min-height: 34px; }
+    .btn-create-quiz:hover { background: #7dd3fc; transform: translateY(-1px); box-shadow: 0 5px 16px rgba(56,189,248,.45); }
 
     /* ── Stat Cards ── */
-    .qz-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .qz-stat-card { background: #fff; border-radius: 14px; padding: 18px 20px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 16px; transition: transform .2s, box-shadow .2s; }
-    .qz-stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.06); }
-    .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .qz-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .qz-stat-card { background: #fff; border-radius: 12px; padding: 12px 16px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,.02); display: flex; align-items: center; gap: 12px; transition: transform .18s, box-shadow .18s; }
+    .qz-stat-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+    .stat-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
     .stat-purple { background: #f3e8ff; color: #9333ea; }
     .stat-green { background: #dcfce7; color: #16a34a; }
     .stat-blue { background: #e0f2fe; color: #0284c7; }
     .stat-amber { background: #fef3c7; color: #d97706; }
-    .stat-meta strong { display: block; font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1.1; }
-    .stat-meta span { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+    .stat-meta strong { display: block; font-size: 18px; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .stat-meta span { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
 
     /* ── Filters & Search ── */
-    .qz-controls { background: #fff; border-radius: 14px; padding: 16px 20px; border: 1px solid #e2e8f0; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.02); }
-    .qz-filter-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .qz-select { padding: 8px 12px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 12px; font-family: 'Inter', sans-serif; background: #f8fafc; color: #334155; outline: none; transition: border-color .2s; }
+    .qz-controls { background: #fff; border-radius: 12px; padding: 10px 14px; border: 1px solid #e2e8f0; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.02); }
+    .qz-filter-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .qz-select { padding: 6px 10px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 11.5px; font-family: 'Inter', sans-serif; background: #f8fafc; color: #334155; outline: none; transition: border-color .18s; }
     .qz-select:focus { border-color: #0284c7; background: #fff; }
-    .qz-search-box { position: relative; min-width: 220px; }
-    .qz-search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 13px; }
-    .qz-search-input { width: 100%; padding: 8px 12px 8px 34px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 12px; font-family: 'Inter', sans-serif; background: #f8fafc; outline: none; transition: border-color .2s; }
+    .qz-search-box { position: relative; min-width: 200px; }
+    .qz-search-box i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 12px; }
+    .qz-search-input { width: 100%; padding: 6px 10px 6px 30px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 11.5px; font-family: 'Inter', sans-serif; background: #f8fafc; outline: none; transition: border-color .18s; }
     .qz-search-input:focus { border-color: #0284c7; background: #fff; }
 
     /* ── Horizontal Quiz Row Cards matching classes design ── */
-    .qz-list { display: flex; flex-direction: column; gap: 10px; }
+    .qz-list { display: flex; flex-direction: column; gap: 8px; }
     .quiz-row-card {
       background: #ffffff;
-      border: 1.5px solid #e2e8f0;
+      border: 1px solid #e2e8f0;
       border-radius: 10px;
-      padding: 10px 16px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.02);
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .quiz-row-card:hover {
       transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
       border-color: #cbd5e1;
     }
     .qrc-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
+      min-width: 0;
+      flex: 1;
     }
     .qrc-icon {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 8px;
       background: linear-gradient(135deg, #1792bb, #0f5f80);
       display: flex;
@@ -410,8 +417,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
     /* Top Config Card Compact (Small Resize) */
     .cq-config-strip { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 18px; margin: 12px 20px 0; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
-    .cq-config-grid { display: grid; grid-template-columns: 1.8fr 1.5fr 1fr 1.2fr 1.5fr; gap: 10px; align-items: end; }
-    @media(max-width: 1200px) { .cq-config-grid { grid-template-columns: 1fr 1fr; } }
+    .cq-config-grid { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: 12px; align-items: end; }
     @media(max-width: 768px) { .cq-config-grid { grid-template-columns: 1fr; } }
 
     .cq-label { font-size: 11px; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
@@ -433,6 +439,21 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       .cq-main-row.cq-row-swapped { flex-direction: column-reverse; }
       .cq-modal-body { padding: 16px; }
       .cq-config-strip { margin: 16px 16px 0; padding: 14px 16px; }
+    }
+    @media(max-width: 600px) {
+      .cq-modal-header { padding: 8px 12px; gap: 6px; }
+      .cq-header-title { gap: 6px; }
+      .cq-title-icon { width: 28px; height: 28px; font-size: 13px; flex-shrink: 0; }
+      .cq-header-title h2 { font-size: 13.5px; white-space: nowrap; }
+      .cq-fs-toggle-btn { padding: 4px 8px; font-size: 10px; gap: 3px; border-radius: 6px; }
+      .cq-close-btn { font-size: 20px; padding: 0 2px; }
+      .cq-config-strip { margin: 8px 8px 0; padding: 8px 10px; }
+      .cq-config-grid { gap: 6px; }
+      .cq-label { font-size: 10px; margin-bottom: 2px; }
+      .cq-input-field { padding: 5px 8px; font-size: 11.5px; }
+      .cq-modal-footer { padding: 8px 12px; gap: 8px; }
+      .cq-btn-cancel { padding: 6px 14px; font-size: 11.5px; height: 32px; border-radius: 8px; white-space: nowrap; }
+      .cq-btn-create { padding: 6px 14px; font-size: 11.5px; height: 32px; border-radius: 8px; white-space: nowrap; }
     }
 
     .cq-tabs { display: flex; gap: 6px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -460,8 +481,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     
     /* Resizable Spacious Editor Body */
     .cq-editor-body { display: flex; min-height: 260px; height: calc(100vh - 380px); position: relative; flex: 1; resize: vertical; overflow: hidden; }
-    .cq-line-numbers { width: 44px; padding: 12px 8px; background: #f8fafc; border-right: 1px solid #e2e8f0; color: #94a3b8; font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6; text-align: right; user-select: none; overflow: hidden; flex-shrink: 0; box-sizing: border-box; }
-    .cq-code-area { flex: 1; padding: 12px 14px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6; background: transparent; color: #1e293b; resize: none; height: 100%; width: 100%; white-space: pre; word-wrap: normal; overflow: auto; box-sizing: border-box; }
+    .cq-code-area { flex: 1; padding: 14px 16px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: transparent; color: #1e293b; resize: none; height: 100%; width: 100%; white-space: pre; word-wrap: normal; overflow: auto; box-sizing: border-box; }
     .cq-code-area::placeholder { color: #cbd5e1; }
     .cq-editor-footer { padding: 6px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #64748b; font-weight: 600; flex-shrink: 0; }
 
@@ -505,9 +525,9 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .cq-preview-banner { background: #f3e8ff; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 12px; font-weight: 600; color: #6b21a8; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .cq-modal-footer { padding: 14px 28px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-shrink: 0; position: sticky; bottom: 0; z-index: 10; box-shadow: 0 -4px 12px rgba(0,0,0,0.03); }
-    .cq-btn-cancel { padding: 10px 24px; border-radius: 10px; font-size: 13px; font-weight: 600; background: #f1f5f9; color: #475569; border: none; cursor: pointer; transition: all .15s; }
+    .cq-btn-cancel { padding: 10px 24px; border-radius: 10px; font-size: 13px; font-weight: 600; background: #f1f5f9; color: #475569; border: none; cursor: pointer; transition: all .15s; white-space: nowrap; }
     .cq-btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
-    .cq-btn-create { padding: 11px 26px; border-radius: 10px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(109,40,217,.35); transition: all .15s; }
+    .cq-btn-create { padding: 11px 26px; border-radius: 10px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(109,40,217,.35); transition: all .15s; white-space: nowrap; }
     .cq-btn-create:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(109,40,217,.45); }
     .cq-btn-create:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); }
     .cq-btn-create:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); }
@@ -531,6 +551,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -555,6 +576,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
+      <a href="subject_repository.php" class="btn-create-quiz" style="background:#f8fafc;color:#334155;border:1.5px solid #e2e8f0;text-decoration:none;"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Past Quizzes Archive</a>
       <button class="btn-create-quiz" onclick="openCreateQuizModal()" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;"><i class="fa fa-plus-circle"></i> Create New Quiz</button>
     </div>
   </header>
@@ -689,7 +711,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 <button class="qz-act-btn" title="View Submissions & Results" onclick="viewSubmissions('<?php echo $allIds; ?>')">
                   <i class="fa fa-eye"></i>
                 </button>
-                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $q['id']; ?>, '<?php echo addslashes($q['title']); ?>')">
+                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $q['id']; ?>, '<?php echo addslashes($q['title']); ?>', '<?php echo !empty($q['start_date']) ? date('Y-m-d\TH:i', strtotime($q['start_date'])) : ''; ?>', '<?php echo !empty($q['due_date']) ? date('Y-m-d\TH:i', strtotime($q['due_date'])) : ''; ?>')">
                   <i class="fa fa-plus-circle" style="color:#10b981;"></i>
                 </button>
                 <button class="qz-act-btn btn-danger" title="Delete Quiz" onclick="deleteQuiz('<?php echo $allIds; ?>')">
@@ -791,17 +813,17 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 <!-- ── Copy / Add Class Modal ── -->
 <div class="modal fade" id="copyQuizModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog" role="document">
+  <div class="modal-dialog" role="document" style="max-width:540px;">
     <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);">
       <div class="modal-header" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:16px 20px;">
-        <h5 class="modal-title" id="copyQuizModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-plus-circle"></i> Add Class / Assign Quiz</h5>
+        <h5 class="modal-title" id="copyQuizModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-plus-circle"></i> Add Class &bull; Quiz</h5>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;margin-top:-2px;">&times;</button>
       </div>
       <div class="modal-body" style="padding:20px;background:#f8fafc;">
         <input type="hidden" id="copySourceId">
-        <div class="form-group" style="margin:0;">
+        <div class="form-group" style="margin-bottom:14px;">
           <label style="font-size:12px;font-weight:700;color:#1e293b;">Target Class to Add / Assign <span class="text-danger">*</span></label>
-          <select class="form-control" id="copyTargetClassId" required style="border-radius:8px;font-size:13px;">
+          <select class="form-control" id="copyTargetClassId" required style="border-radius:8px;font-size:13px;height:40px;">
             <option value="">Select Target Class...</option>
             <?php foreach($classes as $c): 
               $secTag = !empty($c['section']) ? ' - Sec ' . $c['section'] : '';
@@ -812,10 +834,29 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <?php endforeach; ?>
           </select>
         </div>
+
+        <div class="row">
+          <div class="col-xs-12 col-sm-6" style="margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;">
+              <i class="fa fa-clock-o text-success"></i> Time to Start
+            </label>
+            <input type="datetime-local" class="form-control" id="copyStartDate" style="border-radius:8px;font-size:12px;height:38px;">
+            <small class="text-muted" style="font-size:10.5px;display:block;margin-top:4px;line-height:1.3;">Available to students on or after this time (Optional).</small>
+          </div>
+          <div class="col-xs-12 col-sm-6" style="margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;">
+              <i class="fa fa-hourglass-end text-danger"></i> Time to End / Expire
+            </label>
+            <input type="datetime-local" class="form-control" id="copyDueDate" style="border-radius:8px;font-size:12px;height:38px;">
+            <small class="text-muted" style="font-size:10.5px;display:block;margin-top:4px;line-height:1.3;">Quiz closes and expires after this time (Optional).</small>
+          </div>
+        </div>
+
+        <div id="copyAlert" style="display:none;margin-top:6px;font-size:12px;padding:8px 12px;border-radius:8px;"></div>
       </div>
       <div class="modal-footer" style="background:#fff;border-top:1px solid #e2e8f0;padding:12px 20px;">
         <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-weight:600;">Cancel</button>
-        <button type="button" class="btn btn-success" onclick="submitCopyQuiz()" style="border-radius:8px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);border:none;box-shadow:0 3px 10px rgba(16,185,129,.3);"><i class="fa fa-plus"></i> Add Class</button>
+        <button type="button" class="btn btn-success" id="btnSubmitCopy" onclick="submitCopyQuiz()" style="border-radius:8px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);border:none;box-shadow:0 3px 10px rgba(16,185,129,.3);"><i class="fa fa-plus"></i> Add Class</button>
       </div>
     </div>
   </div>
@@ -840,7 +881,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 </div>
 
 <!-- ── Create New Quiz Fullscreen Modal ── -->
-<div class="modal fade" id="createQuizModal" tabindex="-1" role="dialog">
+<div class="modal" id="createQuizModal" tabindex="-1" role="dialog">
   <div class="modal-dialog" role="document">
     <div class="cq-modal-content">
       <div class="cq-modal-header">
@@ -862,19 +903,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <input type="text" class="cq-input-field" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" required>
           </div>
           <div>
-            <label class="cq-label"><i class="fa fa-graduation-cap" style="color:#7c3aed;"></i> Target Class</label>
-            <select class="cq-input-field" id="cqQuizClass">
-              <option value="">Select Target Class...</option>
-              <?php foreach($classes as $c): 
-                $secTag = !empty($c['section']) ? ' - Sec ' . $c['section'] : '';
-                $progTag = !empty($c['program_code']) ? ' [' . $c['program_code'] . ']' : '';
-                $cLabel = htmlspecialchars($c['class_name'] . $secTag . $progTag);
-              ?>
-                <option value="<?php echo $c['id']; ?>"><?php echo $cLabel; ?></option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div>
             <label class="cq-label">Time Limit (min)</label>
             <div class="cq-input-icon-wrapper">
               <i class="fa fa-clock-o cq-input-icon"></i>
@@ -888,10 +916,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               <option value="final">Final</option>
               <option value="none">Practice</option>
             </select>
-          </div>
-          <div>
-            <label class="cq-label"><i class="fa fa-calendar" style="color:#7c3aed;"></i> Expiration Date &amp; Time</label>
-            <input type="datetime-local" class="cq-input-field" id="cqQuizDueDate">
           </div>
         </div>
       </div>
@@ -947,7 +971,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
               <div class="cq-editor-container">
                 <div class="cq-editor-body">
-                  <div class="cq-line-numbers" id="cqLineNumbers">1</div>
                   <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. It is the largest land animal on Earth.&#10;Answer: Elephant&#10;points: 2&#10;&#10;4. Name the three states of matter.&#10;Answer: Solid, Liquid, Gas&#10;points: 2&#10;&#10;5. Why is water important to living things? (2–3 sentences)&#10;points: 10" oninput="updateCqEditorStats()"></textarea>
                 </div>
                 <div class="cq-editor-footer">
@@ -1159,7 +1182,9 @@ function forcePublishQuiz(quizId) {
 let cqQuestionsData = [];
 
 function openCreateQuizModal() {
-  $('#createQuizModal').modal('show');
+  requestAnimationFrame(function(){
+    $('#createQuizModal').modal('show');
+  });
 }
 
 $(document).ready(function() {
@@ -1214,30 +1239,8 @@ function updateCqEditorStats() {
   const lineCount = lines.length;
   const charCount = text.length;
 
-  let numsHtml = '';
-  for(let i = 1; i <= Math.max(lineCount, 1); i++) {
-    numsHtml += i + '<br>';
-  }
-  $('#cqLineNumbers').html(numsHtml);
   $('#cqEditorLines').text(`Lines: ${lineCount}`);
   $('#cqEditorChars').text(`Characters: ${charCount}`);
-}
-
-$(document).on('scroll input mousemove', '#cqPasteArea', function() {
-  $('#cqLineNumbers').scrollTop($(this).scrollTop());
-});
-
-// Auto-sync line numbers on container/editor resize
-if (typeof ResizeObserver !== 'undefined') {
-  const cqRo = new ResizeObserver(entries => {
-    for (let entry of entries) {
-      $('#cqLineNumbers').scrollTop($('#cqPasteArea').scrollTop());
-    }
-  });
-  $(document).ready(function() {
-    const area = document.getElementById('cqPasteArea');
-    if (area) cqRo.observe(area);
-  });
 }
 
 function insertCqShortcut(type) {
@@ -1626,16 +1629,14 @@ function toggleCqFullscreenModal() {
 
 function submitCqQuiz() {
   let title = $('#cqQuizTitle').val() ? $('#cqQuizTitle').val().trim() : '';
-  const classId = $('#cqQuizClass').val() || 0;
-  const term = $('#cqQuizTerm').val();
+  const term = $('#cqQuizTerm').val() || 'midterm';
   const timeLimit = $('#cqQuizTimeLimit').val() || 0;
 
   // Fallback title if user leaves title blank
   if(!title) {
-    const selectedClassText = $('#cqQuizClass option:selected').text().split('-')[0].trim();
     const termFormatted = term ? term.charAt(0).toUpperCase() + term.slice(1) : 'Midterm';
     const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    title = selectedClassText ? `${selectedClassText} ${termFormatted} Quiz (${dateStr})` : `Quiz (${dateStr})`;
+    title = `${termFormatted} Quiz (${dateStr})`;
   }
 
   if(cqQuestionsData.length === 0) {
@@ -1654,11 +1655,12 @@ function submitCqQuiz() {
 
   const payload = {
     action: 'create',
-    class_id: classId,
+    class_id: 0,
     title: title,
     instructions: '',
     time_limit: timeLimit,
-    due_date: $('#cqQuizDueDate').val() || '',
+    due_date: '',
+    start_date: '',
     shuffle_questions: 1,
     shuffle_answers: 1,
     term: term,
@@ -1894,8 +1896,12 @@ function viewStudentAnswers(quizId, studentCode) {
   }, 'json');
 }
 
-function openCopyModal(quizId, quizTitle) {
+function openCopyModal(quizId, quizTitle, startDate, dueDate) {
   $('#copySourceId').val(quizId);
+  $('#copyTargetClassId').val('');
+  $('#copyStartDate').val(startDate || '');
+  $('#copyDueDate').val(dueDate || '');
+  $('#copyAlert').hide();
   $('#copyQuizModalTitle').html('<i class="fa fa-plus-circle"></i> Add Class &bull; ' + escapeCqHtml(quizTitle));
   $('#copyQuizModal').modal('show');
 }
@@ -1903,23 +1909,41 @@ function openCopyModal(quizId, quizTitle) {
 function submitCopyQuiz() {
   const sourceId = $('#copySourceId').val();
   const targetId = $('#copyTargetClassId').val();
+  const startDate = $('#copyStartDate').val();
+  const dueDate = $('#copyDueDate').val();
 
   if(!targetId) {
-    alert('Please select a target class to add/assign this quiz.');
+    $('#copyAlert').attr('class','alert alert-danger').text('Please select a target class to add/assign this quiz.').show();
     return;
   }
+
+  if(startDate && dueDate && new Date(startDate) >= new Date(dueDate)) {
+    $('#copyAlert').attr('class','alert alert-danger').text('Time to start must be earlier than the expiration / due date.').show();
+    return;
+  }
+
+  $('#btnSubmitCopy').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Adding Class...');
 
   $.post('../shared/quiz_handler.php', {
     action: 'copy',
     quiz_id: sourceId,
-    target_class_id: targetId
+    target_class_id: targetId,
+    start_date: startDate,
+    due_date: dueDate
   }, function(res) {
+    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-plus"></i> Add Class');
     if(res.success) {
-      location.reload();
+      $('#copyAlert').attr('class','alert alert-success').html('<i class="fa fa-check-circle"></i> ' + (res.msg || 'Quiz added to target class successfully!')).show();
+      setTimeout(function(){
+        location.reload();
+      }, 1000);
     } else {
-      alert(res.msg || 'Failed to add quiz to target class.');
+      $('#copyAlert').attr('class','alert alert-danger').text(res.msg || 'Failed to add quiz to target class.').show();
     }
-  }, 'json');
+  }, 'json').fail(function(){
+    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-plus"></i> Add Class');
+    $('#copyAlert').attr('class','alert alert-danger').text('Server error while processing request.').show();
+  });
 }
 
 function viewAssignedClasses(title, subjectsData) {

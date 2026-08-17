@@ -169,27 +169,27 @@ $iconInfo = $fileIcons[$ext] ?? [
     <!-- CDN Fallback in case local files are missing -->
     <script>
         if (typeof JSZip === 'undefined') {
-            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"><\/script>');
+            document.write('<script src="../plugins/doc_viewer/jszip.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof docx === 'undefined') {
-            document.write('<script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"><\/script>');
+            document.write('<script src="../plugins/doc_viewer/docx-preview.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof mammoth === 'undefined') {
-            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"><\/script>');
+            document.write('<script src="../plugins/doc_viewer/mammoth.browser.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof XLSX === 'undefined') {
-            document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');
+            document.write('<script src="../plugins/doc_viewer/xlsx.full.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof marked === 'undefined') {
-            document.write('<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"><\/script>');
+            document.write('<script src="../plugins/doc_viewer/marked.min.js"><\/script>');
         }
     </script>
 
@@ -923,9 +923,6 @@ $iconInfo = $fileIcons[$ext] ?? [
         </div>
 
         <div class="hdr-right">
-            <a href="<?php echo $dashLink; ?>" class="btn btn-ghost">
-                <i class="fa fa-arrow-left"></i> Back
-            </a>
             <a href="<?php echo $dlUrl; ?>" class="btn btn-accent" download>
                 <i class="fa fa-download"></i> Download
             </a>

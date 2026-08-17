@@ -337,7 +337,8 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <?php foreach($quizzes as $qz):
         $isSubmitted = !empty($qz['sub_id']);
         $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
-        $cardCategory = $isSubmitted ? 'completed' : ($isDue ? 'closed' : 'available');
+        $isUpcoming = !empty($qz['start_date']) && strtotime($qz['start_date']) > time();
+        $cardCategory = $isSubmitted ? 'completed' : ($isDue ? 'closed' : ($isUpcoming ? 'scheduled' : 'available'));
       ?>
       <div class="quiz-row-card" data-category="<?php echo $cardCategory; ?>">
         <div class="qrc-left">
@@ -347,12 +348,18 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
             <div class="qrc-meta">
               <span class="qz-pill" title="Number of Questions"><i class="fa fa-question-circle" style="color:#6366f1;"></i> <strong><?php echo $qz['q_count']; ?></strong> Questions</span>
               <span class="qz-pill" title="Time Limit"><i class="fa fa-clock-o" style="color:#64748b;"></i> <strong><?php echo $qz['time_limit'] ? $qz['time_limit'].'m' : 'Unlimited'; ?></strong></span>
-              <span class="qz-pill" title="Due Date">
-                <i class="fa fa-calendar" style="color:#64748b;"></i>
+              <?php if(!empty($qz['start_date'])): ?>
+                <span class="qz-pill" title="Start Time">
+                  <i class="fa fa-clock-o" style="color:#0284c7;"></i>
+                  Starts: <strong><?php echo date('M d, Y g:i A', strtotime($qz['start_date'])); ?></strong>
+                </span>
+              <?php endif; ?>
+              <span class="qz-pill" title="Due / Expiration Date">
+                <i class="fa fa-hourglass-end" style="color:#64748b;"></i>
                 <?php if($qz['due_date']): ?>
                   Due: <strong style="color:<?php echo $isDue?'#ef4444':'#0f172a'; ?>;"><?php echo date('M d, Y g:i A', strtotime($qz['due_date'])); ?></strong>
                 <?php else: ?>
-                  No due date
+                  No expiration
                 <?php endif; ?>
               </span>
             </div>
@@ -366,6 +373,8 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
               <div style="font-size:14px;font-weight:800;color:#0369a1;"><?php echo $qz['score']; ?> / <?php echo $qz['total_points']; ?></div>
             </div>
             <span class="status-pill status-graded"><i class="fa fa-check-circle"></i> Submitted</span>
+          <?php elseif($isUpcoming): ?>
+            <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
           <?php elseif(!$isDue): ?>
             <span class="status-pill status-open"><i class="fa fa-play"></i> Ready</span>
             <button class="btn-take-quiz" onclick="takeQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-pencil"></i> Take Quiz</button>

@@ -20,7 +20,7 @@ $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp(
 
 // Get performance data if teacher
 $students = [];
-$onTrack = 0; $attention = 0; $atRisk = 0; $highRisk = 0; $total = 0; $avgScore = 0;
+$onTrack = 0; $attention = 0; $atRisk = 0; $highRisk = 0; $total = 0; $avgScore = 0; $avgRisk = 0; $avgHealth = 100;
 if($isTeacher){
     $students = cenlearn_class_analytics($conn, $class_id);
     $total = count($students);
@@ -28,11 +28,69 @@ if($isTeacher){
     $attention = count(array_filter($students, fn($s) => $s['level']==='attention'));
     $atRisk = count(array_filter($students, fn($s) => $s['level']==='at_risk'));
     $highRisk = count(array_filter($students, fn($s) => $s['level']==='high_risk'));
-    $avgScore = $total > 0 ? round(array_sum(array_column($students,'score')) / $total) : 0;
+    $avgRisk = $total > 0 ? round(array_sum(array_column($students,'score')) / $total) : 0;
+    $avgHealth = $total > 0 ? round(array_sum(array_column($students,'academic_health')) / $total) : 100;
+    $avgScore = $avgRisk;
 }
 
-// ── Materials ──────────────────────────────────────────────────────────────
-$mq = $conn->query("SELECT * FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
+// ── Materials & Folders Setup ──────────────────────────────────────────────
+$conn->query("CREATE TABLE IF NOT EXISTS `class_material_folders` (
+    `id` int(11) NOT NULL AUTO_INCREMENT,
+    `class_id` int(11) NOT NULL,
+    `name` varchar(150) NOT NULL,
+    `folder_type` varchar(50) NOT NULL DEFAULT 'student_ppt',
+    `description` text DEFAULT NULL,
+    `is_shared` tinyint(1) NOT NULL DEFAULT 1,
+    `allow_student_view` tinyint(1) NOT NULL DEFAULT 1,
+    `created_by` varchar(50) NOT NULL,
+    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `class_id` (`class_id`),
+    KEY `folder_type` (`folder_type`),
+    KEY `is_shared` (`is_shared`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+safeAddColumns($conn, 'class_modules', [
+    'folder_id' => 'int(11) DEFAULT NULL AFTER `class_id`'
+]);
+
+$current_folder_id = intval($_GET['folder_id'] ?? 0);
+$currentFolder = null;
+
+if ($current_folder_id > 0) {
+    $fChkQ = $conn->query("SELECT * FROM class_material_folders WHERE id=$current_folder_id AND class_id=$class_id");
+    if ($fChkQ && $fChkQ->num_rows > 0) {
+        $currentFolder = $fChkQ->fetch_assoc();
+        // If student and not allowed to view
+        if (!$isTeacher && (!$currentFolder['allow_student_view'] || !$currentFolder['is_shared'])) {
+            $currentFolder = null;
+            $current_folder_id = 0;
+        }
+    } else {
+        $current_folder_id = 0;
+    }
+}
+
+// Fetch folders for this class
+$folderFilter = $isTeacher ? "" : " AND allow_student_view = 1 AND is_shared = 1";
+$foldersQ = $conn->query("SELECT f.*, 
+    (SELECT COUNT(*) FROM class_modules WHERE folder_id=f.id) AS file_count,
+    (SELECT COUNT(*) FROM class_modules WHERE folder_id=f.id AND (original_name LIKE '%.ppt' OR original_name LIKE '%.pptx')) AS ppt_count
+    FROM class_material_folders f 
+    WHERE f.class_id=$class_id $folderFilter 
+    ORDER BY f.created_at ASC");
+$classFolders = [];
+if ($foldersQ) {
+    while ($fRow = $foldersQ->fetch_assoc()) $classFolders[] = $fRow;
+}
+
+// Fetch modules
+if ($current_folder_id > 0) {
+    $mq = $conn->query("SELECT * FROM class_modules WHERE class_id=$class_id AND folder_id=$current_folder_id ORDER BY uploaded_at DESC");
+} else {
+    $mq = $conn->query("SELECT * FROM class_modules WHERE class_id=$class_id AND (folder_id IS NULL OR folder_id = 0) ORDER BY uploaded_at DESC");
+}
 $modules = [];
 while($m = $mq->fetch_assoc()) $modules[] = $m;
 
@@ -108,7 +166,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../dist/css/cenlearn.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="../plugins/chart.umd.min.js"></script>
   <script src="../bower_components/jquery/dist/jquery.min.js"></script>
   <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
   <script>
@@ -131,7 +189,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       var el = document.getElementById(elId);
       if(!el) return;
       var ic = type==='success'?'check-circle':'exclamation-circle';
-      el.style.cssText = 'padding:10px 13px;border-radius:9px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:12px;'+(type==='success'?'background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;':'background:#fef2f2;color:#991b1b;border:1px solid #fecaca;');
+      el.style.cssText = 'padding:10px 13px;border-radius:99px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:12px;'+(type==='success'?'background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;':'background:#fef2f2;color:#991b1b;border:1px solid #fecaca;');
       el.innerHTML = '<i class="fa fa-'+ic+'"></i> <span>'+msg+'</span>';
       el.style.display = 'flex';
     }
@@ -142,164 +200,177 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </script>
   <style>
     <?php if ($isTeacher): ?>
-    .t-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    .t-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
     .t-sidebar.open{transform:translateX(0);}
     @media(min-width: 901px) { .t-sidebar{transform:translateX(0);} }
-    .sb-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
-    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 4px 14px rgba(16,185,129,.4);}
-    .sb-logo i{color:#fff;font-size:17px;}
-    .sb-brand h2{color:#fff;font-size:18px;font-weight:800;margin:0;}
+    .sb-brand{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.07);}
+    .sb-logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;box-shadow:0 3px 10px rgba(16,185,129,.35);}
+    .sb-logo i{color:#fff;font-size:15px;}
+    .sb-brand h2{color:#fff;font-size:16px;font-weight:800;margin:0;}
     .sb-brand h2 span{color:#10b981;}
-    .sb-brand p{color:rgba(255,255,255,.3);font-size:10px;margin:2px 0 0;}
+    .sb-brand p{color:rgba(255,255,255,.3);font-size:9.5px;margin:2px 0 0;}
     .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
-    .sb-nav-sec{padding:10px 20px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
+    .sb-nav-sec{padding:8px 18px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.4px;text-transform:uppercase;}
     .sb-nav ul{list-style:none;margin:0;padding:0;}
-    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.55);text-decoration:none;font-size:13px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:9px 18px;color:rgba(255,255,255,.55);text-decoration:none;font-size:12.5px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
     .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
     .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
     .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
-    .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
-    .sb-meta span{color:rgba(255,255,255,.38);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:all .18s;}
+    .sb-footer{padding:12px 18px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+    .sb-av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+    .sb-meta span{color:rgba(255,255,255,.38);font-size:9.5px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;transition:all .18s;}
     .sb-out:hover{background:rgba(255,255,255,.12);color:#fff;}
     .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
-    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255, 255, 255, 0.6) !important;border-left:none !important;}
+    .sb-submenu li a{padding:7px 18px 7px 34px !important;font-size:11.5px !important;color:rgba(255, 255, 255, 0.6) !important;border-left:none !important;}
     .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
     .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
-    @media(min-width: 901px) { .cl-main{margin-left:260px !important;} }
+    @media(min-width: 901px) { .cl-main{margin-left:240px !important;} }
     <?php endif; ?>
     html,body{margin:0;padding:0;overflow-x:hidden;}
-    .cv-cover { min-height:210px;position:relative;overflow:hidden;background:linear-gradient(135deg,<?php echo $accent;?> 0%,<?php echo $accentDk;?> 100%); display:flex; align-items:flex-end; padding:50px 40px 40px; }
-    .cv-cover-dots { position:absolute;inset:0;opacity:.07;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:26px 26px; }
+    .cv-cover { min-height:65px;position:relative;overflow:hidden;background:linear-gradient(135deg,<?php echo $accent;?> 0%,<?php echo $accentDk;?> 100%); display:flex; align-items:flex-end; padding:12px 18px 10px; }
+    .cv-cover-dots { position:absolute;inset:0;opacity:.07;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:20px 20px; }
     .cv-cover-fade { position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,.3) 100%); }
-    .cv-cover-inner { width:100%; display:flex;align-items:flex-end;justify-content:space-between;gap:20px; position:relative; z-index:2; }
-    .cv-cover-left h1 { color:#fff;font-size:28px;font-weight:800;margin:0 0 6px;text-shadow:0 2px 8px rgba(0,0,0,.2);line-height:1.2; word-break:break-word; }
-    .cv-cover-meta { display:flex;align-items:center;gap:6px;flex-wrap:wrap; }
-    .cv-meta-pill { display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.22);color:rgba(255,255,255,.92);padding:4px 11px;border-radius:99px;font-size:11px;font-weight:600;backdrop-filter:blur(4px); }
-    .cv-meta-pill i { font-size:10px;opacity:.8; }
-    .cv-code-badge { display:inline-block;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.35);color:#fff;padding:8px 20px;border-radius:99px;font-size:17px;font-weight:800;letter-spacing:5px;font-family:monospace;backdrop-filter:blur(6px); }
+    .cv-cover-inner { width:100%; display:flex;align-items:flex-end;justify-content:space-between;gap:12px; position:relative; z-index:2; }
+    .cv-cover-left h1 { color:#fff;font-size:15px;font-weight:800;margin:0 0 3px;text-shadow:0 1.5px 4px rgba(0,0,0,.2);line-height:1.2; word-break:break-word; }
+    .cv-cover-meta { display:flex;align-items:center;gap:4px;flex-wrap:wrap; }
+    .cv-meta-pill { display:inline-flex;align-items:center;gap:3px;background:rgba(0,0,0,.22);color:rgba(255,255,255,.92);padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:600;backdrop-filter:blur(4px); }
+    .cv-meta-pill i { font-size:8.5px;opacity:.85; }
+    .cv-code-badge { display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:3px;font-family:monospace;backdrop-filter:blur(6px); }
 
-    /* Toolbar */
-    .cv-toolbar { background:#fff;border-bottom:1px solid #e2e8f0;padding:0 40px;height:54px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50; }
-    .cv-toolbar-left { display:flex;align-items:center;gap:4px; }
-    .cv-tab { display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;color:#64748b;text-decoration:none;border:none;background:transparent;cursor:pointer;transition:background .15s,color .15s; }
-    .cv-tab:hover { background:#f1f5f9;color:#0f172a;text-decoration:none; }
-    .cv-tab.active { background:rgba(<?php echo $accentRgb;?>,.1);color:<?php echo $accentDk;?>; }
-    .cv-tab i { font-size:13px; }
-    .cv-toolbar-right { display:flex;align-items:center;gap:8px; }
-
-    /* Content */
-    .cv-content { padding:28px 40px 48px;max-width:1400px; }
-    .cv-section-hdr { display:flex;align-items:center;justify-content:space-between;margin-bottom:16px; }
-
-    /* Analytics styles */
-    .an-hero{background:linear-gradient(135deg,#0a1f0f 0%,#10b981 100%);border-radius:20px;padding:26px 32px;margin-bottom:26px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:120px;}
-    .an-hero::before{content:'';position:absolute;top:-50px;right:-50px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.05);}
-    .an-hero::after{content:'';position:absolute;bottom:-60px;right:100px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.04);}
-    .an-hero-text h2{color:#fff;font-size:22px;font-weight:800;margin:0 0 6px;}
-    .an-hero-text p{color:rgba(255,255,255,.65);font-size:13px;margin:0;}
-    .an-hero-icon{width:64px;height:64px;border-radius:18px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;z-index:1;}
-    .an-hero-icon i{font-size:26px;color:#fff;}
-    .summary-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:26px;}
-    @media(max-width:1200px){.summary-grid{grid-template-columns:repeat(3,1fr);}}
-    @media(max-width:768px){.summary-grid{grid-template-columns:repeat(2,1fr);}}
-    @media(max-width:480px){.summary-grid{grid-template-columns:1fr;}}
-    .sum-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px 16px;text-align:center;transition:box-shadow .2s,transform .2s;min-height:110px;}
-    .sum-card:hover{box-shadow:0 6px 20px rgba(0,0,0,.08);transform:translateY(-2px);}
-    .sum-card .sc-num{font-size:32px;font-weight:800;line-height:1;margin-bottom:4px;}
-    .sum-card .sc-lbl{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.5px;}
-    .sum-card .sc-bar{height:4px;border-radius:99px;margin-top:10px;}
-    .an-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
-    @media(max-width:992px){.an-grid{grid-template-columns:1fr;}}
-    .an-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;}
-    .an-card-hdr{padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;}
-    .an-card-hdr h4{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;}
-    .stu-table{width:100%;border-collapse:collapse;}
-    .stu-table th{padding:10px 16px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #f1f5f9;text-align:left;background:#fafbfc;}
-    .stu-table td{padding:12px 16px;border-bottom:1px solid #f8fafc;font-size:13px;vertical-align:middle;}
-    .stu-table tr:last-child td{border-bottom:none;}
-    .stu-table tr:hover td{background:#f8fafc;}
-    .stu-name{font-weight:600;color:#0f172a;}
-    .stu-id{font-size:11px;color:#94a3b8;font-family:monospace;}
-    .risk-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:99px;font-size:11px;font-weight:700;}
-    .score-wrap{display:flex;align-items:center;gap:8px;}
-    .score-bar-bg{flex:1;height:6px;background:#f1f5f9;border-radius:99px;overflow:hidden;min-width:60px;}
-    .score-bar-fill{height:100%;border-radius:99px;transition:width .5s;}
-    .score-num{font-size:12px;font-weight:700;min-width:28px;text-align:right;}
-    .detail-btn{background:none;border:none;color:#94a3b8;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:12px;transition:all .15s;}
-    .detail-btn:hover{background:#f1f5f9;color:#1792bb;}
-    .breakdown-panel{display:none;background:#f8fafc;border-top:1px solid #f1f5f9;padding:14px 16px;}
-    .breakdown-panel.open{display:block;}
-    .bd-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
-    .bd-row:last-child{margin-bottom:0;}
-    .bd-label{font-size:11px;font-weight:600;color:#475569;min-width:140px;}
-    .bd-bar-bg{flex:1;height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;}
-    .bd-bar-fill{height:100%;border-radius:99px;}
-    .bd-val{font-size:11px;font-weight:700;min-width:36px;text-align:right;}
-    .chart-wrap{padding:20px;min-height:260px;}
-    .an-empty{text-align:center;padding:60px 24px;color:#94a3b8;}
-    .an-empty i{font-size:36px;opacity:.3;display:block;margin-bottom:12px;}
-    .an-empty p{font-size:13px;margin:0;}
-
-    /* Mobile table responsiveness */
-    @media(max-width:768px){
-      .stu-table thead{display:none;}
-      .stu-table tr{display:block;padding:12px 0;border-bottom:1px solid #f1f5f9;}
-      .stu-table tr:last-child{border-bottom:none;}
-      .stu-table td{display:flex;align-items:center;justify-content:space-between;padding:6px 16px;border-bottom:none;}
-      .stu-table td::before{content:attr(data-label);font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-right:12px;}
-    }
-
-    .cv-section-hdr h2 { font-size:15px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px; }
-    .cv-section-hdr h2 i { color:<?php echo $accent;?>;font-size:14px; }
-
-    /* Module cards */
-    .mod-grid { display:flex;flex-direction:column;gap:8px; }
-    .mod-card { background:#fff;border:1px solid #e8edf2;border-radius:14px;display:flex;align-items:center;gap:16px;padding:16px 20px;transition:box-shadow .18s,border-color .18s,transform .18s; }
-    .mod-card:hover { border-color:rgba(<?php echo $accentRgb;?>,.3);box-shadow:0 4px 20px rgba(<?php echo $accentRgb;?>,.1);transform:translateY(-1px); }
-    .mod-card-icon { width:48px;height:48px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center; }
-    .mod-card-icon i { font-size:22px; }
+    /* Compact Toolbar */
+    .cv-toolbar { background:#fff;border-bottom:1px solid #e2e8f0;padding:6px 16px;height:44px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;gap:8px; }
+    .cv-toolbar-left { display:flex;align-items:center;gap:6px; }
+    .cv-toolbar-right { display:flex;align-items:center;gap:6px; }
+     /* Compact Responsive Module Cards */
+    .mod-grid { display:flex;flex-direction:column;gap:6px; }
+    .mod-card { background:#fff;border:1px solid #e8edf2;border-radius:8px;display:flex;align-items:center;gap:10px;padding:8px 12px;transition:box-shadow .18s,border-color .18s; }
+    .mod-card:hover { border-color:rgba(<?php echo $accentRgb;?>,.3);box-shadow:0 2px 8px rgba(<?php echo $accentRgb;?>,.08); }
+    .mod-card-icon { width:32px;height:32px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center; }
+    .mod-card-icon i { font-size:14px; }
     .mod-card-body { flex:1;min-width:0; }
-    .mod-card-title { font-size:14px;font-weight:700;color:#0f172a;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-    .mod-card-meta { display:flex;align-items:center;gap:14px;flex-wrap:wrap; }
-    .mod-card-meta span { font-size:11px;color:#94a3b8;font-weight:500;display:flex;align-items:center;gap:4px; }
-    .mod-card-actions { display:flex;align-items:center;gap:8px;flex-shrink:0; }
-    .btn-view { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);color:#fff;box-shadow:0 3px 10px rgba(<?php echo $accentRgb;?>,.25);transition:opacity .15s; }
+    .mod-card-title { font-size:12.5px;font-weight:700;color:#0f172a;margin:0 0 1px;word-break:break-word;line-height:1.3; }
+    .mod-card-meta { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+    .mod-card-meta span { font-size:10px;color:#64748b;font-weight:500;display:flex;align-items:center;gap:3px; }
+    .mod-card-actions { display:flex;align-items:center;gap:5px;flex-shrink:0; }
+    .btn-view { display:inline-flex;align-items:center;gap:4px;padding:4px 10px;height:28px;border-radius:6px;font-size:11px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);color:#fff;box-shadow:0 2px 5px rgba(<?php echo $accentRgb;?>,.2);transition:opacity .15s; }
     .btn-view:hover { opacity:.9;text-decoration:none;color:#fff; }
-    .btn-download { display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-size:12px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:rgba(<?php echo $accentRgb;?>,.1);color:<?php echo $accentDk;?>;transition:background .15s; }
+    .btn-download { display:inline-flex;align-items:center;gap:4px;padding:4px 10px;height:28px;border-radius:6px;font-size:11px;font-weight:700;font-family:'Inter',sans-serif;text-decoration:none;border:none;cursor:pointer;background:rgba(<?php echo $accentRgb;?>,.1);color:<?php echo $accentDk;?>;transition:background .15s; }
     .btn-download:hover { background:rgba(<?php echo $accentRgb;?>,.2);text-decoration:none;color:<?php echo $accentDk;?>; }
     .btn-icon-del { display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:#fef2f2;color:#dc2626;border:none;cursor:pointer;font-size:13px;transition:background .15s;text-decoration:none; }
     .btn-icon-del:hover { background:#fee2e2;color:#dc2626;text-decoration:none; }
 
-    /* Classwork cards */
-    .cw-grid { display:flex;flex-direction:column;gap:10px; }
-    .cw-card { background:#fff;border:1px solid #e8edf2;border-radius:14px;overflow:hidden;transition:box-shadow .18s,transform .18s; }
-    .cw-card:hover { box-shadow:0 4px 20px rgba(0,0,0,.07);transform:translateY(-1px); }
-    .cw-card-top { padding:16px 20px;display:flex;align-items:flex-start;gap:14px; }
-    .cw-type-badge { width:40px;height:40px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center; }
-    .cw-type-badge i { font-size:18px;color:#fff; }
-    .cw-card-info { flex:1;min-width:0; }
-    .cw-card-title { font-size:14px;font-weight:700;color:#0f172a;margin:0 0 4px; }
-    .cw-card-meta { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
-    .cw-card-meta span { font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:4px; }
-    .cw-card-actions { display:flex;align-items:center;gap:8px;flex-shrink:0; }
-    .cw-card-footer { padding:10px 20px;background:#f8fafc;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between; }
-    .cw-card-footer span { font-size:11px;color:#94a3b8;font-weight:500; }
+    /* Compact Responsive Material Folders */
+    .folder-grid { display:grid;grid-template-columns:repeat(auto-fill, minmax(190px, 1fr));gap:8px;margin-bottom:16px; }
+    .folder-card { background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:9px 12px;display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;transition:all .15s ease-in-out;box-shadow:0 1px 2px rgba(0,0,0,0.02);cursor:pointer; }
+    .folder-card:hover { border-color:#f59e0b;background:#fffdfa;transform:translateY(-1px);box-shadow:0 3px 10px rgba(245,158,11,0.12);color:inherit;text-decoration:none; }
+    .folder-card-icon { width:32px;height:32px;border-radius:7px;background:#fffbeb;border:1px solid #fef3c7;display:flex;align-items:center;justify-content:center;font-size:16px;color:#d97706;flex-shrink:0; }
+    .folder-card-info { flex:1;min-width:0; }
+    .folder-title { font-size:12.5px;font-weight:700;color:#0f172a;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .folder-meta { display:flex;align-items:center;gap:6px;font-size:10.5px;color:#64748b;font-weight:500; }
+    .folder-meta span { display:inline-flex;align-items:center;gap:3px; }
+    .folder-tag-pill { display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:700; }
+    .folder-tag-viewable { background:#dcfce7;color:#166534;border:1px solid #bbf7d0; }
+    .folder-tag-locked { background:#fee2e2;color:#991b1b;border:1px solid #fecaca; }
+    .folder-nav-bar { display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:9px 14px;margin-bottom:12px;gap:10px;flex-wrap:wrap;box-shadow:0 1px 2px rgba(0,0,0,0.02); }
+    .folder-breadcrumb { display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#64748b;flex-wrap:wrap; }
+    .folder-breadcrumb a { color:<?php echo $accent;?>;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:4px; }
+    .folder-breadcrumb a:hover { text-decoration:underline; }
 
-    /* Status badges */
-    .status-pill { display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700; }
-    .status-submitted { background:#dcfce7;color:#166534; }
-    .status-pending   { background:#fef3c7;color:#92400e; }
-    .status-graded    { background:#dbeafe;color:#1d4ed8; }
-    .status-done      { background:#ede9fe;color:#5b21b6; }
-    .status-open      { background:#dcfce7;color:#166534; }
-    .status-closed    { background:#fee2e2;color:#991b1b; }
+    @media(max-width:540px){
+      .mod-card { padding:8px 10px;gap:8px; }
+      .mod-card-actions { gap:4px; }
+      .btn-view, .btn-download { padding:4px 8px;font-size:10.5px;height:26px; }
+      .folder-grid { grid-template-columns:repeat(2, 1fr);gap:6px; }
+      .folder-card { padding:8px 10px;gap:8px; }
+      .folder-card-icon { width:28px;height:28px;font-size:14px; }
+      .folder-title { font-size:11.5px; }
+      .folder-meta { font-size:9.5px; }
+    }
 
-    /* Empty */
-    .cv-empty { background:#fff;border:1px solid #e8edf2;border-radius:16px;padding:56px 24px;text-align:center; }
+    /* Analytics & Performance Tab compact styles */
+    .an-hero{background:linear-gradient(135deg,#0a1f0f 0%,#10b981 100%);border-radius:14px;padding:14px 18px;margin-bottom:14px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+    .an-hero::before{content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.05);}
+    .an-hero-text h2{color:#fff;font-size:17px;font-weight:800;margin:0 0 3px;}
+    .an-hero-text p{color:rgba(255,255,255,.75);font-size:11.5px;margin:0;line-height:1.4;}
+    .an-hero-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;}
+    .hero-chip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.14);color:#fff;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;}
+    .an-hero-icon{width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;z-index:1;}
+    .an-hero-icon i{font-size:18px;color:#fff;}
+    .summary-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
+    .sum-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;text-align:center;transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden;}
+    .sum-card:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.04);}
+    .sum-card .sc-num{font-size:22px;font-weight:800;line-height:1.1;margin-bottom:2px;}
+    .sum-card .sc-lbl{font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.4px;}
+    .sum-card .sc-bar{height:3px;border-radius:99px;margin-top:6px;}
+    .an-grid{display:grid;grid-template-columns:1fr 310px;gap:14px;align-items:start;}
+    .an-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.02);}
+    .an-card-hdr{padding:12px 16px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+    .an-card-hdr h4{font-size:13px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:6px;}
+    .table-toolbar{padding:8px 14px;background:#fafbfc;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+    .tb-search{position:relative;flex:1;min-width:180px;max-width:280px;}
+    .tb-search input{width:100%;padding:5px 9px 5px 28px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:11.5px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;background:#fff;}
+    .tb-search input:focus{border-color:#10b981;}
+    .tb-search i{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:11px;color:#94a3b8;}
+    .risk-filter-pills{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+    .rf-pill{background:#fff;border:1px solid #e2e8f0;padding:3px 8px;border-radius:6px;font-size:10.5px;font-weight:600;color:#64748b;cursor:pointer;transition:all .15s;}
+    .rf-pill:hover{background:#f1f5f9;color:#1e293b;}
+    .rf-pill.active{background:#0f172a;color:#fff;border-color:#0f172a;}
+    .table-responsive-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    .stu-table{width:100%;border-collapse:collapse;min-width:620px;}
+    .stu-table th{padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #e2e8f0;background:#fafbfc;text-align:left;white-space:nowrap;}
+    .stu-table td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;vertical-align:middle;}
+    .stu-table tr:hover td{background:#f8fafc;}
+    .stu-info{display:flex;align-items:center;gap:8px;}
+    .stu-av{width:26px;height:26px;border-radius:6px;background:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#475569;flex-shrink:0;}
+    .stu-name{font-weight:600;color:#0f172a;font-size:12px;line-height:1.2;}
+    .stu-id{font-size:10px;color:#94a3b8;font-family:monospace;margin-top:1px;}
+    .risk-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:10.5px;font-weight:700;white-space:nowrap;}
+    .score-wrap{display:flex;align-items:center;gap:6px;}
+    .score-bar-bg{flex:1;height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:48px;}
+    .score-bar-fill{height:100%;border-radius:99px;transition:width .4s ease;}
+    .score-num{font-size:11.5px;font-weight:700;min-width:24px;text-align:right;}
+    .detail-btn{background:#f1f5f9;border:1px solid #e2e8f0;color:#64748b;cursor:pointer;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;transition:all .15s;}
+    .detail-btn:hover{background:#e2e8f0;color:#0f172a;}
+    .breakdown-panel{background:#f8fafc;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding:12px 14px;}
+    .bd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:10px;}
+    .bd-card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;}
+    .bd-card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;font-size:11px;font-weight:700;color:#334155;}
+    .bd-card-bar{height:4px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin:4px 0 5px;}
+    .bd-card-desc{font-size:10px;color:#64748b;line-height:1.3;}
+    .bd-rec-box{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;font-size:11px;color:#1e40af;display:flex;align-items:flex-start;gap:7px;}
+    .chart-wrap{padding:14px;text-align:center;}
+    .guide-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:9px;}
+    .guide-row:last-child{margin-bottom:0;}
+    .guide-icon{width:26px;height:26px;border-radius:6px;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#10b981;font-size:11px;}
+    .guide-title{font-size:11.5px;font-weight:700;color:#0f172a;}
+    .guide-pts{background:#f1f5f9;color:#64748b;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:600;}
+    .guide-desc{font-size:10.5px;color:#64748b;margin-top:1px;}
+    .topic-section-hdr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;}
+    .topic-section-hdr h3{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:6px;}
+    .topic-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    @media(max-width:1100px){
+      .an-grid{grid-template-columns:1fr;}
+      .summary-grid{grid-template-columns:repeat(3,1fr);}
+      .topic-grid{grid-template-columns:1fr;}
+    }
+    @media(max-width:768px){
+      .summary-grid{grid-template-columns:repeat(2,1fr);gap:8px;}
+      .summary-grid .sum-card:last-child{grid-column:span 2;}
+      .an-hero{padding:12px 14px;flex-direction:column;align-items:flex-start;}
+      .an-hero-icon{display:none;}
+    }
+    @media(max-width:480px){
+      .summary-grid{grid-template-columns:1fr 1fr;}
+      .sum-card{padding:8px;}
+      .sum-card .sc-num{font-size:18px;}
+      .sum-card .sc-lbl{font-size:9px;}
+      .table-toolbar{flex-direction:column;align-items:stretch;}
+      .tb-search{max-width:none;}
+      .risk-filter-pills{justify-content:space-between;}
+    }
     .cv-empty-ring { width:72px;height:72px;border-radius:50%;margin:0 auto 16px;background:linear-gradient(135deg,rgba(<?php echo $accentRgb;?>,.12),rgba(<?php echo $accentRgb;?>,.04));border:2px dashed rgba(<?php echo $accentRgb;?>,.25);display:flex;align-items:center;justify-content:center; }
     .cv-empty-ring i { font-size:26px;color:rgba(<?php echo $accentRgb;?>,.5); }
     .cv-empty h3 { font-size:16px;font-weight:700;color:#374151;margin:0 0 6px; }
@@ -416,15 +487,15 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       .an-grid { grid-template-columns: 1fr !important; }
     }
     @media(max-width:540px){ .cv-cover { min-height:170px; height:auto; padding:24px 20px 24px; } .cv-cover-left h1 { font-size:20px; } .cv-cover-right { display:none; } .mod-card { flex-wrap:wrap; } 
-      .summary-grid { grid-template-columns: repeat(2, 1fr) !important; gap:10px !important; }
-      .sum-card { padding:12px; }
-      .sum-card .sc-num { font-size:20px; }
-      .sum-card .sc-lbl { font-size:10px; }
+      .summary-grid { grid-template-columns: repeat(3, 1fr) !important; gap:6px !important; }
+      .sum-card { padding:8px 6px !important; min-height:62px !important; }
+      .sum-card .sc-num { font-size:18px !important; }
+      .sum-card .sc-lbl { font-size:9px !important; }
       .stu-table th, .stu-table td { padding:10px 8px; font-size:11px; }
       .stu-name { font-size:12px; }
     }
-    @media(max-width:480px){ .format-grid { grid-template-columns:1fr !important; } 
-      .summary-grid { grid-template-columns: 1fr !important; }
+    @media(max-width:400px){ .format-grid { grid-template-columns:1fr !important; } 
+      .summary-grid { grid-template-columns: repeat(2, 1fr) !important; gap:6px !important; }
     }
 
     /* Quiz Creator UI Redesign */
@@ -1001,29 +1072,11 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
   <!-- Toolbar -->
   <div class="cv-toolbar">
-    <div class="cv-toolbar-left">
-      <button class="cl-hamburger" onclick="openSidebar()" style="margin-right:4px;" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="cv-tab <?php echo $tab==='materials'?'active':''; ?>">
-        <i class="fa fa-folder-open"></i> Materials
-      </a>
-      <a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" class="cv-tab <?php echo $tab==='classwork'?'active':''; ?>">
-        <i class="fa fa-tasks"></i> Classwork
-      </a>
-      <?php if($isTeacher): ?>
-      <a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" class="cv-tab <?php echo $tab==='performance'?'active':''; ?>">
-        <i class="fa fa-line-chart"></i> Performance &amp; Analytics
-      </a>
-
-      <a href="class_record_detail.php?id=<?php echo $class_id;?>" class="cv-tab"><i class="fa fa-book"></i> Class Record</a>
-      <?php endif; ?>
-      <a href="live_class.php?id=<?php echo $class_id;?>" class="cv-tab" style="color:#ef4444;">
-        <i class="fa fa-video-camera"></i> Live
-      </a>
-    </div>
+    <div class="cv-toolbar-left"></div>
     <div class="cv-toolbar-right">
-      <a href="<?php echo $dashLink;?>" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-cl btn-ghost sm"><i class="fa fa-arrow-left"></i> Back</a>
       <?php if($tab === 'materials' && $isTeacher): ?>
-      <button class="btn-accent btn-accent-sm" onclick="openModal('uplModal')"><i class="fa fa-upload"></i> Upload Module</button>
+      <button class="btn-accent btn-accent-sm" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
+      <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload Module</button>
       <?php endif; ?>
     </div>
   </div>
@@ -1033,40 +1086,179 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
   <?php if($tab === 'materials'): ?>
   <!-- ═══════════════ MATERIALS TAB ═══════════════ -->
-    <div class="cv-section-hdr">
-      <h2><i class="fa fa-folder-open"></i> Class Materials</h2>
-      <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($modules); ?> file<?php echo count($modules)!==1?'s':''; ?></span>
-    </div>
-    <?php if(empty($modules)): ?>
-    <div class="cv-empty">
-      <div class="cv-empty-ring"><i class="fa fa-cloud-upload"></i></div>
-      <h3>No materials yet</h3>
-      <p><?php echo $isTeacher ? 'Upload your first module to get started.' : 'Your teacher hasn\'t uploaded any materials yet.'; ?></p>
-      <?php if($isTeacher): ?><button class="btn-accent" onclick="openModal('uplModal')"><i class="fa fa-upload"></i> Upload First Module</button><?php endif; ?>
-    </div>
-    <?php else: ?>
-    <div class="mod-grid">
-      <?php foreach($modules as $m): [$ico,$clr,$bg] = fileIcon($m['original_name']); ?>
-      <div class="mod-card">
-        <div class="mod-card-icon" style="background:<?php echo $bg;?>;"><i class="fa <?php echo $ico;?>" style="color:<?php echo $clr;?>;"></i></div>
-        <div class="mod-card-body">
-          <div class="mod-card-title" title="<?php echo htmlspecialchars($m['title']); ?>"><?php echo htmlspecialchars($m['title']); ?></div>
-          <?php if(!empty($m['topic'])): ?>
-            <div style="font-size:11px;color:#64748b;margin-bottom:6px;"><i class="fa fa-tag" style="margin-right:4px;"></i><?php echo htmlspecialchars($m['topic']); ?></div>
+
+    <?php if($current_folder_id > 0 && $currentFolder): ?>
+      <!-- INSIDE A FOLDER -->
+      <div class="folder-nav-bar">
+        <div class="folder-breadcrumb">
+          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials"><i class="fa fa-folder-open-o"></i> Class Materials</a>
+          <i class="fa fa-angle-right" style="color:#cbd5e1;"></i>
+          <span><i class="fa fa-folder-open" style="color:#f59e0b;"></i> <?php echo htmlspecialchars($currentFolder['name']); ?></span>
+          <?php if($currentFolder['allow_student_view']): ?>
+            <span class="folder-tag-pill folder-tag-viewable"><i class="fa fa-eye"></i> Allowed to View</span>
+          <?php else: ?>
+            <span class="folder-tag-pill folder-tag-locked"><i class="fa fa-lock"></i> Teacher Only</span>
           <?php endif; ?>
-          <div class="mod-card-meta">
-            <span><i class="fa fa-file-o"></i><?php echo htmlspecialchars($m['original_name']); ?></span>
-            <span><i class="fa fa-database"></i><?php echo fmtSize($m['file_size']); ?></span>
-            <span><i class="fa fa-clock-o"></i><?php echo date('M d, Y', strtotime($m['uploaded_at'])); ?></span>
-          </div>
         </div>
-        <div class="mod-card-actions">
-          <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view"><i class="fa fa-eye"></i> View Module</a>
-          <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <?php if($isTeacher): ?>
+          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fff;border:1px solid #d1d5db;cursor:pointer;" onclick="toggleFolderStudentView(<?php echo $current_folder_id; ?>)">
+            <i class="fa <?php echo $currentFolder['allow_student_view'] ? 'fa-eye-slash text-warning' : 'fa-eye text-success'; ?>"></i> <?php echo $currentFolder['allow_student_view'] ? 'Hide from Students' : 'Send to Students (Allow View)'; ?>
+          </button>
+          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fff;border:1px solid #d1d5db;cursor:pointer;" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($currentFolder), ENT_QUOTES, 'UTF-8'); ?>)">
+            <i class="fa fa-pencil"></i> Edit
+          </button>
+          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fef2f2;border:1px solid #fecaca;color:#ef4444;cursor:pointer;" onclick="deleteFolder(<?php echo $current_folder_id; ?>)">
+            <i class="fa fa-trash"></i>
+          </button>
+          <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload to this Folder</button>
+          <?php else: ?>
+          <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload PPT / File</button>
+          <?php endif; ?>
+          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+            <i class="fa fa-arrow-left"></i> All Materials
+          </a>
         </div>
       </div>
-      <?php endforeach; ?>
-    </div>
+
+      <!-- Modules inside this folder -->
+      <?php if(empty($modules)): ?>
+      <div class="cv-empty">
+        <div class="cv-empty-ring"><i class="fa fa-folder-open-o"></i></div>
+        <h3>No files in this folder</h3>
+        <p><?php echo $isTeacher ? 'Upload modules or presentations for students into this folder.' : 'No files uploaded into this folder yet.'; ?></p>
+      </div>
+      <?php else: ?>
+      <div class="mod-grid">
+        <?php foreach($modules as $m): [$ico,$clr,$bg] = fileIcon($m['original_name']); 
+          $isPpt = preg_match('/\.(ppt|pptx)$/i', $m['original_name']);
+        ?>
+        <div class="mod-card">
+          <div class="mod-card-icon" style="background:<?php echo $bg;?>;"><i class="fa <?php echo $ico;?>" style="color:<?php echo $clr;?>;"></i></div>
+          <div class="mod-card-body">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div class="mod-card-title" title="<?php echo htmlspecialchars($m['title']); ?>"><?php echo htmlspecialchars($m['title']); ?></div>
+              <?php if($isPpt): ?>
+                <span style="font-size:9.5px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;font-weight:700;"><i class="fa fa-file-powerpoint-o"></i> PPT</span>
+              <?php endif; ?>
+            </div>
+            <?php if(!empty($m['topic'])): ?>
+              <div style="font-size:11px;color:#64748b;margin-bottom:4px;"><i class="fa fa-tag" style="margin-right:4px;"></i><?php echo htmlspecialchars($m['topic']); ?></div>
+            <?php endif; ?>
+            <div class="mod-card-meta">
+              <span><i class="fa fa-file-o"></i><?php echo htmlspecialchars($m['original_name']); ?></span>
+              <span><i class="fa fa-database"></i><?php echo fmtSize($m['file_size']); ?></span>
+              <span><i class="fa fa-clock-o"></i><?php echo date('M d, Y', strtotime($m['uploaded_at'])); ?></span>
+              <?php if(!empty($m['uploaded_by'])): ?>
+                <span><i class="fa fa-user"></i> <?php echo htmlspecialchars($m['uploaded_by']); ?></span>
+              <?php endif; ?>
+            </div>
+          </div>
+          <div class="mod-card-actions">
+            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
+              <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
+            </a>
+            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+            <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
+            <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
+    <?php else: ?>
+      <!-- ROOT MATERIALS VIEW -->
+
+      <!-- 1. FOLDERS SECTION -->
+      <?php if(!empty($classFolders)): ?>
+      <div class="cv-section-hdr">
+        <h2><i class="fa fa-folder" style="color:#f59e0b;"></i> Folders</h2>
+        <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($classFolders); ?> folder<?php echo count($classFolders)!==1?'s':''; ?></span>
+      </div>
+      <div class="folder-grid">
+        <?php foreach($classFolders as $f): ?>
+        <div class="folder-card" onclick="window.location.href='class_view.php?id=<?php echo $class_id;?>&tab=materials&folder_id=<?php echo $f['id'];?>'">
+          <div class="folder-card-icon">
+            <i class="fa fa-folder"></i>
+          </div>
+          <div class="folder-card-info">
+            <div class="folder-title" title="<?php echo htmlspecialchars($f['name']); ?>"><?php echo htmlspecialchars($f['name']); ?></div>
+            <div class="folder-meta">
+              <span><i class="fa fa-file-o"></i> <?php echo $f['file_count']; ?> file<?php echo $f['file_count']!==1?'s':''; ?></span>
+              <?php if($f['allow_student_view']): ?>
+                <span style="color:#166534;" title="Allowed to view"><i class="fa fa-eye"></i> Viewable</span>
+              <?php else: ?>
+                <span style="color:#991b1b;" title="Teacher only"><i class="fa fa-lock"></i> Locked</span>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
+      <!-- 2. FILES SECTION -->
+      <div class="cv-section-hdr" style="margin-top:<?php echo !empty($classFolders)?'14px':'0'; ?>;">
+        <h2><i class="fa fa-file-text-o" style="color:#3b82f6;"></i> <?php echo !empty($classFolders) ? 'Files' : 'Class Materials'; ?></h2>
+        <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($modules); ?> file<?php echo count($modules)!==1?'s':''; ?></span>
+      </div>
+
+      <?php if(empty($modules) && empty($classFolders)): ?>
+      <div class="cv-empty">
+        <div class="cv-empty-ring"><i class="fa fa-cloud-upload"></i></div>
+        <h3>No materials yet</h3>
+        <p><?php echo $isTeacher ? 'Create a folder or upload your first module to get started.' : 'Your teacher hasn\'t uploaded any materials yet.'; ?></p>
+        <?php if($isTeacher): ?>
+          <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+            <button class="btn-accent" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
+            <button class="btn-accent" onclick="openUploadModal(0)"><i class="fa fa-upload"></i> Upload Module</button>
+          </div>
+        <?php endif; ?>
+      </div>
+      <?php elseif(empty($modules) && !empty($classFolders)): ?>
+      <div style="background:#fff;border:1px dashed #cbd5e1;border-radius:10px;padding:24px;text-align:center;color:#64748b;margin-bottom:14px;">
+        <i class="fa fa-info-circle" style="color:#94a3b8;font-size:18px;margin-bottom:6px;display:block;"></i>
+        All files are organized in the folders above. Click any folder to browse and view presentation slides.
+      </div>
+      <?php else: ?>
+      <div class="mod-grid">
+        <?php foreach($modules as $m): [$ico,$clr,$bg] = fileIcon($m['original_name']); 
+          $isPpt = preg_match('/\.(ppt|pptx)$/i', $m['original_name']);
+        ?>
+        <div class="mod-card">
+          <div class="mod-card-icon" style="background:<?php echo $bg;?>;"><i class="fa <?php echo $ico;?>" style="color:<?php echo $clr;?>;"></i></div>
+          <div class="mod-card-body">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div class="mod-card-title" title="<?php echo htmlspecialchars($m['title']); ?>"><?php echo htmlspecialchars($m['title']); ?></div>
+              <?php if($isPpt): ?>
+                <span style="font-size:9.5px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;font-weight:700;"><i class="fa fa-file-powerpoint-o"></i> PPT Presentation</span>
+              <?php endif; ?>
+            </div>
+            <?php if(!empty($m['topic'])): ?>
+              <div style="font-size:11px;color:#64748b;margin-bottom:4px;"><i class="fa fa-tag" style="margin-right:4px;"></i><?php echo htmlspecialchars($m['topic']); ?></div>
+            <?php endif; ?>
+            <div class="mod-card-meta">
+              <span><i class="fa fa-file-o"></i><?php echo htmlspecialchars($m['original_name']); ?></span>
+              <span><i class="fa fa-database"></i><?php echo fmtSize($m['file_size']); ?></span>
+              <span><i class="fa fa-clock-o"></i><?php echo date('M d, Y', strtotime($m['uploaded_at'])); ?></span>
+            </div>
+          </div>
+          <div class="mod-card-actions">
+            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
+              <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
+            </a>
+            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+            <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
+            <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
     <?php endif; ?>
 
   <?php elseif($tab === 'classwork'): ?>
@@ -1145,6 +1337,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <?php foreach($quizzes as $qz):
         $mySub = $myQuizSubs[$qz['id']] ?? null;
         $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
+        $isUpcoming = !empty($qz['start_date']) && strtotime($qz['start_date']) > time();
       ?>
       <div class="cw-card">
         <div class="cw-card-top">
@@ -1154,7 +1347,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             <div class="cw-card-meta">
               <span><i class="fa fa-list-ol"></i><?php echo $qz['q_count']; ?> questions</span>
               <?php if($qz['time_limit']): ?><span><i class="fa fa-clock-o"></i><?php echo $qz['time_limit']; ?> min</span><?php endif; ?>
-              <?php if($qz['due_date']): ?><span style="color:<?php echo $isDue?'#ef4444':'#94a3b8'; ?>;"><i class="fa fa-calendar"></i>Due <?php echo date('M d, Y g:i A', strtotime($qz['due_date'])); ?></span><?php endif; ?>
+              <?php if(!empty($qz['start_date'])): ?><span style="color:#0284c7;"><i class="fa fa-clock-o"></i>Starts <?php echo date('M d, Y g:i A', strtotime($qz['start_date'])); ?></span><?php endif; ?>
+              <?php if($qz['due_date']): ?><span style="color:<?php echo $isDue?'#ef4444':'#94a3b8'; ?>;"><i class="fa fa-hourglass-end"></i>Due <?php echo date('M d, Y g:i A', strtotime($qz['due_date'])); ?></span><?php endif; ?>
               <?php if($isTeacher): ?><span><i class="fa fa-users"></i><?php echo $qz['sub_count']; ?> submitted</span><?php endif; ?>
               <span class="status-pill <?php echo $qz['is_active']?'status-open':'status-closed'; ?>"><?php echo $qz['is_active']?'Open':'Closed'; ?></span>
             </div>
@@ -1167,6 +1361,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             <?php else: ?>
               <?php if($mySub): ?>
               <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
+              <?php elseif($isUpcoming): ?>
+              <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Scheduled</span>
               <?php elseif($qz['is_active'] && !$isDue): ?>
               <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="takeQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-play"></i> Take Quiz</button>
               <?php else: ?>
@@ -1182,24 +1378,20 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <?php elseif($tab === 'performance' && $isTeacher): ?>
   <!-- ═══════════════ PERFORMANCE TAB (FULL ANALYTICS) ═══════════════ -->
 
-    <!-- Hero -->
+    <!-- Compact Hero -->
     <div class="an-hero">
       <div class="an-hero-text">
-        <h2>Student Risk Forecasting</h2>
-        <p>Identifies students likely to struggle based on quiz scores, assignment grades, attendance, and submission behavior.</p>
-        <?php
-          $mlActive = !empty($students) && $students[0]['ml_active'];
-        ?>
-        <div style="margin-top:10px;">
+        <h2>Academic Risk &amp; Performance Forecaster</h2>
+        <p>Evaluates quiz mastery, assignment submissions, live class attendance, and on-time task delivery.</p>
+        <?php $mlActive = !empty($students) && !empty($students[0]['ml_active']); ?>
+        <div class="an-hero-chips">
           <?php if($mlActive): ?>
-          <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);color:#fff;padding:5px 12px;border-radius:99px;font-size:11px;font-weight:600;">
-            <i class="fa fa-magic"></i> ML Model Active — Hybrid scoring enabled
-          </span>
+          <span class="hero-chip" style="background:rgba(255,255,255,.2);"><i class="fa fa-magic"></i> AI/ML Hybrid Model Active</span>
           <?php else: ?>
-          <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.55);padding:5px 12px;border-radius:99px;font-size:11px;font-weight:600;">
-            <i class="fa fa-circle-o"></i> Rule-based only — Run ml_api/app.py to enable ML
-          </span>
+          <span class="hero-chip" style="background:rgba(255,255,255,.1);"><i class="fa fa-check-circle-o"></i> Rule-Based Analytical Engine</span>
           <?php endif; ?>
+          <span class="hero-chip" style="background:rgba(0,0,0,.2);"><i class="fa fa-users"></i> Class Avg Mastery: <?php echo $avgHealth; ?>%</span>
+          <span class="hero-chip" style="background:rgba(0,0,0,.2);"><i class="fa fa-shield"></i> Avg Risk: <?php echo $avgRisk; ?>/100</span>
         </div>
       </div>
       <div class="an-hero-icon"><i class="fa fa-line-chart"></i></div>
@@ -1210,7 +1402,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <div class="sum-card">
         <div class="sc-num" style="color:#0f172a;"><?php echo $total; ?></div>
         <div class="sc-lbl">Total Students</div>
-        <div class="sc-bar" style="background:#e2e8f0;"></div>
+        <div class="sc-bar" style="background:#cbd5e1;"></div>
       </div>
       <div class="sum-card">
         <div class="sc-num" style="color:#10b981;"><?php echo $onTrack; ?></div>
@@ -1239,134 +1431,204 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <!-- Student Risk Table -->
       <div class="an-card">
         <div class="an-card-hdr">
-          <h4><i class="fa fa-users" style="color:#10b981;"></i> Student Risk Assessment</h4>
-          <span style="font-size:12px;color:#64748b;">Avg Risk Score: <strong style="color:#0f172a;"><?php echo $avgScore;?>/100</strong></span>
+          <h4><i class="fa fa-users" style="color:#10b981;"></i> Student Performance &amp; Risk Roster</h4>
+          <span style="font-size:11.5px;color:#64748b;">Class Avg Mastery: <strong style="color:#10b981;"><?php echo $avgHealth;?>%</strong> &bull; Avg Risk: <strong style="color:#0f172a;"><?php echo $avgRisk;?>/100</strong></span>
         </div>
+
+        <!-- Toolbar: Search + Risk filter pills -->
+        <div class="table-toolbar">
+          <div class="tb-search">
+            <i class="fa fa-search"></i>
+            <input type="text" id="stuSearch" placeholder="Search student name or ID..." onkeyup="filterStudents()">
+          </div>
+          <div class="risk-filter-pills">
+            <button class="rf-pill active" onclick="setRiskFilter('all', this)">All (<?php echo $total; ?>)</button>
+            <button class="rf-pill" onclick="setRiskFilter('on_track', this)">On Track (<?php echo $onTrack; ?>)</button>
+            <button class="rf-pill" onclick="setRiskFilter('attention', this)">Attention (<?php echo $attention; ?>)</button>
+            <button class="rf-pill" onclick="setRiskFilter('at_risk', this)">At Risk (<?php echo $atRisk; ?>)</button>
+            <button class="rf-pill" onclick="setRiskFilter('high_risk', this)">High Risk (<?php echo $highRisk; ?>)</button>
+          </div>
+        </div>
+
         <?php if(empty($students)): ?>
         <div class="an-empty">
           <i class="fa fa-users"></i>
           <p>No students enrolled in this class yet.</p>
         </div>
         <?php else: ?>
-        <div style="overflow-x:auto;">
-        <table class="stu-table">
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Risk Level</th>
-              <th style="min-width:140px;">Risk Score</th>
-              <th>ML Prediction</th>
-              <th>Details</th>
+        <div class="table-responsive-wrap">
+          <table class="stu-table" id="stuTable">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Status</th>
+                <th style="min-width:130px;">Academic Mastery</th>
+                <th style="min-width:110px;">Risk Score</th>
+                <th>Prediction</th>
+                <th style="text-align:right;">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+            <?php foreach($students as $idx => $s): 
+              $health = $s['academic_health'] ?? max(0, min(100, 100 - $s['score']));
+              $healthClr = $health >= 75 ? '#10b981' : ($health >= 50 ? '#f59e0b' : '#ef4444');
+            ?>
+            <tr class="stu-row" data-name="<?php echo htmlspecialchars(strtolower($s['first_name'].' '.$s['last_name'])); ?>" data-code="<?php echo htmlspecialchars(strtolower($s['user_code'])); ?>" data-level="<?php echo $s['level']; ?>">
+              <td>
+                <div class="stu-info">
+                  <div class="stu-av"><?php echo strtoupper(substr($s['first_name'],0,1).substr($s['last_name'],0,1)); ?></div>
+                  <div>
+                    <div class="stu-name"><?php echo htmlspecialchars($s['first_name'].' '.$s['last_name']); ?></div>
+                    <div class="stu-id"><?php echo htmlspecialchars($s['user_code']); ?></div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="risk-badge" style="background:<?php echo $s['bg'];?>;color:<?php echo $s['textColor'];?>;">
+                  <i class="fa fa-circle" style="font-size:6px;"></i> <?php echo $s['label'];?>
+                </span>
+              </td>
+              <td>
+                <div class="score-wrap">
+                  <div class="score-bar-bg">
+                    <div class="score-bar-fill" style="width:<?php echo $health;?>%;background:<?php echo $healthClr;?>;"></div>
+                  </div>
+                  <div class="score-num" style="color:<?php echo $healthClr;?>;"><?php echo $health;?>%</div>
+                </div>
+              </td>
+              <td>
+                <div class="score-wrap">
+                  <div class="score-bar-bg">
+                    <div class="score-bar-fill" style="width:<?php echo $s['score'];?>%;background:<?php echo $s['color'];?>;"></div>
+                  </div>
+                  <div class="score-num" style="color:<?php echo $s['color'];?>;"><?php echo $s['score'];?>/100</div>
+                </div>
+              </td>
+              <td>
+                <?php if(!empty($s['ml_active'])): ?>
+                <span title="AI Confidence: <?php echo round(($s['ml_confidence']??0.85)*100);?>%"
+                      style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:99px;font-size:10.5px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">
+                  <i class="fa fa-magic" style="font-size:8.5px;"></i>
+                  <?php echo htmlspecialchars($s['ml_label'] ?? 'AI Forecast');?>
+                  <span style="opacity:.65;font-weight:500;"><?php echo round(($s['ml_confidence']??0.85)*100);?>%</span>
+                </span>
+                <?php else: ?>
+                <span style="font-size:10.5px;color:#94a3b8;" title="Rule-based calculation">
+                  <i class="fa fa-check-circle-o"></i> Rule-based
+                </span>
+                <?php endif; ?>
+              </td>
+              <td style="text-align:right;">
+                <button class="detail-btn" onclick="toggleBreakdown(<?php echo $idx;?>)" title="View assessment breakdown">
+                  <span>Breakdown</span>
+                  <i class="fa fa-chevron-down" id="chevron-<?php echo $idx;?>"></i>
+                </button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-          <?php foreach($students as $idx => $s): ?>
-          <tr>
-            <td data-label="Student">
-              <div class="stu-name"><?php echo htmlspecialchars($s['first_name'].' '.$s['last_name']); ?></div>
-              <div class="stu-id"><?php echo htmlspecialchars($s['user_code']); ?></div>
-            </td>
-            <td data-label="Risk Level">
-              <span class="risk-badge" style="background:<?php echo $s['bg'];?>;color:<?php echo $s['textColor'];?>;">
-                <?php echo $s['label'];?>
-              </span>
-            </td>
-            <td data-label="Risk Score">
-              <div class="score-wrap">
-                <div class="score-bar-bg">
-                  <div class="score-bar-fill" style="width:<?php echo $s['score'];?>%;background:<?php echo $s['color'];?>;"></div>
+            <tr id="bd-<?php echo $idx;?>" class="bd-row-container" style="display:none;">
+              <td colspan="6" style="padding:0;background:#f8fafc;">
+                <div class="breakdown-panel">
+                  <div class="bd-grid">
+                    <?php foreach($s['breakdown'] as $key => $bd):
+                      $bdStatusClr = $bd['status']==='good'?'#10b981':($bd['status']==='warn'?'#f59e0b':($bd['status']==='bad'?'#ef4444':'#64748b'));
+                      $barFillPct  = isset($bd['pct']) ? $bd['pct'] : ($bd['max'] > 0 ? (100 - round($bd['penalty']/$bd['max']*100)) : 100);
+                      $ic = $key==='quiz'?'fa-question-circle':($key==='assignment_grade'?'fa-tasks':($key==='missed'?'fa-exclamation-triangle':($key==='attendance'?'fa-video-camera':'fa-clock-o')));
+                    ?>
+                    <div class="bd-card">
+                      <div class="bd-card-hdr">
+                        <span><i class="fa <?php echo $ic; ?>" style="color:<?php echo $bdStatusClr; ?>;margin-right:4px;"></i> <?php echo $bd['label'];?></span>
+                        <span style="color:<?php echo $bdStatusClr;?>;font-weight:800;"><?php echo htmlspecialchars($bd['value']);?></span>
+                      </div>
+                      <div class="bd-card-bar">
+                        <div style="height:100%;width:<?php echo $barFillPct;?>%;background:<?php echo $bdStatusClr;?>;border-radius:99px;"></div>
+                      </div>
+                      <div class="bd-card-desc">
+                        <?php echo htmlspecialchars($bd['detail'] ?? ''); ?>
+                        <div style="margin-top:2px;font-weight:600;color:<?php echo $bd['penalty']>0?'#dc2626':'#166534'; ?>;">
+                          <?php echo $bd['penalty']>0 ? "+{$bd['penalty']} pts risk deduction" : "0 penalty points"; ?>
+                        </div>
+                      </div>
+                    </div>
+                    <?php endforeach; ?>
+                  </div>
+
+                  <div class="bd-rec-box">
+                    <i class="fa fa-lightbulb-o" style="color:#2563eb;font-size:14px;margin-top:1px;"></i>
+                    <div>
+                      <strong>Recommended Action:</strong> <?php echo htmlspecialchars($s['recommendation'] ?? 'Keep up the good academic performance!'); ?>
+                    </div>
+                  </div>
                 </div>
-                <div class="score-num" style="color:<?php echo $s['color'];?>;"><?php echo $s['score'];?></div>
-              </div>
-            </td>
-            <td data-label="ML Prediction">
-              <?php if($s['ml_active']): ?>
-              <span title="ML confidence: <?php echo round($s['ml_confidence']*100);?>%"
-                    style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;cursor:default;">
-                <i class="fa fa-magic" style="font-size:9px;"></i>
-                <?php echo htmlspecialchars($s['ml_label']);?>
-                <span style="opacity:.6;font-weight:500;"><?php echo round($s['ml_confidence']*100);?>%</span>
-              </span>
-              <?php else: ?>
-              <span style="font-size:11px;color:#cbd5e1;" title="Start ml_api/app.py to enable ML predictions">
-                <i class="fa fa-circle-o" style="font-size:9px;"></i> Rule-based
-              </span>
-              <?php endif; ?>
-            </td>
-            <td data-label="Details">
-              <button class="detail-btn" onclick="toggleBreakdown(<?php echo $idx;?>)" title="View breakdown">
-                <i class="fa fa-chevron-down" id="chevron-<?php echo $idx;?>"></i>
-              </button>
-            </td>
-          </tr>
-          <tr id="bd-<?php echo $idx;?>" style="display:none;">
-            <td colspan="5" style="padding:0;">
-              <div class="breakdown-panel open">
-                <?php foreach($s['breakdown'] as $key => $bd):
-                  $bdColor = $bd['status']==='good'?'#10b981':($bd['status']==='warn'?'#f59e0b':($bd['status']==='bad'?'#ef4444':'#94a3b8'));
-                  $bdPct = $bd['max'] > 0 ? round($bd['penalty']/$bd['max']*100) : 0;
-                ?>
-                <div class="bd-row">
-                  <div class="bd-label"><i class="fa fa-circle" style="font-size:7px;color:<?php echo $bdColor;?>;margin-right:5px;"></i><?php echo $bd['label'];?></div>
-                  <div class="bd-bar-bg"><div class="bd-bar-fill" style="width:<?php echo $bdPct;?>%;background:<?php echo $bdColor;?>;"></div></div>
-                  <div class="bd-val" style="color:<?php echo $bdColor;?>;"><?php echo htmlspecialchars($bd['value']);?></div>
-                </div>
-                <?php endforeach; ?>
-              </div>
-            </td>
-          </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+        <div id="noMatchMsg" style="display:none;padding:30px 16px;text-align:center;color:#94a3b8;font-size:12px;">
+          <i class="fa fa-search" style="font-size:20px;display:block;margin-bottom:6px;opacity:.4;"></i>
+          No students match the current filter or search criteria.
         </div>
         <?php endif; ?>
       </div>
 
       <!-- Right column: chart + legend -->
-      <div style="display:flex;flex-direction:column;gap:16px;">
+      <div style="display:flex;flex-direction:column;gap:14px;">
         <!-- Donut Chart -->
         <div class="an-card">
           <div class="an-card-hdr"><h4><i class="fa fa-pie-chart" style="color:#8b5cf6;"></i> Risk Distribution</h4></div>
           <div class="chart-wrap">
             <?php if($total > 0): ?>
-            <canvas id="riskChart" height="220"></canvas>
+            <div style="position:relative;max-width:200px;margin:0 auto;">
+              <canvas id="riskChart" height="150"></canvas>
+            </div>
             <?php else: ?>
-            <div class="an-empty"><i class="fa fa-pie-chart"></i><p>No data yet.</p></div>
+            <div class="an-empty"><i class="fa fa-pie-chart"></i><p>No student data yet.</p></div>
             <?php endif; ?>
           </div>
         </div>
 
-        <!-- Legend / scoring guide -->
+        <!-- Compact Scoring guide -->
         <div class="an-card">
-          <div class="an-card-hdr"><h4><i class="fa fa-info-circle" style="color:#1792bb;"></i> Scoring Guide</h4></div>
-          <div style="padding:16px 18px;">
+          <div class="an-card-hdr"><h4><i class="fa fa-info-circle" style="color:#1792bb;"></i> Evaluation Weights</h4></div>
+          <div style="padding:12px 14px;">
             <?php
             $factors = [
-              ['Quiz Performance','30 pts','Avg quiz score below 60% adds penalty'],
-              ['Assignment Grades','25 pts','Avg assignment grade below 60%'],
-              ['Missed Assignments','20 pts','5 pts per missed past-due assignment'],
-              ['Live Attendance','15 pts','Attendance rate below 50%'],
-              ['Late Submissions','10 pts','More than 50% of submissions late'],
+              ['Quiz Performance','30 pts','Penalty applied if quiz avg < 60%'],
+              ['Assignment Grades','25 pts','Penalty applied if assignment avg < 60%'],
+              ['Missed Deadlines','20 pts','5 pts penalty per past-due task unsubmitted'],
+              ['Virtual Attendance','15 pts','Penalty applied if attendance < 50%'],
+              ['Late Submissions','10 pts','Penalty applied if > 50% submissions late'],
             ];
             foreach($factors as $f): ?>
-            <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;">
-              <div style="width:36px;height:36px;border-radius:12px;background:#f0fdf4;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                <i class="fa fa-check" style="color:#10b981;font-size:12px;"></i>
-              </div>
+            <div class="guide-row">
+              <div class="guide-icon"><i class="fa fa-check"></i></div>
               <div>
-                <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo $f[0];?> <span style="background:#f1f5f9;color:#64748b;padding:1px 7px;border-radius:99px;font-size:10px;font-weight:600;"><?php echo $f[1];?></span></div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:2px;"><?php echo $f[2];?></div>
+                <div class="guide-title"><?php echo $f[0];?> <span class="guide-pts"><?php echo $f[1];?></span></div>
+                <div class="guide-desc"><?php echo $f[2];?></div>
               </div>
             </div>
             <?php endforeach; ?>
-            <div style="border-top:1px solid #f1f5f9;padding-top:12px;margin-top:4px;">
-              <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Risk Levels</div>
-              <?php foreach([['0–30','On Track','#10b981','#dcfce7'],['31–55','Needs Attention','#f59e0b','#fef3c7'],['56–75','At Risk','#f97316','#ffedd5'],['76–100','High Risk','#ef4444','#fee2e2']] as $rl): ?>
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-                <span style="background:<?php echo $rl[3];?>;color:<?php echo $rl[2];?>;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;"><?php echo $rl[1];?></span>
-                <span style="font-size:11px;color:#94a3b8;">Score <?php echo $rl[0];?></span>
+            <div style="border-top:1px solid #f1f5f9;padding-top:10px;margin-top:8px;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">Risk Tiers</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                <div style="display:flex;align-items:center;gap:5px;font-size:10.5px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#10b981;"></span>
+                  <span><strong>0–30:</strong> On Track</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;font-size:10.5px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#f59e0b;"></span>
+                  <span><strong>31–55:</strong> Attention</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;font-size:10.5px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#f97316;"></span>
+                  <span><strong>56–75:</strong> At Risk</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;font-size:10.5px;">
+                  <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;"></span>
+                  <span><strong>76–100:</strong> High Risk</span>
+                </div>
               </div>
-              <?php endforeach; ?>
             </div>
           </div>
         </div>
@@ -1374,28 +1636,26 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
 
     <!-- Topic Performance Analytics Section -->
-    <hr style="border:none;border-top:1px solid #e2e8f0;margin:40px 0 28px;">
-    
-    <div class="cv-section-hdr" style="margin-bottom:16px;">
-      <h2><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h2>
-      <span style="font-size:12px;color:#94a3b8;font-weight:500;">Class-wide difficulty &amp; individual student weaknesses</span>
+    <div class="topic-section-hdr">
+      <h3><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h3>
+      <span style="font-size:11.5px;color:#64748b;">Class-wide difficulty &amp; individual student weaknesses</span>
     </div>
 
-    <div class="an-grid">
+    <div class="topic-grid">
       <div class="an-card">
         <div class="an-card-hdr">
-          <h4><i class="fa fa-exclamation-triangle" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
+          <h4><i class="fa fa-fire" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
         </div>
-        <div id="classTopicsArea" style="padding:14px 20px;">
-          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+        <div id="classTopicsArea" style="padding:12px 14px;">
+          <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
       <div class="an-card">
         <div class="an-card-hdr">
-          <h4><i class="fa fa-user" style="color:#10b981;"></i> Student Weak Topics</h4>
+          <h4><i class="fa fa-user-circle" style="color:#3b82f6;"></i> Student Weak Topics &amp; Recommendations</h4>
         </div>
-        <div id="studentTopicsArea" style="padding:14px 20px;">
-          <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+        <div id="studentTopicsArea" style="padding:12px 14px;">
+          <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
     </div>
@@ -1408,23 +1668,40 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 <div class="cv-modal-overlay" id="uplModal">
   <div class="cv-modal" style="max-width:500px;">
     <div class="cv-modal-head" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);">
-      <h4><i class="fa fa-upload"></i> Upload Module</h4>
+      <h4><i class="fa fa-upload"></i> Upload Learning Material / PPT</h4>
       <button class="cv-modal-x" onclick="closeModal('uplModal')">&times;</button>
     </div>
     <div class="cv-modal-body">
+
+      <!-- Target Folder (Teachers only) -->
+      <?php if($isTeacher): ?>
+      <div class="cv-field">
+        <label><i class="fa fa-folder-open" style="color:<?php echo $accent;?>;"></i> Target Folder</label>
+        <select id="uplFolderId" class="cv-fc">
+          <option value="0">&#128193; Root / General (No Folder)</option>
+          <?php foreach($classFolders as $fOpt): ?>
+            <option value="<?php echo $fOpt['id']; ?>" <?php echo ($current_folder_id === intval($fOpt['id'])) ? 'selected' : ''; ?>>
+              &#128193; <?php echo htmlspecialchars($fOpt['name']); ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <?php else: ?>
+      <input type="hidden" id="uplFolderId" value="<?php echo $current_folder_id; ?>">
+      <?php endif; ?>
 
       <div class="cv-field" style="margin-bottom:0;">
         <label>File <span class="req">*</span></label>
         <div class="upl-drop" id="uplDrop" onclick="document.getElementById('fileInput').click()" style="border:2px dashed #d1d5db;border-radius:12px;padding:28px 20px;text-align:center;cursor:pointer;background:#f9fafb;transition:border-color .2s,background .2s;">
           <div style="width:48px;height:48px;border-radius:12px;margin:0 auto 10px;background:rgba(<?php echo $accentRgb;?>,.1);display:flex;align-items:center;justify-content:center;"><i class="fa fa-cloud-upload" style="font-size:20px;color:<?php echo $accent;?>;"></i></div>
           <p style="font-size:13px;font-weight:600;color:#374151;margin:0 0 3px;">Drop file or <strong style="color:<?php echo $accent;?>;">click to browse</strong></p>
-          <p style="font-size:11px;color:#94a3b8;margin:0;">PDF, Word, PPT, Excel, ZIP, Images &bull; Max 20MB</p>
+          <p style="font-size:11px;color:#94a3b8;margin:0;">PowerPoint (.ppt, .pptx), Word, PDF, Excel, ZIP &bull; Max 50MB</p>
           <div id="uplChosen" style="display:none;margin-top:10px;padding:7px 12px;border-radius:8px;background:rgba(<?php echo $accentRgb;?>,.08);border:1px solid rgba(<?php echo $accentRgb;?>,.2);font-size:12px;font-weight:600;color:<?php echo $accentDk;?>;"><i class="fa fa-check-circle"></i> <span id="uplChosenName"></span></div>
         </div>
         <input type="file" id="fileInput" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.png,.jpg,.jpeg">
       </div>
       <div id="uplProg" style="display:none;margin-top:14px;"><div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:5px;"><span><i class="fa fa-spinner fa-spin"></i> Uploading...</span><span id="uplPct">0%</span></div><div style="background:#e2e8f0;border-radius:99px;height:5px;overflow:hidden;"><div id="uplFill" style="height:100%;border-radius:99px;width:0%;background:linear-gradient(90deg,<?php echo $accent;?>,<?php echo $accentDk;?>);transition:width .2s;"></div></div></div>
-      <div id="uplAlert" style="display:none;"></div>
+      <div id="uplAlert" style="display:none;margin-top:12px;"></div>
     </div>
     <div class="cv-modal-foot">
       <button class="btn-modal-cancel" onclick="closeModal('uplModal')">Cancel</button>
@@ -1432,6 +1709,69 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
   </div>
 </div>
+
+<?php if($isTeacher): ?>
+<!-- ═══════════ CREATE FOLDER MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="createFolderModal">
+  <div class="cv-modal" style="max-width:500px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+      <h4><i class="fa fa-folder"></i> Create Material Folder</h4>
+      <button class="cv-modal-x" onclick="closeModal('createFolderModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body">
+      <div class="cv-field">
+        <label>Folder Name <span class="req">*</span></label>
+        <input type="text" id="fName" class="cv-fc" placeholder="e.g. Student Presentations">
+      </div>
+      <div class="cv-field" style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:0;">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;">
+          <input type="checkbox" id="fAllowView" checked style="width:18px;height:18px;margin-top:2px;accent-color:#10b981;cursor:pointer;">
+          <div>
+            <strong style="font-size:13px;color:#0f172a;display:block;"><i class="fa fa-eye" style="color:#10b981;"></i> Send to Students &amp; Allow to View</strong>
+            <span style="font-size:11.5px;color:#64748b;font-weight:400;display:block;margin-top:2px;">When enabled, students enrolled in this class can browse this folder and view PPT presentations directly in their browser.</span>
+          </div>
+        </label>
+      </div>
+      <div id="createFolderAlert" style="display:none;margin-top:12px;"></div>
+    </div>
+    <div class="cv-modal-foot">
+      <button class="btn-modal-cancel" onclick="closeModal('createFolderModal')">Cancel</button>
+      <button class="btn-modal-ok" id="btnSaveFolder" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fa fa-save"></i> Create Folder</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ EDIT FOLDER MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="editFolderModal">
+  <div class="cv-modal" style="max-width:500px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);">
+      <h4><i class="fa fa-pencil"></i> Edit Material Folder</h4>
+      <button class="cv-modal-x" onclick="closeModal('editFolderModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body">
+      <input type="hidden" id="editFolderId">
+      <div class="cv-field">
+        <label>Folder Name <span class="req">*</span></label>
+        <input type="text" id="editFName" class="cv-fc">
+      </div>
+      <div class="cv-field" style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:0;">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;">
+          <input type="checkbox" id="editFAllowView" style="width:18px;height:18px;margin-top:2px;accent-color:#10b981;cursor:pointer;">
+          <div>
+            <strong style="font-size:13px;color:#0f172a;display:block;"><i class="fa fa-eye" style="color:#10b981;"></i> Send to Students &amp; Allow to View</strong>
+            <span style="font-size:11.5px;color:#64748b;font-weight:400;display:block;margin-top:2px;">Allow students to view and open presentations in this folder.</span>
+          </div>
+        </label>
+      </div>
+      <div id="editFolderAlert" style="display:none;margin-top:12px;"></div>
+    </div>
+    <div class="cv-modal-foot">
+      <button class="btn-modal-cancel" onclick="closeModal('editFolderModal')">Cancel</button>
+      <button class="btn-modal-ok" id="btnUpdateFolder" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"><i class="fa fa-save"></i> Save Changes</button>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <?php if($isTeacher): ?>
 <!-- ═══════════ CREATE ASSIGNMENT MODAL ═══════════ -->
@@ -1658,7 +1998,24 @@ Essay: (teacher grades)</pre>
 
 <script>
 
-// ── Upload Module ──────────────────────────────────────────────────────────
+// ── Upload Module & Folder Management ──────────────────────────────────────
+function openUploadModal(folderId){
+  var fi = document.getElementById('fileInput');
+  if(fi) fi.value = '';
+  var chosen = document.getElementById('uplChosen');
+  if(chosen) chosen.style.display = 'none';
+  var alertEl = document.getElementById('uplAlert');
+  if(alertEl) alertEl.style.display = 'none';
+  var prog = document.getElementById('uplProg');
+  if(prog) prog.style.display = 'none';
+  var fSelect = document.getElementById('uplFolderId');
+  if(fSelect && folderId !== undefined){
+    fSelect.value = folderId;
+  }
+  openModal('uplModal');
+}
+
+
 (function(){
   var drop = document.getElementById('uplDrop');
   var fi   = document.getElementById('fileInput');
@@ -1674,15 +2031,153 @@ Essay: (teacher grades)</pre>
     var file  = sel||(fi.files.length?fi.files[0]:null);
     if(!file) { showAlert('uplAlert','danger','Please select a file.'); return; }
     var title = file.name.replace(/\.[^/.]+$/, ''); // use filename (no extension) as title
-    var fd = new FormData(); fd.append('class_id',CLASS_ID); fd.append('title',title); fd.append('file',file);
-    document.getElementById('uplProg').style.display='block'; document.getElementById('uplAlert').style.display='none'; this.disabled=true;
-    var xhr = new XMLHttpRequest(); xhr.open('POST','module_upload.php');
+    var folderId = document.getElementById('uplFolderId') ? document.getElementById('uplFolderId').value : '0';
+    var fd = new FormData(); 
+    fd.append('class_id', CLASS_ID); 
+    fd.append('folder_id', folderId);
+    fd.append('title', title); 
+    fd.append('file', file);
+    
+    document.getElementById('uplProg').style.display='block'; 
+    document.getElementById('uplAlert').style.display='none'; 
+    this.disabled=true;
+    var xhr = new XMLHttpRequest(); 
+    xhr.open('POST','module_upload.php');
     xhr.upload.onprogress=function(e){ if(e.lengthComputable){ var p=Math.round(e.loaded/e.total*100); document.getElementById('uplFill').style.width=p+'%'; document.getElementById('uplPct').textContent=p+'%'; } };
-    xhr.onload=function(){ document.getElementById('btnUpload').disabled=false; document.getElementById('uplProg').style.display='none'; try{ var r=JSON.parse(xhr.responseText); if(r.success){ showAlert('uplAlert','success','Uploaded!'); setTimeout(function(){ location.reload(); },1000); } else showAlert('uplAlert','danger',r.msg||'Failed'); }catch(e){ showAlert('uplAlert','danger','Error'); } };
+    xhr.onload=function(){ 
+      document.getElementById('btnUpload').disabled=false; 
+      document.getElementById('uplProg').style.display='none'; 
+      try{ 
+        var r=JSON.parse(xhr.responseText); 
+        if(r.success){ 
+          showAlert('uplAlert','success','Uploaded successfully!'); 
+          setTimeout(function(){ 
+            if(parseInt(folderId) > 0) {
+              location.href = 'class_view.php?id=' + CLASS_ID + '&tab=materials&folder_id=' + folderId;
+            } else {
+              location.href = 'class_view.php?id=' + CLASS_ID + '&tab=materials';
+            }
+          }, 900); 
+        } else {
+          showAlert('uplAlert','danger',r.msg||'Failed'); 
+        }
+      }catch(e){ showAlert('uplAlert','danger','Error uploading file'); } 
+    };
     xhr.onerror=function(){ document.getElementById('btnUpload').disabled=false; document.getElementById('uplProg').style.display='none'; showAlert('uplAlert','danger','Upload failed.'); };
     xhr.send(fd);
   });
 })();
+
+function openCreateFolderModal(){
+  document.getElementById('fName').value = '';
+  document.getElementById('fAllowView').checked = true;
+  document.getElementById('createFolderAlert').style.display = 'none';
+  openModal('createFolderModal');
+}
+
+<?php if($isTeacher): ?>
+var btnSaveF = document.getElementById('btnSaveFolder');
+if(btnSaveF){
+  btnSaveF.addEventListener('click', function(){
+    var name = document.getElementById('fName').value.trim();
+    if(!name){ showAlert('createFolderAlert', 'danger', 'Folder name is required.'); return; }
+    var allow = document.getElementById('fAllowView').checked ? 1 : 0;
+
+    this.disabled = true; this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Creating...';
+    var btn = this;
+    $.post('folder_handler.php', {
+      action: 'create_folder',
+      class_id: CLASS_ID,
+      name: name,
+      folder_type: 'student_ppt',
+      description: '',
+      allow_student_view: allow
+    }, function(r){
+      btn.disabled = false; btn.innerHTML = '<i class="fa fa-save"></i> Create Folder';
+      if(r.success){
+        showAlert('createFolderAlert', 'success', 'Folder created!');
+        setTimeout(function(){
+          location.href = 'class_view.php?id=' + CLASS_ID + '&tab=materials&folder_id=' + r.folder_id;
+        }, 800);
+      } else {
+        showAlert('createFolderAlert', 'danger', r.msg || 'Failed');
+      }
+    }, 'json');
+  });
+}
+
+function openEditFolderModal(f){
+  if(typeof f === 'string') { try { f = JSON.parse(f); } catch(e){} }
+  if(!f) return;
+  document.getElementById('editFolderId').value = f.id;
+  document.getElementById('editFName').value = f.name || '';
+  document.getElementById('editFAllowView').checked = (parseInt(f.allow_student_view) === 1);
+  document.getElementById('editFolderAlert').style.display = 'none';
+  openModal('editFolderModal');
+}
+
+var btnUpdF = document.getElementById('btnUpdateFolder');
+if(btnUpdF){
+  btnUpdF.addEventListener('click', function(){
+    var fid = document.getElementById('editFolderId').value;
+    var name = document.getElementById('editFName').value.trim();
+    if(!name){ showAlert('editFolderAlert', 'danger', 'Folder name is required.'); return; }
+    var allow = document.getElementById('editFAllowView').checked ? 1 : 0;
+
+    this.disabled = true; this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Saving...';
+    var btn = this;
+    $.post('folder_handler.php', {
+      action: 'edit_folder',
+      folder_id: fid,
+      name: name,
+      folder_type: 'student_ppt',
+      description: '',
+      allow_student_view: allow
+    }, function(r){
+      btn.disabled = false; btn.innerHTML = '<i class="fa fa-save"></i> Save Changes';
+      if(r.success){
+        showAlert('editFolderAlert', 'success', 'Folder updated!');
+        setTimeout(function(){ location.reload(); }, 800);
+      } else {
+        showAlert('editFolderAlert', 'danger', r.msg || 'Failed');
+      }
+    }, 'json');
+  });
+}
+
+function toggleFolderStudentView(fid){
+  $.post('folder_handler.php', { action: 'toggle_student_view', folder_id: fid }, function(r){
+    if(r.success){
+      location.reload();
+    } else {
+      alert(r.msg || 'Failed to update folder view permission');
+    }
+  }, 'json');
+}
+
+function deleteFolder(fid){
+  if(!confirm('Are you sure you want to delete this folder? Files inside will be kept in general class materials.')) return;
+  $.post('folder_handler.php', { action: 'delete_folder', folder_id: fid, delete_files: 0 }, function(r){
+    if(r.success){
+      location.href = 'class_view.php?id=' + CLASS_ID + '&tab=materials';
+    } else {
+      alert(r.msg || 'Failed to delete folder');
+    }
+  }, 'json');
+}
+
+// ── Delete Module ──────────────────────────────────────────────────────────
+function deleteModule(modId){
+  if(!confirm('Delete this learning material / presentation?')) return;
+  $.post('module_delete.php', { id: modId }, function(r){
+    if(r.success){
+      location.reload();
+    } else {
+      alert(r.msg || 'Failed to delete module');
+    }
+  }, 'json');
+}
+<?php endif; ?>
 
 <?php if($isTeacher): ?>
 // ── Create Assignment ──────────────────────────────────────────────────────
@@ -2878,31 +3373,76 @@ document.addEventListener('DOMContentLoaded', function(){
 <?php if($isTeacher && $tab === 'performance'): ?>
 <?php if($total > 0): ?>
 (function(){
-  var ctx = document.getElementById('riskChart');
-  if(ctx){
-    new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: ['On Track','Needs Attention','At Risk','High Risk'],
-        datasets: [{
-          data: [<?php echo $onTrack; ?>, <?php echo $attention; ?>, <?php echo $atRisk; ?>, <?php echo $highRisk; ?>],
-          backgroundColor: ['#10b981','#f59e0b','#f97316','#ef4444'],
-          borderWidth: 3,
-          borderColor: '#fff',
-          hoverOffset: 6
-        }]
-      },
-      options: {
-        cutout: '68%',
-        plugins: {
-          legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 12 }, padding: 14, usePointStyle: true } },
-          tooltip: { callbacks: { label: function(c){ return ' '+c.label+': '+c.raw+' student'+(c.raw!==1?'s':''); } } }
+  setTimeout(function(){
+    var ctx = document.getElementById('riskChart');
+    if(ctx){
+      new Chart(ctx.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: ['On Track','Needs Attention','At Risk','High Risk'],
+          datasets: [{
+            data: [<?php echo $onTrack; ?>, <?php echo $attention; ?>, <?php echo $atRisk; ?>, <?php echo $highRisk; ?>],
+            backgroundColor: ['#10b981','#f59e0b','#f97316','#ef4444'],
+            borderWidth: 2,
+            borderColor: '#fff',
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          cutout: '72%',
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 10.5 }, padding: 10, usePointStyle: true, boxWidth: 7 } },
+            tooltip: { callbacks: { label: function(c){ return ' '+c.label+': '+c.raw+' student'+(c.raw!==1?'s':''); } } }
+          }
         }
-      }
-    });
-  }
+      });
+    }
+  }, 50);
 })();
 <?php endif; ?>
+
+var currentRiskFilter = 'all';
+
+function setRiskFilter(level, btn){
+  currentRiskFilter = level;
+  $('.rf-pill').removeClass('active');
+  $(btn).addClass('active');
+  filterStudents();
+}
+
+function filterStudents(){
+  var query = ($('#stuSearch').val() || '').toLowerCase().trim();
+  var rows = $('.stu-row');
+  var visibleCount = 0;
+
+  rows.each(function(){
+    var name = $(this).data('name') || '';
+    var code = $(this).data('code') || '';
+    var level = $(this).data('level') || '';
+    var idx = $(this).find('.detail-btn').attr('onclick').match(/\d+/)[0];
+
+    var matchQuery = (name.indexOf(query) !== -1 || code.indexOf(query) !== -1);
+    var matchLevel = (currentRiskFilter === 'all' || level === currentRiskFilter);
+
+    if(matchQuery && matchLevel){
+      $(this).show();
+      visibleCount++;
+    } else {
+      $(this).hide();
+      $('#bd-' + idx).hide();
+      $('#chevron-' + idx).removeClass('fa-chevron-up').addClass('fa-chevron-down');
+    }
+  });
+
+  if(visibleCount === 0){
+    $('#noMatchMsg').show();
+  } else {
+    $('#noMatchMsg').hide();
+  }
+}
+
 function toggleBreakdown(idx){
   var row = document.getElementById('bd-'+idx);
   var chev = document.getElementById('chevron-'+idx);
@@ -2914,47 +3454,62 @@ function toggleBreakdown(idx){
 }
 
 $(document).ready(function(){
-  $.get('topic_analytics_handler.php',{ action:'get_class_analytics', class_id:<?php echo $class_id; ?> },function(r){
+  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+  $.get(handlerUrl, { action:'get_class_analytics', class_id:<?php echo $class_id; ?> }, function(r){
     if(!r.success) {
-      $('#classTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
-      $('#studentTopicsArea').html('<p style="color:#ef4444;">'+r.msg+'</p>');
+      $('#classTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');
+      $('#studentTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');
       return;
     }
 
     // Render class topic difficulty
-    if(r.topic_difficulty.length) {
-      var html = '<table class="stu-table"><thead><tr><th>Topic</th><th>Avg %</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
+    if(r.topic_difficulty && r.topic_difficulty.length) {
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:400px;"><thead><tr><th>Topic</th><th>Avg Mastery</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
       r.topic_difficulty.forEach(function(t){
-        var color = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct <75 ? '#f59e0b' : '#10b981');
-        html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+color+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:#f8fafc;border:1px solid #e2e8f0;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;color:'+color+';">'+t.difficulty_level+'</span></td></tr>';
+        var clr = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct < 75 ? '#f59e0b' : '#10b981');
+        var bg  = t.avg_score_pct < 50 ? '#fee2e2' : (t.avg_score_pct < 75 ? '#fef3c7' : '#dcfce7');
+        html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+clr+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:'+bg+';color:'+clr+';padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;">'+t.difficulty_level+'</span></td></tr>';
       });
-      html += '</tbody></table>';
+      html += '</tbody></table></div>';
       $('#classTopicsArea').html(html);
     } else {
-      $('#classTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No topic data yet. Create a quiz with topic tags!</p></div>');
+      $('#classTopicsArea').html('<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
     }
 
-    // Render student weak topics & predictive recommendations
-    if(r.student_weak_topics.length) {
-      var html = '<table class="stu-table"><thead><tr><th>Student</th><th>Module Topic</th><th>Mastery %</th><th>Recommended Action & Module</th></tr></thead><tbody>';
+    // Render student weak topics & predictive recommendations with International Standard Tracking
+    if(r.student_weak_topics && r.student_weak_topics.length) {
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:540px;"><thead><tr><th>Student</th><th>Weak Topic &amp; Context</th><th>Mastery &amp; Standard</th><th>Recommended Remedial Action</th></tr></thead><tbody>';
       r.student_weak_topics.forEach(function(t){
-        var badge = t.risk_level === 'critical' ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">🔴 Critical</span>' : (t.risk_level === 'warning' ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">🟡 Needs Review</span>' : '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">🟢 Good</span>');
+        var badge = t.risk_level === 'critical' ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🔴 Critical</span>' : (t.risk_level === 'warning' ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟡 Review</span>' : '<span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟢 Good</span>');
         var color = t.risk_level === 'critical' ? '#ef4444' : (t.risk_level === 'warning' ? '#f97316' : '#10b981');
+        
         var modBadge = '';
         if(t.matched_modules && t.matched_modules.length > 0) {
-          modBadge = '<div style="margin-top:4px;"><span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600;"><i class="fa fa-book"></i> ' + t.matched_modules[0].title + '</span></div>';
+          modBadge = '<div style="margin-top:3px;"><a href="module_view.php?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> Module: ' + t.matched_modules[0].title + '</a></div>';
         }
+
+        var quizBadge = '';
+        if(t.quiz_context && t.quiz_context.length > 0) {
+          var q = t.quiz_context[0];
+          quizBadge = '<div style="margin-top:2px;"><span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:600;"><i class="fa fa-question-circle"></i> ' + q.quiz_title + ' (' + q.earned + '/' + q.total + ' pts)</span></div>';
+        }
+
+        var stdBadge = '';
+        if(t.standard_ref) {
+          stdBadge = '<div style="margin-top:3px;"><span style="background:#ede9fe;color:#5b21b6;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:700;" title="' + (t.standard_ref.standard_code || '') + '"><i class="fa fa-globe"></i> ' + (t.standard_ref.bloom_level ? t.standard_ref.bloom_level.split(':')[0] : "Bloom's Ref") + '</span></div>';
+        }
+
         html += '<tr>' +
                 '<td><strong>'+t.student_name+'</strong><div class="stu-id">'+t.student_code+'</div></td>' +
-                '<td><strong>'+t.topic+'</strong>' + modBadge + '</td>' +
-                '<td><span style="font-size:14px;font-weight:800;color:'+color+';">'+(t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score))+'%</span><br>' + badge + '</td>' +
-                '<td style="font-size:12px;color:#334155;">'+ (t.recommendation || 'Assign practice exercises') +'</td>' +
+                '<td><strong>'+t.topic+'</strong>' + modBadge + quizBadge + '</td>' +
+                '<td><span style="font-size:12.5px;font-weight:800;color:'+color+';">'+(t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score))+'%</span><br>' + badge + stdBadge + '</td>' +
+                '<td style="font-size:11px;color:#334155;line-height:1.4;">'+ (t.recommendation || 'Assign practice exercises') +'</td>' +
                 '</tr>';
       });
-      html += '</tbody></table>';
+      html += '</tbody></table></div>';
       $('#studentTopicsArea').html(html);
     } else {
-      $('#studentTopicsArea').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:12px;"></i><p>No student weak topics data yet.</p></div>');
+      $('#studentTopicsArea').html('<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No student weak topics identified yet.</p></div>');
     }
 
   },'json');

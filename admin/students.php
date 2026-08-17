@@ -46,9 +46,9 @@ if(!empty($adminCourses)){
     $where = "user_group='STUDENT'";
 }
 
-$qStudents = $conn->query("SELECT * FROM users WHERE $where ORDER BY last_name, first_name");
-$total     = $qStudents->num_rows;
-$qActive   = $conn->query("SELECT COUNT(*) c FROM users WHERE $where AND is_active=1");
+$qStudents = $conn->query("SELECT u.* FROM users u WHERE $where GROUP BY u.user_code ORDER BY u.last_name, u.first_name");
+$total     = (int)($conn->query("SELECT COUNT(DISTINCT user_code) c FROM users WHERE $where")->fetch_assoc()['c'] ?? 0);
+$qActive   = $conn->query("SELECT COUNT(DISTINCT user_code) c FROM users WHERE $where AND is_active=1");
 $active    = $qActive->fetch_assoc()['c'];
 ?>
 <!DOCTYPE html>
@@ -128,7 +128,6 @@ $active    = $qActive->fetch_assoc()['c'];
         <p><?php echo htmlspecialchars(implode(', ', $adminCourses) ?: 'All Programs'); ?></p>
       </div>
     </div>
-    <a href="dashboard.php" class="btn-cl btn-ghost sm"><i class="fa fa-arrow-left"></i> Back</a>
   </header>
 
   <div class="cl-content">

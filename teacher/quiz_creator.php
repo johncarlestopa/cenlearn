@@ -128,11 +128,10 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
     .pill-mtf { background: #ffe4e6; color: #e11d48; }
     .pill-essay { background: #f1f5f9; color: #475569; }
 
-    /* Code-style Editor Container with Line Numbers */
+    /* Code-style Editor Container */
     .editor-container { border: 1.5px solid var(--border-color); border-radius: 14px; background: var(--bg-card); overflow: hidden; margin-bottom: 16px; box-shadow: inset 0 2px 4px rgba(0,0,0,.02); }
     .editor-body { display: flex; min-height: 180px; max-height: 380px; position: relative; }
-    .line-numbers { width: 44px; padding: 12px 8px; background: var(--bg-main); border-right: 1px solid var(--border-color); color: var(--text-muted); font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6; text-align: right; user-select: none; overflow: hidden; }
-    .code-input { flex: 1; padding: 12px 14px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 12px; line-height: 1.6; background: transparent; color: var(--text-main); resize: vertical; min-height: 180px; }
+    .code-input { flex: 1; padding: 14px 16px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: transparent; color: var(--text-main); resize: vertical; min-height: 180px; width: 100%; box-sizing: border-box; }
     .editor-footer { padding: 8px 16px; background: var(--bg-main); border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-weight: 500; }
 
     /* Info Callout Box */
@@ -359,10 +358,9 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
               <i class="fa fa-keyboard-o" style="color:#7c3aed;"></i> Paste your questions here <span class="text-danger">*</span>
             </label>
 
-            <!-- Editor Container with Line Numbers -->
+            <!-- Editor Container -->
             <div class="editor-container">
               <div class="editor-body">
-                <div class="line-numbers" id="lineNumbers">1</div>
                 <textarea class="code-input" id="pasteArea" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. It is the largest land animal on Earth.&#10;Answer: Elephant&#10;points: 2&#10;&#10;4. Name the three states of matter.&#10;Answer: Solid, Liquid, Gas&#10;points: 2&#10;&#10;5. Why is water important to living things? (2–3 sentences)&#10;points: 10" oninput="updateEditorStats()"></textarea>
               </div>
               <div class="editor-footer">
@@ -727,25 +725,16 @@ function switchCreatorTab(tab) {
   }
 }
 
-// ── Line Numbers & Character Stats ──────────────────────────────────────────
+// ── Character & Line Stats ────────────────────────────────────────────────
 function updateEditorStats() {
   const text = $('#pasteArea').val();
   const lines = text.split('\n');
   const lineCount = lines.length;
   const charCount = text.length;
 
-  let numsHtml = '';
-  for(let i = 1; i <= Math.max(lineCount, 1); i++) {
-    numsHtml += i + '<br>';
-  }
-  $('#lineNumbers').html(numsHtml);
   $('#editorLines').text(`Lines: ${lineCount}`);
   $('#editorChars').text(`Characters: ${charCount}`);
 }
-
-$('#pasteArea').on('scroll', function() {
-  $('#lineNumbers').scrollTop($(this).scrollTop());
-});
 
 // ── Insert Shortcuts Templates ──────────────────────────────────────────────
 function insertShortcutTemplate(type) {

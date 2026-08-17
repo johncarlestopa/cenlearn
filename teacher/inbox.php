@@ -21,12 +21,14 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_confirmations` (
 // from class_confirmations. Pending = total_students - accepted - declined.
 $classesQ = $conn->query("
     SELECT c.id, c.class_name, c.subject, c.section, c.year_level, c.schedule_json, c.schedule_room,
-           COUNT(DISTINCT cm.user_code) AS total_students,
+           COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS total_students,
            SUM(CASE WHEN cc.status='accepted' THEN 1 ELSE 0 END) AS accepted,
            SUM(CASE WHEN cc.status='declined' THEN 1 ELSE 0 END) AS declined
     FROM classes c
     LEFT JOIN class_members cm
            ON cm.class_id = c.id AND cm.user_code != '$tc'
+    LEFT JOIN users u
+           ON cm.user_code = u.user_code
     LEFT JOIN class_confirmations cc
            ON cc.class_id = c.id
           AND cc.student_code IN (SELECT user_code FROM class_members WHERE class_id=c.id AND user_code!='$tc')
@@ -170,11 +172,13 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <div class="sb-nav-sec">Main</div>
     <ul>
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Subject Log Book</a></li>
+      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">

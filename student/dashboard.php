@@ -561,28 +561,34 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
 
       <?php if($topic_recs['weak_count'] > 0): ?>
-      <!-- Weak topic bars with module links -->
+      <!-- Weak topic bars with module links & standard references -->
       <div style="margin-bottom:16px;">
         <div class="ai-recs-title" style="margin-bottom:10px;">
           <i class="fa fa-exclamation-triangle" style="color:#ef4444;font-size:13px;"></i>
-          Weak Topics (<?php echo $topic_recs['weak_count']; ?> need improvement)
+          Weak Topics (<?php echo $topic_recs['weak_count']; ?> need improvement) &bull; <span style="font-size:11px;color:#6366f1;font-weight:600;"><i class="fa fa-globe"></i> International Standards Tracked</span>
         </div>
         <?php foreach(array_slice($topic_recs['weak_topics'], 0, 5) as $wt_idx => $wt):
           $wpct  = $wt['score_pct'];
           $wclr  = $wpct < 40 ? '#ef4444' : '#f97316';
           $wbg   = $wpct < 40 ? '#fee2e2' : '#ffedd5';
           $wtxt  = $wpct < 40 ? '#991b1b' : '#9a3412';
-          $badge = $wpct < 40 ? '🔴 Critical' : '🟡 Needs Review';
+          $badge = $wpct < 40 ? '🔴 Critical Gap' : '🟡 Needs Practice';
+          $stdRef = $wt['standard_ref'] ?? null;
           $uid   = 'wt_'.$wt_idx;
         ?>
-        <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.02);">
           <!-- Topic header row -->
           <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fafafa;cursor:pointer;" onclick="toggleWtPanel('<?php echo $uid; ?>')">
             <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-                <span style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($wt['topic']); ?></span>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($wt['topic']); ?></span>
                 <span style="background:<?php echo $wbg;?>;color:<?php echo $wtxt;?>;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;"><?php echo $badge; ?></span>
-                <span style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($wt['subject']); ?></span>
+                <?php if($stdRef): ?>
+                <span style="background:#ede9fe;color:#5b21b6;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700;" title="<?php echo htmlspecialchars($stdRef['bloom_desc']); ?>">
+                  <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($stdRef['bloom_level']); ?>
+                </span>
+                <?php endif; ?>
+                <span style="font-size:10.5px;color:#94a3b8;"><?php echo htmlspecialchars($wt['subject']); ?></span>
               </div>
               <div style="height:7px;background:#f1f5f9;border-radius:99px;overflow:hidden;">
                 <div style="height:100%;width:<?php echo $wpct;?>%;background:<?php echo $wclr;?>;border-radius:99px;transition:width .5s;"></div>
@@ -595,32 +601,52 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           <!-- Expandable detail panel -->
           <div id="<?php echo $uid;?>_panel" style="display:none;border-top:1px solid #f1f5f9;">
 
-            <!-- Quiz context -->
+            <!-- International Standard Reference Banner -->
+            <?php if($stdRef): ?>
+            <div style="padding:10px 14px;background:#f5f3ff;border-bottom:1px solid #ede9fe;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                <div style="font-size:10.5px;font-weight:800;color:#5b21b6;text-transform:uppercase;letter-spacing:.8px;display:flex;align-items:center;gap:5px;">
+                  <i class="fa fa-globe"></i> International Standard Competency Benchmark
+                </div>
+                <span style="font-size:9.5px;background:#ddd6fe;color:#4c1d95;padding:1px 6px;border-radius:4px;font-weight:700;"><?php echo htmlspecialchars($stdRef['standard_code']); ?></span>
+              </div>
+              <p style="font-size:11.5px;color:#475569;margin:0 0 4px;line-height:1.4;"><?php echo htmlspecialchars($stdRef['standard_rec']); ?></p>
+              <div style="font-size:10px;color:#6d28d9;font-weight:600;">
+                <i class="fa fa-bullseye"></i> Target Standard: <strong><?php echo htmlspecialchars($stdRef['target_benchmark']); ?></strong>
+              </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Quiz context (Tracked Weak Quizzes) -->
             <?php if(!empty($wt['quiz_context'])): ?>
             <div style="padding:10px 14px;background:#fffbeb;border-bottom:1px solid #fef3c7;">
               <div style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;">
-                <i class="fa fa-question-circle" style="margin-right:4px;"></i>Quiz Performance on this Topic
+                <i class="fa fa-question-circle" style="margin-right:4px;"></i>Tracked Quiz Performance on this Topic
               </div>
               <?php foreach($wt['quiz_context'] as $qc):
                 $qpct = $qc['total'] > 0 ? round(($qc['earned'] / $qc['total']) * 100) : 0;
                 $qclr = $qpct >= 75 ? '#10b981' : ($qpct >= 50 ? '#f59e0b' : '#ef4444');
+                $gapPct = max(0, 100 - $qpct);
               ?>
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;padding:6px 8px;background:#fff;border-radius:7px;border:1px solid #fde68a;">
-                <i class="fa fa-file-text-o" style="color:#f59e0b;font-size:11px;flex-shrink:0;"></i>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;padding:7px 10px;background:#fff;border-radius:8px;border:1px solid #fde68a;">
+                <i class="fa fa-file-text-o" style="color:#f59e0b;font-size:13px;flex-shrink:0;"></i>
                 <div style="flex:1;min-width:0;">
-                  <span style="font-size:12px;font-weight:600;color:#0f172a;"><?php echo htmlspecialchars($qc['quiz_title']); ?></span>
+                  <span style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($qc['quiz_title']); ?></span>
                   <span style="font-size:10px;color:#94a3b8;margin-left:6px;"><?php echo htmlspecialchars($qc['class_name']); ?></span>
                 </div>
-                <span style="font-size:12px;font-weight:800;color:<?php echo $qclr;?>;flex-shrink:0;"><?php echo $qc['earned']; ?>/<?php echo $qc['total']; ?> pts</span>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <span style="font-size:11px;font-weight:800;color:<?php echo $qclr;?>;"><?php echo $qc['earned']; ?>/<?php echo $qc['total']; ?> pts (<?php echo $qpct; ?>%)</span>
+                  <span style="font-size:9.5px;background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:4px;font-weight:700;">-<?php echo $gapPct; ?>% Gap</span>
+                </div>
               </div>
               <?php endforeach; ?>
             </div>
             <?php endif; ?>
 
-            <!-- Study materials -->
+            <!-- Study materials (Weak Module Tracker) -->
             <div style="padding:10px 14px;">
               <div style="font-size:10px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;">
-                <i class="fa fa-book" style="margin-right:4px;"></i>Study Materials for this Topic
+                <i class="fa fa-book" style="margin-right:4px;"></i>Weak Module Study Materials
               </div>
               <?php if(!empty($wt['modules'])): ?>
                 <?php foreach($wt['modules'] as $mod):
@@ -666,7 +692,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div style="margin-bottom:16px;">
         <div class="ai-recs-title" style="margin-bottom:10px;">
           <i class="fa fa-check-circle" style="color:#10b981;font-size:13px;"></i>
-          Strong Topics (<?php echo $topic_recs['strong_count']; ?> mastered)
+          Strong Topics (<?php echo $topic_recs['strong_count']; ?> mastered) &bull; <span style="font-size:11px;color:#10b981;font-weight:600;">Bloom L5-L6 Competency Met</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
           <?php foreach(array_slice($topic_recs['strong_topics'], 0, 8) as $st): ?>
@@ -679,20 +705,38 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
       <?php endif; ?>
 
-      <!-- ML Recommendations -->
+      <!-- ML Recommendations with Standard Citations -->
       <div class="ai-recs-title" style="margin-bottom:10px;">
         <i class="fa fa-lightbulb-o" style="color:#f59e0b;font-size:14px;"></i>
-        <?php echo $topic_recs['ml_active'] ? 'ML-Powered' : 'Personalized'; ?> Study Recommendations
+        <?php echo $topic_recs['ml_active'] ? 'ML-Powered' : 'Pedagogical'; ?> Standard Study Suggestions
       </div>
       <div>
-        <?php foreach($topic_recs['recommendations'] as $rec): ?>
-        <div class="ai-rec-item <?php echo $rec['type']; ?>">
+        <?php foreach($topic_recs['recommendations'] as $rec):
+          $rStd = $rec['standard_ref'] ?? null;
+        ?>
+        <div class="ai-rec-item <?php echo $rec['type']; ?>" style="margin-bottom:10px;">
           <div class="ai-rec-ico <?php echo $rec['type']; ?>">
             <i class="fa <?php echo $rec['icon']; ?>"></i>
           </div>
           <div class="ai-rec-body">
-            <strong><?php echo $rec['title']; ?></strong>
-            <p><?php echo $rec['desc']; ?></p>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+              <strong><?php echo $rec['title']; ?></strong>
+              <?php if($rStd): ?>
+              <span style="font-size:9.5px;background:#f3e8ff;color:#6b21a8;padding:1px 6px;border-radius:4px;font-weight:700;">
+                <i class="fa fa-globe"></i> <?php echo htmlspecialchars($rStd['standard_code']); ?>
+              </span>
+              <?php endif; ?>
+            </div>
+            <p style="margin-bottom:6px;"><?php echo $rec['desc']; ?></p>
+            <?php if($rStd && !empty($rStd['remedial_steps'])): ?>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+              <?php foreach($rStd['remedial_steps'] as $sKey => $sVal): ?>
+              <span style="font-size:10px;background:#fff;border:1px solid #e2e8f0;padding:2px 7px;border-radius:5px;color:#334155;">
+                <strong><?php echo htmlspecialchars($sVal['phase']); ?>:</strong> <?php echo htmlspecialchars($sVal['standard']); ?>
+              </span>
+              <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
           </div>
           <?php if($rec['score_pct'] !== null): ?>
           <div style="font-size:13px;font-weight:800;color:<?php echo $rec['score_pct']<40?'#ef4444':'#f97316';?>;flex-shrink:0;white-space:nowrap;"><?php echo $rec['score_pct']; ?>%</div>
@@ -702,7 +746,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
     </div>
 
-    <!-- ── Suggested Study Plan card ── -->
+    <!-- ── Suggested International Standard Study Plan card ── -->
     <?php
     $planItems = array_filter($topic_recs['recommendations'], fn($r) => !empty($r['modules']) || $r['score_pct'] !== null);
     $criticalRecs = array_filter($planItems, fn($r) => ($r['priority'] ?? '') === 'High');
@@ -712,10 +756,10 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     <div class="ai-assistant-card" style="margin-bottom:24px;border-top:4px solid #8b5cf6;">
       <div class="ai-hdr" style="margin-bottom:14px;">
         <div class="ai-title">
-          <i class="fa fa-map" style="color:#8b5cf6;"></i> Suggested Study Plan
+          <i class="fa fa-map" style="color:#8b5cf6;"></i> International Standard Remediation Study Plan
         </div>
         <span class="ai-badge" style="background:#ede9fe;color:#5b21b6;">
-          <?php echo count($planItems); ?> topic<?php echo count($planItems)!==1?'s':''; ?> to review
+          <i class="fa fa-graduation-cap"></i> Bloom's Taxonomy &amp; ACM/IEEE CC2020 Aligned
         </span>
       </div>
 
@@ -723,28 +767,52 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div style="margin-bottom:16px;">
         <div style="font-size:11px;font-weight:700;color:#991b1b;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
           <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;flex-shrink:0;"></span>
-          🔴 Critical Priority — Review First
+          🔴 Critical Priority (Bloom L1-L2 Recall Deficit) &mdash; Remediate First
         </div>
-        <?php foreach($criticalRecs as $ci => $rec): ?>
-        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff5f5;border:1px solid #fecaca;border-radius:10px;margin-bottom:8px;">
-          <div style="width:28px;height:28px;background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            <span style="color:#fff;font-size:11px;font-weight:800;"><?php echo $ci+1; ?></span>
+        <?php foreach($criticalRecs as $ci => $rec): 
+          $rStd = $rec['standard_ref'] ?? null;
+        ?>
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:14px;background:#fff5f5;border:1px solid #fecaca;border-radius:12px;margin-bottom:10px;">
+          <div style="width:30px;height:30px;background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(239,68,68,.3);">
+            <span style="color:#fff;font-size:12px;font-weight:800;"><?php echo $ci+1; ?></span>
           </div>
           <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:3px;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></div>
-            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Score: <strong style="color:#ef4444;"><?php echo $rec['score_pct']; ?>%</strong> — needs immediate attention</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-size:13.5px;font-weight:700;color:#0f172a;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></span>
+              <span style="font-size:11px;font-weight:800;color:#ef4444;background:#fee2e2;padding:1px 8px;border-radius:99px;"><?php echo $rec['score_pct']; ?>% Mastery</span>
+              <?php if($rStd): ?>
+              <span style="font-size:10px;font-weight:700;color:#6d28d9;background:#ede9fe;padding:1px 6px;border-radius:4px;"><?php echo htmlspecialchars($rStd['standard_code']); ?></span>
+              <?php endif; ?>
+            </div>
+
+            <!-- 3-Phase Roadmap -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;margin-top:8px;margin-bottom:8px;">
+              <div style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#991b1b;text-transform:uppercase;"><i class="fa fa-book"></i> Phase 1: Module Study</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Re-read core principles &amp; definitions in module.</div>
+              </div>
+              <div style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#b45309;text-transform:uppercase;"><i class="fa fa-check-square-o"></i> Phase 2: Formative Retake</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Analyze missed quiz items and solve practice test.</div>
+              </div>
+              <div style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Phase 3: Benchmark Target</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Target &ge; 75% score on next assessment.</div>
+              </div>
+            </div>
+
+            <!-- Weak Module Document Links -->
             <?php if(!empty($rec['modules'])): ?>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;">
+              <span style="font-size:10px;font-weight:700;color:#991b1b;text-transform:uppercase;">Tagged Material:</span>
               <?php foreach(array_slice($rec['modules'],0,3) as $m): ?>
-              <a href="../shared/module_download.php?id=<?php echo $m['id']; ?>" target="_blank"
-                 style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;"
+              <a href="../shared/module_view.php?id=<?php echo $m['id']; ?>" target="_blank"
+                 style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;"
                  onmouseover="this.style.background='#fecaca'" onmouseout="this.style.background='#fee2e2'">
-                <i class="fa fa-download" style="font-size:9px;"></i> <?php echo htmlspecialchars($m['title']); ?>
+                <i class="fa fa-file-text-o" style="font-size:10px;"></i> <?php echo htmlspecialchars($m['title']); ?>
               </a>
               <?php endforeach; ?>
             </div>
-            <?php else: ?>
-            <span style="font-size:11px;color:#94a3b8;font-style:italic;">No materials tagged yet — ask your teacher</span>
             <?php endif; ?>
           </div>
         </div>
@@ -756,28 +824,52 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div>
         <div style="font-size:11px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
           <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;flex-shrink:0;"></span>
-          🟡 Needs Review
+          🟡 Needs Practice (Bloom L2-L3 Application Gap)
         </div>
-        <?php foreach($reviewRecs as $ri => $rec): ?>
-        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;margin-bottom:8px;">
-          <div style="width:28px;height:28px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            <span style="color:#fff;font-size:11px;font-weight:800;"><?php echo $ri+1; ?></span>
+        <?php foreach($reviewRecs as $ri => $rec): 
+          $rStd = $rec['standard_ref'] ?? null;
+        ?>
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:14px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;margin-bottom:10px;">
+          <div style="width:30px;height:30px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(245,158,11,.3);">
+            <span style="color:#fff;font-size:12px;font-weight:800;"><?php echo $ri+1; ?></span>
           </div>
           <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:3px;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></div>
-            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Score: <strong style="color:#f59e0b;"><?php echo $rec['score_pct']; ?>%</strong></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-size:13.5px;font-weight:700;color:#0f172a;"><?php echo $rec['topic'] ? htmlspecialchars($rec['topic']) : $rec['title']; ?></span>
+              <span style="font-size:11px;font-weight:800;color:#d97706;background:#fef3c7;padding:1px 8px;border-radius:99px;"><?php echo $rec['score_pct']; ?>% Mastery</span>
+              <?php if($rStd): ?>
+              <span style="font-size:10px;font-weight:700;color:#6d28d9;background:#ede9fe;padding:1px 6px;border-radius:4px;"><?php echo htmlspecialchars($rStd['standard_code']); ?></span>
+              <?php endif; ?>
+            </div>
+
+            <!-- 3-Phase Roadmap -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;margin-top:8px;margin-bottom:8px;">
+              <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#92400e;text-transform:uppercase;"><i class="fa fa-book"></i> Phase 1: Example Tracing</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Work through step-by-step module examples.</div>
+              </div>
+              <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#b45309;text-transform:uppercase;"><i class="fa fa-pencil"></i> Phase 2: Problem Solving</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Practice applied problem sets &amp; retake quizzes.</div>
+              </div>
+              <div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;">
+                <div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Phase 3: Benchmark Target</div>
+                <div style="font-size:11px;color:#475569;margin-top:2px;">Achieve &ge; 75% on upcoming tests.</div>
+              </div>
+            </div>
+
+            <!-- Weak Module Document Links -->
             <?php if(!empty($rec['modules'])): ?>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;">
+              <span style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;">Tagged Material:</span>
               <?php foreach(array_slice($rec['modules'],0,3) as $m): ?>
-              <a href="../shared/module_download.php?id=<?php echo $m['id']; ?>" target="_blank"
-                 style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;"
+              <a href="../shared/module_view.php?id=<?php echo $m['id']; ?>" target="_blank"
+                 style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;"
                  onmouseover="this.style.background='#fde68a'" onmouseout="this.style.background='#fef3c7'">
-                <i class="fa fa-download" style="font-size:9px;"></i> <?php echo htmlspecialchars($m['title']); ?>
+                <i class="fa fa-file-text-o" style="font-size:10px;"></i> <?php echo htmlspecialchars($m['title']); ?>
               </a>
               <?php endforeach; ?>
             </div>
-            <?php else: ?>
-            <span style="font-size:11px;color:#94a3b8;font-style:italic;">No materials tagged yet</span>
             <?php endif; ?>
           </div>
         </div>

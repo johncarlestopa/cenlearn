@@ -183,9 +183,9 @@ foreach($classes as $c) {
       <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li class="active"><a href="syllabus.php"><i class="fa fa-file-text-o"></i> Syllabus</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">

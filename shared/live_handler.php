@@ -18,6 +18,19 @@ $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 $conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`teacher_code` varchar(50) NOT NULL,`room_id` varchar(100) NOT NULL,`title` varchar(200) DEFAULT NULL,`scheduled_at` datetime DEFAULT NULL,`started_at` datetime DEFAULT NULL,`ended_at` datetime DEFAULT NULL,`status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',`requested_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`admitted_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (`id` int(11) NOT NULL AUTO_INCREMENT,`session_id` int(11) NOT NULL,`student_code` varchar(50) NOT NULL,`joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`left_at` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `session_student_att` (`session_id`,`student_code`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$conn->query("CREATE TABLE IF NOT EXISTS `live_peers` (
+    `id` int(11) NOT NULL AUTO_INCREMENT,
+    `session_id` int(11) NOT NULL,
+    `user_code` varchar(50) NOT NULL,
+    `peer_id` varchar(120) NOT NULL,
+    `name` varchar(120) NOT NULL,
+    `role` varchar(20) NOT NULL DEFAULT 'STUDENT',
+    `registered_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `last_seen` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `session_user` (`session_id`,`user_code`),
+    KEY `session_seen` (`session_id`,`last_seen`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 // Migration: add term column to live_sessions (stores which term the session belongs to)
 safeAddColumns($conn, 'live_sessions', ['term' => "varchar(20) NOT NULL DEFAULT 'midterm'"]);
 
@@ -235,18 +248,6 @@ if($action === 'register_peer'){
     $peer_id    = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
     $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $conn->query("CREATE TABLE IF NOT EXISTS live_peers (
-        id int(11) NOT NULL AUTO_INCREMENT,
-        session_id int(11) NOT NULL,
-        user_code varchar(50) NOT NULL,
-        peer_id varchar(120) NOT NULL,
-        name varchar(120) NOT NULL,
-        role varchar(20) NOT NULL DEFAULT 'STUDENT',
-        registered_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_seen datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (id),
-        UNIQUE KEY session_user (session_id,user_code)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $r = $conn->real_escape_string($role);
     $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role)
                   VALUES ($session_id,'$uc','$peer_id','$name','$r')
@@ -259,18 +260,6 @@ if($action === 'register_peer'){
 if($action === 'get_peers'){
     $session_id = intval($_GET['session_id'] ?? 0);
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
-    $conn->query("CREATE TABLE IF NOT EXISTS live_peers (
-        id int(11) NOT NULL AUTO_INCREMENT,
-        session_id int(11) NOT NULL,
-        user_code varchar(50) NOT NULL,
-        peer_id varchar(120) NOT NULL,
-        name varchar(120) NOT NULL,
-        role varchar(20) NOT NULL DEFAULT 'STUDENT',
-        registered_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_seen datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (id),
-        UNIQUE KEY session_user (session_id,user_code)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $res = $conn->query("SELECT peer_id, name, role, user_code FROM live_peers
                          WHERE session_id=$session_id
                            AND last_seen > DATE_SUB(NOW(), INTERVAL 30 SECOND)

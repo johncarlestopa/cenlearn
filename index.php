@@ -400,7 +400,7 @@ session_destroy();
     <button class="modal-close" onclick="closeLogin()" title="Close">&times;</button>
 
     <!-- Left — Sign in form -->
-    <div class="lc-left">
+    <form class="lc-left" id="loginForm" onsubmit="event.preventDefault(); login();">
       <div class="lc-header">
         <img src="dist/img/bcc_logo.jpg" alt="Bago City College" class="lc-logo">
         <div>
@@ -414,12 +414,12 @@ session_destroy();
 
       <label class="lc-label">User Name</label>
       <div class="lc-input-wrap">
-        <input id="txtUserName" type="text" class="lc-input" placeholder="User Name" autocomplete="off">
+        <input id="txtUserName" type="text" class="lc-input" placeholder="User Name" autocomplete="username">
       </div>
 
       <label class="lc-label">Password</label>
       <div class="lc-input-wrap">
-        <input id="txtPassword" type="password" class="lc-input" placeholder="Password" autocomplete="new-password" style="padding-right:44px;">
+        <input id="txtPassword" type="password" class="lc-input" placeholder="Password" autocomplete="current-password" style="padding-right:44px;">
         <button class="lc-toggle-pw" id="togglePwBtn" onclick="togglePassword()" type="button">
           <svg id="iconEye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           <svg id="iconEyeOff" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
@@ -427,14 +427,14 @@ session_destroy();
       </div>
 
       <div id="errBox" class="lc-err"></div>
-      <button id="btnLogin" class="lc-btn-login" onclick="login()">Log in</button>
+      <button id="btnLogin" type="submit" class="lc-btn-login">Log in</button>
 
       <div style="margin-top:20px; padding-top:16px; border-top:1px solid #f1f5f9; text-align:center; font-size:13px; color:#64748b;">
         Don't have an account? Register as<br>
         <a href="teacher/register.php" style="color:#0d9488; font-weight:700; text-decoration:none; margin-right:6px;"><i class="fa fa-graduation-cap"></i> Teacher</a> | 
         <a href="superadmin/register.php" style="color:#8b5cf6; font-weight:700; text-decoration:none; margin-left:6px;"><i class="fa fa-shield"></i> Super Admin</a>
       </div>
-    </div>
+    </form>
 
   </div>
 </div>
@@ -452,6 +452,7 @@ function scrollToSection(e, id) {
 // Create Floating Particles
 function createParticles() {
   const container = document.getElementById('particles');
+  if (!container) return;
   const particleCount = 40;
   for (let i = 0; i < particleCount; i++) {
     const particle = document.createElement('div');

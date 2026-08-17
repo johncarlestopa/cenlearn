@@ -35,11 +35,16 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_modules` (
     KEY `topic` (`topic`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-safeAddColumns($conn, 'class_modules', ['topic' => 'varchar(200) DEFAULT NULL AFTER `original_name`']);
+safeAddColumns($conn, 'class_modules', [
+    'topic'     => 'varchar(200) DEFAULT NULL AFTER `original_name`',
+    'folder_id' => 'int(11) DEFAULT NULL AFTER `class_id`'
+]);
 
-$class_id = intval($_POST['class_id'] ?? 0);
-$title    = trim($_POST['title'] ?? '');
-$topic    = trim($_POST['topic'] ?? '');
+$class_id  = intval($_POST['class_id'] ?? 0);
+$title     = trim($_POST['title'] ?? '');
+$topic     = trim($_POST['topic'] ?? '');
+$folder_id = !empty($_POST['folder_id']) ? intval($_POST['folder_id']) : null;
+$folderSql = $folder_id ? "$folder_id" : "NULL";
 
 if (!$class_id || !$title) {
     ob_end_clean();
@@ -114,8 +119,8 @@ $on            = $conn->real_escape_string($orig);
 $sz            = intval($_FILES['file']['size']);
 $topic_escaped = $conn->real_escape_string($topic);
 
-$conn->query("INSERT INTO class_modules (class_id, uploaded_by, title, filename, original_name, file_size, topic)
-              VALUES ($class_id, '$tc', '$t', '$fn', '$on', $sz, '$topic_escaped')");
+$conn->query("INSERT INTO class_modules (class_id, folder_id, uploaded_by, title, filename, original_name, file_size, topic)
+              VALUES ($class_id, $folderSql, '$tc', '$t', '$fn', '$on', $sz, '$topic_escaped')");
 $module_id = $conn->insert_id;
 
 // Background tasks wrapped safely to avoid breaking file upload

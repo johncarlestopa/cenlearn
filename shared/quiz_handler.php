@@ -10,6 +10,7 @@ $conn->query("CREATE TABLE IF NOT EXISTS `quizzes` (`id` int(11) NOT NULL AUTO_I
 $conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_questions tinyint(1) DEFAULT 0");
 $conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS shuffle_answers tinyint(1) DEFAULT 0");
 $conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS term varchar(20) NOT NULL DEFAULT 'midterm'");
+$conn->query("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS start_date datetime DEFAULT NULL AFTER time_limit");
 // Create class_record tables if missing (needed for auto-sync)
 $conn->query("CREATE TABLE IF NOT EXISTS `class_record_columns` (`id` int(11) NOT NULL AUTO_INCREMENT,`class_id` int(11) NOT NULL,`component` enum('written','performance','exam') NOT NULL,`title` varchar(100) NOT NULL,`max_score` decimal(6,2) NOT NULL DEFAULT 100,`sort_order` int(11) DEFAULT 0,`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,`session_id` int(11) DEFAULT NULL,`term` varchar(20) NOT NULL DEFAULT 'midterm',`quiz_id` int(11) DEFAULT NULL,PRIMARY KEY (`id`),KEY `class_id` (`class_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $conn->query("ALTER TABLE `class_record_columns` ADD COLUMN IF NOT EXISTS `quiz_id` int(11) DEFAULT NULL");
@@ -49,6 +50,7 @@ if($action === 'create' && $role === 'TEACHER'){
     $title       = trim($_POST['title'] ?? '');
     $instructions= trim($_POST['instructions'] ?? '');
     $time_limit  = intval($_POST['time_limit'] ?? 0);
+    $start_date  = trim($_POST['start_date'] ?? '');
     $due_date    = trim($_POST['due_date'] ?? '');
     $questions   = json_decode($_POST['questions'] ?? '[]', true);
 
@@ -75,6 +77,7 @@ if($action === 'create' && $role === 'TEACHER'){
     $t   = $conn->real_escape_string($title);
     $ins = $conn->real_escape_string($instructions);
     $tl  = $time_limit > 0 ? $time_limit : 'NULL';
+    $sd  = $start_date ? "'".$conn->real_escape_string($start_date)."'" : 'NULL';
     $dd  = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
     $cidVal = $class_id > 0 ? $class_id : 'NULL';
     $sq  = intval($_POST['shuffle_questions'] ?? 0);
@@ -82,8 +85,8 @@ if($action === 'create' && $role === 'TEACHER'){
     $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
     if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
-    $insRes = $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,due_date,shuffle_questions,shuffle_answers,term,is_active)
-                  VALUES ($cidVal,'$uc','$t','$ins',$tl,$dd,$sq,$sa,'$term',1)");
+    $insRes = $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,start_date,due_date,shuffle_questions,shuffle_answers,term,is_active)
+                  VALUES ($cidVal,'$uc','$t','$ins',$tl,$sd,$dd,$sq,$sa,'$term',1)");
     if(!$insRes) {
         echo json_encode(['success'=>false, 'msg'=>'Failed to save quiz: '.$conn->error]);
         exit;
@@ -154,32 +157,46 @@ if($action === 'delete' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Copy Quiz to another class ──────────────────────────────────
+// ── Teacher: Copy / Add Quiz to another class ──────────────────────────────────
 if($action === 'copy' && $role === 'TEACHER'){
     $quiz_id         = intval($_POST['quiz_id'] ?? 0);
     $target_class_id = intval($_POST['target_class_id'] ?? 0);
+    $start_date      = trim($_POST['start_date'] ?? '');
+    $due_date        = trim($_POST['due_date'] ?? '');
 
     if(!$quiz_id || !$target_class_id){ echo json_encode(['success'=>false,'msg'=>'Invalid request']); exit; }
 
     // Verify teacher owns the source quiz
     $qz = $conn->query("SELECT * FROM quizzes WHERE id=$quiz_id AND teacher_code='$uc'");
-    if($qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
+    if(!$qz || $qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
     $quiz = $qz->fetch_assoc();
 
     // Verify teacher owns the target class
     $tc = $conn->query("SELECT id FROM classes WHERE id=$target_class_id AND teacher_code='$uc'");
-    if($tc->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Target class not found or unauthorized']); exit; }
+    if(!$tc || $tc->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Target class not found or unauthorized']); exit; }
 
     // Copy quiz
     $new_title = !empty($_POST['new_title']) ? trim($_POST['new_title']) : $quiz['title'];
     $t   = $conn->real_escape_string($new_title);
     $ins = $conn->real_escape_string($quiz['instructions'] ?? '');
     $tl  = $quiz['time_limit'] ? intval($quiz['time_limit']) : 'NULL';
-    $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,is_active)
-                  VALUES ($target_class_id,'$uc','$t','$ins',$tl,1)");
+    $sq  = intval($quiz['shuffle_questions'] ?? 0);
+    $sa  = intval($quiz['shuffle_answers'] ?? 0);
+    $term= $conn->real_escape_string($quiz['term'] ?? 'midterm');
+
+    $sd = $start_date !== '' ? "'".$conn->real_escape_string($start_date)."'" : (!empty($quiz['start_date']) ? "'".$conn->real_escape_string($quiz['start_date'])."'" : 'NULL');
+    $dd = $due_date !== '' ? "'".$conn->real_escape_string($due_date)."'" : (!empty($quiz['due_date']) ? "'".$conn->real_escape_string($quiz['due_date'])."'" : 'NULL');
+
+    $insRes = $conn->query("INSERT INTO quizzes (class_id,teacher_code,title,instructions,time_limit,start_date,due_date,shuffle_questions,shuffle_answers,term,is_active)
+                  VALUES ($target_class_id,'$uc','$t','$ins',$tl,$sd,$dd,$sq,$sa,'$term',1)");
+    if(!$insRes) {
+        echo json_encode(['success'=>false, 'msg'=>'Failed to copy quiz: '.$conn->error]);
+        exit;
+    }
     $new_quiz_id = $conn->insert_id;
 
     // Copy all questions
+    $quiz_max_score = 0;
     $qs = $conn->query("SELECT * FROM quiz_questions WHERE quiz_id=$quiz_id ORDER BY id");
     while($q = $qs->fetch_assoc()){
         $qt  = $conn->real_escape_string($q['question_text']);
@@ -188,11 +205,24 @@ if($action === 'copy' && $role === 'TEACHER'){
         $ans = $conn->real_escape_string($q['correct_answer'] ?? '');
         $pts = intval($q['points']);
         $topic = $conn->real_escape_string($q['topic'] ?? '');
+        $quiz_max_score += $pts;
         $conn->query("INSERT INTO quiz_questions (quiz_id,question_text,topic,question_type,options,correct_answer,points)
                       VALUES ($new_quiz_id,'$qt','$topic','$qtp','$opt','$ans',$pts)");
     }
 
-    echo json_encode(['success'=>true,'msg'=>'Quiz copied successfully','new_id'=>$new_quiz_id]);
+    if($quiz_max_score <= 0) $quiz_max_score = 100;
+
+    // Auto-create a class_record_columns entry for the target class
+    if($term !== 'none' && $target_class_id > 0){
+        $qColTitle = $conn->real_escape_string($new_title);
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$target_class_id AND quiz_id=$new_quiz_id LIMIT 1");
+        if(!$colCheck || $colCheck->num_rows === 0){
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
+                          VALUES ($target_class_id, 'written', '$qColTitle', $quiz_max_score, 0, '$term', $new_quiz_id)");
+        }
+    }
+
+    echo json_encode(['success'=>true,'msg'=>'Quiz added to target class with schedule successfully!','new_id'=>$new_quiz_id]);
     exit;
 }
 
@@ -399,6 +429,12 @@ if($action === 'get_questions'){
 
     if(!$isTeacherOrAdmin){
         if(empty($quiz['is_active'])){ echo json_encode(['success'=>false,'msg'=>'Quiz is currently inactive']); exit; }
+        if(!empty($quiz['start_date'])){
+            if(strtotime($quiz['start_date']) > time()){
+                echo json_encode(['success'=>false,'msg'=>'This quiz is scheduled to start on ' . date('M d, Y g:i A', strtotime($quiz['start_date'])) . '. Please check back then!']);
+                exit;
+            }
+        }
         if(!empty($quiz['due_date'])){
             if(strtotime($quiz['due_date']) < time()){
                 echo json_encode(['success'=>false,'msg'=>'This quiz has expired and is no longer available']);
@@ -634,12 +670,18 @@ if($action === 'submit'){
     $chk = $conn->query("SELECT id FROM quiz_submissions WHERE quiz_id=$quiz_id AND student_code='$uc'");
     if($chk->num_rows > 0){ echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; }
 
-    // Get quiz details and check expiration
-    $qz = $conn->query("SELECT q.class_id, q.due_date FROM quizzes q WHERE q.id=$quiz_id");
+    // Get quiz details and check start / expiration
+    $qz = $conn->query("SELECT q.class_id, q.start_date, q.due_date FROM quizzes q WHERE q.id=$quiz_id");
     if(!$qz || $qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
     $quiz = $qz->fetch_assoc();
     $class_id = intval($quiz['class_id'] ?? 0);
 
+    if(!empty($quiz['start_date'])){
+        if(strtotime($quiz['start_date']) > time()){
+            echo json_encode(['success'=>false,'msg'=>'This quiz has not started yet.']);
+            exit;
+        }
+    }
     if(!empty($quiz['due_date'])){
         if(strtotime($quiz['due_date']) < time()){
             echo json_encode(['success'=>false,'msg'=>'This quiz has expired. Submissions are no longer allowed.']);

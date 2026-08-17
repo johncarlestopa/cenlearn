@@ -7,10 +7,10 @@ if(empty($user) || $user['user_group'] !== 'SUPERADMIN'){
     header('Location: ../index.php'); exit;
 }
 
-$qStudents = $conn->query("SELECT * FROM users WHERE user_group='STUDENT' ORDER BY last_name, first_name");
-$total     = $qStudents->num_rows;
+$qStudents = $conn->query("SELECT u.* FROM users u WHERE u.user_group='STUDENT' GROUP BY u.user_code ORDER BY u.last_name, u.first_name");
+$total     = (int)($conn->query("SELECT COUNT(DISTINCT user_code) c FROM users WHERE user_group='STUDENT'")->fetch_assoc()['c'] ?? 0);
 
-$qActive   = $conn->query("SELECT COUNT(*) c FROM users WHERE user_group='STUDENT' AND is_active=1");
+$qActive   = $conn->query("SELECT COUNT(DISTINCT user_code) c FROM users WHERE user_group='STUDENT' AND is_active=1");
 $active    = $qActive->fetch_assoc()['c'];
 
 $qPrograms = $conn->query("SELECT COUNT(DISTINCT program_code) c FROM users WHERE user_group='STUDENT' AND program_code!=''");
@@ -110,9 +110,6 @@ $programs  = $qPrograms->fetch_assoc()['c'];
       <button class="btn-cl btn-amber sm" id="btnRefreshAll" onclick="refreshAllStudents()">
         <i class="fa fa-refresh"></i> Refresh All from TechnoPal
       </button>
-      <a href="dashboard.php" class="btn-cl btn-ghost sm">
-        <i class="fa fa-arrow-left"></i> Back
-      </a>
     </div>
   </header>
 

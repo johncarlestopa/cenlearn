@@ -20,9 +20,11 @@ $classes = $conn->query("
            c.class_code AS display_code
     FROM classes c 
     LEFT JOIN (
-        SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
-        FROM class_members 
-        GROUP BY class_id
+        SELECT cm.class_id, COUNT(DISTINCT cm.user_code) AS student_count 
+        FROM class_members cm
+        JOIN users u ON cm.user_code = u.user_code
+        WHERE u.user_group = 'STUDENT'
+        GROUP BY cm.class_id
     ) cm ON cm.class_id = c.id
     WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY c.id DESC
@@ -30,7 +32,7 @@ $classes = $conn->query("
 $totalClasses = $classes ? $classes->num_rows : 0;
 $classRows = [];
 if($classes) while($r = $classes->fetch_assoc()) $classRows[] = $r;
-$totalStudents = array_sum(array_map(fn($r) => max(0,(int)$r['student_count']), $classRows));
+$totalStudents = (int)($conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
 
 // Archived classes
 $archived = $conn->query("
@@ -38,9 +40,11 @@ $archived = $conn->query("
            c.class_code AS display_code
     FROM classes c 
     LEFT JOIN (
-        SELECT class_id, GREATEST(0, COUNT(*) - 1) AS student_count 
-        FROM class_members 
-        GROUP BY class_id
+        SELECT cm.class_id, COUNT(DISTINCT cm.user_code) AS student_count 
+        FROM class_members cm
+        JOIN users u ON cm.user_code = u.user_code
+        WHERE u.user_group = 'STUDENT'
+        GROUP BY cm.class_id
     ) cm ON cm.class_id = c.id
     WHERE c.teacher_code='$tc' AND c.is_archived=1 AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY c.id DESC
@@ -92,35 +96,35 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     *,*::before,*::after{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
     body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1e293b;}
-    .t-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    .t-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
     .t-sidebar.open{transform:translateX(0);}
     @media(min-width: 901px) { .t-sidebar{transform:translateX(0);} }
-    .sb-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
-    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 4px 14px rgba(16,185,129,.4);}
-    .sb-logo i{color:#fff;font-size:17px;}
-    .sb-brand h2{color:#fff;font-size:18px;font-weight:800;margin:0;}
+    .sb-brand{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.07);}
+    .sb-logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;box-shadow:0 3px 10px rgba(16,185,129,.35);}
+    .sb-logo i{color:#fff;font-size:15px;}
+    .sb-brand h2{color:#fff;font-size:16px;font-weight:800;margin:0;}
     .sb-brand h2 span{color:#10b981;}
-    .sb-brand p{color:rgba(255,255,255,.3);font-size:10px;margin:2px 0 0;}
+    .sb-brand p{color:rgba(255,255,255,.3);font-size:9.5px;margin:2px 0 0;}
     .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
-    .sb-nav-sec{padding:10px 20px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
+    .sb-nav-sec{padding:8px 18px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
     .sb-nav ul{list-style:none;margin:0;padding:0;}
-    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.55);text-decoration:none;font-size:13px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:9px 18px;color:rgba(255,255,255,.55);text-decoration:none;font-size:12.5px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
     .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
     .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
     .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
     .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
-    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255,255,255,0.6) !important;border-left:none !important;}
+    .sb-submenu li a{padding:7px 16px 7px 34px !important;font-size:11.5px !important;color:rgba(255,255,255,0.6) !important;border-left:none !important;}
     .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
     .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
-    .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
-    .sb-meta span{color:rgba(255,255,255,.38);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:all .18s;}
+    .sb-footer{padding:12px 18px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+    .sb-av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+    .sb-meta span{color:rgba(255,255,255,.38);font-size:9.5px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;transition:all .18s;}
     .sb-out:hover{background:rgba(255,255,255,.12);color:#fff;}
     .t-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;transition:margin 0s;}
-    @media(min-width: 901px) { .t-main{margin-left:260px;} }
+    @media(min-width: 901px) { .t-main{margin-left:240px;} }
     .t-topbar{background:#fff;padding:0 28px;height:62px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);}
     .t-topbar h3{font-size:16px;font-weight:700;color:#0f172a;margin:0;}
     .t-topbar p{font-size:12px;color:#64748b;margin:0;}
@@ -128,43 +132,43 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .top-stats-card {
       background: #ffffff;
       border: 1.5px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 18px 24px;
+      border-radius: 12px;
+      padding: 12px 18px;
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+      margin-bottom: 18px;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.02);
     }
     .stat-item {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
     }
     .stat-item:not(:last-child) {
       border-right: 1px solid #f1f5f9;
-      padding-right: 20px;
+      padding-right: 14px;
     }
     .stat-item:not(:first-child) {
-      padding-left: 20px;
+      padding-left: 14px;
     }
     .stat-circle {
-      width: 46px;
-      height: 46px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
+      font-size: 15px;
       flex-shrink: 0;
     }
     .stat-info span {
       display: block;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       color: #64748b;
     }
     .stat-info strong {
-      font-size: 22px;
+      font-size: 18px;
       font-weight: 800;
       line-height: 1.2;
     }
@@ -260,72 +264,82 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .class-row-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px 18px;
-      margin-bottom: 10px;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .class-row-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
       border-color: #a7f3d0;
     }
     .crc-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
     }
     .crc-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
       background: linear-gradient(135deg, #10b981, #059669);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 16px;
+      font-size: 14px;
       flex-shrink: 0;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.22);
+    }
+    .crc-info {
+      min-width: 0;
+      flex: 1;
     }
     .crc-info h5 {
-      font-size: 14.5px;
+      font-size: 13.5px;
       font-weight: 700;
       color: #0f172a;
-      margin: 0 0 4px 0;
+      margin: 0 0 2px 0;
       letter-spacing: -0.1px;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .crc-meta {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 12px;
+      gap: 6px;
+      font-size: 11.5px;
       color: #475569;
       font-weight: 500;
       flex-wrap: wrap;
     }
     .crc-meta .dot {
       color: #cbd5e1;
-      font-size: 8px;
+      font-size: 7px;
     }
     .code-badge-green {
       background: #ecfdf5;
       color: #047857;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 6px;
+      padding: 2px 7px;
+      border-radius: 5px;
       font-family: 'Inter', sans-serif;
       cursor: pointer;
       border: 1px solid #a7f3d0;
       transition: all 0.15s ease;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
     .code-badge-green:hover {
       background: #d1fae5;
@@ -336,56 +350,59 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     .student-badge-blue {
       background: #eff6ff;
       color: #1d4ed8;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 6px;
+      padding: 2px 7px;
+      border-radius: 5px;
       border: 1px solid #bfdbfe;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       transition: all 0.15s ease;
     }
     .crc-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .crc-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 12px;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11.5px;
       font-weight: 600;
       font-family: 'Inter', sans-serif;
       text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
       border: none;
+      min-height: 32px;
     }
     .crc-btn:hover {
       text-decoration: none;
       transform: translateY(-1px);
     }
     .crc-btn.icon-only {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       padding: 0;
-      font-size: 12.5px;
-      border-radius: 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      min-height: 30px;
     }
     .crc-btn.open-btn {
       background: linear-gradient(135deg, #10b981, #059669);
       color: #ffffff;
-      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.22);
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
       font-weight: 700;
     }
     .crc-btn.open-btn:hover {
       opacity: .92;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.32);
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3);
       color: #ffffff;
     }
     .crc-btn.open-btn.close-state {
@@ -447,30 +464,88 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     footer.t-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
 
     @media(max-width: 768px) {
+      .t-topbar {
+        padding: 8px 12px !important;
+        height: auto !important;
+        min-height: 52px !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+      .t-topbar p {
+        display: none !important;
+      }
+      .t-topbar .btn-primary-t {
+        padding: 6px 12px !important;
+        font-size: 12px !important;
+        min-height: 32px !important;
+        gap: 4px !important;
+      }
       .top-stats-card {
-        grid-template-columns: 1fr;
-        gap: 16px;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 6px !important;
+        padding: 10px 8px !important;
+        margin-bottom: 14px !important;
+      }
+      .stat-item {
+        flex-direction: column !important;
+        text-align: center !important;
+        gap: 4px !important;
       }
       .stat-item:not(:last-child) {
-        border-right: none;
-        border-bottom: 1px solid #f1f5f9;
-        padding-right: 0;
-        padding-bottom: 12px;
+        border-right: none !important;
+        border-bottom: none !important;
+        padding-right: 0 !important;
+        padding-bottom: 0 !important;
       }
       .stat-item:not(:first-child) {
-        padding-left: 0;
+        padding-left: 0 !important;
+      }
+      .stat-circle {
+        width: 32px !important;
+        height: 32px !important;
+        font-size: 13px !important;
+        margin: 0 auto !important;
+      }
+      .stat-info span {
+        font-size: 10px !important;
+      }
+      .stat-info strong {
+        font-size: 15px !important;
+      }
+      .search-box-modern {
+        min-width: 100% !important;
+      }
+      .tabs-wrapper {
+        width: 100% !important;
+      }
+      .tab-btn-modern {
+        flex: 1 !important;
+        justify-content: center !important;
+        padding: 7px 8px !important;
+        font-size: 12px !important;
       }
       .class-row-card {
         flex-direction: column;
         align-items: flex-start;
-        gap: 14px;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .crc-left {
+        width: 100%;
       }
       .crc-actions {
         width: 100%;
+        justify-content: flex-start;
         flex-wrap: wrap;
+        gap: 6px;
+        border-top: 1px dashed #f1f5f9;
+        padding-top: 8px;
+        margin-top: 2px;
       }
-    }
-  </style>:center;}
+      .crc-btn.open-btn {
+        flex: 1;
+        justify-content: center;
+      }
     }
   </style>
 </head>
@@ -501,6 +576,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -524,7 +600,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="dashboard.php" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-primary-t" style="background:#fff;border:1px solid #cbd5e1;color:#475569;box-shadow:none;text-decoration:none;"><i class="fa fa-arrow-left"></i> Back</a>
+      <a href="subject_repository.php" class="btn-primary-t" style="background:#f8fafc;border:1px solid #cbd5e1;color:#334155;box-shadow:none;text-decoration:none;"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Subject Repository</a>
       <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
     </div>
   </header>
@@ -845,7 +921,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
   </div>
 </div>
 <?php include '../includes/scripts.php'; ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../plugins/doc_viewer/xlsx.full.min.js"></script>
 <script>
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){

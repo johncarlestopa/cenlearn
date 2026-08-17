@@ -17,7 +17,7 @@ $classesQ = $conn->query("
              (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name) AND s.teacher_code = c.teacher_code AND s.is_subject_only = 1 LIMIT 1),
              c.class_code
            ) AS display_code,
-           COUNT(CASE WHEN u.user_group='STUDENT' THEN cm.id END) AS student_count
+           COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS student_count
     FROM classes c
     LEFT JOIN class_members cm ON c.id = cm.class_id
     LEFT JOIN users u ON cm.user_code = u.user_code
@@ -26,6 +26,7 @@ $classesQ = $conn->query("
 ");
 $classRows = [];
 while($r = $classesQ->fetch_assoc()) $classRows[] = $r;
+$totalUniqueStudents = (int)($conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
 
 // For each class, get a summary of graded entries
 $classSummary = [];
@@ -275,6 +276,7 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
       <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li class="active"><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -311,7 +313,7 @@ $pendingCount = $pendingQ ? (int)$pendingQ->fetch_assoc()['c'] : 0;
         </div>
         <div class="hero-stat">
           <div class="hstat"><strong><?php echo count($classRows); ?></strong><span>Classes</span></div>
-          <div class="hstat"><strong><?php echo array_sum(array_column($classRows,'student_count')); ?></strong><span>Students</span></div>
+          <div class="hstat"><strong><?php echo $totalUniqueStudents; ?></strong><span>Students</span></div>
           <div class="hstat"><strong><?php echo array_sum(array_column($classSummary,'columns')); ?></strong><span>Score Columns</span></div>
         </div>
       </div>

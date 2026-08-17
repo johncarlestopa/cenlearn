@@ -1,33 +1,61 @@
 <?php
-session_start();
-include '../includes/conn.php';
+if(session_status() === PHP_SESSION_NONE) session_start();
+include_once __DIR__ . '/../includes/conn.php';
+include_once __DIR__ . '/analytics_engine.php';
 header('Content-Type: application/json');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
 $uc     = $conn->real_escape_string($user['user_code']);
-$role   = strtoupper($user['user_group']);
+$role   = strtoupper($user['role'] ?? $user['user_group'] ?? '');
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Teacher: Get class topic analytics ────────────────────────────────────
-if($action === 'get_class_analytics' && $role === 'TEACHER'){
+if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $class_id = intval($_GET['class_id'] ?? 0);
     if(!$class_id){ echo json_encode(['success'=>false,'msg'=>'Class ID required']); exit; }
 
-    // Verify teacher owns the class
-    $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+    // Verify teacher owns the class or is admin
+    $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role' IN ('ADMIN','SUPERADMIN'))");
     if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
     // Get class-level topic difficulty (hardest topics first)
     $topic_difficulty = [];
     $tdq = $conn->query("SELECT topic, avg_score_pct, total_attempts FROM class_topic_difficulty WHERE class_id=$class_id ORDER BY avg_score_pct ASC");
-    while($td = $tdq->fetch_assoc()){
-        $topic_difficulty[] = [
-            'topic' => $td['topic'],
-            'avg_score_pct' => floatval($td['avg_score_pct']),
-            'total_attempts' => intval($td['total_attempts']),
-            'difficulty_level' => $td['avg_score_pct'] < 50 ? 'Hard' : ($td['avg_score_pct'] < 75 ? 'Medium' : 'Easy')
-        ];
+    if($tdq && $tdq->num_rows > 0){
+        while($td = $tdq->fetch_assoc()){
+            $avgPct = floatval($td['avg_score_pct']);
+            $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($td['topic'], $avgPct, intval($td['total_attempts'])) : null;
+            $topic_difficulty[] = [
+                'topic' => $td['topic'],
+                'avg_score_pct' => $avgPct,
+                'total_attempts' => intval($td['total_attempts']),
+                'difficulty_level' => $avgPct < 50 ? 'Hard' : ($avgPct < 75 ? 'Medium' : 'Easy'),
+                'standard_ref' => $stdRef
+            ];
+        }
+    } else {
+        // Fallback: Compute directly from topic_performance table
+        $tdq2 = $conn->query("SELECT topic, 
+                                     ROUND(AVG(total_points_earned / NULLIF(total_points_available, 0)) * 100, 1) AS avg_score_pct,
+                                     SUM(attempts) AS total_attempts
+                              FROM topic_performance 
+                              WHERE class_id=$class_id AND total_points_available > 0
+                              GROUP BY topic
+                              ORDER BY avg_score_pct ASC");
+        if($tdq2){
+            while($td = $tdq2->fetch_assoc()){
+                $avgPct = floatval($td['avg_score_pct']);
+                $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($td['topic'], $avgPct, intval($td['total_attempts'])) : null;
+                $topic_difficulty[] = [
+                    'topic' => $td['topic'],
+                    'avg_score_pct' => $avgPct,
+                    'total_attempts' => intval($td['total_attempts']),
+                    'difficulty_level' => $avgPct < 50 ? 'Hard' : ($avgPct < 75 ? 'Medium' : 'Easy'),
+                    'standard_ref' => $stdRef
+                ];
+            }
+        }
     }
 
     // Fetch class modules for predictive recommendations
@@ -55,6 +83,7 @@ if($action === 'get_class_analytics' && $role === 'TEACHER'){
         $tLower = strtolower(trim($tName));
         $weakness = floatval($st['weakness_score']);
         $mastery = floatval($st['mastery_score']);
+        $stUc = $conn->real_escape_string($st['student_code']);
 
         // Find relevant modules
         $matchedMods = [];
@@ -70,13 +99,44 @@ if($action === 'get_class_analytics' && $role === 'TEACHER'){
             }
         }
 
+        // Find specific quizzes where student was tested on this topic
+        $quizCtx = [];
+        $qCtxQ = $conn->query("
+            SELECT q.id AS quiz_id, q.title AS quiz_title, qs.score AS earned, qs.total_points AS total,
+                   ROUND(qs.score / NULLIF(qs.total_points,0)*100, 1) AS overall_pct
+            FROM quiz_submissions qs
+            JOIN quizzes q ON qs.quiz_id = q.id
+            JOIN (
+                SELECT DISTINCT quiz_id, LOWER(TRIM(topic)) AS topic
+                FROM quiz_questions
+                WHERE topic IS NOT NULL AND topic != ''
+            ) qq ON qq.quiz_id = q.id
+            WHERE qs.student_code = '$stUc' AND q.class_id = $class_id AND qq.topic = '$tLower'
+            ORDER BY qs.submitted_at DESC LIMIT 2
+        ");
+        if($qCtxQ && $qCtxQ->num_rows > 0){
+            while($qc = $qCtxQ->fetch_assoc()){
+                $quizCtx[] = [
+                    'quiz_id' => intval($qc['quiz_id']),
+                    'quiz_title' => $qc['quiz_title'],
+                    'earned' => floatval($qc['earned']),
+                    'total' => floatval($qc['total']),
+                    'overall_pct' => floatval($qc['overall_pct'])
+                ];
+            }
+        }
+
+        $stdRef = function_exists('cenlearn_international_standard_reference')
+            ? cenlearn_international_standard_reference($tName, $mastery, intval($st['attempts']))
+            : null;
+
         $recText = '';
         if($mastery < 40){
-            $recText = "Critical weakness ($mastery%). Recommend urgent review of " . (!empty($matchedMods) ? "Module '{$matchedMods[0]['title']}'" : "topic material") . " and remedial 1-on-1 guidance.";
+            $recText = "Critical weakness ($mastery%). Bloom L1-L2 Recall Gap. Recommend urgent review of " . (!empty($matchedMods) ? "Module '{$matchedMods[0]['title']}'" : "topic material") . " and remedial 1-on-1 guidance.";
         } elseif($mastery < 75){
-            $recText = "Needs practice ($mastery%). Recommend assigning follow-up quiz or reviewing " . (!empty($matchedMods) ? "'{$matchedMods[0]['title']}'" : "topic notes") . ".";
+            $recText = "Needs practice ($mastery%). Bloom L2-L3 Application Gap. Recommend assigning follow-up quiz or reviewing " . (!empty($matchedMods) ? "'{$matchedMods[0]['title']}'" : "topic notes") . ".";
         } else {
-            $recText = "Proficient ($mastery%). Keep up the good performance!";
+            $recText = "Proficient ($mastery%). Bloom L5-L6 Mastery Met. Keep up the good performance!";
         }
 
         $student_weak_topics[] = [
@@ -89,6 +149,8 @@ if($action === 'get_class_analytics' && $role === 'TEACHER'){
             'total_points_available' => floatval($st['total_points_available']),
             'attempts' => intval($st['attempts']),
             'matched_modules' => $matchedMods,
+            'quiz_context' => $quizCtx,
+            'standard_ref' => $stdRef,
             'recommendation' => $recText,
             'risk_level' => $mastery < 40 ? 'critical' : ($mastery < 75 ? 'warning' : 'good')
         ];

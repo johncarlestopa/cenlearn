@@ -107,50 +107,51 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1e293b;}
     
     /* Navigation Sidebar */
-    .td-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0a1f0f 0%,#0d3320 55%,#065f46 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    /* Navigation Sidebar */
+    .td-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0a1f0f 0%,#0d3320 55%,#065f46 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
     .td-sidebar.open{transform:translateX(0);}
     @media(min-width:901px){.td-sidebar{transform:translateX(0);}}
-    .sb-brand{padding:26px 22px 18px;border-bottom:1px solid rgba(255,255,255,.08);}
-    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;box-shadow:0 4px 12px rgba(16,185,129,.4);}
-    .sb-logo i{color:#fff;font-size:17px;}
-    .sb-brand h2{color:#fff;font-size:19px;font-weight:800;margin:0;}
+    .sb-brand{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.08);}
+    .sb-logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;box-shadow:0 3px 10px rgba(16,185,129,.35);}
+    .sb-logo i{color:#fff;font-size:15px;}
+    .sb-brand h2{color:#fff;font-size:16px;font-weight:800;margin:0;}
     .sb-brand h2 span{color:#34d399;}
-    .sb-brand p{color:rgba(255,255,255,.35);font-size:10px;margin:2px 0 0;}
-    .sb-nav{flex:1;padding:14px 0;overflow-y:auto;}
-    .sb-section{padding:8px 22px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.25);letter-spacing:1.4px;text-transform:uppercase;}
+    .sb-brand p{color:rgba(255,255,255,.35);font-size:9.5px;margin:2px 0 0;}
+    .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
+    .sb-section{padding:8px 18px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.25);letter-spacing:1.4px;text-transform:uppercase;}
     .sb-nav ul{list-style:none;margin:0;padding:0;}
-    .sb-nav li a{display:flex;align-items:center;gap:11px;padding:10px 22px;color:rgba(255,255,255,.6);text-decoration:none;font-size:13px;font-weight:500;transition:all .2s;border-left:3px solid transparent;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:9px 18px;color:rgba(255,255,255,.6);text-decoration:none;font-size:12.5px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
     .sb-nav li a:hover{background:rgba(255,255,255,.07);color:#fff;}
     .sb-nav li.active a{background:rgba(52,211,153,.12);color:#fff;border-left-color:#34d399;}
     .sb-nav li a i{width:17px;text-align:center;font-size:14px;}
-    .sb-footer{padding:14px 22px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .sb-meta span{color:rgba(255,255,255,.4);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:background .2s;}
+    .sb-footer{padding:12px 18px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+    .sb-av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+    .sb-meta span{color:rgba(255,255,255,.4);font-size:9.5px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;transition:background .2s;}
     .sb-out:hover{background:rgba(255,255,255,.13);color:#fff;}
     
     /* Layout Main */
     .td-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;transition:margin 0s;}
-    @media(min-width:901px){.td-main{margin-left:260px;}}
-    .td-topbar{background:#fff;padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);}
-    .td-topbar-title h3{font-size:16px;font-weight:700;color:#0f172a;margin:0;}
-    .td-topbar-title p{font-size:12px;color:#64748b;margin:0;}
-    .td-content{padding:24px 28px 40px;flex:1;}
+    @media(min-width:901px){.td-main{margin-left:240px;}}
+    .td-topbar{background:#fff;padding:8px 18px;height:auto;min-height:52px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);flex-wrap:wrap;gap:8px;}
+    .td-topbar-title h3{font-size:15px;font-weight:700;color:#0f172a;margin:0;}
+    .td-topbar-title p{font-size:11px;color:#64748b;margin:0;}
+    .td-content{padding:18px 20px 40px;flex:1;}
     footer.td-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
     
     /* Header components */
-    .back-btn{display:inline-flex;align-items:center;gap:6px;color:#64748b;font-size:13px;font-weight:600;text-decoration:none;margin-bottom:16px;transition:color .15s;}
+    .back-btn{display:inline-flex;align-items:center;gap:6px;color:#64748b;font-size:12.5px;font-weight:600;text-decoration:none;margin-bottom:14px;transition:color .15s;}
     .back-btn:hover{color:#059669;text-decoration:none;}
     
     /* Stat grid */
-    .stats-strip{display:flex;gap:14px;margin-bottom:24px;flex-wrap:wrap;}
-    .stat-pill{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 20px;flex:1;min-width:180px;box-shadow:0 1px 3px rgba(0,0,0,.02);}
-    .sp-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-    .sp-icon i{font-size:18px;}
-    .stat-pill strong{display:block;font-size:24px;font-weight:800;color:#0f172a;line-height:1;margin-bottom:3px;}
-    .stat-pill span{font-size:11px;color:#64748b;font-weight:500;text-transform:uppercase;letter-spacing:.5px;}
+    .stats-strip{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+    .stat-pill{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 16px;flex:1;min-width:160px;box-shadow:0 1px 3px rgba(0,0,0,.02);}
+    .sp-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .sp-icon i{font-size:16px;}
+    .stat-pill strong{display:block;font-size:20px;font-weight:800;color:#0f172a;line-height:1;margin-bottom:2px;}
+    .stat-pill span{font-size:9.5px;color:#64748b;font-weight:500;text-transform:uppercase;letter-spacing:.4px;}
     
     /* Subject Row Cards matching requested mockup style */
     .subject-row-card {
@@ -326,6 +327,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li class="active"><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">

@@ -83,7 +83,7 @@ if ($corrCheck && $corrCheck->num_rows > 0) {
     }
 }
 
-$students = $conn->query("SELECT u.user_code, u.first_name, u.middle_name, u.last_name, u.year_level, u.section, u.program_code FROM class_members cm LEFT JOIN users u ON cm.user_code=u.user_code WHERE cm.class_id=$class_id AND u.user_group='STUDENT' ORDER BY u.last_name, u.first_name");
+$students = $conn->query("SELECT u.user_code, u.first_name, u.middle_name, u.last_name, u.year_level, u.section, u.program_code FROM class_members cm LEFT JOIN users u ON cm.user_code=u.user_code WHERE cm.class_id=$class_id AND u.user_group='STUDENT' GROUP BY cm.user_code ORDER BY u.last_name, u.first_name");
 $studentRows = [];
 while($s = $students->fetch_assoc()) $studentRows[] = $s;
 
@@ -809,7 +809,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       </div>
     </div>
     <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-      <a href="class_view.php?id=<?php echo $class_id; ?>" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="btn-green" style="background:#fff;border:1px solid #cbd5e1;color:#475569;box-shadow:none;text-decoration:none;"><i class="fa fa-arrow-left"></i> Back</a>
       <button class="btn-green" id="btnSaveWeights" onclick="saveWeights()"><i class="fa fa-save"></i> Save Weights</button>
       <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="publishTermGrades()"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
     </div>

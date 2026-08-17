@@ -140,7 +140,7 @@ if(!empty($courseInList)){
 // ── Students ──────────────────────────────────────────────────────────────
 $totalStudents = 0;
 if(!empty($courseInList)){
-    $totalStudents = $conn->query("SELECT COUNT(*) as cnt FROM users WHERE user_group='STUDENT' AND UPPER(program_code) IN ($courseInList)")->fetch_assoc()['cnt'];
+    $totalStudents = $conn->query("SELECT COUNT(DISTINCT user_code) as cnt FROM users WHERE user_group='STUDENT' AND UPPER(program_code) IN ($courseInList)")->fetch_assoc()['cnt'];
 }
 $totalTeachers = count($teacherRows);
 $totalClasses  = count($classRows);

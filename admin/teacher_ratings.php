@@ -189,7 +189,7 @@ if(!empty($courseInList)){
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../dist/css/cenlearn.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="../plugins/chart.umd.min.js"></script>
   <style>
     :root {
       --c-dark:<?php echo $T['dark'];?>;--c-mid:<?php echo $T['mid'];?>;--c-base:<?php echo $T['base'];?>;
