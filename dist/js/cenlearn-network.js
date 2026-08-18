@@ -35,13 +35,13 @@
         }
       }
 
-      // Fallback based on pathname depth
+      // Fallback based on pathname depth (works both locally /system/student/ and online /student/)
       var path = window.location.pathname.replace(/\\/g, '/');
-      if (path.indexOf('/system/student/') !== -1 ||
-          path.indexOf('/system/teacher/') !== -1 ||
-          path.indexOf('/system/superadmin/') !== -1 ||
-          path.indexOf('/system/admin/') !== -1 ||
-          path.indexOf('/system/shared/') !== -1) {
+      if (path.indexOf('/student/') !== -1 ||
+          path.indexOf('/teacher/') !== -1 ||
+          path.indexOf('/superadmin/') !== -1 ||
+          path.indexOf('/admin/') !== -1 ||
+          path.indexOf('/shared/') !== -1) {
         this.logoPath = '../dist/img/bcc_logo.jpg';
       } else {
         this.logoPath = 'dist/img/bcc_logo.jpg';

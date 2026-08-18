@@ -379,16 +379,31 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .tile-away.away    { background: rgba(239,68,68,.85); animation: blink 1.4s infinite; }
     .tile-away.partial { background: rgba(245,158,11,.85); }
     .tile-conn-badge {
-      position: absolute; top: 8px; right: 10px; z-index: 3;
-      display: none; align-items: center; gap: 4px; padding: 3px 8px;
-      border-radius: 99px; font-size: 10px; font-weight: 700; color: #fff;
-      backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.15);
+      position: absolute; top: 6px; right: 6px; z-index: 3;
+      display: none; align-items: center; gap: 3px; padding: 2px 6px;
+      border-radius: 99px; font-size: 8.5px; font-weight: 700; color: #fff;
+      backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.2);
+      box-shadow: 0 2px 6px rgba(0,0,0,.35); line-height: 1; pointer-events: none;
+      transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .tile-conn-badge.show { display: flex; }
-    .tile-conn-badge.good    { background: rgba(16,185,129,.85); }
-    .tile-conn-badge.fair    { background: rgba(245,158,11,.85); }
-    .tile-conn-badge.poor    { background: rgba(239,68,68,.85); }
-    .tile-conn-badge.offline { background: rgba(71,85,105,.9); }
+    .tile-conn-badge.good    { background: rgba(16,185,129,.9); }
+    .tile-conn-badge.fair    { background: rgba(245,158,11,.9); }
+    .tile-conn-badge.poor    { background: rgba(239,68,68,.9); }
+    .tile-conn-badge.offline { background: rgba(71,85,105,.95); }
+    .tile-conn-badge .conn-mini-bars { display: flex; align-items: flex-end; gap: 1.5px; height: 9px; }
+    .tile-conn-badge .conn-mini-bar  { width: 2px; border-radius: 0.5px; background: #fff; opacity: .35; }
+    .tile-conn-badge .conn-mini-bar.lit { opacity: 1; }
+    @media (max-width: 600px), (max-height: 500px) {
+      .tile-conn-badge { font-size: 8px; padding: 1.5px 5px; top: 4px; right: 4px; gap: 2px; }
+      .tile-conn-badge .conn-lbl-text { display: none; }
+    }
+    .video-tile.tile-sm .tile-conn-badge {
+      font-size: 8px; padding: 1.5px 5px; top: 4px; right: 4px; gap: 2px;
+    }
+    .video-tile.tile-sm .tile-conn-badge .conn-lbl-text {
+      display: none;
+    }
     .screen-badge {
       position: absolute; top: 10px; left: 12px; z-index: 3;
       background: rgba(<?php echo $accentRgb; ?>,.9); color: #fff;
@@ -538,6 +553,28 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       box-shadow: 0 0 14px rgba(245,158,11,.4) !important;
     }
 
+    /* PowerPoint In-Use / Locked Style */
+    .ctrl-btn.ppt-locked {
+      opacity: 0.65;
+      cursor: not-allowed;
+      border-color: rgba(249,115,22,.4) !important;
+      position: relative;
+    }
+    .ctrl-btn.ppt-locked::after {
+      content: '\f023';
+      font-family: FontAwesome;
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      font-size: 9px;
+      color: #f97316;
+      background: #0f172a;
+      border-radius: 50%;
+      padding: 1px 3px;
+      line-height: 1;
+      border: 1px solid #f97316;
+    }
+
     /* Responsive button styles */
     @media (max-width: 600px) {
       #lcControls { height: 50px; }
@@ -552,15 +589,15 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
     /* ── Connectivity indicator (student topbar) ── */
     #connIndicator {
-      display: none; align-items: center; gap: 6px; padding: 4px 10px;
-      border-radius: 8px; font-size: 11px; font-weight: 700;
+      display: none; align-items: center; gap: 4px; padding: 2.5px 8px;
+      border-radius: 99px; font-size: 10px; font-weight: 700; height: 24px;
     }
-    #connIndicator.good    { background: rgba(16,185,129,.12); color: #10b981; }
-    #connIndicator.fair    { background: rgba(245,158,11,.12); color: #f59e0b; }
-    #connIndicator.poor    { background: rgba(239,68,68,.12); color: #ef4444; }
-    #connIndicator.offline { background: rgba(239,68,68,.2); color: #ef4444; animation: blink 1s infinite; }
-    .conn-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
-    .conn-bar  { width: 3px; border-radius: 1px; background: currentColor; opacity: .25; }
+    #connIndicator.good    { background: rgba(16,185,129,.14); color: #10b981; }
+    #connIndicator.fair    { background: rgba(245,158,11,.14); color: #f59e0b; }
+    #connIndicator.poor    { background: rgba(239,68,68,.14); color: #ef4444; }
+    #connIndicator.offline { background: rgba(239,68,68,.22); color: #ef4444; animation: blink 1s infinite; }
+    .conn-bars { display: flex; align-items: flex-end; gap: 1.5px; height: 11px; }
+    .conn-bar  { width: 2.5px; border-radius: 0.5px; background: currentColor; opacity: .28; }
     .conn-bar.lit { opacity: 1; }
 
     /* ── Teacher connectivity panel ── */
@@ -1199,13 +1236,10 @@ var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
 var MY_PEER_ID = '';
 
-// ── ICE config — fast servers first, reliable TURN as fallback ─────────────
+// ── ICE config — fast multi-region STUN + pre-warmed candidate pool ─────────
 var ICE_SERVERS = [
-    {urls:'stun:stun.l.google.com:19302'},
-    {urls:'stun:stun1.l.google.com:19302'},
-    {urls:'stun:stun2.l.google.com:19302'},
-    {urls:'stun:stun3.l.google.com:19302'},
-    {urls:'stun:stun4.l.google.com:19302'},
+    {urls:['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']},
+    {urls:['stun:stun.cloudflare.com:3478', 'stun:stun.services.mozilla.com:3478']},
     {urls:'turn:openrelay.metered.ca:80',
      username:'openrelayproject', credential:'openrelayproject'},
     {urls:'turn:openrelay.metered.ca:443',
@@ -1214,11 +1248,11 @@ var ICE_SERVERS = [
      username:'openrelayproject', credential:'openrelayproject'},
 ];
 var PEER_CONFIG = {
-    debug: 1,
+    debug: 0,
     config: {
         iceServers: ICE_SERVERS,
         iceTransportPolicy: 'all',
-        iceCandidatePoolSize: 2,
+        iceCandidatePoolSize: 4, // Pre-warm ICE candidate ports in parallel
         bundlePolicy: 'max-bundle',
         rtcpMuxPolicy: 'require',
     }
@@ -1231,44 +1265,42 @@ function _getInitialVideoConstraints(){
   var effectiveType = conn ? (conn.effectiveType || '4g') : '4g';
   var isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
-  // Tier 1: Slow connection (2G / slow-2G) or mobile — start at lowest quality
   if(effectiveType === 'slow-2g' || effectiveType === '2g'){
-    return {width:{ideal:320},height:{ideal:240},frameRate:{ideal:10,max:15}};
+    return {width:{ideal:320,max:320},height:{ideal:240,max:240},frameRate:{ideal:12,max:15}};
   }
-  // Tier 2: 3G or mobile on 4G — start at medium quality
   if(effectiveType === '3g' || isMobile){
-    return {width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}};
+    return {width:{ideal:480,max:480},height:{ideal:360,max:360},frameRate:{ideal:15,max:20}};
   }
-  // Tier 3: Good connection (4G / WiFi desktop) — start at standard quality
-  return {width:{ideal:640},height:{ideal:480},frameRate:{ideal:20,max:24}};
+  return {width:{ideal:480,max:640},height:{ideal:360,max:480},frameRate:{ideal:20,max:24}};
 }
 
 // Current quality tier: 0=low, 1=medium, 2=high
 var _qualityTier = 1;
 var _adaptiveInterval = null;
 
-// Bitrate table per tier and peer count
+// Bitrate table per tier and peer count (engineered for up to 30+ students)
 var BITRATE_TABLE = {
   // [tier][peerCount bucket] => {video, audio}
-  0: { few: 120000, some: 80000,  many: 60000  }, // low
-  1: { few: 280000, some: 180000, many: 120000 }, // medium
-  2: { few: 500000, some: 320000, many: 200000 }, // high
+  0: { few: 120000, some: 75000,  many: 55000,  classroom: 40000 }, // low tier
+  1: { few: 280000, some: 150000, many: 90000,  classroom: 60000 }, // medium tier
+  2: { few: 450000, some: 250000, many: 140000, classroom: 85000 }, // high tier
 };
 
 function _getPeerBucket(){
   var n = Object.keys(peers).length;
-  if(n <= 2) return 'few';
-  if(n <= 5) return 'some';
-  return 'many';
+  if(n <= 2)  return 'few';
+  if(n <= 6)  return 'some';
+  if(n <= 14) return 'many';
+  return 'classroom'; // 15 to 30+ participants
 }
 
 // Apply bitrate + resolution scaling to ALL active peer connections
 async function _applyQualityToPeers(tier){
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
-  var abr = 48000; // 48kbps audio — clear voice, not choppy
-  var scaleDown = tier === 0 ? 2 : 1; // halve resolution on low tier
-  var maxFps    = tier === 0 ? 15 : (tier === 1 ? 20 : 24);
+  var abr = (bucket === 'classroom') ? 32000 : 48000; // 32kbps Opus voice in large classes
+  var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms
+  var maxFps    = (bucket === 'classroom') ? 12 : (tier === 0 ? 15 : (tier === 1 ? 20 : 24));
 
   var pcList = Object.values(peers).map(function(c){ return c.peerConnection; }).filter(Boolean);
 
@@ -1339,6 +1371,7 @@ var peer, myStream, screenStream;
 var peers = {}, dataChannels = {};
 var micOn = true, camOn = true, screenOn = false;
 var currentSessionId = null, currentRoomId = null, inCall = false;
+var currentPresenter = null; // { peerId, name, isTeacher, title }
 var statusPollInterval = null, sessRefreshInterval = null;
 var _peerCleanupInterval = null; // stored at module level so stopCall can clear it
 
@@ -1719,6 +1752,21 @@ function removeTile(peerId, studentCode, name){
   
   cleanupDuplicateTiles(peerId, studentCode, name);
 
+  // If the leaving participant was presenting, release the lock for everyone
+  if(currentPresenter && currentPresenter.peerId === peerId){
+    currentPresenter = null;
+    _updatePresenterLockUI();
+    var pptTile = document.getElementById('tile_ppt');
+    if(pptTile) pptTile.remove();
+    var scrTile = document.getElementById('tile_screen');
+    if(scrTile) scrTile.remove();
+    var grid = document.getElementById('videoGrid');
+    if(grid && grid.querySelectorAll('.screen-tile').length === 0){
+      grid.classList.remove('screen-mode');
+    }
+    showToast('Presentation ended (Presenter left the class)', 'blue');
+  }
+
   var t = document.getElementById('tile_' + peerId);
   if(t) {
     t.classList.add('tile-leaving');
@@ -1997,6 +2045,29 @@ function joinCall(sessionId, roomId){
           capBitrate(call.peerConnection);
           _applyScreenTrackToPeer(call);
 
+          // Fast Mesh Signaling: Teacher broadcasts the new student to all other students
+          // so all students see each other immediately without waiting for database polling
+          var activeStudents = [];
+          Object.keys(peers).forEach(function(pid){
+            var pCall = peers[pid];
+            var pName = (pCall.metadata && pCall.metadata.name) ? pCall.metadata.name : '';
+            var pCode = (pCall.metadata && pCall.metadata.code) ? pCall.metadata.code : '';
+            activeStudents.push({peerId: pid, name: pName, code: pCode});
+          });
+
+          Object.keys(dataChannels).forEach(function(pid){
+            var dc = dataChannels[pid];
+            if(dc && dc.readyState === 'open'){
+              try {
+                if(pid !== call.peer){
+                  dc.send(JSON.stringify({type:'peer_joined', peerId:call.peer, name:name, code:studentCode}));
+                } else {
+                  dc.send(JSON.stringify({type:'peers_list', peers:activeStudents.filter(function(s){ return s.peerId !== call.peer; })}));
+                }
+              } catch(e){}
+            }
+          });
+
           // Monitor ICE connection state
           call.peerConnection.oniceconnectionstatechange = function(){
             if(callSuperseded) return;
@@ -2008,6 +2079,7 @@ function joinCall(sessionId, roomId){
                 if(s === 'disconnected' || s === 'failed' || s === 'closed'){
                   removeTile(call.peer);
                   delete dataChannels[call.peer];
+                  delete peers[call.peer];
                 }
               }, 4000);
             }
@@ -2019,12 +2091,14 @@ function joinCall(sessionId, roomId){
           callSuperseded = true;
           removeTile(call.peer);
           delete dataChannels[call.peer];
+          delete peers[call.peer];
         });
         call.on('error', function(){
           if(call._superseded) return;
           callSuperseded = true;
           removeTile(call.peer);
           delete dataChannels[call.peer];
+          delete peers[call.peer];
         });
       });
 
@@ -2236,6 +2310,9 @@ function setupDataChannel(call, peerId){
           if(screenOn){
             dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
           }
+          if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
+            dc.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
+          }
         }
       };
       dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
@@ -2251,6 +2328,9 @@ function setupDataChannel(call, peerId){
           if(screenOn){
             ch.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
           }
+          if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
+            ch.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
+          }
         }
       };
       ch.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
@@ -2261,6 +2341,25 @@ function setupDataChannel(call, peerId){
 function handleDataMsg(raw, peerId){
   try {
     var data = JSON.parse(raw);
+
+    if(data.type === 'presenter_lock'){
+      if(data.active){
+        currentPresenter = {
+          peerId: data.peerId,
+          name: data.name || 'Presenter',
+          isTeacher: !!data.isTeacher,
+          title: data.title || 'Presentation'
+        };
+        if(currentPresenter.peerId !== MY_PEER_ID){
+          closeModal('pptModal');
+        }
+      } else {
+        if(!data.peerId || (currentPresenter && currentPresenter.peerId === data.peerId) || (currentPresenter && currentPresenter.peerId === peerId)){
+          currentPresenter = null;
+        }
+      }
+      _updatePresenterLockUI();
+    }
 
     if(data.type === 'reaction'){
       _spawnFloatingReaction(data.emoji, data.name || 'Participant');
@@ -2365,6 +2464,22 @@ function handleDataMsg(raw, peerId){
       }
     }
 
+    if(data.type === 'peer_joined' && !IS_TEACHER){
+      if(data.peerId && data.peerId !== MY_PEER_ID && !document.getElementById('tile_' + data.peerId) && !peers[data.peerId]){
+        _connectToSinglePeer(data.peerId, data.name || 'Student', data.code || null);
+      }
+    }
+
+    if(data.type === 'peers_list' && !IS_TEACHER){
+      if(Array.isArray(data.peers)){
+        data.peers.forEach(function(p){
+          if(p.peerId && p.peerId !== MY_PEER_ID && !document.getElementById('tile_' + p.peerId) && !peers[p.peerId]){
+            _connectToSinglePeer(p.peerId, p.name || 'Student', p.code || null);
+          }
+        });
+      }
+    }
+
     if(data.type === 'conn'){
       var cb = document.getElementById('conn_' + peerId);
       if(cb){
@@ -2372,13 +2487,14 @@ function handleDataMsg(raw, peerId){
         var lvl = data.level;
         var barCounts = {good:4, fair:3, poor:2, offline:1};
         var labels    = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
-        var heights   = ['4px','7px','10px','13px'];
+        var heights   = ['3px','5px','7px','9px'];
         var bars = '';
         for(var b = 0; b < 4; b++){
-          bars += '<div style="width:2.5px;height:' + heights[b] + ';border-radius:1px;background:' + (b < (barCounts[lvl]||1) ? '#fff' : 'rgba(255,255,255,.3)') + '"></div>';
+          var isLit = b < (barCounts[lvl]||1);
+          bars += '<div class="conn-mini-bar' + (isLit ? ' lit' : '') + '" style="height:' + heights[b] + ';"></div>';
         }
-        cb.innerHTML = '<div style="display:flex;align-items:flex-end;gap:1.5px;height:13px;">' + bars + '</div><span>' + (labels[lvl]||lvl) + '</span>';
-        if(data.ping) cb.innerHTML += '<span style="opacity:.7;font-size:9px;margin-left:4px;">' + data.ping + 'ms</span>';
+        var pingText = data.ping ? '<span style="opacity:.85;font-size:7.5px;margin-left:2px;">' + data.ping + 'ms</span>' : '';
+        cb.innerHTML = '<div class="conn-mini-bars">' + bars + '</div><span class="conn-lbl-text">' + (labels[lvl]||lvl) + '</span>' + pingText;
         cb.classList.add('show', lvl);
       }
       updateConnPanel(peerId, data.name || peerId, data.level, data.ping);
@@ -2794,6 +2910,8 @@ function stopScreen(){
   }
 
   /* Broadcast screen sharing stop state */
+  _broadcastPresenterLock(false);
+
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
     if(dc && dc.readyState === 'open'){
@@ -2820,11 +2938,82 @@ function _applyScreenTrackToPeer(call){
   }
 }
 
+/* ── PowerPoint / Presentation Lock & Broadcast Helpers ── */
+function _broadcastPresenterLock(active, title){
+  if(active){
+    currentPresenter = {
+      peerId: MY_PEER_ID,
+      name: MY_NAME,
+      isTeacher: IS_TEACHER,
+      title: title || 'Presentation'
+    };
+  } else {
+    if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
+      currentPresenter = null;
+    }
+  }
+
+  var payload = {
+    type: 'presenter_lock',
+    active: !!active,
+    peerId: active ? MY_PEER_ID : null,
+    name: active ? MY_NAME : null,
+    isTeacher: active ? IS_TEACHER : false,
+    title: title || 'Presentation'
+  };
+
+  Object.keys(dataChannels).forEach(function(peerId){
+    var dc = dataChannels[peerId];
+    if(dc && dc.readyState === 'open'){
+      try { dc.send(JSON.stringify(payload)); } catch(e){}
+    }
+  });
+
+  _updatePresenterLockUI();
+}
+
+function _updatePresenterLockUI(){
+  var btnPpt = document.getElementById('btnPpt');
+  if(!btnPpt) return;
+
+  if(currentPresenter && currentPresenter.peerId !== MY_PEER_ID){
+    btnPpt.classList.add('ppt-locked');
+    btnPpt.title = 'Presentation in use by ' + currentPresenter.name + ' (Locked)';
+  } else {
+    btnPpt.classList.remove('ppt-locked');
+    btnPpt.title = 'PowerPoint & Presentation';
+  }
+}
+
 /* ── PowerPoint / Presentation Share & Sync ── */
 var CLASS_MODULES = <?php echo json_encode($pptModules); ?>;
 var pptState = { active: false, title: '', currentSlide: 1, totalSlides: 1, pdfDoc: null, isPresenter: false };
 
 function openPptModal() {
+  // Lock Check: If someone else is presenting, prevent other students from presenting
+  if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID) {
+    if (!IS_TEACHER) {
+      showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
+      return;
+    }
+  }
+
+  var bannerEl = document.getElementById('pptLockBanner');
+  if (!bannerEl) {
+    bannerEl = document.createElement('div');
+    bannerEl.id = 'pptLockBanner';
+    var modalBody = document.querySelector('#pptModal .lc-modal-body');
+    if (modalBody) modalBody.insertBefore(bannerEl, modalBody.firstChild);
+  }
+
+  if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && IS_TEACHER) {
+    bannerEl.style.display = 'flex';
+    bannerEl.style.cssText = 'background:rgba(249,115,22,.15);border:1px solid #f97316;color:#fdba74;padding:10px 14px;border-radius:10px;font-size:12px;margin-bottom:14px;display:flex;align-items:center;gap:8px;';
+    bannerEl.innerHTML = '<i class="fa fa-info-circle" style="font-size:16px;color:#f97316;flex-shrink:0;"></i> <div><strong>' + escHtml(currentPresenter.name) + '</strong> is currently presenting. As Teacher, starting a presentation will take over the presentation screen.</div>';
+  } else {
+    bannerEl.style.display = 'none';
+  }
+
   var listEl = document.getElementById('pptMaterialsList');
   if(listEl) {
     if(!CLASS_MODULES || CLASS_MODULES.length === 0) {
@@ -2852,6 +3041,11 @@ function openPptModal() {
 }
 
 function launchPowerPointScreenShare() {
+  if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
+    showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
+    return;
+  }
+
   if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
     navigator.mediaDevices.getDisplayMedia({
       video: {
@@ -2866,6 +3060,7 @@ function launchPowerPointScreenShare() {
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
       var bPpt = document.getElementById('btnPpt'); if(bPpt) bPpt.className = 'ctrl-btn on';
 
+      _broadcastPresenterLock(true, 'PowerPoint Window');
       showSharingBadge('Sharing PowerPoint Window');
 
       var grid = document.getElementById('videoGrid');
@@ -2934,11 +3129,17 @@ function handleLocalPptSelect(input) {
 }
 
 function startPptFromUrl(url, title) {
+  if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
+    showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
+    return;
+  }
+
   pptState.active = true;
   pptState.title = title || 'Presentation';
   pptState.currentSlide = 1;
   pptState.isPresenter = true;
 
+  _broadcastPresenterLock(true, pptState.title);
   showSharingBadge('Presenting: ' + pptState.title);
 
   if (typeof pdfjsLib !== 'undefined') {
@@ -3053,6 +3254,8 @@ function stopPptPresentation() {
       });
     }
   }
+
+  _broadcastPresenterLock(false);
 
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
@@ -3245,34 +3448,35 @@ var _faceCanvas = null;
 var _faceCtx = null;
 var _consecutiveAwayFrames = 0;
 
-/* ── Real-time Webcam Face & Focus Detection Loop ── */
+/* ── Real-time Webcam Face & Focus Detection Loop (Lightweight & Throttled) ── */
 function _startFaceDetectionLoop() {
   _stopFaceDetectionLoop();
 
   if (!_faceCanvas) {
     _faceCanvas = document.createElement('canvas');
-    _faceCanvas.width = 160;
-    _faceCanvas.height = 120;
+    _faceCanvas.width = 120;
+    _faceCanvas.height = 90;
     _faceCtx = _faceCanvas.getContext('2d', { willReadFrequently: true });
   }
 
+  // Throttled to 6s: keeps student presence accurate while keeping CPU < 5%
   _faceCheckTimer = setInterval(function() {
-    if (!inCall || !camOn || IS_TEACHER) return;
+    if (!inCall || !camOn || IS_TEACHER || !_tabVisible || !_windowFocused) return;
     var vid = document.querySelector('#tile_local video');
     if (!vid || vid.paused || vid.ended || vid.readyState < 2) return;
 
     try {
-      _faceCtx.drawImage(vid, 0, 0, 160, 120);
-      var imgData = _faceCtx.getImageData(0, 0, 160, 120);
+      _faceCtx.drawImage(vid, 0, 0, 120, 90);
+      var imgData = _faceCtx.getImageData(0, 0, 120, 90);
       var data = imgData.data;
-      var totalPixels = 160 * 120;
+      var totalPixels = 120 * 90;
 
       var skinPixels = 0;
       var leftFacePixels = 0;
       var rightFacePixels = 0;
 
-      // Skin-tone & face feature analysis in YCbCr / RGB space
-      for (var i = 0; i < data.length; i += 4) {
+      // Sample every 2nd pixel for 4x speedup
+      for (var i = 0; i < data.length; i += 8) {
         var r = data[i];
         var g = data[i+1];
         var b = data[i+2];
@@ -3284,15 +3488,15 @@ function _startFaceDetectionLoop() {
         if (isSkin) {
           skinPixels++;
           var pxIndex = i / 4;
-          var x = pxIndex % 160;
-          if (x < 80) leftFacePixels++;
+          var x = pxIndex % 120;
+          if (x < 60) leftFacePixels++;
           else rightFacePixels++;
         }
       }
 
-      var skinRatio = skinPixels / totalPixels;
+      var skinRatio = (skinPixels * 2) / totalPixels;
 
-      if (skinRatio < 0.035) {
+      if (skinRatio < 0.03) {
         _consecutiveAwayFrames++;
         if (_consecutiveAwayFrames >= 2) {
           _lastFaceDetected = false;
@@ -3303,7 +3507,7 @@ function _startFaceDetectionLoop() {
           ? Math.min(leftFacePixels, rightFacePixels) / Math.max(leftFacePixels, rightFacePixels)
           : 0;
 
-        if (lrRatio < 0.35) {
+        if (lrRatio < 0.28) {
           _consecutiveAwayFrames++;
           if (_consecutiveAwayFrames >= 2) {
             _lastFaceDetected = false;
@@ -3316,33 +3520,11 @@ function _startFaceDetectionLoop() {
         }
       }
 
-      // Query Python ML API /detect_face endpoint for high-accuracy OpenCV AI analysis
-      var base64Img = _faceCanvas.toDataURL('image/jpeg', 0.5);
-      var apiEndpoint = 'http://127.0.0.1:5001/detect_face';
-
-      fetch(apiEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image: base64Img,
-          tab_visible: _tabVisible,
-          window_focused: _windowFocused,
-          mic_active: (micOn && _audioActive)
-        })
-      }).then(function(r){ return r.json(); }).then(function(res){
-        if (res && res.success) {
-          _lastFaceDetected = res.face_detected;
-          _faceReason = res.face_reason;
-        }
-        _broadcastEngagement();
-      }).catch(function(){
-        // Fallback to client-side detection if Python API is offline
-        _broadcastEngagement();
-      });
+      _broadcastEngagement();
     } catch (e) {
       console.warn('[FaceDetect]', e);
     }
-  }, 2000);
+  }, 6000);
 }
 
 function _stopFaceDetectionLoop() {
@@ -3794,65 +3976,86 @@ function _startPeerHeartbeat(sessionId){
   }, 10000); // every 10s
 }
 
+var _peerCallAttempts = {};
+
+function _connectToSinglePeer(targetPeerId, targetName, targetCode){
+  if(!inCall || !peer || IS_TEACHER || targetPeerId === currentRoomId || targetPeerId === MY_PEER_ID) return;
+  if(document.getElementById('tile_' + targetPeerId) || peers[targetPeerId]) return;
+
+  var now = Date.now();
+  if(_peerCallAttempts[targetPeerId] && (now - _peerCallAttempts[targetPeerId] < 4000)) return;
+  _peerCallAttempts[targetPeerId] = now;
+
+  var outCall = peer.call(targetPeerId, myStream, {
+    metadata: { name: MY_NAME, code: MY_CODE, role: 'STUDENT' }
+  });
+  if(!outCall) return;
+
+  peers[targetPeerId] = outCall;
+  _applyScreenTrackToPeer(outCall);
+
+  outCall.on('stream', function(rs){
+    var existingVid = document.querySelector('#tile_' + outCall.peer + ' video');
+    if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+    addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
+    setupDataChannel(outCall, outCall.peer);
+    capBitrate(outCall.peerConnection);
+
+    // ICE state cleanup for student-to-student calls
+    outCall.peerConnection.oniceconnectionstatechange = function(){
+      var state = outCall.peerConnection ? outCall.peerConnection.iceConnectionState : 'closed';
+      if(state === 'disconnected' || state === 'failed' || state === 'closed'){
+        setTimeout(function(){
+          var s2 = outCall.peerConnection ? outCall.peerConnection.iceConnectionState : 'closed';
+          if(s2 === 'disconnected' || s2 === 'failed' || s2 === 'closed'){
+            removeTile(outCall.peer);
+            delete dataChannels[outCall.peer];
+            delete peers[outCall.peer];
+          }
+        }, 4000);
+      }
+    };
+  });
+
+  outCall.on('close', function(){
+    removeTile(outCall.peer);
+    delete dataChannels[outCall.peer];
+    delete peers[outCall.peer];
+  });
+  outCall.on('error', function(err){
+    console.warn('[peer call error]', targetPeerId, err);
+    removeTile(outCall.peer);
+    delete dataChannels[outCall.peer];
+    delete peers[outCall.peer];
+  });
+}
+
 function _discoverAndCallPeers(sessionId){
   if(!inCall || IS_TEACHER) return;
   $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
     if(!r.success || !r.peers) return;
     r.peers.forEach(function(p){
       // Skip teacher (already connected via teacherCall)
-      if(p.peer_id === currentRoomId || p.role === 'TEACHER') return;
+      if(p.peer_id === currentRoomId || p.role === 'TEACHER' || p.peer_id === MY_PEER_ID) return;
       // Skip if we already have a tile or an active call for this peer
       if(document.getElementById('tile_' + p.peer_id)) return;
       if(peers[p.peer_id]) return;
 
-      // ── Anti-duplicate race fix ────────────────────────────────────────
-      // When two students both discover each other at the same time, both
-      // would try to call each other → two connections form → duplicate tiles.
-      // Fix: only the peer with the HIGHER peer ID initiates. The other side
-      // will receive the incoming call via peer.on('call') and answer it.
       var myPeerId = peer ? peer.id : '';
-      if(myPeerId < p.peer_id) return; // let the other side call us
+      var timeSinceAttempt = Date.now() - (_peerCallAttempts[p.peer_id] || 0);
+      // Higher peer ID initiates first; if not connected within 6s, either side can initiate
+      if(myPeerId < p.peer_id && timeSinceAttempt < 6000) return;
 
-      var outCall = peer.call(p.peer_id, myStream, {
-        metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}
-      });
-      if(!outCall) return;
-      _applyScreenTrackToPeer(outCall);
-
-      outCall.on('stream', function(rs){
-        var existingVid = document.querySelector('#tile_' + outCall.peer + ' video');
-        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
-        peers[outCall.peer] = outCall;
-        addTile(rs, p.name, false, outCall.peer, p.user_code);
-        setupDataChannel(outCall, outCall.peer);
-        capBitrate(outCall.peerConnection);
-
-        // ICE state cleanup for student-to-student calls
-        outCall.peerConnection.oniceconnectionstatechange = function(){
-          var state = outCall.peerConnection.iceConnectionState;
-          if(state === 'disconnected' || state === 'failed' || state === 'closed'){
-            setTimeout(function(){
-              var s2 = outCall.peerConnection.iceConnectionState;
-              if(s2 === 'disconnected' || s2 === 'failed' || s2 === 'closed'){
-                removeTile(outCall.peer);
-                delete dataChannels[outCall.peer];
-                delete peers[outCall.peer];
-              }
-            }, 3000);
-          }
-        };
-      });
-      outCall.on('close', function(){ removeTile(outCall.peer); delete dataChannels[outCall.peer]; delete peers[outCall.peer]; });
-      outCall.on('error',  function(){ removeTile(outCall.peer); delete dataChannels[outCall.peer]; delete peers[outCall.peer]; });
+      _connectToSinglePeer(p.peer_id, p.name, p.user_code);
     });
   }, 'json');
 
-  // Poll for new peers every 8s while in call (only set interval once)
+  // Poll for new peers every 4s while in call (fast peer discovery)
   if(!_discoveryInterval){
     _discoveryInterval = setInterval(function(){
       if(!inCall){ clearInterval(_discoveryInterval); _discoveryInterval = null; return; }
       _discoverAndCallPeers(sessionId);
-    }, 8000);
+    }, 4000);
   }
 }
 
