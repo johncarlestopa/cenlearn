@@ -21,5 +21,5 @@ $assetPrefix = str_repeat('../', $depth);
   <link rel="stylesheet" href="<?php echo $assetPrefix; ?>bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="<?php echo $assetPrefix; ?>bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="<?php echo $assetPrefix; ?>dist/css/cenlearn.css">
+  <link rel="stylesheet" href="<?php echo $assetPrefix; ?>dist/css/cenlearn.css?v=2.6">
 </head>

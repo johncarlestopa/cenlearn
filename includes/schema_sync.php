@@ -409,23 +409,59 @@ if (!function_exists('cenlearn_sync_schema')) {
                     `id` int(11) NOT NULL AUTO_INCREMENT,
                     `class_id` int(11) NOT NULL,
                     `teacher_code` varchar(50) NOT NULL,
-                    `session_date` date NOT NULL,
-                    `session_time` time DEFAULT NULL,
+                    `title` varchar(150) NOT NULL DEFAULT '',
+                    `attendance_date` date NOT NULL,
                     `term` varchar(20) NOT NULL DEFAULT 'midterm',
-                    `remarks` varchar(255) DEFAULT NULL,
+                    `remarks` text DEFAULT NULL,
                     `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (`id`),
-                    KEY `class_id` (`class_id`)
+                    KEY `class_id` (`class_id`),
+                    KEY `idx_class_date` (`class_id`,`attendance_date`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
                 "CREATE TABLE IF NOT EXISTS `class_attendance_records` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,
                     `session_id` int(11) NOT NULL,
+                    `class_id` int(11) NOT NULL DEFAULT 0,
                     `student_code` varchar(50) NOT NULL,
                     `status` enum('present','late','absent','excused') NOT NULL DEFAULT 'present',
                     `remarks` varchar(255) DEFAULT NULL,
+                    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                     PRIMARY KEY (`id`),
-                    UNIQUE KEY `session_student_rec` (`session_id`,`student_code`)
+                    UNIQUE KEY `session_student_rec` (`session_id`,`student_code`),
+                    KEY `idx_session` (`session_id`),
+                    KEY `idx_student` (`student_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                "CREATE TABLE IF NOT EXISTS `class_record_columns` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `class_id` int(11) NOT NULL,
+                    `term` varchar(20) NOT NULL DEFAULT 'midterm',
+                    `component` varchar(50) NOT NULL DEFAULT 'performance',
+                    `title` varchar(100) NOT NULL,
+                    `max_score` decimal(6,2) NOT NULL DEFAULT 100.00,
+                    `sort_order` int(11) DEFAULT 0,
+                    `session_id` int(11) DEFAULT NULL,
+                    `quiz_id` int(11) DEFAULT NULL,
+                    `assignment_id` int(11) DEFAULT NULL,
+                    `is_f2f` tinyint(1) NOT NULL DEFAULT 0,
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `class_id` (`class_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                "CREATE TABLE IF NOT EXISTS `class_record_scores` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `column_id` int(11) NOT NULL,
+                    `class_id` int(11) NOT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `score` decimal(6,2) DEFAULT NULL,
+                    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `col_student` (`column_id`,`student_code`),
+                    KEY `column_id` (`column_id`),
+                    KEY `class_id` (`class_id`),
+                    KEY `student_code` (`student_code`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             ];
 
@@ -483,7 +519,20 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'term' => "varchar(20) NOT NULL DEFAULT 'midterm'"
             ]);
 
+            safeAddColumns($conn, 'class_attendance_sessions', [
+                'title'           => "varchar(150) NOT NULL DEFAULT ''",
+                'attendance_date' => "date NOT NULL DEFAULT '2026-01-01'",
+                'term'            => "varchar(20) NOT NULL DEFAULT 'midterm'",
+                'remarks'         => 'text DEFAULT NULL'
+            ]);
+
+            safeAddColumns($conn, 'class_attendance_records', [
+                'class_id'   => 'int(11) NOT NULL DEFAULT 0',
+                'updated_at' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+            ]);
+
             safeAddColumns($conn, 'class_record_columns', [
+                'component'     => "varchar(50) NOT NULL DEFAULT 'performance'",
                 'session_id'    => 'int(11) DEFAULT NULL',
                 'term'          => "varchar(20) NOT NULL DEFAULT 'midterm'",
                 'quiz_id'       => 'int(11) DEFAULT NULL',

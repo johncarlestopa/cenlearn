@@ -10,10 +10,10 @@ session_destroy();
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Bago City College</title>
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
-  <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=2.6">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="bower_components/jquery/dist/jquery.min.js"></script>
-  <script src="dist/js/cenlearn-network.js"></script>
+  <script src="dist/js/cenlearn-network.js?v=2.6"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { font-family: 'Inter', sans-serif; overflow-x: hidden; }
@@ -705,7 +705,139 @@ document.addEventListener('DOMContentLoaded', function(){
   document.getElementById('errBox').innerHTML = '⚠️ <strong>Access Denied:</strong> Your account does not have Admin privileges. Please log in with an Admin account, or log in as <a href="javascript:void(0)" onclick="fillSuperadmin()" style="color:#991b1b;font-weight:700;text-decoration:underline;">SUPERADMIN</a> to insert/create one.';
 });
 <?php endif; ?>
+
+// Standalone fallback functions for instant loading execution
+window.showCenLoader = function(msg) {
+  var el = document.getElementById('cenlearn-universal-overlay');
+  if(el) {
+    var label = document.getElementById('cl-overlay-label');
+    if(label) label.textContent = msg || 'Loading';
+    var dots = document.getElementById('cl-overlay-dots');
+    if(dots) dots.style.display = 'inline-block';
+    var ring = document.getElementById('cl-overlay-ring');
+    if(ring) { ring.classList.remove('offline', 'success'); }
+    var retry = document.getElementById('cl-overlay-retry-btn');
+    if(retry) retry.style.display = 'none';
+    el.style.display = 'flex';
+    setTimeout(function(){ el.classList.add('active'); }, 10);
+  }
+};
+
+window.hideCenLoader = function() {
+  var el = document.getElementById('cenlearn-universal-overlay');
+  if(el) {
+    el.classList.remove('active');
+    setTimeout(function(){ el.style.display = 'none'; }, 250);
+  }
+};
 </script>
+
+<!-- Static Universal CenLearn Floating Loader & Network Overlay -->
+<div id="cenlearn-universal-overlay" class="cl-fs-loader" style="display:none;">
+  <div class="cl-loader-brand">
+    <span class="brand-cen">Cen</span><span class="brand-learn">Learn</span>
+  </div>
+  <div class="cl-loader-spinner-wrap">
+    <div id="cl-overlay-ring" class="cl-loader-spinner-ring"></div>
+    <img id="cl-overlay-logo" src="dist/img/bcc_logo.jpg" alt="Bago City College" class="cl-loader-logo">
+  </div>
+  <div id="cl-overlay-text" class="cl-loader-text">
+    <span id="cl-overlay-label">Loading</span><span id="cl-overlay-dots" class="loading-dots"></span>
+  </div>
+  <button id="cl-overlay-retry-btn" class="cl-loader-retry-btn" style="display:none;" type="button" onclick="location.reload()">
+    <i class="fa fa-refresh"></i> Retry Connection
+  </button>
+</div>
+
+<style>
+.cl-fs-loader {
+  position: fixed !important;
+  inset: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 999999 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  padding: 20px !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.cl-fs-loader.active {
+  opacity: 1 !important;
+  pointer-events: all !important;
+}
+.cl-loader-brand {
+  font-size: clamp(20px, 4.5vw, 24px) !important;
+  font-weight: 800 !important;
+  margin-bottom: clamp(14px, 2.5vw, 18px) !important;
+  animation: clPulseFade 2s infinite ease-in-out !important;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.95) !important;
+  letter-spacing: -0.3px !important;
+}
+.cl-loader-brand .brand-cen { color: #60a5fa !important; }
+.cl-loader-brand .brand-learn { color: #ffffff !important; }
+
+.cl-loader-spinner-wrap {
+  position: relative !important;
+  width: clamp(66px, 14vw, 80px) !important;
+  height: clamp(66px, 14vw, 80px) !important;
+  margin-bottom: clamp(14px, 2.5vw, 18px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.cl-loader-spinner-ring {
+  position: absolute !important;
+  inset: 0 !important;
+  border: 3.5px solid rgba(30, 58, 138, 0.55) !important;
+  border-top-color: #60a5fa !important;
+  border-radius: 50% !important;
+  animation: clSpin 1s linear infinite !important;
+  box-shadow: 0 0 20px rgba(96, 165, 250, 0.35) !important;
+}
+.cl-loader-spinner-ring.offline {
+  border-color: rgba(239, 68, 68, 0.25) !important;
+  border-top-color: #ef4444 !important;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.4) !important;
+}
+.cl-loader-logo {
+  width: clamp(42px, 9vw, 52px) !important;
+  height: clamp(42px, 9vw, 52px) !important;
+  object-fit: contain !important;
+  border-radius: 50% !important;
+  background-color: #ffffff !important;
+  padding: 3px !important;
+  animation: clPulseLogo 2s infinite ease-in-out !important;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5) !important;
+}
+.cl-loader-text {
+  font-size: clamp(13px, 3vw, 15px) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.5px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95) !important;
+}
+.loading-dots {
+  display: inline-block !important;
+  overflow: hidden !important;
+  vertical-align: bottom !important;
+  animation: clDotsWidth 1.5s steps(4, end) infinite !important;
+}
+.loading-dots::after {
+  content: '...' !important;
+}
+@keyframes clSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes clPulseLogo { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes clPulseFade { 0%, 100% { opacity: 1; } 50% { opacity: 0.8; } }
+@keyframes clDotsWidth { 0% { width: 0px; } 100% { width: 1.25em; } }
+</style>
 
 </body>
 </html>
