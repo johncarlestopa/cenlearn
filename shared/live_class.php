@@ -1197,13 +1197,15 @@ var CLASS_ID   = <?php echo $class_id; ?>;
 var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
+var MY_PEER_ID = '';
 
 // ── ICE config — fast servers first, reliable TURN as fallback ─────────────
 var ICE_SERVERS = [
-    // Google STUN — fast, no relay needed for same-network peers
     {urls:'stun:stun.l.google.com:19302'},
     {urls:'stun:stun1.l.google.com:19302'},
-    // Metered free TURN — only used if STUN fails (different networks/strict NAT)
+    {urls:'stun:stun2.l.google.com:19302'},
+    {urls:'stun:stun3.l.google.com:19302'},
+    {urls:'stun:stun4.l.google.com:19302'},
     {urls:'turn:openrelay.metered.ca:80',
      username:'openrelayproject', credential:'openrelayproject'},
     {urls:'turn:openrelay.metered.ca:443',
@@ -1212,12 +1214,12 @@ var ICE_SERVERS = [
      username:'openrelayproject', credential:'openrelayproject'},
 ];
 var PEER_CONFIG = {
-    debug: 0,
+    debug: 1,
     config: {
         iceServers: ICE_SERVERS,
         iceTransportPolicy: 'all',
-        iceCandidatePoolSize: 2,    // reduced: pre-gather only 2 to shorten startup delay
-        bundlePolicy: 'max-bundle', // reduces handshake round-trips
+        iceCandidatePoolSize: 2,
+        bundlePolicy: 'max-bundle',
         rtcpMuxPolicy: 'require',
     }
 };
@@ -1591,7 +1593,8 @@ function cleanupDuplicateTiles(peerId, studentCode, name){
 /* ── Add video tile ── */
 function addTile(stream, name, isLocal, tileId, studentCode){
   // Self-tile guard: never add remote tile for local user
-  if(!isLocal && (tileId === MY_PEER_ID || tileId === 'local')) return;
+  var currentLocalId = (typeof MY_PEER_ID !== 'undefined' && MY_PEER_ID) ? MY_PEER_ID : (peer ? peer.id : '');
+  if(!isLocal && (tileId === currentLocalId || tileId === 'local')) return;
 
   var existing = document.getElementById('tile_' + tileId);
   if(existing) existing.remove();
@@ -1631,14 +1634,14 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   avatar.className = 'tile-avatar';
   avatar.id = 'avatar_' + tileId;
   avatar.style.display = 'none';
-  var init = name.split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0, 2).toUpperCase();
-  avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + name + '</div>';
+  var init = (name || 'Student').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0, 2).toUpperCase();
+  avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + escHtml(name || 'Student') + '</div>';
   tile.appendChild(avatar);
 
   /* Name label */
   var label = document.createElement('div');
   label.className = 'tile-label';
-  label.innerHTML = '<span class="role-dot"></span>' + name;
+  label.innerHTML = '<span class="role-dot"></span>' + escHtml(name || 'Student');
   tile.appendChild(label);
 
   /* Mic-off badge */
@@ -1673,10 +1676,24 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   grid.appendChild(tile);
 
   /* Set srcObject and play AFTER DOM append */
-  video.srcObject = stream;
-  video.play().catch(function(e){ console.warn('[video.play]', e); });
+  if(stream){
+    video.srcObject = stream;
+    var playPromise = video.play();
+    if(playPromise !== undefined){
+      playPromise.catch(function(e){
+        console.warn('[video.play autoplay notice]', e);
+        if(!isLocal){
+          // Autoplay policy fallback: mute initially to allow video rendering, unblock audio on gesture
+          video.muted = true;
+          video.play().then(function(){
+            _unblockAudioOnGesture();
+          }).catch(function(e2){ console.warn('[video.play fallback error]', e2); });
+        }
+      });
+    }
+  }
 
-  if(isLocal){
+  if(isLocal && stream){
     var hasVideo = stream.getVideoTracks().length > 0 && stream.getVideoTracks()[0].enabled;
     if(!hasVideo){
       video.style.display = 'none';
@@ -1945,98 +1962,85 @@ function joinCall(sessionId, roomId){
     showCallUI();
     showConnecting(true);
 
-    peer = new Peer(roomId, PEER_CONFIG);
+    function initTeacherPeer(targetId){
+      if(peer){ try{ peer.destroy(); }catch(e){} }
+      peer = new Peer(targetId, PEER_CONFIG);
 
-    peer.on('open', function(myPeerId){
-      showConnecting(false);
-      // Register in peer table so students can discover teacher
-      $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
-      _startPeerHeartbeat(sessionId);
-      _startAdaptiveQuality();
-    });
+      peer.on('open', function(myPeerId){
+        MY_PEER_ID = myPeerId;
+        showConnecting(false);
+        // Register in peer table so students can discover teacher
+        $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'TEACHER'});
+        _startPeerHeartbeat(sessionId);
+        _startAdaptiveQuality();
+      });
 
-    peer.on('call', function(call){
-      var name = (call.metadata && call.metadata.name) ? call.metadata.name : 'Student';
-      var studentCode = (call.metadata && call.metadata.code) ? call.metadata.code : null;
-      call.answer(myStream);
+      peer.on('call', function(call){
+        var name = (call.metadata && call.metadata.name) ? call.metadata.name : 'Student';
+        var studentCode = (call.metadata && call.metadata.code) ? call.metadata.code : null;
+        call.answer(myStream);
 
-      // Track if this specific call's tile has been superseded
-      var callSuperseded = false;
+        var callSuperseded = false;
 
-      call.on('stream', function(rs){
-        // Guard: only process the first stream event per call
-        if(callSuperseded) return;
-
-        // Remove any existing tile for this exact peer ID
-        var existingById = document.getElementById('tile_' + call.peer);
-        if(existingById){
-          existingById.remove();
-          delete dataChannels[call.peer];
-        }
-        // Remove stale tile from same student (rejoined with new peer ID)
-        document.querySelectorAll('.video-tile').forEach(function(t){
-          if(t.id === 'tile_local' || t.id === 'tile_screen' || t.id === 'tile_' + call.peer) return;
-          var match = false;
-          if(studentCode && t.dataset.code === studentCode) match = true;
-          if(!match){
-            var lbl = t.querySelector('.tile-label');
-            if(lbl && lbl.textContent.trim().indexOf(name) !== -1) match = true;
-          }
-          if(match){
-            var oldPeerId = t.id.replace('tile_', '');
-            // Mark old call as superseded so its close event won't remove the new tile
-            if(peers[oldPeerId]){
-              try{ peers[oldPeerId]._superseded = true; peers[oldPeerId].close(); }catch(e){}
-              delete peers[oldPeerId];
-            }
-            delete dataChannels[oldPeerId];
-            t.remove();
-          }
-        });
-        peers[call.peer] = call;
-        addTile(rs, name, false, call.peer, studentCode);
-        setupDataChannel(call, call.peer);
-        capBitrate(call.peerConnection);
-        // BUG 11 FIX: if screen share is active when a student joins, push the
-        // screen track to their connection immediately
-        _applyScreenTrackToPeer(call);
-
-        // Monitor ICE connection state
-        call.peerConnection.oniceconnectionstatechange = function(){
+        call.on('stream', function(rs){
           if(callSuperseded) return;
-          var state = call.peerConnection.iceConnectionState;
-          if(state === 'disconnected' || state === 'failed' || state === 'closed'){
-            setTimeout(function(){
-              if(callSuperseded) return;
-              var s = call.peerConnection.iceConnectionState;
-              if(s === 'disconnected' || s === 'failed' || s === 'closed'){
-                removeTile(call.peer);
-                delete dataChannels[call.peer];
-              }
-            }, 3000);
+
+          var existingById = document.getElementById('tile_' + call.peer);
+          if(existingById){
+            existingById.remove();
+            delete dataChannels[call.peer];
           }
-        };
+          cleanupDuplicateTiles(call.peer, studentCode, name);
+          peers[call.peer] = call;
+          addTile(rs, name, false, call.peer, studentCode);
+          setupDataChannel(call, call.peer);
+          capBitrate(call.peerConnection);
+          _applyScreenTrackToPeer(call);
+
+          // Monitor ICE connection state
+          call.peerConnection.oniceconnectionstatechange = function(){
+            if(callSuperseded) return;
+            var state = call.peerConnection.iceConnectionState;
+            if(state === 'disconnected' || state === 'failed' || state === 'closed'){
+              setTimeout(function(){
+                if(callSuperseded) return;
+                var s = call.peerConnection.iceConnectionState;
+                if(s === 'disconnected' || s === 'failed' || s === 'closed'){
+                  removeTile(call.peer);
+                  delete dataChannels[call.peer];
+                }
+              }, 4000);
+            }
+          };
+        });
+
+        call.on('close', function(){
+          if(call._superseded) return;
+          callSuperseded = true;
+          removeTile(call.peer);
+          delete dataChannels[call.peer];
+        });
+        call.on('error', function(){
+          if(call._superseded) return;
+          callSuperseded = true;
+          removeTile(call.peer);
+          delete dataChannels[call.peer];
+        });
       });
 
-      call.on('close', function(){
-        // Don't remove tile if this call was superseded by a reconnect
-        if(call._superseded) return;
-        callSuperseded = true;
-        removeTile(call.peer);
-        delete dataChannels[call.peer];
+      peer.on('error', function(e){
+        console.warn('[teacher peer error]', e);
+        showConnecting(false);
+        if(e.type === 'unavailable-id'){
+          var fallbackId = roomId + '_' + Math.random().toString(36).substring(2, 7);
+          console.log('[teacher] Room ID taken, retrying with ID:', fallbackId);
+          initTeacherPeer(fallbackId);
+        }
       });
-      call.on('error', function(){
-        if(call._superseded) return;
-        callSuperseded = true;
-        removeTile(call.peer);
-        delete dataChannels[call.peer];
-      });
-    });
+    }
 
-    peer.on('error', function(e){ console.warn('[peer error]', e); showConnecting(false); });
+    initTeacherPeer(roomId);
 
-    // BUG 5 FIX: moved _peerCleanupInterval INSIDE .then() so it only starts
-    // when getUserMedia succeeds and the call is actually established
     clearInterval(_peerCleanupInterval);
     _peerCleanupInterval = setInterval(function(){
       if(!inCall || !IS_TEACHER) return;
@@ -2081,64 +2085,73 @@ function joinAsStudent(sessionId, roomId){
     peer = new Peer(PEER_CONFIG);
 
     peer.on('open', function(myPeerId){
+      MY_PEER_ID = myPeerId;
       // Register peer ID so others can call us
-      $.post('live_handler.php',{action:'register_peer',session_id:sessionId,peer_id:myPeerId,name:MY_NAME});
+      $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'STUDENT'});
       _startPeerHeartbeat(sessionId);
       _startAdaptiveQuality();
 
-      // ── Call the teacher ──────────────────────────────────────────────
-      var teacherCall = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
-      if(!teacherCall){
-        showConnecting(false);
-        showToast('Could not connect to session.', 'red');
-        return;
+      // ── Helper to Call the teacher ──────────────────────────────────────
+      function connectToTeacher(teacherPeerId){
+        var teacherCall = peer.call(teacherPeerId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+        if(!teacherCall){
+          showConnecting(false);
+          showToast('Could not connect to session. Retrying...', 'blue');
+          return;
+        }
+        teacherCall.on('stream', function(rs){
+          showConnecting(false);
+          var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
+          if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+          peers[teacherCall.peer] = teacherCall;
+          addTile(rs, 'Teacher', false, teacherCall.peer);
+          setupDataChannel(teacherCall, teacherCall.peer);
+          capBitrate(teacherCall.peerConnection);
+          setTimeout(function(){ _broadcastEngagement(); }, 800);
+          setTimeout(function(){
+            var localVid = document.querySelector('#tile_local video');
+            if(localVid) startFaceDetection(localVid);
+          }, 1500);
+        });
+        teacherCall.on('close', function(){
+          showToast('The teacher has ended the class.', 'red');
+          var av = document.getElementById('avatar_' + teacherCall.peer);
+          var vid = document.querySelector('#tile_' + teacherCall.peer + ' video');
+          if(av && vid){ vid.style.display = 'none'; av.style.display = 'flex'; }
+          setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+        });
+        teacherCall.on('error', function(e){ showConnecting(false); console.warn('[teacher call error]', e); });
       }
-      teacherCall.on('stream', function(rs){
-        showConnecting(false);
-        var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
-        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
-        peers[teacherCall.peer] = teacherCall;
-        addTile(rs, 'Teacher', false, teacherCall.peer);
-        setupDataChannel(teacherCall, teacherCall.peer);
-        capBitrate(teacherCall.peerConnection);
-        // Send initial engagement state to teacher immediately (don't wait 15s)
-        setTimeout(function(){ _broadcastEngagement(); }, 800);
-        setTimeout(function(){
-          var localVid = document.querySelector('#tile_local video');
-          if(localVid) startFaceDetection(localVid);
-        }, 1500);
+
+      // Discover active teacher peer ID from database, fallback to roomId
+      $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+        var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
+        var targetTeacherId = (teacherPeer && teacherPeer.peer_id) ? teacherPeer.peer_id : currentRoomId;
+        connectToTeacher(targetTeacherId);
+      }).fail(function(){
+        connectToTeacher(currentRoomId);
       });
-      teacherCall.on('close', function(){
-        showToast('The teacher has ended the class.', 'red');
-        var av = document.getElementById('avatar_' + teacherCall.peer);
-        var vid = document.querySelector('#tile_' + teacherCall.peer + ' video');
-        if(av && vid){ vid.style.display = 'none'; av.style.display = 'flex'; }
-        setTimeout(function(){ stopCall(); location.reload(); }, 3000);
-      });
-      teacherCall.on('error', function(e){ showConnecting(false); console.warn('[teacher call error]', e); });
 
       // ── Discover and call existing students (mesh) ────────────────────
-      // Wait 1s for our registration to propagate, then fetch peers
       setTimeout(function(){
         _discoverAndCallPeers(sessionId);
       }, 1000);
     });
 
-    // ── Accept incoming calls from other students ─────────────────────
-    // BUG FIX: renamed parameter from 'inCall' to 'incomingCall' to avoid
-    // shadowing the outer global 'inCall' boolean state variable
+    // ── Accept incoming calls from other students / teacher ───────────
     peer.on('call', function(incomingCall){
-      var name = (incomingCall.metadata && incomingCall.metadata.name) ? incomingCall.metadata.name : 'Student';
+      var name = (incomingCall.metadata && incomingCall.metadata.name) ? incomingCall.metadata.name : 'Participant';
       var code = (incomingCall.metadata && incomingCall.metadata.code) ? incomingCall.metadata.code : null;
-      // Don't re-answer calls from teacher (teacher uses fixed roomId, we already called them)
-      if(incomingCall.peer === currentRoomId){ return; }
+      var isTeacherCall = (incomingCall.metadata && incomingCall.metadata.role === 'TEACHER') || (incomingCall.peer === currentRoomId);
+      
       incomingCall.answer(myStream);
       _applyScreenTrackToPeer(incomingCall);
       incomingCall.on('stream', function(rs){
+        showConnecting(false);
         var existingVid = document.querySelector('#tile_' + incomingCall.peer + ' video');
         if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
         peers[incomingCall.peer] = incomingCall;
-        addTile(rs, name, false, incomingCall.peer, code);
+        addTile(rs, isTeacherCall ? 'Teacher' : name, false, incomingCall.peer, code);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
       });
@@ -2148,36 +2161,35 @@ function joinAsStudent(sessionId, roomId){
 
     peer.on('error', function(e){
       showConnecting(false);
-      console.warn('[peer error]', e);
+      console.warn('[student peer error]', e);
       if(e.type === 'peer-unavailable'){
-        // Teacher not ready yet — retry after 3 seconds
         showToast('Waiting for teacher... retrying in 3s', 'blue');
         setTimeout(function(){
           if(!inCall) return;
           showConnecting(true);
-          var call = peer.call(currentRoomId, myStream, {metadata:{name:MY_NAME, code:MY_CODE}});
-          if(!call){ showConnecting(false); showToast('Could not connect. Please try again.', 'red'); return; }
-          call.on('stream', function(rs){
-            showConnecting(false);
-            // Remove existing teacher tile if any
-            var existingVid = document.querySelector('#tile_' + call.peer + ' video');
-            if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
-            peers[call.peer] = call;
-            addTile(rs, 'Teacher', false, call.peer);
-            setupDataChannel(call, call.peer);
-            capBitrate(call.peerConnection);
-          });
-          call.on('close', function(){
-            showToast('The teacher has ended the class.', 'red');
-            setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+          $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+            var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
+            var targetTeacherId = (teacherPeer && teacherPeer.peer_id) ? teacherPeer.peer_id : currentRoomId;
+            var call = peer.call(targetTeacherId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+            if(!call){ showConnecting(false); return; }
+            call.on('stream', function(rs){
+              showConnecting(false);
+              peers[call.peer] = call;
+              addTile(rs, 'Teacher', false, call.peer);
+              setupDataChannel(call, call.peer);
+              capBitrate(call.peerConnection);
+            });
+            call.on('close', function(){
+              showToast('The teacher has ended the class.', 'red');
+              setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+            });
           });
         }, 3000);
       }
     });
 
-    /* Poll for session end — staggered with random jitter to avoid thundering herd */
-    var pollDelay = 10000 + Math.floor(Math.random() * 5000); // 10-15s random
-    // BUG 4 FIX: guard flag prevents double stopCall/reload on race condition
+    /* Poll for session end */
+    var pollDelay = 10000 + Math.floor(Math.random() * 5000);
     var _sessionEndHandled = false;
     statusPollInterval = setInterval(function(){
       $.get('live_handler.php', {action:'session_status', class_id:CLASS_ID}, function(r){
@@ -3787,8 +3799,8 @@ function _discoverAndCallPeers(sessionId){
   $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
     if(!r.success || !r.peers) return;
     r.peers.forEach(function(p){
-      // Skip teacher (already connected via fixed roomId)
-      if(p.peer_id === currentRoomId) return;
+      // Skip teacher (already connected via teacherCall)
+      if(p.peer_id === currentRoomId || p.role === 'TEACHER') return;
       // Skip if we already have a tile or an active call for this peer
       if(document.getElementById('tile_' + p.peer_id)) return;
       if(peers[p.peer_id]) return;

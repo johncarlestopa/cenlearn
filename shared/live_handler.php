@@ -227,11 +227,16 @@ if($action === 'register_peer'){
     $session_id = intval($_POST['session_id'] ?? 0);
     $peer_id    = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
     $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
+    $reqRole    = trim($_POST['role'] ?? '');
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $r = $conn->real_escape_string($role);
+    $r = ($role === 'TEACHER' || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
     $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role)
                   VALUES ($session_id,'$uc','$peer_id','$name','$r')
-                  ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', last_seen=NOW()");
+                  ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', last_seen=NOW()");
+    
+    if($r === 'TEACHER'){
+        $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id AND teacher_code='$uc'");
+    }
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -242,7 +247,7 @@ if($action === 'get_peers'){
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
     $res = $conn->query("SELECT peer_id, name, role, user_code FROM live_peers
                          WHERE session_id=$session_id
-                           AND last_seen > DATE_SUB(NOW(), INTERVAL 30 SECOND)
+                           AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
                            AND user_code != '$uc'");
     $peerList = [];
     while($row = $res->fetch_assoc()) $peerList[] = $row;

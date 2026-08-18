@@ -75,7 +75,7 @@ if (!function_exists('cenlearn_sync_schema')) {
                 // Quizzes
                 "CREATE TABLE IF NOT EXISTS `quizzes` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,
-                    `class_id` int(11) NOT NULL,
+                    `class_id` int(11) NOT NULL DEFAULT 0,
                     `teacher_code` varchar(50) NOT NULL,
                     `title` varchar(200) NOT NULL,
                     `instructions` text DEFAULT NULL,
@@ -94,13 +94,12 @@ if (!function_exists('cenlearn_sync_schema')) {
                 "CREATE TABLE IF NOT EXISTS `quiz_questions` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,
                     `quiz_id` int(11) NOT NULL,
-                    `question` text NOT NULL,
-                    `question_type` varchar(20) NOT NULL DEFAULT 'multiple_choice',
-                    `points` int(11) NOT NULL DEFAULT 1,
+                    `topic` varchar(255) DEFAULT NULL,
+                    `question_text` text NOT NULL,
+                    `question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',
                     `options` text DEFAULT NULL,
                     `correct_answer` text DEFAULT NULL,
-                    `topic` varchar(255) DEFAULT NULL,
-                    `sort_order` int(11) DEFAULT 0,
+                    `points` int(11) NOT NULL DEFAULT 1,
                     PRIMARY KEY (`id`),
                     KEY `quiz_id` (`quiz_id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -115,6 +114,7 @@ if (!function_exists('cenlearn_sync_schema')) {
                     `total_points` int(11) DEFAULT NULL,
                     `tab_switches` int(11) DEFAULT 0,
                     `fullscreen_exits` int(11) DEFAULT 0,
+                    `essay_scores` text DEFAULT NULL,
                     `submitted_at` datetime DEFAULT NULL,
                     PRIMARY KEY (`id`),
                     UNIQUE KEY `quiz_student` (`quiz_id`,`student_code`)
@@ -321,44 +321,35 @@ if (!function_exists('cenlearn_sync_schema')) {
                     UNIQUE KEY `class_repo_term` (`class_id`,`repo_id`,`term`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
-                // Class Syllabus
-                "CREATE TABLE IF NOT EXISTS `class_syllabus` (
-                    `id` int(11) NOT NULL AUTO_INCREMENT,
-                    `class_id` int(11) NOT NULL,
-                    `teacher_code` varchar(50) NOT NULL,
-                    `course_title` varchar(200) DEFAULT NULL,
-                    `course_code` varchar(50) DEFAULT NULL,
-                    `course_description` text DEFAULT NULL,
-                    `credit_units` varchar(20) DEFAULT NULL,
-                    `prerequisites` varchar(200) DEFAULT NULL,
-                    `schedule` varchar(100) DEFAULT NULL,
-                    `classroom` varchar(50) DEFAULT NULL,
-                    `instructor_info` text DEFAULT NULL,
-                    `consultation_hours` varchar(100) DEFAULT NULL,
-                    `learning_outcomes` text DEFAULT NULL,
-                    `grading_system` text DEFAULT NULL,
-                    `course_policies` text DEFAULT NULL,
-                    `references_list` text DEFAULT NULL,
-                    `weeks_json` longtext DEFAULT NULL,
-                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                    PRIMARY KEY (`id`),
-                    UNIQUE KEY `class_id` (`class_id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-
                 // Material Analysis
                 "CREATE TABLE IF NOT EXISTS `class_material_analysis` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,
-                    `module_id` int(11) NOT NULL,
                     `class_id` int(11) NOT NULL,
-                    `word_count` int(11) DEFAULT 0,
-                    `reading_time_min` int(11) DEFAULT 0,
-                    `key_topics` text DEFAULT NULL,
-                    `difficulty_level` varchar(20) DEFAULT 'intermediate',
-                    `ai_summary` text DEFAULT NULL,
-                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `module_id` int(11) NOT NULL,
+                    `title` varchar(200) NOT NULL,
+                    `filename` varchar(255) NOT NULL,
+                    `topics_json` text DEFAULT NULL,
+                    `keywords_json` text DEFAULT NULL,
+                    `definitions_json` text DEFAULT NULL,
+                    `objectives_json` text DEFAULT NULL,
+                    `formulas_json` text DEFAULT NULL,
+                    `dates_json` text DEFAULT NULL,
+                    `people_json` text DEFAULT NULL,
+                    `terms_json` text DEFAULT NULL,
+                    `extracted_text` mediumtext DEFAULT NULL,
+                    `analyzed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (`id`),
-                    KEY `module_id` (`module_id`)
+                    UNIQUE KEY `class_module_unique` (`class_id`,`module_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Login Attempts (Security / Rate Limiter)
+                "CREATE TABLE IF NOT EXISTS `login_attempts` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `identifier` varchar(150) NOT NULL,
+                    `attempted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `identifier` (`identifier`),
+                    KEY `attempted_at` (`attempted_at`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
                 // Topic Performance
@@ -552,28 +543,11 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'term' => "varchar(20) NOT NULL DEFAULT 'midterm'"
             ]);
 
-            // 4. Ensure Stored Procedure sp_resequence_all_ids exists
+            // 4. Stored Procedure sp_resequence_all_ids (Safe Stub)
             $conn->query("DROP PROCEDURE IF EXISTS `sp_resequence_all_ids`");
             $conn->query("CREATE PROCEDURE `sp_resequence_all_ids`()
             BEGIN
-                SET FOREIGN_KEY_CHECKS = 0;
-                SET @count = 0; UPDATE `users` SET `id` = (@count := @count + 1); ALTER TABLE `users` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `classes` SET `id` = (@count := @count + 1); ALTER TABLE `classes` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_members` SET `id` = (@count := @count + 1); ALTER TABLE `class_members` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_modules` SET `id` = (@count := @count + 1); ALTER TABLE `class_modules` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_syllabus` SET `id` = (@count := @count + 1); ALTER TABLE `class_syllabus` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_confirmations` SET `id` = (@count := @count + 1); ALTER TABLE `class_confirmations` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `assignments` SET `id` = (@count := @count + 1); ALTER TABLE `assignments` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `assignment_submissions` SET `id` = (@count := @count + 1); ALTER TABLE `assignment_submissions` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `quizzes` SET `id` = (@count := @count + 1); ALTER TABLE `quizzes` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `quiz_questions` SET `id` = (@count := @count + 1); ALTER TABLE `quiz_questions` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `quiz_submissions` SET `id` = (@count := @count + 1); ALTER TABLE `quiz_submissions` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `live_sessions` SET `id` = (@count := @count + 1); ALTER TABLE `live_sessions` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_record_columns` SET `id` = (@count := @count + 1); ALTER TABLE `class_record_columns` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_record_scores` SET `id` = (@count := @count + 1); ALTER TABLE `class_record_scores` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_attendance_sessions` SET `id` = (@count := @count + 1); ALTER TABLE `class_attendance_sessions` AUTO_INCREMENT = 1;
-                SET @count = 0; UPDATE `class_attendance_records` SET `id` = (@count := @count + 1); ALTER TABLE `class_attendance_records` AUTO_INCREMENT = 1;
-                SET FOREIGN_KEY_CHECKS = 1;
+                SELECT 'Resequence aborted: Primary keys cannot be safely renumbered without cascading foreign keys.' AS `status`;
             END");
 
             // 5. Update Schema Version in Database and Session

@@ -25,6 +25,7 @@ $my_classes = $conn->query("
     LEFT JOIN class_confirmations cc ON cc.class_id=c.id AND cc.student_code='$uc'
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
       AND (cc.status IS NULL OR cc.status = 'accepted')
     GROUP BY c.id
     ORDER BY cm.joined_at DESC
@@ -41,6 +42,7 @@ $archived_classes = $conn->query("
     LEFT JOIN users u ON c.teacher_code=u.user_code
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND c.is_archived=1
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY UPPER(TRIM(c.class_name))
     ORDER BY c.archived_at DESC
 ");
@@ -56,6 +58,7 @@ if(!$isGraduated){
         FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code
         WHERE c.teacher_code!='$uc'
           AND (c.is_archived=0 OR c.is_archived IS NULL)
+          AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
           AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code='$uc')
           AND (c.program_code='' OR c.program_code IS NULL OR UPPER(c.program_code)='$pc')
           AND (c.year_level=0 OR c.year_level IS NULL OR c.year_level=$yl)

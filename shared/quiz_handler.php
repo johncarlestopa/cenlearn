@@ -10,6 +10,83 @@ $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
+// ── Shared Helper: Intelligent Essay Topic & Module Relevance Evaluator ─────
+function evaluateEssayTopicRelevance($essayText, $qTopic, $qPrompt, $qRubric, $moduleTopics, $maxPoints){
+    $ans = trim((string)$essayText);
+    $maxPts = floatval($maxPoints > 0 ? $maxPoints : 1);
+    if(strlen($ans) < 6){
+        return ['score' => 0, 'pct' => 0, 'is_related' => false, 'reason' => 'Empty or too short'];
+    }
+
+    $stopwords = [
+        'the','a','an','and','or','but','if','because','as','what','which','this','that','these','those',
+        'then','just','so','than','such','both','through','about','for','is','of','while','during','to',
+        'what','who','which','why','how','all','any','both','each','few','more','most','other','some',
+        'no','nor','not','only','own','same','so','than','too','very','can','will','just','should','now',
+        'explain','describe','discuss','sentence','sentences','paragraph','words','your','own','in','on',
+        'at','by','from','up','down','into','over','after','before','under','again','where','when','there',
+        'give','list','name','state','define','sample','rubric','teacher','grading','please','write'
+    ];
+
+    $sourceText = strtolower($qTopic . ' ' . implode(' ', (array)$moduleTopics) . ' ' . $qPrompt . ' ' . $qRubric);
+    $rawTokens = preg_split('/[\s,\.\?\!\(\)\:\;\"\'\-\_\/\–\—]+/u', $sourceText);
+    $keywords = [];
+    foreach($rawTokens as $t){
+        $t = trim($t);
+        if(strlen($t) >= 3 && !in_array($t, $stopwords)){
+            $keywords[$t] = true;
+        }
+    }
+    $keywordList = array_keys($keywords);
+
+    $ansLower = strtolower($ans);
+    $matched = [];
+    foreach($keywordList as $kw){
+        if(strpos($ansLower, $kw) !== false){
+            $matched[$kw] = true;
+        }
+    }
+
+    $matchCount = count($matched);
+    $wordCount = count(preg_split('/\s+/u', $ans));
+
+    $keyCoverage = 0;
+    if(count($keywordList) > 0){
+        $keyCoverage = min(1.0, $matchCount / min(5, count($keywordList)));
+    }
+
+    $substance = min(1.0, $wordCount / 16);
+
+    $relevancePct = 0;
+    if($matchCount > 0){
+        $relevancePct = round(($keyCoverage * 65) + ($substance * 35));
+        $relevancePct = min(100, max(35, $relevancePct));
+    } else {
+        if($substance >= 0.5){
+            $relevancePct = 15;
+        } else {
+            $relevancePct = 0;
+        }
+    }
+
+    $isRelated = ($relevancePct >= 40);
+    $awardedPoints = 0;
+    if($isRelated){
+        $awardedPoints = round(($relevancePct / 100) * $maxPts, 1);
+        if($awardedPoints < ($maxPts * 0.5) && $relevancePct >= 50){
+            $awardedPoints = round($maxPts * 0.5, 1);
+        }
+    }
+
+    return [
+        'score'        => $awardedPoints,
+        'pct'          => $relevancePct,
+        'is_related'   => $isRelated,
+        'matched_count'=> $matchCount,
+        'matched_words'=> array_keys($matched)
+    ];
+}
+
 // ── Teacher: Create Quiz + Questions ─────────────────────────────────────
 if($action === 'create' && $role === 'TEACHER'){
     $class_id    = intval($_POST['class_id'] ?? 0);
@@ -45,7 +122,7 @@ if($action === 'create' && $role === 'TEACHER'){
     $tl  = $time_limit > 0 ? $time_limit : 'NULL';
     $sd  = $start_date ? "'".$conn->real_escape_string($start_date)."'" : 'NULL';
     $dd  = $due_date ? "'".$conn->real_escape_string($due_date)."'" : 'NULL';
-    $cidVal = $class_id > 0 ? $class_id : 'NULL';
+    $cidVal = $class_id > 0 ? $class_id : 0;
     $sq  = intval($_POST['shuffle_questions'] ?? 0);
     $sa  = intval($_POST['shuffle_answers']   ?? 0);
     $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
@@ -265,6 +342,36 @@ if($action === 'get_submissions'){
     $count = count($submissions);
     $avgPct = $count > 0 ? round($sumScore / $count, 1) : 0;
 
+    // Fetch quiz questions & correct answer key
+    $firstQid = intval($quiz['id']);
+    $qsQ = $conn->query("SELECT id, question_text, topic, question_type, options, correct_answer, points FROM quiz_questions WHERE quiz_id IN ($cleanIds) OR quiz_id=$firstQid ORDER BY id ASC");
+    $questions = [];
+    $seenQIds = [];
+    if($qsQ){
+        while($qr = $qsQ->fetch_assoc()){
+            $qId = intval($qr['id']);
+            if(isset($seenQIds[$qId])) continue;
+            $seenQIds[$qId] = true;
+            
+            $rawOpts = $qr['options'] ?? '';
+            $opts = json_decode($rawOpts, true);
+            if(!is_array($opts) && !empty($rawOpts)){
+                $opts = (strpos($rawOpts, ',') !== false) ? array_map('trim', explode(',', $rawOpts)) : [$rawOpts];
+            }
+            $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
+            
+            $questions[] = [
+                'id'             => $qId,
+                'question_text'  => $qr['question_text'],
+                'topic'          => $qr['topic'] ?: 'General',
+                'question_type'  => strtolower(trim($qr['question_type'] ?? 'multiple_choice')),
+                'options'        => $opts,
+                'correct_answer' => trim((string)($qr['correct_answer'] ?? '')),
+                'points'         => floatval($qr['points'] ?? 1)
+            ];
+        }
+    }
+
     echo json_encode([
         'success' => true,
         'quiz' => $quiz,
@@ -272,8 +379,10 @@ if($action === 'get_submissions'){
             'submission_count' => $count,
             'avg_pct'          => $avgPct,
             'high_score'       => $highScore,
-            'violation_count'  => $violationCount
+            'violation_count'  => $violationCount,
+            'question_count'   => count($questions)
         ],
+        'questions'   => $questions,
         'submissions' => $submissions
     ]);
     exit;
@@ -303,7 +412,7 @@ if($action === 'get_student_answers'){
     }
 
     $subQ = $conn->query("
-        SELECT s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at,
+        SELECT s.id, s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at, s.essay_scores,
                u.first_name, u.last_name, u.user_code
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
@@ -315,12 +424,54 @@ if($action === 'get_student_answers'){
         exit;
     }
     $sub = $subQ->fetch_assoc();
+    $sub_id = intval($sub['id']);
     $answers = json_decode($sub['answers'] ?? '{}', true);
     if(!is_array($answers)) $answers = [];
+
+    $essayScoresMap = json_decode($sub['essay_scores'] ?? '{}', true);
+    if(!is_array($essayScoresMap)) $essayScoresMap = [];
+
+    // Class modules topics
+    $classId = intval($quiz['class_id'] ?? 0);
+    $moduleTopics = [];
+    if($classId > 0){
+        $mtq = $conn->query("SELECT title, topic, description FROM class_modules WHERE class_id=$classId");
+        if($mtq){
+            while($mr = $mtq->fetch_assoc()){
+                if(!empty($mr['topic'])) $moduleTopics[] = trim($mr['topic']);
+                if(!empty($mr['title'])) $moduleTopics[] = trim($mr['title']);
+            }
+        }
+    }
+
+    $parseOptIdx = function($val, $opts){
+        $s = trim((string)$val);
+        if(!$s) return -1;
+        if(strlen($s) === 1 && ctype_alpha($s)){
+            $idx = ord(strtoupper($s)) - 65;
+            if(isset($opts[$idx])) return $idx;
+        }
+        if(preg_match('/^([a-zA-Z])[\.\)\:\-\s]+/i', $s, $m)){
+            $idx = ord(strtoupper($m[1])) - 65;
+            if(isset($opts[$idx])) return $idx;
+        }
+        if(is_numeric($s) && isset($opts[intval($s)])){
+            return intval($s);
+        }
+        $cleanVal = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $s)));
+        foreach($opts as $k => $optText){
+            $cleanOpt = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $optText)));
+            if(strcasecmp(trim($optText), $s) === 0 || $cleanOpt === $cleanVal || $cleanOpt === strtolower($s) || strtolower($optText) === $cleanVal){
+                return $k;
+            }
+        }
+        return -1;
+    };
 
     $qs = $conn->query("SELECT id, question_text, topic, question_type, options, correct_answer, points FROM quiz_questions WHERE quiz_id=$quiz_id ORDER BY id ASC");
     $questions = [];
     while($r = $qs->fetch_assoc()){
+        $qId = intval($r['id']);
         $rawOpts = $r['options'] ?? '';
         $opts = json_decode($rawOpts, true);
         if(!is_array($opts) && !empty($rawOpts)){
@@ -328,34 +479,99 @@ if($action === 'get_student_answers'){
         }
         $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
 
-        $given   = trim((string)($answers[$r['id']] ?? ''));
+        $given   = trim((string)($answers[$qId] ?? ''));
         $correct = trim((string)($r['correct_answer'] ?? ''));
         $type    = strtolower(trim($r['question_type'] ?? 'multiple_choice'));
-        $pts     = intval($r['points'] ?? 1);
+        $pts     = floatval($r['points'] ?? 1);
 
         $isCorrect = false;
         $earnedPts = 0;
+        $relevancePct = 0;
 
         if($type === 'essay'){
-            $isCorrect = null;
-            $earnedPts = $pts;
-        } elseif($type === 'enumeration'){
-            $correctItems = array_map('trim', explode(',', strtolower($correct)));
-            $givenItems   = array_map('trim', explode(',', strtolower($given)));
-            $matched = 0;
-            foreach($correctItems as $ci){ if(in_array($ci, $givenItems)) $matched++; }
-            $earnedPts = count($correctItems) > 0 ? round($pts * ($matched / count($correctItems)), 2) : 0;
-            $isCorrect = $earnedPts >= $pts;
-        } elseif($type === 'modified_true_false'){
-            $isCorrect = (strtolower($given) === strtolower($correct));
+            $qTopic = trim($r['topic'] ?? '');
+            $qPrompt = trim($r['question_text'] ?? '');
+            $essayAns = trim($given);
+
+            if(!empty($essayAns)){
+                $topicWords = array_unique(array_filter(preg_split('/[\s,\.\?\!\(\)]+/', strtolower($qTopic . ' ' . implode(' ', $moduleTopics) . ' ' . $qPrompt))));
+                $stopwords = ['the','a','an','is','are','was','were','in','on','at','to','for','with','of','and','or','why','what','how','explain','describe','sentences','words','your','own','that','this'];
+                $topicKeywords = array_filter($topicWords, function($w) use ($stopwords){
+                    return strlen($w) >= 3 && !in_array($w, $stopwords);
+                });
+
+                $ansLower = strtolower($essayAns);
+                $matchedKeywords = 0;
+                foreach($topicKeywords as $kw){
+                    if(strpos($ansLower, $kw) !== false) $matchedKeywords++;
+                }
+
+                $keywordCoverage = !empty($topicKeywords) ? ($matchedKeywords / count($topicKeywords)) : 0.6;
+                $lengthScore = min(1.0, strlen($essayAns) / 60);
+                $calcPct = round(($keywordCoverage * 60) + ($lengthScore * 40));
+                $relevancePct = max(35, min(100, $calcPct));
+            }
+
+            if(isset($essayScoresMap[$qId])){
+                $earnedPts = floatval($essayScoresMap[$qId]);
+                $isCorrect = ($earnedPts >= ($pts * 0.5));
+            } else {
+                $earnedPts = !empty($essayAns) ? round($pts * ($relevancePct / 100), 1) : 0;
+                $isCorrect = !empty($essayAns) ? ($relevancePct >= 50) : false;
+            }
+
+            $questions[] = [
+                'id'             => $qId,
+                'question_text'  => $r['question_text'],
+                'topic'          => $r['topic'] ?: 'General',
+                'question_type'  => $type,
+                'options'        => $opts,
+                'correct_answer' => $correct ?: 'Teacher Grading / Rubric',
+                'points'         => $pts,
+                'given_answer'   => $given,
+                'is_correct'     => $isCorrect,
+                'earned_points'  => $earnedPts,
+                'relevance_pct'  => $relevancePct
+            ];
+            continue;
+        } elseif($type === 'multiple_choice' && !empty($opts)){
+            $correctIdx = $parseOptIdx($correct, $opts);
+            $givenIdx   = $parseOptIdx($given, $opts);
+            
+            if($correctIdx >= 0 && $givenIdx >= 0 && $correctIdx === $givenIdx){
+                $isCorrect = true;
+            } elseif(strcasecmp(trim($given), trim($correct)) === 0 && trim($given) !== ''){
+                $isCorrect = true;
+            } else {
+                $isCorrect = false;
+            }
             $earnedPts = $isCorrect ? $pts : 0;
+        } elseif($type === 'true_false'){
+            $normGiven = strtolower(trim($given));
+            $normCorrect = strtolower(trim($correct));
+            if(in_array($normGiven, ['t', 'true', '1'])) $normGiven = 'true';
+            elseif(in_array($normGiven, ['f', 'false', '0'])) $normGiven = 'false';
+            if(in_array($normCorrect, ['t', 'true', '1'])) $normCorrect = 'true';
+            elseif(in_array($normCorrect, ['f', 'false', '0'])) $normCorrect = 'false';
+            
+            $isCorrect = ($normGiven !== '' && $normGiven === $normCorrect);
+            $earnedPts = $isCorrect ? $pts : 0;
+        } elseif($type === 'enumeration'){
+            $correctItems = array_values(array_filter(array_map('trim', explode(',', strtolower($correct)))));
+            $givenItems   = array_values(array_filter(array_map('trim', explode(',', strtolower($given)))));
+            $matched = 0;
+            foreach($correctItems as $ci){
+                if(in_array($ci, $givenItems)) $matched++;
+            }
+            $earnedPts = count($correctItems) > 0 ? round($pts * ($matched / count($correctItems)), 2) : 0;
+            $isCorrect = ($earnedPts >= ($pts * 0.5));
         } else {
-            $isCorrect = (strtolower($given) === strtolower($correct));
+            $isCorrect = (strcasecmp(trim($given), trim($correct)) === 0 && trim($given) !== '');
             $earnedPts = $isCorrect ? $pts : 0;
         }
 
         $questions[] = [
-            'id'             => intval($r['id']),
+            'id'             => $qId,
             'question_text'  => $r['question_text'],
             'topic'          => $r['topic'] ?: 'General',
             'question_type'  => $type,
@@ -370,9 +586,9 @@ if($action === 'get_student_answers'){
 
     echo json_encode([
         'success'          => true,
-        'quiz_title'       => $quiz['title'],
-        'student_name'     => trim(($sub['first_name'] ?? '').' '.($sub['last_name'] ?? '')),
-        'student_code'     => $sub['user_code'] ?: $student_code,
+        'quiz_id'          => $quiz_id,
+        'student_code'     => $student_code,
+        'student_name'     => trim(($sub['first_name'] ?? '') . ' ' . ($sub['last_name'] ?? '')),
         'score'            => floatval($sub['score']),
         'total_points'     => intval($sub['total_points']),
         'percentage'       => $sub['total_points'] > 0 ? round(($sub['score'] / $sub['total_points']) * 100, 1) : 0,
@@ -468,19 +684,40 @@ if($action === 'get_questions'){
                 $conn->query("UPDATE quiz_attempts SET tab_switches=$current_tab_switches, status='terminated' WHERE id=$attempt_id");
                 $saved_ans_arr = json_decode($attempt['answers'] ?? '{}', true) ?: [];
                 $auto_submit_score = 0; $auto_submit_total = 0;
-                $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points FROM quiz_questions WHERE quiz_id=$id");
+                $auto_essay_map = [];
+
+                // Fetch class module topics
+                $cid = intval($quiz['cid'] ?? 0);
+                $modTopics = [];
+                if($cid > 0){
+                    $mtq = $conn->query("SELECT title, topic FROM class_modules WHERE class_id=$cid");
+                    if($mtq){ while($mr = $mtq->fetch_assoc()){ if(!empty($mr['topic'])) $modTopics[] = $mr['topic']; if(!empty($mr['title'])) $modTopics[] = $mr['title']; } }
+                }
+
+                $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points,topic,question_text FROM quiz_questions WHERE quiz_id=$id");
                 while($qrow = $qs_sc->fetch_assoc()){
-                    $auto_submit_total += $qrow['points'];
-                    $g_ans = strtolower(trim($saved_ans_arr[$qrow['id']] ?? ''));
-                    $c_ans = strtolower(trim($qrow['correct_answer'] ?? ''));
-                    if($g_ans !== '' && $g_ans === $c_ans){
-                        $auto_submit_score += $qrow['points'];
+                    $pts = floatval($qrow['points'] ?? 1);
+                    $auto_submit_total += $pts;
+                    $g_ans = trim((string)($saved_ans_arr[$qrow['id']] ?? ''));
+                    $c_ans = trim((string)($qrow['correct_answer'] ?? ''));
+                    $qtype = strtolower(trim($qrow['question_type'] ?? 'multiple_choice'));
+
+                    if($qtype === 'essay'){
+                        $eval = evaluateEssayTopicRelevance($g_ans, $qrow['topic'] ?? '', $qrow['question_text'] ?? '', $c_ans, $modTopics, $pts);
+                        $auto_submit_score += $eval['score'];
+                        $auto_essay_map[$qrow['id']] = $eval['score'];
+                    } elseif($g_ans !== '' && strcasecmp($g_ans, $c_ans) === 0){
+                        $auto_submit_score += $pts;
                     }
                 }
+                $auto_submit_score = round($auto_submit_score, 2);
                 $ans_json = $conn->real_escape_string(json_encode($saved_ans_arr));
-                $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
-                              VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0)
-                              ON DUPLICATE KEY UPDATE score=$auto_submit_score, tab_switches=$current_tab_switches");
+                $essay_json = $conn->real_escape_string(json_encode($auto_essay_map));
+
+                $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS essay_scores text DEFAULT NULL");
+                $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits,essay_scores)
+                              VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0,'$essay_json')
+                              ON DUPLICATE KEY UPDATE score=$auto_submit_score, essay_scores='$essay_json', tab_switches=$current_tab_switches");
 
                 echo json_encode([
                     'success' => true,
@@ -503,19 +740,39 @@ if($action === 'get_questions'){
                     $conn->query("UPDATE quiz_attempts SET status='submitted' WHERE id=$attempt_id");
                     $saved_ans_arr = json_decode($attempt['answers'] ?? '{}', true) ?: [];
                     $auto_submit_score = 0; $auto_submit_total = 0;
-                    $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points FROM quiz_questions WHERE quiz_id=$id");
+                    $auto_essay_map = [];
+
+                    $cid = intval($quiz['cid'] ?? 0);
+                    $modTopics = [];
+                    if($cid > 0){
+                        $mtq = $conn->query("SELECT title, topic FROM class_modules WHERE class_id=$cid");
+                        if($mtq){ while($mr = $mtq->fetch_assoc()){ if(!empty($mr['topic'])) $modTopics[] = $mr['topic']; if(!empty($mr['title'])) $modTopics[] = $mr['title']; } }
+                    }
+
+                    $qs_sc = $conn->query("SELECT id,question_type,correct_answer,points,topic,question_text FROM quiz_questions WHERE quiz_id=$id");
                     while($qrow = $qs_sc->fetch_assoc()){
-                        $auto_submit_total += $qrow['points'];
-                        $g_ans = strtolower(trim($saved_ans_arr[$qrow['id']] ?? ''));
-                        $c_ans = strtolower(trim($qrow['correct_answer'] ?? ''));
-                        if($g_ans !== '' && $g_ans === $c_ans){
-                            $auto_submit_score += $qrow['points'];
+                        $pts = floatval($qrow['points'] ?? 1);
+                        $auto_submit_total += $pts;
+                        $g_ans = trim((string)($saved_ans_arr[$qrow['id']] ?? ''));
+                        $c_ans = trim((string)($qrow['correct_answer'] ?? ''));
+                        $qtype = strtolower(trim($qrow['question_type'] ?? 'multiple_choice'));
+
+                        if($qtype === 'essay'){
+                            $eval = evaluateEssayTopicRelevance($g_ans, $qrow['topic'] ?? '', $qrow['question_text'] ?? '', $c_ans, $modTopics, $pts);
+                            $auto_submit_score += $eval['score'];
+                            $auto_essay_map[$qrow['id']] = $eval['score'];
+                        } elseif($g_ans !== '' && strcasecmp($g_ans, $c_ans) === 0){
+                            $auto_submit_score += $pts;
                         }
                     }
+                    $auto_submit_score = round($auto_submit_score, 2);
                     $ans_json = $conn->real_escape_string(json_encode($saved_ans_arr));
-                    $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
-                                  VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0)
-                                  ON DUPLICATE KEY UPDATE score=$auto_submit_score");
+                    $essay_json = $conn->real_escape_string(json_encode($auto_essay_map));
+
+                    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS essay_scores text DEFAULT NULL");
+                    $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits,essay_scores)
+                                  VALUES ($id,'$uc','$ans_json',$auto_submit_score,$auto_submit_total,NOW(),$current_tab_switches,0,'$essay_json')
+                                  ON DUPLICATE KEY UPDATE score=$auto_submit_score, essay_scores='$essay_json'");
 
                     echo json_encode([
                         'success' => true,
@@ -543,9 +800,18 @@ if($action === 'get_questions'){
         }
     }
 
+    // 1. Group questions by format/type in standard section progression
+    $formatOrder = [
+        'multiple_choice'     => 'Multiple Choice',
+        'true_false'          => 'True or False',
+        'modified_true_false' => 'Modified True or False',
+        'identification'      => 'Identification',
+        'enumeration'         => 'Enumeration',
+        'essay'               => 'Essay'
+    ];
+
     $qs = $conn->query("SELECT id,question_text,question_type,options,points FROM quiz_questions WHERE quiz_id=$id ORDER BY id");
-    $questions = [];
-    $questionGroups = []; // Key: question_type, Value: array of questions
+    $questionGroups = [];
     while($r = $qs->fetch_assoc()){
         $rawOpts = $r['options'] ?? '';
         $decodedOpts = json_decode($rawOpts, true);
@@ -556,33 +822,59 @@ if($action === 'get_questions'){
                 $decodedOpts = [$rawOpts];
             }
         }
-        $r['options'] = is_array($decodedOpts) ? array_values(array_filter($decodedOpts, function($o){ return $o !== ''; })) : [];
+        $rawOptsArr = is_array($decodedOpts) ? array_values(array_filter($decodedOpts, function($o){ return $o !== ''; })) : [];
+
+        // Strip baked-in letter prefixes (e.g. "A. Brain" -> "Brain") so shuffle doesn't produce "A. C. Heart"
+        $cleanOpts = [];
+        foreach($rawOptsArr as $optItem){
+            $cleanOpts[] = preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/u', '', trim($optItem));
+        }
+        $r['options'] = $cleanOpts;
+
         $type = strtolower(trim($r['question_type'] ?? 'multiple_choice'));
-        if(($type === 'true_false' || $type === 'tf') && empty($r['options'])){
+        if($type === 'tf' || $type === 'boolean') $type = 'true_false';
+        if($type === 'mtf') $type = 'modified_true_false';
+        if($type === 'id' || $type === 'blank') $type = 'identification';
+        if($type === 'enum') $type = 'enumeration';
+        if($type === 'mc') $type = 'multiple_choice';
+
+        if($type === 'true_false' && empty($r['options'])){
             $r['options'] = ['True', 'False'];
         }
+
         if(!isset($questionGroups[$type])) $questionGroups[$type] = [];
         $questionGroups[$type][] = $r;
     }
 
-    // Shuffle questions if enabled — by type group!
-    if(!empty($quiz['shuffle_questions'])){
+    // 2. Auto-shuffle within each format group (Multiple Choice shuffled with Multiple Choice, etc.)
+    // Enabled by default unless explicitly disabled
+    $doShuffleQ = (!isset($quiz['shuffle_questions']) || $quiz['shuffle_questions'] != '0');
+    $doShuffleA = (!isset($quiz['shuffle_answers']) || $quiz['shuffle_answers'] != '0');
+
+    if($doShuffleQ){
         foreach($questionGroups as &$group){
             shuffle($group);
         }
         unset($group);
     }
-    
-    // Combine groups back into single array, preserving type order
+
+    // 3. Assemble questions by section format order
     $questions = [];
-    foreach($questionGroups as $group){
-        $questions = array_merge($questions, $group);
+    foreach(array_keys($formatOrder) as $fKey){
+        if(isset($questionGroups[$fKey])){
+            $questions = array_merge($questions, $questionGroups[$fKey]);
+            unset($questionGroups[$fKey]);
+        }
+    }
+    foreach($questionGroups as $remGroup){
+        $questions = array_merge($questions, $remGroup);
     }
 
-    // Shuffle MC answer options if enabled
-    if(!empty($quiz['shuffle_answers'])){
+    // 4. Auto-shuffle Multiple Choice options
+    if($doShuffleA){
         foreach($questions as &$q){
-            if($q['question_type'] === 'multiple_choice' && !empty($q['options'])){
+            $qType = strtolower(trim($q['question_type'] ?? ''));
+            if(($qType === 'multiple_choice' || $qType === 'mc') && !empty($q['options']) && count($q['options']) > 1){
                 shuffle($q['options']);
             }
         }
@@ -637,7 +929,7 @@ if($action === 'submit'){
     if($chk->num_rows > 0){ echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; }
 
     // Get quiz details and check start / expiration
-    $qz = $conn->query("SELECT q.class_id, q.start_date, q.due_date FROM quizzes q WHERE q.id=$quiz_id");
+    $qz = $conn->query("SELECT q.class_id, q.start_date, q.due_date, q.title FROM quizzes q WHERE q.id=$quiz_id");
     if(!$qz || $qz->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Quiz not found']); exit; }
     $quiz = $qz->fetch_assoc();
     $class_id = intval($quiz['class_id'] ?? 0);
@@ -655,43 +947,104 @@ if($action === 'submit'){
         }
     }
 
+    // Get all module topics & titles for this class to evaluate essay connection
+    $moduleTopics = [];
+    if($class_id > 0){
+        $mtq = $conn->query("SELECT title, topic FROM class_modules WHERE class_id=$class_id");
+        if($mtq){
+            while($mr = $mtq->fetch_assoc()){
+                if(!empty($mr['topic'])) $moduleTopics[] = trim($mr['topic']);
+                if(!empty($mr['title'])) $moduleTopics[] = trim($mr['title']);
+            }
+        }
+    }
+
+    $parseOptIdx = function($val, $opts){
+        $s = trim((string)$val);
+        if(!$s) return -1;
+        if(strlen($s) === 1 && ctype_alpha($s)){
+            $idx = ord(strtoupper($s)) - 65;
+            if(isset($opts[$idx])) return $idx;
+        }
+        if(preg_match('/^([a-zA-Z])[\.\)\:\-\s]+/i', $s, $m)){
+            $idx = ord(strtoupper($m[1])) - 65;
+            if(isset($opts[$idx])) return $idx;
+        }
+        if(is_numeric($s) && isset($opts[intval($s)])){
+            return intval($s);
+        }
+        $cleanVal = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $s)));
+        foreach($opts as $k => $optText){
+            $cleanOpt = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $optText)));
+            if(strcasecmp(trim($optText), $s) === 0 || $cleanOpt === $cleanVal || $cleanOpt === strtolower($s) || strtolower($optText) === $cleanVal){
+                return $k;
+            }
+        }
+        return -1;
+    };
+
     // Auto-grade + track per-topic performance
-    $qs = $conn->query("SELECT id,question_type,correct_answer,points,topic FROM quiz_questions WHERE quiz_id=$quiz_id");
+    $qs = $conn->query("SELECT id,question_type,correct_answer,points,topic,options,question_text FROM quiz_questions WHERE quiz_id=$quiz_id");
     $score = 0; $total = 0;
     $topic_scores = []; // key: topic, value: [earned, available]
+    $essay_scores_map = [];
 
     while($q = $qs->fetch_assoc()){
-        $total += $q['points'];
+        $qId = intval($q['id']);
+        $pts = floatval($q['points'] ?? 1);
+        $total += $pts;
         $topic = trim($q['topic'] ?? '');
         if(!$topic || strtolower($topic) === 'general') {
             $topic = trim($quiz['title'] ?? 'General');
         }
         $q_earned = 0;
-        $given  = strtolower(trim($answers[$q['id']] ?? ''));
-        $correct= strtolower(trim($q['correct_answer'] ?? ''));
-        $type   = $q['question_type'];
+        $given  = trim((string)($answers[$qId] ?? ''));
+        $correct= trim((string)($q['correct_answer'] ?? ''));
+        $type   = strtolower(trim($q['question_type'] ?? 'multiple_choice'));
 
         if($given === '') {
             // No answer, skip but still track available points
-        } elseif($type === 'essay' || $type === 'modified_true_false'){
-            // Manual grading — skip for now
+        } elseif($type === 'essay'){
+            $eval = evaluateEssayTopicRelevance($given, $topic, $q['question_text'] ?? '', $correct, $moduleTopics, $pts);
+            $q_earned = $eval['score'];
+            $score += $q_earned;
+            $essay_scores_map[$qId] = $q_earned;
+        } elseif($type === 'multiple_choice'){
+            $opts = json_decode($q['options'] ?? '[]', true) ?: [];
+            $cIdx = $parseOptIdx($correct, $opts);
+            $gIdx = $parseOptIdx($given, $opts);
+            if($cIdx >= 0 && $gIdx >= 0 && $cIdx === $gIdx){
+                $q_earned = $pts;
+                $score += $q_earned;
+            } elseif(strcasecmp($given, $correct) === 0 && $given !== ''){
+                $q_earned = $pts;
+                $score += $q_earned;
+            }
+        } elseif($type === 'true_false'){
+            $nG = strtolower($given); $nC = strtolower($correct);
+            if(in_array($nG, ['t','true','1'])) $nG = 'true';
+            elseif(in_array($nG, ['f','false','0'])) $nG = 'false';
+            if(in_array($nC, ['t','true','1'])) $nC = 'true';
+            elseif(in_array($nC, ['f','false','0'])) $nC = 'false';
+            if($nG !== '' && $nG === $nC){
+                $q_earned = $pts;
+                $score += $q_earned;
+            }
         } elseif($type === 'enumeration'){
-            // Check if all required items are present (comma-separated)
-            $correctItems = array_map('trim', explode(',', strtolower($q['correct_answer'])));
-            $givenItems   = array_map('trim', explode(',', $given));
+            $correctItems = array_values(array_filter(array_map('trim', explode(',', strtolower($correct)))));
+            $givenItems   = array_values(array_filter(array_map('trim', explode(',', strtolower($given)))));
             $matched = 0;
             foreach($correctItems as $ci){
                 if(in_array($ci, $givenItems)) $matched++;
             }
-            // Partial credit: score proportional to matched items
             if(count($correctItems) > 0){
-                $q_earned = round($q['points'] * ($matched / count($correctItems)), 2);
+                $q_earned = round($pts * ($matched / count($correctItems)), 2);
                 $score += $q_earned;
             }
         } else {
-            // MC, T/F, identification — exact match
-            if($given === $correct) {
-                $q_earned = $q['points'];
+            // Identification, Modified True/False
+            if(strcasecmp($given, $correct) === 0 && $given !== '') {
+                $q_earned = $pts;
                 $score += $q_earned;
             }
         }
@@ -700,9 +1053,11 @@ if($action === 'submit'){
         if($topic) {
             if(!isset($topic_scores[$topic])) $topic_scores[$topic] = ['earned' => 0, 'available' => 0];
             $topic_scores[$topic]['earned'] += $q_earned;
-            $topic_scores[$topic]['available'] += $q['points'];
+            $topic_scores[$topic]['available'] += $pts;
         }
     }
+
+    $score = round($score, 2);
 
     // Update topic_performance table
     foreach($topic_scores as $topic => $data){
@@ -721,7 +1076,6 @@ if($action === 'submit'){
     // Update class_topic_difficulty (refresh average for class)
     foreach($topic_scores as $topic => $data){
         $t_topic = $conn->real_escape_string($topic);
-        // Calculate new average for the class
         $conn->query("INSERT INTO class_topic_difficulty (class_id, topic, avg_score_pct, total_attempts)
                       SELECT $class_id, '$t_topic',
                              COALESCE(SUM(total_points_earned) / NULLIF(SUM(total_points_available),0)*100, 0),
@@ -734,17 +1088,21 @@ if($action === 'submit'){
     }
 
     $ans_json = $conn->real_escape_string(json_encode($answers));
+    $essay_scores_json = $conn->real_escape_string(json_encode($essay_scores_map));
     $tab_sw   = intval($_POST['tab_switches'] ?? 0);
     $fs_exits = intval($_POST['fullscreen_exits'] ?? 0);
-    // Add violation columns if missing
+
     $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS tab_switches int(11) DEFAULT 0");
     $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS fullscreen_exits int(11) DEFAULT 0");
-    $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits)
-                  VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits)");
+    $conn->query("ALTER TABLE quiz_submissions ADD COLUMN IF NOT EXISTS essay_scores text DEFAULT NULL");
+
+    $conn->query("INSERT INTO quiz_submissions (quiz_id,student_code,answers,score,total_points,submitted_at,tab_switches,fullscreen_exits,essay_scores)
+                  VALUES ($quiz_id,'$uc','$ans_json',$score,$total,NOW(),$tab_sw,$fs_exits,'$essay_scores_json')
+                  ON DUPLICATE KEY UPDATE score=$score, essay_scores='$essay_scores_json', tab_switches=$tab_sw, fullscreen_exits=$fs_exits");
+
     $conn->query("UPDATE quiz_attempts SET status='submitted', tab_switches=$tab_sw WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
 
     // ── Auto-sync quiz score into class_record_scores ────────────────────
-    // Find the class_record_columns entry linked to this quiz
     $syncQ = $conn->query("SELECT col.id, col.max_score, q.term FROM class_record_columns col
                            JOIN quizzes q ON col.quiz_id = q.id
                            WHERE col.quiz_id = $quiz_id
@@ -754,7 +1112,6 @@ if($action === 'submit'){
         $syncRow = $syncQ->fetch_assoc();
         $col_id   = intval($syncRow['id']);
         $maxScore = floatval($syncRow['max_score']);
-        // Scale score to the column's max_score if needed
         $scaledScore = ($total > 0 && $maxScore > 0)
             ? round(($score / $total) * $maxScore, 2)
             : $score;
@@ -762,9 +1119,66 @@ if($action === 'submit'){
                       VALUES ($col_id, $class_id, '$uc', $scaledScore)
                       ON DUPLICATE KEY UPDATE score = $scaledScore");
     }
-    // ────────────────────────────────────────────────────────────────────
 
     echo json_encode(['success'=>true,'score'=>$score,'total'=>$total,'msg'=>"Score: $score / $total"]);
+    exit;
+}
+
+// ── Teacher: Allow Student to Retake Quiz (Reset Attempt) ────────────────────
+if(($action === 'allow_retake' || $action === 'reset_student_quiz') && ($role === 'TEACHER' || $role === 'ADMIN')){
+    $quiz_id = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
+    $student_code = trim($conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
+
+    if(!$quiz_id || empty($student_code)){
+        if(ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'msg' => 'Quiz ID and Student Code are required']);
+        exit;
+    }
+
+    $qzQ = $conn->query("SELECT id, title, teacher_code, class_id FROM quizzes WHERE id=$quiz_id");
+    if(!$qzQ || $qzQ->num_rows === 0){
+        if(ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'msg' => 'Quiz not found']);
+        exit;
+    }
+    $quizRow = $qzQ->fetch_assoc();
+    $qTitle = $conn->real_escape_string($quizRow['title']);
+    $tCode  = $conn->real_escape_string($quizRow['teacher_code']);
+
+    if($role === 'TEACHER' && $tCode !== $uc){
+        $cOwn = $conn->query("SELECT id FROM classes WHERE id=".intval($quizRow['class_id'])." AND teacher_code='$uc'");
+        if(!$cOwn || $cOwn->num_rows === 0){
+            if(ob_get_length()) ob_clean();
+            echo json_encode(['success' => false, 'msg' => 'Unauthorized']);
+            exit;
+        }
+    }
+
+    $linkedIds = [$quiz_id];
+    $lq = $conn->query("SELECT id FROM quizzes WHERE title='$qTitle' AND teacher_code='$tCode'");
+    if($lq){
+        while($lr = $lq->fetch_assoc()){
+            $linkedIds[] = intval($lr['id']);
+        }
+    }
+    $linkedIdsList = implode(',', array_unique($linkedIds));
+
+    // 1. Delete quiz submission
+    $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($linkedIdsList) AND student_code='$student_code'");
+
+    // 2. Delete / reset quiz attempts
+    $conn->query("DELETE FROM quiz_attempts WHERE quiz_id IN ($linkedIdsList) AND student_code='$student_code'");
+
+    // 3. Clear score from class record
+    $conn->query("DELETE crs FROM class_record_scores crs
+                  JOIN class_record_columns crc ON crs.column_id = crc.id
+                  WHERE crc.quiz_id IN ($linkedIdsList) AND crs.student_code='$student_code'");
+
+    if(ob_get_length()) ob_clean();
+    echo json_encode([
+        'success' => true,
+        'msg' => "Quiz attempt reset successfully. The student ($student_code) is now allowed to retake the quiz."
+    ]);
     exit;
 }
 

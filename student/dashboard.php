@@ -83,19 +83,21 @@ $user['middle_name']         = $user['middle_name']         ?? '';
 $isGraduated = !empty($user['graduated_at']) || strtoupper($user['user_group'] ?? '') === 'ALUMNI';
 $graduatedAt = $user['graduated_at'] ?? null;
 
-$classCount = $conn->query("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'")->fetch_assoc()['c'];
+$classCount = $conn->query("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE cm.user_code='$uc' AND c.teacher_code!='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'];
 
 // Quiz & Assignment KPI stats
-$totalQuizzesCount = (int)($conn->query("SELECT COUNT(*) AS c FROM quizzes q JOIN class_members cm ON cm.class_id=q.class_id WHERE cm.user_code='$uc' AND q.is_active=1")->fetch_assoc()['c'] ?? 0);
+$totalQuizzesCount = (int)($conn->query("SELECT COUNT(*) AS c FROM quizzes q JOIN class_members cm ON cm.class_id=q.class_id JOIN classes c ON q.class_id=c.id WHERE cm.user_code='$uc' AND q.is_active=1 AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
 $completedQuizzesCount = (int)($conn->query("SELECT COUNT(DISTINCT quiz_id) AS c FROM quiz_submissions WHERE student_code='$uc'")->fetch_assoc()['c'] ?? 0);
 
-$totalAssignCount = (int)($conn->query("SELECT COUNT(*) AS c FROM assignments a JOIN class_members cm ON cm.class_id=a.class_id WHERE cm.user_code='$uc'")->fetch_assoc()['c'] ?? 0);
+$totalAssignCount = (int)($conn->query("SELECT COUNT(*) AS c FROM assignments a JOIN class_members cm ON cm.class_id=a.class_id JOIN classes c ON a.class_id=c.id WHERE cm.user_code='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
 $completedAssignCount = (int)($conn->query("SELECT COUNT(DISTINCT assignment_id) AS c FROM assignment_submissions WHERE student_code='$uc'")->fetch_assoc()['c'] ?? 0);
 
 $pendingAssign = $conn->query("
     SELECT a.id AS assignment_id, a.title, a.due_date, a.points, a.instructions, c.class_name, c.id AS class_id
     FROM assignments a JOIN classes c ON a.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc'
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
       AND NOT EXISTS (SELECT 1 FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_code='$uc')
     ORDER BY a.due_date IS NULL, a.due_date ASC LIMIT 10
 ");
@@ -104,6 +106,8 @@ $pendingQuiz = $conn->query("
     SELECT q.id, q.title, q.due_date, q.time_limit, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS q_count, c.class_name, c.id AS class_id
     FROM quizzes q JOIN classes c ON q.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc' AND q.is_active=1
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
       AND NOT EXISTS (SELECT 1 FROM quiz_submissions s WHERE s.quiz_id=q.id AND s.student_code='$uc')
     ORDER BY q.due_date IS NULL, q.due_date ASC LIMIT 10
 ");
@@ -112,6 +116,8 @@ $recentGrades = $conn->query("
     SELECT s.grade, s.submitted_at, a.title, a.points, c.class_name
     FROM assignment_submissions s JOIN assignments a ON s.assignment_id=a.id JOIN classes c ON a.class_id=c.id
     WHERE s.student_code='$uc' AND s.grade IS NOT NULL
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY s.submitted_at DESC LIMIT 5
 ");
 
@@ -121,13 +127,18 @@ $publishedGrades = $conn->query("
     JOIN classes c ON pg.class_id=c.id
     LEFT JOIN users u ON c.teacher_code=u.user_code
     WHERE pg.student_code='$uc'
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     ORDER BY pg.published_at DESC
 ");
 
 $liveSessions = $conn->query("
     SELECT ls.*, c.class_name, c.id AS class_id
     FROM live_sessions ls JOIN classes c ON ls.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
-    WHERE cm.user_code='$uc' AND ls.status='live' LIMIT 3
+    WHERE cm.user_code='$uc' AND ls.status='live'
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+    LIMIT 3
 ");
 
 // Initials for avatar
