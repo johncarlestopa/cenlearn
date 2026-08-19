@@ -230,9 +230,9 @@ $initials = strtoupper(substr($user['first_name'] ?? 'T', 0, 1) . substr($user['
           <option value="EDUCATION">EDUCATION — Education</option>
         </select>
         <select id="statusSelect" class="fc-sm" onchange="loadSubjects()">
-          <option value="all">All Semesters (Active &amp; Past)</option>
+          <option value="archived">Past / Archived Classes</option>
+          <option value="all">All (Active &amp; Past)</option>
           <option value="active">Active Classes Only</option>
-          <option value="archived">Past / Archived Classes Only</option>
         </select>
       </div>
     </div>
@@ -479,8 +479,6 @@ function openSubjectDetails(classId){
     var html = '<div style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border-radius:6px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">' +
                '  <div><strong>Instructor:</strong> '+(c.teacher_first_name||'')+' '+(c.teacher_last_name||'')+' ('+c.teacher_code+')</div>' +
                '  <div><strong>Program:</strong> '+(c.program_code||'General')+' | <strong>Year/Sec:</strong> '+(c.year_level||'-')+'/'+(c.section||'-')+'</div>' +
-               '</div>';
-
     html += '<h5 style="font-size:12px;font-weight:700;color:#0f172a;margin:10px 0 6px;"><i class="fa fa-folder-open" style="color:#3b82f6;"></i> Learning Modules &amp; Materials ('+r.modules.length+')</h5>';
     if(r.modules.length === 0){
       html += '<p style="font-size:11px;color:#94a3b8;font-style:italic;">No modules uploaded for this class.</p>';
@@ -488,23 +486,16 @@ function openSubjectDetails(classId){
       html += '<div style="display:grid;grid-template-columns:1fr;gap:5px;margin-bottom:10px;">';
       r.modules.forEach(function(m){
         var topicTag = m.topic ? '<span style="background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:600;margin-left:4px;"><i class="fa fa-tag"></i> '+m.topic+'</span>' : '';
+        var fname = m.filename || m.file_name || '';
+        var dlUrl  = '../shared/module_download.php?id='+m.id;
+        var ext    = fname.split('.').pop().toLowerCase();
+        var canView = ['pdf','jpg','jpeg','png','gif','webp'].indexOf(ext) !== -1;
+        var viewBtn = canView
+          ? '<a href="'+dlUrl+'&view=1" target="_blank" class="btn-repo btn-repo-secondary" style="padding:3px 7px;font-size:10px;height:24px;flex:none;"><i class="fa fa-eye"></i> View</a>'
+          : '';
         html += '<div style="padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">' +
-                '  <div><strong>'+m.title+'</strong> '+topicTag+'<div style="font-size:10px;color:#64748b;">'+(m.original_name||m.file_name||'')+'</div></div>' +
-                '  <a href="../uploads/modules/'+(m.file_name||'')+'" target="_blank" class="btn-repo btn-repo-secondary" style="padding:3px 7px;font-size:10px;height:24px;flex:none;"><i class="fa fa-download"></i> View</a>' +
-                '</div>';
-      });
-      html += '</div>';
-    }
-
-    html += '<h5 style="font-size:12px;font-weight:700;color:#0f172a;margin:10px 0 6px;"><i class="fa fa-tasks" style="color:#f59e0b;"></i> Class Assignments ('+r.assignments.length+')</h5>';
-    if(r.assignments.length === 0){
-      html += '<p style="font-size:11px;color:#94a3b8;font-style:italic;">No assignments recorded for this class.</p>';
-    } else {
-      html += '<div style="display:grid;grid-template-columns:1fr;gap:5px;">';
-      r.assignments.forEach(function(a){
-        html += '<div style="padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;font-size:11.5px;">' +
-                '  <div style="display:flex;justify-content:space-between;"><strong>'+a.title+'</strong><span style="font-size:10.5px;font-weight:700;color:#f59e0b;">'+(a.points||100)+' pts ('+(a.term||'term')+')</span></div>' +
-                '  <div style="font-size:10.5px;color:#64748b;margin-top:1px;">'+(a.instructions||'No specific instructions')+'</div>' +
+                '  <div><strong>'+m.title+'</strong> '+topicTag+'<div style="font-size:10px;color:#64748b;">'+(m.original_name||fname||'')+'</div></div>' +
+                '  <div style="display:flex;gap:4px;flex:none;">'+(viewBtn)+'<a href="'+dlUrl+'" class="btn-repo btn-repo-primary" style="padding:3px 7px;font-size:10px;height:24px;flex:none;"><i class="fa fa-download"></i> Download</a></div>' +
                 '</div>';
       });
       html += '</div>';
@@ -513,6 +504,7 @@ function openSubjectDetails(classId){
     $('#sdModalBody').html(html);
   }, 'json');
 }
+
 
 function openSubjectQuizzes(classId){
   $('#pqModalTitle').html('<i class="fa fa-spinner fa-spin"></i> Loading Subject Quizzes...');

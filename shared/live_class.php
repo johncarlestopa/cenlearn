@@ -285,6 +285,147 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       }
     }
 
+    /* ── PPT / PDF Slide Viewer ── */
+    #tile_ppt {
+      background: #080d18 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      justify-content: stretch !important;
+      overflow: hidden !important;
+    }
+    .ppt-canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 10px 10px 0;
+    }
+    #pptCanvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 4px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.7);
+      transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      object-fit: contain;
+    }
+    .ppt-slide-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8,13,24,.72);
+      border-radius: 4px;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .ppt-spinner {
+      width: 38px; height: 38px;
+      border: 3px solid rgba(248,250,252,.15);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: pptSpin 0.7s linear infinite;
+    }
+    @keyframes pptSpin { to { transform: rotate(360deg); } }
+    /* Slide progress bar */
+    .ppt-progress-rail {
+      height: 3px;
+      background: rgba(255,255,255,.1);
+      width: 100%;
+      flex-shrink: 0;
+    }
+    .ppt-progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #6366f1);
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 0 99px 99px 0;
+    }
+    /* Control bar */
+    .ppt-ctrl-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(15,23,42,.9);
+      border-top: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+    .ppt-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ppt-nav-btn {
+      background: rgba(248,250,252,.07);
+      border: 1px solid rgba(255,255,255,.1);
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s;
+      line-height: 1;
+    }
+    .ppt-nav-btn:hover:not(:disabled) {
+      background: rgba(56,189,248,.18);
+      border-color: #38bdf8;
+      transform: scale(1.08);
+    }
+    .ppt-nav-btn:active:not(:disabled) { transform: scale(0.95); }
+    .ppt-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .ppt-slide-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: #38bdf8;
+      min-width: 80px;
+      text-align: center;
+      letter-spacing: .02em;
+    }
+    .ppt-title-lbl {
+      font-size: 10.5px;
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 160px;
+    }
+    .ppt-stop-btn {
+      background: rgba(239,68,68,.15);
+      border: 1px solid rgba(239,68,68,.4);
+      color: #fca5a5;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s;
+    }
+    .ppt-stop-btn:hover {
+      background: rgba(239,68,68,.3);
+      transform: scale(1.05);
+    }
+    .ppt-fs-btn {
+      background: rgba(248,250,252,.07);
+      border: 1px solid rgba(255,255,255,.1);
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .ppt-fs-btn:hover { background: rgba(248,250,252,.12); color: #f8fafc; }
+
     /* ── Video tile ── */
     .video-tile {
       position: relative;
@@ -3216,45 +3357,136 @@ function renderPptTile() {
   var tile = document.createElement('div');
   tile.className = 'video-tile screen-tile';
   tile.id = 'tile_ppt';
-  tile.style.cssText = 'position:relative;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;';
+
+  // Progress rail
+  var progressRail = document.createElement('div');
+  progressRail.className = 'ppt-progress-rail';
+  var progressBar = document.createElement('div');
+  progressBar.className = 'ppt-progress-bar';
+  progressBar.id = 'pptProgressBar';
+  progressBar.style.width = '0%';
+  progressRail.appendChild(progressBar);
+  tile.appendChild(progressRail);
+
+  // Canvas wrap (holds canvas + loading overlay)
+  var canvasWrap = document.createElement('div');
+  canvasWrap.className = 'ppt-canvas-wrap';
 
   var canvas = document.createElement('canvas');
   canvas.id = 'pptCanvas';
-  canvas.style.cssText = 'max-width:100%;max-height:calc(100% - 50px);object-fit:contain;box-shadow:0 10px 30px rgba(0,0,0,.5);';
-  tile.appendChild(canvas);
+  canvas.style.opacity = '0';
+  canvasWrap.appendChild(canvas);
 
+  // Loading overlay
+  var overlay = document.createElement('div');
+  overlay.className = 'ppt-slide-overlay';
+  overlay.id = 'pptSlideOverlay';
+  var spinner = document.createElement('div');
+  spinner.className = 'ppt-spinner';
+  overlay.appendChild(spinner);
+  canvasWrap.appendChild(overlay);
+
+  tile.appendChild(canvasWrap);
+
+  // Control bar
   var bar = document.createElement('div');
-  bar.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.92);border:1px solid #334155;border-radius:30px;padding:6px 16px;display:flex;align-items:center;gap:12px;z-index:20;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.4);';
-  bar.innerHTML = '<button onclick="prevPptSlide()" style="background:none;border:none;color:#f8fafc;font-size:14px;cursor:pointer;padding:4px 8px;"><i class="fa fa-chevron-left"></i></button>'
-                + '<span id="pptSlideBadge" style="font-size:12px;font-weight:700;color:#38bdf8;">Slide 1 / ' + pptState.totalSlides + '</span>'
-                + '<button onclick="nextPptSlide()" style="background:none;border:none;color:#f8fafc;font-size:14px;cursor:pointer;padding:4px 8px;"><i class="fa fa-chevron-right"></i></button>'
-                + '<div style="width:1px;height:16px;background:#334155;"></div>'
-                + '<span style="font-size:11px;color:#cbd5e1;font-weight:600;"><i class="fa fa-file-powerpoint-o" style="color:#f97316;"></i> ' + escHtml(pptState.title) + '</span>'
-                + '<button onclick="stopPptPresentation()" style="background:#ef4444;color:#fff;border:none;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;"><i class="fa fa-stop"></i> Stop</button>';
+  bar.className = 'ppt-ctrl-bar';
+  bar.innerHTML =
+    '<div class="ppt-nav-group">'
+    + '<button class="ppt-nav-btn" id="pptBtnPrev" onclick="prevPptSlide()" title="Previous Slide (← Arrow)"><i class="fa fa-chevron-left"></i></button>'
+    + '<span class="ppt-slide-lbl" id="pptSlideBadge">Slide 1 / ' + pptState.totalSlides + '</span>'
+    + '<button class="ppt-nav-btn" id="pptBtnNext" onclick="nextPptSlide()" title="Next Slide (→ Arrow)"><i class="fa fa-chevron-right"></i></button>'
+    + '</div>'
+    + '<span class="ppt-title-lbl"><i class="fa fa-file-powerpoint-o" style="color:#f97316;margin-right:4px;"></i>' + escHtml(pptState.title) + '</span>'
+    + '<div style="display:flex;align-items:center;gap:5px;">'
+    + '<button class="ppt-fs-btn" onclick="enterScreenFullscreen(document.getElementById(\"tile_ppt\"))" title="Fullscreen"><i class="fa fa-expand"></i></button>'
+    + '<button class="ppt-stop-btn" onclick="stopPptPresentation()"><i class="fa fa-stop"></i> Stop</button>'
+    + '</div>';
   tile.appendChild(bar);
 
   grid.insertBefore(tile, grid.firstChild);
   grid.classList.add('screen-mode');
   updateGrid();
+
+  // Keyboard navigation
+  if(!window._pptKeyHandler) {
+    window._pptKeyHandler = function(e) {
+      if(!pptState.active || !pptState.isPresenter) return;
+      if(e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nextPptSlide(); }
+      if(e.key === 'ArrowLeft'  || e.key === 'PageUp')   { e.preventDefault(); prevPptSlide(); }
+    };
+    document.addEventListener('keydown', window._pptKeyHandler);
+  }
+
+  // ResizeObserver: re-render current slide when tile is resized
+  if(window.ResizeObserver && !window._pptResizeObs) {
+    window._pptResizeObs = new ResizeObserver(function() {
+      if(pptState.active && pptState.pdfDoc) {
+        clearTimeout(window._pptResizeTimer);
+        window._pptResizeTimer = setTimeout(function() {
+          renderPptSlide(pptState.currentSlide);
+        }, 80);
+      }
+    });
+    window._pptResizeObs.observe(tile);
+  }
 }
 
 function renderPptSlide(num) {
   if(!pptState.pdfDoc) return;
   pptState.currentSlide = num;
+
+  // Update badge
   var badge = document.getElementById('pptSlideBadge');
   if(badge) badge.textContent = 'Slide ' + num + ' / ' + pptState.totalSlides;
 
-  pptState.pdfDoc.getPage(num).then(function(page) {
-    var canvas = document.getElementById('pptCanvas');
-    if(!canvas) return;
-    var ctx = canvas.getContext('2d');
-    var viewport = page.getViewport({ scale: 1.5 });
-    canvas.height = viewport.height;
-    canvas.width  = viewport.width;
+  // Update progress bar
+  var progressBar = document.getElementById('pptProgressBar');
+  if(progressBar) progressBar.style.width = ((num / pptState.totalSlides) * 100).toFixed(1) + '%';
 
+  // Update prev/next button disabled states
+  var btnPrev = document.getElementById('pptBtnPrev');
+  var btnNext = document.getElementById('pptBtnNext');
+  if(btnPrev) btnPrev.disabled = (num <= 1);
+  if(btnNext) btnNext.disabled = (num >= pptState.totalSlides);
+
+  var canvas = document.getElementById('pptCanvas');
+  if(!canvas) return;
+  var overlay = document.getElementById('pptSlideOverlay');
+
+  // Fade canvas out, show loading spinner
+  canvas.style.opacity = '0';
+  if(overlay) overlay.style.opacity = '1';
+
+  pptState.pdfDoc.getPage(num).then(function(page) {
+    // Calculate optimal scale based on tile container size (HiDPI aware)
+    var tileEl = document.getElementById('tile_ppt');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var containerW = tileEl ? Math.max(tileEl.clientWidth  - 28, 200) : 800;
+    var containerH = tileEl ? Math.max(tileEl.clientHeight - 72, 150) : 450;
+
+    var viewport1 = page.getViewport({ scale: 1 });
+    var scaleW = (containerW * dpr) / viewport1.width;
+    var scaleH = (containerH * dpr) / viewport1.height;
+    var scale  = Math.min(scaleW, scaleH);
+    scale = Math.max(0.5, Math.min(scale, 4));
+
+    var viewport = page.getViewport({ scale: scale });
+    canvas.width  = viewport.width;
+    canvas.height = viewport.height;
+    // CSS size = device pixels ÷ dpr → crisp rendering on Retina
+    canvas.style.width  = (viewport.width  / dpr) + 'px';
+    canvas.style.height = (viewport.height / dpr) + 'px';
+
+    var ctx = canvas.getContext('2d');
     page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function() {
+      // Smooth fade in
+      canvas.style.opacity = '1';
+      if(overlay) overlay.style.opacity = '0';
+
+      // Stream canvas to peers via WebRTC replaceTrack
       if(pptState.isPresenter && canvas.captureStream) {
-        var canvasStream = canvas.captureStream(10);
+        var canvasStream = canvas.captureStream(24);
         var pptTrack = canvasStream.getVideoTracks()[0];
         if(pptTrack) {
           Object.values(peers).forEach(function(call) {
@@ -3264,6 +3496,7 @@ function renderPptSlide(num) {
         }
       }
 
+      // Broadcast slide info to all participants via DataChannel
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
         if(dc && dc.readyState === 'open'){
@@ -3289,12 +3522,31 @@ function nextPptSlide() {
 function stopPptPresentation() {
   pptState.active = false;
   pptState.pdfDoc = null;
-  var tile = document.getElementById('tile_ppt');
-  if(tile) tile.remove();
-  var grid = document.getElementById('videoGrid');
-  if(grid && grid.querySelectorAll('.screen-tile').length === 0) {
-    grid.classList.remove('screen-mode');
+
+  // Remove keyboard handler
+  if(window._pptKeyHandler) {
+    document.removeEventListener('keydown', window._pptKeyHandler);
+    window._pptKeyHandler = null;
   }
+  // Disconnect ResizeObserver
+  if(window._pptResizeObs) {
+    window._pptResizeObs.disconnect();
+    window._pptResizeObs = null;
+  }
+
+  var tile = document.getElementById('tile_ppt');
+  if(tile) {
+    tile.style.transition = 'opacity 0.25s ease';
+    tile.style.opacity = '0';
+    setTimeout(function() { if(tile.parentNode) tile.remove(); }, 250);
+  }
+  var grid = document.getElementById('videoGrid');
+  setTimeout(function() {
+    if(grid && grid.querySelectorAll('.screen-tile').length === 0) {
+      grid.classList.remove('screen-mode');
+    }
+    updateGrid();
+  }, 260);
 
   if(myStream) {
     var camTrack = myStream.getVideoTracks()[0];
@@ -3314,7 +3566,6 @@ function stopPptPresentation() {
       try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){}
     }
   });
-  updateGrid();
 }
 
 /* ── Screen share fullscreen ─────────────────────────────────────────────── */

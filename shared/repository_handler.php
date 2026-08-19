@@ -90,7 +90,7 @@ if ($action === 'get_subjects') {
             GROUP BY class_id
         ) cm ON cm.class_id = c.id
         WHERE $whereSql
-        ORDER BY c.is_archived ASC, c.id DESC
+        ORDER BY c.is_archived DESC, c.archived_at DESC, c.id DESC
     ";
 
     $res = $conn->query($sql);
@@ -187,9 +187,9 @@ if ($action === 'get_subject_details') {
         }
     }
 
-    // Fetch learning modules
+    // Fetch learning modules (column is 'filename' not 'file_name')
     $modulesQ = $conn->query("
-        SELECT id, title, description, file_name, original_name, file_size, topic, uploaded_at
+        SELECT id, title, description, filename, original_name, file_size, topic, uploaded_at
         FROM class_modules
         WHERE class_id = $class_id
         ORDER BY id DESC
@@ -201,26 +201,11 @@ if ($action === 'get_subject_details') {
         }
     }
 
-    // Fetch assignments
-    $assignQ = $conn->query("
-        SELECT id, title, instructions, points, due_date, term, created_at
-        FROM assignments
-        WHERE class_id = $class_id
-        ORDER BY id DESC
-    ");
-    $assignments = [];
-    if ($assignQ) {
-        while ($a = $assignQ->fetch_assoc()) {
-            $assignments[] = $a;
-        }
-    }
-
     echo json_encode([
         'success'     => true,
         'class'       => $classInfo,
         'quizzes'     => $quizzes,
-        'modules'     => $modules,
-        'assignments' => $assignments
+        'modules'     => $modules
     ]);
     exit;
 }
