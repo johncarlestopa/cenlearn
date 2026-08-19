@@ -40,16 +40,18 @@ if($action === 'schedule' && $role === 'TEACHER'){
 // ── Teacher: Start session ────────────────────────────────────────────────
 if($action === 'start' && $role === 'TEACHER'){
     $session_id = intval($_POST['session_id'] ?? 0);
-    // Get the class_id for this session first
-    $sr = $conn->query("SELECT class_id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc'");
+    // Get the class_id and room_id for this session
+    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc'");
     if($sr->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Session not found']); exit; }
-    $class_id_for_session = intval($sr->fetch_assoc()['class_id']);
+    $sRow = $sr->fetch_assoc();
+    $class_id_for_session = intval($sRow['class_id']);
+    $room_id = $sRow['room_id'];
     // End any currently live session for this class
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
                   WHERE class_id=$class_id_for_session AND status='live' AND teacher_code='$uc' AND id != $session_id");
     $conn->query("UPDATE live_sessions SET status='live', started_at=NOW()
                   WHERE id=$session_id AND teacher_code='$uc'");
-    echo json_encode(['success'=>true]);
+    echo json_encode(['success'=>true, 'room_id'=>$room_id, 'session_id'=>$session_id]);
     exit;
 }
 
@@ -271,10 +273,10 @@ if($action === 'sessions_list'){
     $uc2  = $conn->real_escape_string($user['user_code']);
 
     // Verify access
-    $cq = $conn->query("SELECT * FROM classes WHERE id=$class_id AND EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc2')");
+    $cq = $conn->query("SELECT * FROM classes WHERE id=$class_id AND (teacher_code='$uc2' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc2'))");
     if(!$cq || $cq->num_rows === 0){ echo json_encode(['success'=>false]); exit; }
     $class = $cq->fetch_assoc();
-    $isTeacher = ($role === 'TEACHER' && $class['teacher_code'] === $user['user_code']);
+    $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
 
     $sessQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id ORDER BY created_at DESC");
     $sessions = [];
@@ -302,7 +304,7 @@ if($action === 'sessions_list'){
             $html .= '<div class="sess-actions">';
             if($isTeacher){
                 if($s['status']==='scheduled'){
-                    $html .= '<button class="btn-lc accent sm" onclick="startSession('.$s['id'].')"><i class="fa fa-play"></i> Start</button>';
+                    $html .= '<button class="btn-lc accent sm" onclick="startSession('.$s['id'].',\''.htmlspecialchars($s['room_id'] ?? '').'\')"><i class="fa fa-play"></i> Start</button>';
                     $html .= '<button class="btn-lc ghost sm" onclick="deleteSession('.$s['id'].')"><i class="fa fa-trash"></i></button>';
                 } elseif($s['status']==='live'){
                     $html .= '<button class="btn-lc accent sm" onclick="joinCall('.$s['id'].',\''.$s['room_id'].'\')"><i class="fa fa-video-camera"></i> Join</button>';

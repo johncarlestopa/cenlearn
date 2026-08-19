@@ -55,14 +55,15 @@ if($action === 'save_attendance'){
     $col_id = 0;
     try {
         $created_at = $date . ' ' . date('H:i:s');
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND (session_id=$session_id OR (is_f2f=1 AND title='$title' AND term='$term')) LIMIT 1");
+        $displayTitle = date('M d', strtotime($date));
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND (attendance_session_id=$session_id OR (is_f2f=1 AND session_id=$session_id) OR (is_f2f=1 AND created_at LIKE '$date%')) LIMIT 1");
         if(!$colCheck || $colCheck->num_rows === 0){
-            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, is_f2f, created_at)
-                          VALUES ($class_id, 'attendance', '$title', 1.00, 0, '$term', $session_id, 1, '$created_at')");
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, attendance_session_id, is_f2f, created_at)
+                          VALUES ($class_id, 'attendance', '$displayTitle', 1.00, 0, '$term', $session_id, $session_id, 1, '$created_at')");
             $col_id = (int)$conn->insert_id;
         } else {
             $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET component='attendance', title='$title', term='$term', session_id=$session_id, is_f2f=1 WHERE id=$col_id");
+            $conn->query("UPDATE class_record_columns SET component='attendance', title='$displayTitle', term='$term', session_id=$session_id, attendance_session_id=$session_id, is_f2f=1, created_at='$created_at' WHERE id=$col_id");
         }
     } catch (\Throwable $e) {
         error_log("Attendance class_record_columns sync notice: " . $e->getMessage());

@@ -140,18 +140,23 @@ if ($lsList) {
     while ($ls = $lsList->fetch_assoc()) {
         $sid = intval($ls['id']);
         $lsterm = $conn->real_escape_string($ls['term'] ?: 'midterm');
-        $dateStr = date('M d', strtotime($ls['started_at'] ?: $ls['scheduled_at'] ?: 'now'));
+        $rawDate = $ls['started_at'] ?: $ls['scheduled_at'];
+        if(!$rawDate && !empty($ls['title']) && strtotime($ls['title'])){
+            $rawDate = $ls['title'];
+        }
+        $dateStr = date('M d', strtotime($rawDate ?: 'now'));
         $lstitle = $conn->real_escape_string($dateStr);
+        $sessCreated = date('Y-m-d H:i:s', strtotime($rawDate ?: 'now'));
         
         // Ensure column exists
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND session_id=$sid LIMIT 1");
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND session_id=$sid AND (is_f2f=0 OR is_f2f IS NULL) LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
-            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id)
-                          VALUES ($class_id, 'written', '$lstitle', 2.00, 0, '$lsterm', $sid)");
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, is_f2f, created_at)
+                          VALUES ($class_id, 'attendance', '$lstitle', 2.00, 0, '$lsterm', $sid, 0, '$sessCreated')");
             $col_id = $conn->insert_id;
         } else {
             $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET title='$lstitle', term='$lsterm', max_score = 2.00 WHERE id=$col_id");
+            $conn->query("UPDATE class_record_columns SET title='$lstitle', term='$lsterm', max_score = 2.00, is_f2f=0 WHERE id=$col_id");
         }
         
         // Sync student attendance
@@ -178,6 +183,47 @@ if ($lsList) {
     }
 }
 
+// 4. Sync Attendance Sessions (Calendar & Matrix Attendance)
+$casList = $conn->query("SELECT id, title, attendance_date, term FROM class_attendance_sessions WHERE class_id=$class_id");
+if ($casList) {
+    while ($cas = $casList->fetch_assoc()) {
+        $cas_id = intval($cas['id']);
+        $cas_term = $conn->real_escape_string($cas['term'] ?: 'midterm');
+        $cas_date = $cas['attendance_date'];
+        $cas_created = $cas_date . ' 00:00:00';
+        $dateStr = date('M d', strtotime($cas_date));
+        $castitle = $conn->real_escape_string($dateStr);
+        
+        // Ensure column exists in class_record_columns
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND (attendance_session_id=$cas_id OR (is_f2f=1 AND session_id=$cas_id) OR (is_f2f=1 AND created_at LIKE '$cas_date%')) LIMIT 1");
+        if (!$colCheck || $colCheck->num_rows === 0) {
+            $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, attendance_session_id, is_f2f, created_at)
+                          VALUES ($class_id, 'attendance', '$castitle', 1.00, 0, '$cas_term', $cas_id, $cas_id, 1, '$cas_created')");
+            $col_id = $conn->insert_id;
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET title='$castitle', term='$cas_term', session_id=$cas_id, attendance_session_id=$cas_id, is_f2f=1, created_at='$cas_created' WHERE id=$col_id");
+        }
+        
+        // Sync individual records
+        $recsQ = $conn->query("SELECT student_code, status FROM class_attendance_records WHERE session_id=$cas_id");
+        if ($recsQ) {
+            while ($rec = $recsQ->fetch_assoc()) {
+                $rec_uc = $conn->real_escape_string($rec['student_code']);
+                $st = strtolower($rec['status']);
+                $score = 1.00;
+                if ($st === 'late') $score = 0.50;
+                if ($st === 'absent') $score = 0.00;
+                if ($st === 'excused') $score = 1.00;
+                
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$rec_uc', $score)
+                              ON DUPLICATE KEY UPDATE score = $score");
+            }
+        }
+    }
+}
+
 $term = $_GET['term'] ?? 'midterm';
 if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 
@@ -185,11 +231,15 @@ if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 $allColsQ = $conn->query("SELECT col.*,
        q.created_at AS quiz_created,
        a.created_at AS assign_created,
-       ls.started_at AS session_started
+       ls.started_at AS session_started,
+       ls.scheduled_at AS session_scheduled,
+       ls.title AS session_title,
+       cas.attendance_date AS attendance_date
 FROM class_record_columns col
 LEFT JOIN quizzes q ON col.quiz_id = q.id
 LEFT JOIN assignments a ON col.assignment_id = a.id
-LEFT JOIN live_sessions ls ON col.session_id = ls.id
+LEFT JOIN live_sessions ls ON (col.session_id = ls.id AND (col.is_f2f = 0 OR col.is_f2f IS NULL))
+LEFT JOIN class_attendance_sessions cas ON (col.attendance_session_id = cas.id OR (col.is_f2f = 1 AND col.session_id = cas.id))
 WHERE col.class_id=$class_id
 ORDER BY col.component, col.sort_order, col.id");
 $allColumns = [];
@@ -462,12 +512,15 @@ foreach($assignList as $as) {
 
 // Categorize columns for active term
 $termAttendanceCols = [];
+$termDeportmentCols = [];
 $termQuizCols = [];
 $termAssignCols = [];
 $termExamCols = [];
 foreach($columns as $col) {
-    if(!empty($col['is_f2f']) || !empty($col['session_id']) || $col['component'] === 'attendance') {
+    if(!empty($col['session_id']) || ($col['component'] === 'attendance' && empty($col['is_f2f']))) {
         $termAttendanceCols[] = $col;
+    } elseif(!empty($col['is_f2f']) || $col['component'] === 'deportment') {
+        $termDeportmentCols[] = $col;
     } elseif($col['component'] === 'written') {
         $termQuizCols[] = $col;
     } elseif($col['component'] === 'performance') {
@@ -478,7 +531,6 @@ foreach($columns as $col) {
 }
 
 // Pre-compute Attendance KPIs based on active term attendance columns
-$termDeportmentCols = [];
 $totalSessions = count($termAttendanceCols);
 $attPcts = [];
 $perfectAtt = 0;
@@ -839,14 +891,17 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span style="font-size:12px;color:#64748b;font-weight:600;"><i class="fa fa-table" style="color:#10b981;"></i> Consolidated Grade Book</span>
+          <button type="button" class="btn-ghost-sm" style="border: 1px dashed #0284c7; color: #0284c7; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openModal('addF2FModal')">
+            <i class="fa fa-plus"></i> Add Deportment
+          </button>
           <button type="button" class="btn-ghost-sm" style="border: 1px dashed #10b981; color: #10b981; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openAddCol('written')">
-            <i class="fa fa-plus"></i> Add Written Column
+            <i class="fa fa-plus"></i> Add Quiz
           </button>
           <button type="button" class="btn-ghost-sm" style="border: 1px dashed #f59e0b; color: #f59e0b; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openAddCol('performance')">
-            <i class="fa fa-plus"></i> Add Performance Column
+            <i class="fa fa-plus"></i> Add Performance
           </button>
           <button type="button" class="btn-ghost-sm" style="border: 1px dashed #7c3aed; color: #7c3aed; background: transparent; padding: 4px 8px; font-size: 11px;" onclick="openAddCol('exam')">
-            <i class="fa fa-plus"></i> Add Exam Column
+            <i class="fa fa-plus"></i> Add Exam
           </button>
         </div>
         <button class="btn-export" onclick="exportCSV('tableUnifiedRecord','class_record')"><i class="fa fa-download"></i> Export CSV</button>
@@ -859,7 +914,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
               <tr>
                 <th rowspan="2" class="col-no">#</th>
                 <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
-                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;"><i class="fa fa-calendar-check-o"></i> Attendance Log (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
+                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;"><i class="fa fa-calendar-check-o"></i> Attendance Log</th>
+                <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#f0f9ff;color:#0369a1;border-bottom:2px solid #0284c7;font-weight:700;"><i class="fa fa-smile-o"></i> Deportment (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</th>
                 <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">Quiz (<?php echo $weights['written_pct']; ?>%)</th>
                 <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">Performance Task (<?php echo $weights['performance_pct']; ?>%)</th>
                 <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">Exam (<?php echo $weights['exam_pct']; ?>%)</th>
@@ -868,11 +924,26 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
               <tr>
                 <!-- Attendance Header Columns -->
                 <?php foreach($termAttendanceCols as $col): 
-                   $colDate = '';
-                   if(!empty($col['session_id']) && !empty($col['session_started'])){
-                       $colDate = date('M d', strtotime($col['session_started']));
-                   } elseif(!empty($col['created_at'])){
-                       $colDate = date('M d', strtotime($col['created_at']));
+                   $displayTitle = trim($col['title'] ?? '');
+                   $sessionDateStr = '';
+                   if (!empty($col['session_id'])) {
+                       $rawDate = !empty($col['session_started']) ? $col['session_started'] : (!empty($col['session_scheduled']) ? $col['session_scheduled'] : null);
+                       if ($rawDate) {
+                           $sessionDateStr = date('M d', strtotime($rawDate));
+                       } elseif (!empty($displayTitle) && strtotime($displayTitle)) {
+                           $sessionDateStr = date('M d', strtotime($displayTitle));
+                       }
+                       if (empty($displayTitle) || strtotime($displayTitle)) {
+                           $displayTitle = $sessionDateStr ?: date('M d', strtotime($displayTitle ?: 'now'));
+                           $subDate = '';
+                       } else {
+                           $subDate = $sessionDateStr;
+                       }
+                   } else {
+                       if (!empty($displayTitle) && strtotime($displayTitle)) {
+                           $displayTitle = date('M d', strtotime($displayTitle));
+                       }
+                       $subDate = '';
                    }
                    $badgeLabel = !empty($col['session_id']) ? 'LIVE' : 'F2F';
                    $badgeBg    = !empty($col['session_id']) ? '#e2e8f0' : '#dbeafe';
@@ -880,13 +951,37 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:90px;background:#f8fafc;">
                   <span style="display:inline-flex;align-items:center;gap:2px;background:<?php echo $badgeBg; ?>;color:<?php echo $badgeColor; ?>;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;"><?php echo $badgeLabel; ?></span><br>
-                  <?php echo htmlspecialchars($col['title']); ?><br>
-                  <?php if($colDate && strcasecmp(trim($col['title']), trim($colDate)) !== 0): ?>
-                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
+                  <span style="font-weight:700;"><?php echo htmlspecialchars(strtoupper($displayTitle)); ?></span>
+                  <?php if(!empty($subDate) && strcasecmp(trim($displayTitle), trim($subDate)) !== 0): ?>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo strtoupper($subDate); ?></span>
                   <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Att %</th>
+
+                <!-- Deportment Header Columns -->
+                <?php foreach($termDeportmentCols as $col): 
+                   $rawDate = !empty($col['attendance_date']) ? $col['attendance_date'] : (!empty($col['created_at']) ? $col['created_at'] : null);
+                   $displayTitle = trim($col['title'] ?? '');
+                   $colDate = '';
+                   if ($rawDate) {
+                       $colDate = date('M d', strtotime($rawDate));
+                   }
+                   if (empty($displayTitle) || strtotime($displayTitle)) {
+                       $displayTitle = $colDate ?: date('M d', strtotime($displayTitle ?: 'now'));
+                       $colDate = '';
+                   }
+                ?>
+                <th style="min-width:85px;background:#f8fafc;">
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">BEHAVIOR</span><br>
+                  <span style="font-weight:700;"><?php echo htmlspecialchars(strtoupper($displayTitle)); ?></span>
+                  <?php if($colDate && strcasecmp(trim($displayTitle), trim($colDate)) !== 0): ?>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo strtoupper($colDate); ?></span>
+                  <?php endif; ?>
+                  <button class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                </th>
+                <?php endforeach; ?>
+                <th style="min-width:65px;background:#f0f9ff;color:#0369a1;font-weight:700;">Dep %</th>
 
                 <!-- Quizzes Header Columns -->
                 <?php foreach($termQuizCols as $col): 
@@ -1020,6 +1115,33 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   <?php echo $attTotalMax > 0 ? round(($attTotalEarned / $attTotalMax) * 100, 1) . '%' : '—'; ?>
                 </td>
 
+                <!-- Deportment Values -->
+                <?php 
+                $depEarned = 0;
+                $depTotal = 0;
+                foreach($termDeportmentCols as $col):
+                  $sc = $scores[$col['id']][$uc] ?? '';
+                  $scVal = ($sc !== '') ? floatval($sc) : null;
+                  $maxScore = floatval($col['max_score'] ?: 1.00);
+                  if ($scVal !== null) {
+                      $depEarned += $scVal;
+                      $depTotal += $maxScore;
+                  }
+                ?>
+                <td>
+                  <?php if($scVal !== null && $scVal >= 1): ?>
+                    <button type="button" class="btn-f2f present" style="padding:2px 6px;font-size:10.5px;" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',0)"><i class="fa fa-check"></i> Present</button>
+                  <?php elseif($scVal !== null && $scVal == 0): ?>
+                    <button type="button" class="btn-f2f absent" style="padding:2px 6px;font-size:10.5px;" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-times"></i> Absent</button>
+                  <?php else: ?>
+                    <button type="button" class="btn-f2f unrecorded" style="padding:2px 6px;font-size:10.5px;" onclick="toggleF2F(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',1)"><i class="fa fa-minus"></i> —</button>
+                  <?php endif; ?>
+                </td>
+                <?php endforeach; ?>
+                <td class="grade-cell <?php echo ($depTotal > 0 && ($depEarned/$depTotal)>=0.75) ? 'grade-pass' : 'grade-fail'; ?>" style="background:#f0f9ff;color:#0369a1;font-weight:800;">
+                  <?php echo $depTotal > 0 ? round(($depEarned / $depTotal) * 100, 1) . '%' : '—'; ?>
+                </td>
+
                 <!-- Quiz Values -->
                 <?php foreach($termQuizCols as $col):
                   $sc = $scores[$col['id']][$uc] ?? '';
@@ -1125,13 +1247,22 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th class="col-no">#</th>
                 <th class="col-name" style="text-align:left;">Student Name</th>
                 <?php foreach($termDeportmentCols as $col): 
-                   $colDate = !empty($col['created_at']) ? date('M d', strtotime($col['created_at'])) : '';
+                   $rawDate = !empty($col['attendance_date']) ? $col['attendance_date'] : (!empty($col['created_at']) ? $col['created_at'] : null);
+                   $displayTitle = trim($col['title'] ?? '');
+                   $colDate = '';
+                   if ($rawDate) {
+                       $colDate = date('M d', strtotime($rawDate));
+                   }
+                   if (empty($displayTitle) || strtotime($displayTitle)) {
+                       $displayTitle = $colDate ?: date('M d', strtotime($displayTitle ?: 'now'));
+                       $colDate = '';
+                   }
                 ?>
                 <th style="min-width:90px;">
-                  <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">F2F</span><br>
-                  <?php echo htmlspecialchars($col['title']); ?><br>
-                  <?php if($colDate): ?>
-                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
+                  <span style="display:inline-flex;align-items:center;gap:2px;background:#dbeafe;color:#1e4ed8;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;">BEHAVIOR</span><br>
+                  <span style="font-weight:700;"><?php echo htmlspecialchars(strtoupper($displayTitle)); ?></span>
+                  <?php if($colDate && strcasecmp(trim($displayTitle), trim($colDate)) !== 0): ?>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo strtoupper($colDate); ?></span>
                   <?php endif; ?>
                 </th>
                 <?php endforeach; ?>

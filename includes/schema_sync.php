@@ -7,7 +7,9 @@
  * keeping normal page reloads and API responses blazing fast (0ms DDL overhead).
  */
 
-define('CENLEARN_SCHEMA_VERSION', 12);
+if (!defined('CENLEARN_SCHEMA_VERSION')) {
+    define('CENLEARN_SCHEMA_VERSION', 13);
+}
 
 if (!function_exists('cenlearn_sync_schema')) {
     function cenlearn_sync_schema($conn, $force = false) {
@@ -523,12 +525,13 @@ if (!function_exists('cenlearn_sync_schema')) {
             ]);
 
             safeAddColumns($conn, 'class_record_columns', [
-                'component'     => "varchar(50) NOT NULL DEFAULT 'performance'",
-                'session_id'    => 'int(11) DEFAULT NULL',
-                'term'          => "varchar(20) NOT NULL DEFAULT 'midterm'",
-                'quiz_id'       => 'int(11) DEFAULT NULL',
-                'assignment_id' => 'int(11) DEFAULT NULL',
-                'is_f2f'        => 'tinyint(1) NOT NULL DEFAULT 0'
+                'component'             => "varchar(50) NOT NULL DEFAULT 'performance'",
+                'session_id'            => 'int(11) DEFAULT NULL',
+                'attendance_session_id' => 'int(11) DEFAULT NULL',
+                'term'                  => "varchar(20) NOT NULL DEFAULT 'midterm'",
+                'quiz_id'               => 'int(11) DEFAULT NULL',
+                'assignment_id'         => 'int(11) DEFAULT NULL',
+                'is_f2f'                => 'tinyint(1) NOT NULL DEFAULT 0'
             ]);
 
             safeAddColumns($conn, 'class_record_weights', [

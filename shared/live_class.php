@@ -8,10 +8,10 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc')");
+$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
 if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
-$isTeacher = ($role === 'TEACHER' && $class['teacher_code'] === $user['user_code']);
+$isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
 
 $userName = htmlspecialchars($user['first_name'].' '.$user['last_name']);
 
@@ -362,22 +362,30 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     }
     .tile-label .role-dot { width: 6px; height: 6px; border-radius: 50%; background: <?php echo $accent; ?>; }
     .tile-mic-off {
-      position: absolute; bottom: 9px; right: 10px; z-index: 3;
-      background: rgba(239,68,68,.9); color: #fff; padding: 3px 9px;
-      border-radius: 99px; font-size: 10px; font-weight: 700;
-      display: none; align-items: center; gap: 4px; backdrop-filter: blur(4px);
+      position: absolute; bottom: 6px; right: 6px; z-index: 3;
+      background: rgba(239,68,68,.9); color: #fff; padding: 2px 6px;
+      border-radius: 99px; font-size: 8.5px; font-weight: 700;
+      display: none; align-items: center; gap: 3px; backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.2); box-shadow: 0 2px 6px rgba(0,0,0,.35);
+      line-height: 1; pointer-events: none;
+      transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .tile-mic-off.show { display: flex; }
+    .tile-mic-off i { font-size: 8.5px; }
     .tile-away {
-      position: absolute; top: 8px; left: 10px; z-index: 3;
-      padding: 3px 9px; border-radius: 99px; font-size: 10px; font-weight: 700;
-      color: #fff; display: none; align-items: center; gap: 4px;
-      backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,.15);
+      position: absolute; top: 6px; left: 6px; z-index: 3;
+      padding: 2px 6px; border-radius: 99px; font-size: 8.5px; font-weight: 700;
+      color: #fff; display: none; align-items: center; gap: 3px;
+      backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.2);
+      box-shadow: 0 2px 6px rgba(0,0,0,.35); line-height: 1; pointer-events: none;
+      transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .tile-away.show { display: flex; }
-    .tile-away.focused { background: rgba(16,185,129,.85); }
-    .tile-away.away    { background: rgba(239,68,68,.85); animation: blink 1.4s infinite; }
-    .tile-away.partial { background: rgba(245,158,11,.85); }
+    .tile-away.focused { background: rgba(16,185,129,.9); }
+    .tile-away.away    { background: rgba(239,68,68,.9); animation: blink 1.4s infinite; }
+    .tile-away.partial { background: rgba(245,158,11,.9); }
+    .tile-away .away-icon { font-size: 9px; line-height: 1; }
+    .tile-away .away-pct  { opacity: .85; font-size: 8px; font-weight: 800; }
     .tile-conn-badge {
       position: absolute; top: 6px; right: 6px; z-index: 3;
       display: none; align-items: center; gap: 3px; padding: 2px 6px;
@@ -397,11 +405,27 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     @media (max-width: 600px), (max-height: 500px) {
       .tile-conn-badge { font-size: 8px; padding: 1.5px 5px; top: 4px; right: 4px; gap: 2px; }
       .tile-conn-badge .conn-lbl-text { display: none; }
+      .tile-away { font-size: 8px; padding: 1.5px 5px; top: 4px; left: 4px; gap: 2px; }
+      .tile-away .away-lbl-text { display: none; }
+      .tile-mic-off { font-size: 8px; padding: 2px 5px; bottom: 4px; right: 4px; gap: 2px; }
+      .tile-mic-off .mic-lbl-text { display: none; }
     }
     .video-tile.tile-sm .tile-conn-badge {
       font-size: 8px; padding: 1.5px 5px; top: 4px; right: 4px; gap: 2px;
     }
     .video-tile.tile-sm .tile-conn-badge .conn-lbl-text {
+      display: none;
+    }
+    .video-tile.tile-sm .tile-away {
+      font-size: 8px; padding: 1.5px 5px; top: 4px; left: 4px; gap: 2px;
+    }
+    .video-tile.tile-sm .tile-away .away-lbl-text {
+      display: none;
+    }
+    .video-tile.tile-sm .tile-mic-off {
+      font-size: 8px; padding: 2px 5px; bottom: 4px; right: 4px; gap: 2px;
+    }
+    .video-tile.tile-sm .tile-mic-off .mic-lbl-text {
       display: none;
     }
     .screen-badge {
@@ -1028,7 +1052,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <div class="sess-actions">
             <?php if($isTeacher): ?>
               <?php if($s['status']==='scheduled'): ?>
-              <button class="btn-lc accent sm" onclick="startSession(<?php echo $s['id']; ?>)"><i class="fa fa-play"></i> Start</button>
+              <button class="btn-lc accent sm" onclick="startSession(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars($s['room_id'] ?? ''); ?>')"><i class="fa fa-play"></i> Start</button>
               <button class="btn-lc ghost sm" onclick="deleteSession(<?php echo $s['id']; ?>)"><i class="fa fa-trash"></i></button>
               <?php elseif($s['status']==='live'): ?>
               <button class="btn-lc accent sm" onclick="joinCall(<?php echo $s['id']; ?>,'<?php echo $s['room_id']; ?>')"><i class="fa fa-video-camera"></i> Join</button>
@@ -1448,12 +1472,31 @@ function showSchedAlert(msg){
 }
 
 /* ── Session management ── */
-function startSession(sessionId){
-  if(!confirm('Start this live session now?')) return;
+function startSession(sessionId, roomId){
+  var btn = (typeof event !== 'undefined' && event && event.target) ? event.target.closest('button') : null;
+  if(btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Starting...';
+  }
   $.post('live_handler.php', {action:'start', session_id:sessionId}, function(r){
-    if(r.success) location.reload();
-    else showToast(r.msg || 'Failed to start.', 'red');
-  }, 'json');
+    if(r.success){
+      var targetRoom = r.room_id || roomId || ('cenlearn_' + sessionId);
+      // Automatically launch and join the live call immediately
+      joinCall(sessionId, targetRoom);
+    } else {
+      if(btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa fa-play"></i> Start';
+      }
+      showToast(r.msg || 'Failed to start.', 'red');
+    }
+  }, 'json').fail(function(){
+    if(btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa fa-play"></i> Start';
+    }
+    showToast('Network error starting session.', 'red');
+  });
 }
 function endSession(sessionId){
   if(!confirm('End this live session? Students will be disconnected.')) return;
@@ -1681,7 +1724,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   var micBadge = document.createElement('div');
   micBadge.className = 'tile-mic-off';
   micBadge.id = 'micoff_' + tileId;
-  micBadge.innerHTML = '<i class="fa fa-microphone-slash"></i> Muted';
+  micBadge.innerHTML = '<i class="fa fa-microphone-slash"></i> <span class="mic-lbl-text">Muted</span>';
   tile.appendChild(micBadge);
 
   /* Away badge */
@@ -2310,6 +2353,9 @@ function setupDataChannel(call, peerId){
           if(screenOn){
             dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
           }
+          if(pptState.active && pptState.isPresenter){
+            dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:pptState.currentSlide, total:pptState.totalSlides, title:pptState.title, name:MY_NAME}));
+          }
           if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
             dc.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
           }
@@ -2327,6 +2373,9 @@ function setupDataChannel(call, peerId){
           ch.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
           if(screenOn){
             ch.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
+          }
+          if(pptState.active && pptState.isPresenter){
+            ch.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:pptState.currentSlide, total:pptState.totalSlides, title:pptState.title, name:MY_NAME}));
           }
           if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
             ch.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
@@ -2434,19 +2483,17 @@ function handleDataMsg(raw, peerId){
         ab.classList.remove('show', 'focused', 'away', 'partial');
 
         if(lvl === 'focused'){
-          ab.innerHTML = score !== null
-            ? '&#128065; Focused <span style="opacity:.75;font-size:9px;margin-left:3px;">' + score + '%</span>'
-            : '&#128065; Focused';
+          ab.innerHTML = '<span class="away-icon">&#128065;</span> <span class="away-lbl-text">Focused</span>'
+            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
           ab.classList.add('show', 'focused');
         } else if(lvl === 'partial'){
           var pReason = data.faceReason || 'Partial';
-          ab.innerHTML = score !== null
-            ? '&#9888; ' + pReason + ' <span style="opacity:.75;font-size:9px;margin-left:3px;">' + score + '%</span>'
-            : '&#9888; ' + pReason;
+          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(pReason) + '</span>'
+            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
           ab.style.background = '';
           ab.classList.add('show', 'partial');
         } else {
-          ab.innerHTML = '&#9888; ' + reason;
+          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(reason) + '</span>';
           ab.style.background = '';
           ab.classList.add('show', 'away');
         }
@@ -3143,7 +3190,11 @@ function startPptFromUrl(url, title) {
   showSharingBadge('Presenting: ' + pptState.title);
 
   if (typeof pdfjsLib !== 'undefined') {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '../plugins/pdf.worker.min.js';
+    } catch(e) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
     pdfjsLib.getDocument(url).promise.then(function(pdfDoc) {
       pptState.pdfDoc = pdfDoc;
       pptState.totalSlides = pdfDoc.numPages;
