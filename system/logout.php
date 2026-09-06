@@ -16,6 +16,6 @@ if(ini_get('session.use_cookies')){
 session_destroy();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
-header('location: index.php');
+header('location: /cenlearn/login');
 exit;
 ?>

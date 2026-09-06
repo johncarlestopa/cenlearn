@@ -78,6 +78,9 @@ def load_model():
     else:
         print(f"WARNING: No model found at {MODEL_PATH}. Run train.py first.")
 
+# Automatically load model on startup / WSGI import
+load_model()
+
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({
