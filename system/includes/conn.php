@@ -17,16 +17,11 @@ if (!defined('DB_HOST')) {
     }
 }
 
-if (!defined('DB_HOST')) {
+if (!defined('IS_LOCAL')) {
     $rawHost = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
     $host = strtolower(preg_replace('/:\d+$/', '', trim($rawHost))); // remove port if present
 
     // ── Universal Local & Multi-WiFi Network Detection ──────────────────────────
-    // Detects localhost, 127.0.0.1, IPv6 loopback, and all private LAN/WiFi subnets:
-    // - 192.168.0.0/16 (Home / Mobile Hotspot / Office WiFis)
-    // - 10.0.0.0/8 (Campus / Corporate Enterprise WiFis)
-    // - 172.16.0.0/12 (172.16.x.x - 172.31.x.x Subnets)
-    // - Local mDNS / dev domains (.local, .test, .lan, .internal, or single hostname)
     $isLocal = ($host === 'localhost' || $host === '127.0.0.1' || $host === '::1')
             || (strpos($host, '192.168.') === 0)
             || (strpos($host, '10.') === 0)
@@ -35,29 +30,78 @@ if (!defined('DB_HOST')) {
             || (strpos($host, '.') === false)
             || (getenv('APP_ENV') === 'local');
 
-    if ($isLocal) {
+    define('IS_LOCAL', $isLocal);
+}
+
+// ── Production Error Suppression & Logging Policy ──────────────────────────
+if (!IS_LOCAL) {
+    @ini_set('display_errors', '0');
+    @ini_set('log_errors', '1');
+    error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT);
+}
+
+// ── Centralized Dynamic BASE_URL Auto-Detection ─────────────────────────────
+if (!defined('BASE_URL')) {
+    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+             || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+             || (!empty($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+             ? 'https://' : 'http://';
+
+    $rawHost   = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
+    $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+    $basePath  = preg_replace('#/system(/student|/teacher|/shared|/superadmin)?$#i', '', $scriptDir);
+    if ($basePath === '/' || $basePath === '.') { $basePath = ''; }
+
+    define('BASE_URL', rtrim($protocol . $rawHost . $basePath, '/'));
+}
+
+if (!defined('DB_HOST')) {
+    if (IS_LOCAL) {
         // ── LOCAL (XAMPP / Multi-WiFi LAN) ──────────────────────────────────
         define('DB_HOST', 'localhost');
         define('DB_USER', 'root');
         define('DB_PASS', '');
         define('DB_NAME', 'cenlearn_db');
+        define('TURN_SECRET', '');
+        define('TURN_HOST', '');
+        define('ML_API_URL', 'http://localhost:5000');
     } else {
-        // ── LIVE SERVER — load from .env file outside webroot ─────────────
-        $envFile = dirname(__DIR__, 3) . '/.cenlearn.env';
-        if (!file_exists($envFile)) {
-            $envFile = dirname(__DIR__, 2) . '/.cenlearn.env';
-        }
-        if (file_exists($envFile)) {
-            foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-                if (strpos(trim($line), '#') === 0) continue; // skip comments
-                [$k, $v] = explode('=', $line, 2) + ['', ''];
-                putenv(trim($k) . '=' . trim($v));
+        // ── LIVE SERVER (Hostinger / cPanel) — load from .env file outside or inside webroot ─────────────
+        $envVars = [];
+        $possibleEnvFiles = [
+            dirname(__DIR__, 3) . '/.cenlearn.env',
+            dirname(__DIR__, 2) . '/.cenlearn.env',
+            dirname(__DIR__) . '/.cenlearn.env',
+            dirname(__DIR__, 2) . '/.env',
+            dirname(__DIR__) . '/.env'
+        ];
+        foreach ($possibleEnvFiles as $ef) {
+            if (file_exists($ef)) {
+                foreach (file($ef, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                    $line = trim($line);
+                    if (strpos($line, '#') === 0) continue;
+                    $parts = explode('=', $line, 2);
+                    if (count($parts) === 2) {
+                        $k = trim($parts[0]);
+                        $v = trim($parts[1]);
+                        if ($k) {
+                            $envVars[$k] = $v;
+                            $_ENV[$k] = $v;
+                            @putenv("$k=$v");
+                        }
+                    }
+                }
+                break;
             }
         }
-        define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
-        define('DB_USER', getenv('DB_USER') ?: 'u520834156_usrCenLrn');
-        define('DB_PASS', getenv('DB_PASS') ?: 'h+JWyp9X9D1');
-        define('DB_NAME', getenv('DB_NAME') ?: 'u520834156_dbCenLearn26');
+        define('DB_HOST', $envVars['DB_HOST'] ?? getenv('DB_HOST') ?: 'localhost');
+        define('DB_USER', $envVars['DB_USER'] ?? getenv('DB_USER') ?: 'u520834156_usrCenLrn');
+        define('DB_PASS', $envVars['DB_PASS'] ?? getenv('DB_PASS') ?: 'h+JWyp9X9D1');
+        define('DB_NAME', $envVars['DB_NAME'] ?? getenv('DB_NAME') ?: 'u520834156_dbCenLearn26');
+
+        define('TURN_SECRET', $envVars['TURN_SECRET'] ?? getenv('TURN_SECRET') ?: '');
+        define('TURN_HOST', $envVars['TURN_HOST'] ?? getenv('TURN_HOST') ?: '');
+        define('ML_API_URL', $envVars['ML_API_URL'] ?? getenv('ML_API_URL') ?: 'https://ml.cenlearn.com');
     }
 }
 

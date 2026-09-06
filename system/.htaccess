@@ -1,7 +1,7 @@
 # CenLearn System Subfolder Clean URL Routing
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /cenlearn/
+    # RewriteBase /cenlearn/ (Omitted for dynamic Hostinger compatibility)
 
     # 1. Redirect direct browser access to /system/student/file.php -> /file
     RewriteCond %{ENV:REDIRECT_STATUS} ^$
