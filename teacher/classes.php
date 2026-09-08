@@ -590,7 +590,6 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="subject_repository.php" class="btn-primary-t" style="background:#f8fafc;border:1px solid #cbd5e1;color:#334155;box-shadow:none;text-decoration:none;"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Subject Repository</a>
       <button class="btn-primary-t" data-toggle="modal" data-target="#createClassModal"><i class="fa fa-plus"></i> Create Class</button>
     </div>
   </header>

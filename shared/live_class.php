@@ -1023,12 +1023,57 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
     @media(min-width: 901px) { .cl-main{margin-left:260px !important;} }
     <?php endif; ?>
+
+    /* ── Dev Performance Diagnostics Overlay (Shift+D) ── */
+    #lcDevDiagnostics {
+      position: fixed; top: 68px; left: 20px; z-index: 9999999;
+      background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px; padding: 12px 16px; min-width: 300px; max-width: 380px;
+      backdrop-filter: blur(16px); box-shadow: 0 16px 36px rgba(0,0,0,0.65);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px; color: #cbd5e1; display: none; line-height: 1.5; user-select: none;
+    }
+    #lcDevDiagnostics.show { display: block; }
+    .diag-head {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .diag-head strong { color: #38bdf8; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .diag-x {
+      background: transparent; border: none; color: #94a3b8; font-size: 15px;
+      cursor: pointer; padding: 0 4px; line-height: 1; border-radius: 4px;
+    }
+    .diag-x:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    .diag-sec-title {
+      font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase;
+      letter-spacing: 0.5px; margin: 6px 0 3px 0;
+    }
+    .diag-row { display: flex; justify-content: space-between; margin-bottom: 2.5px; }
+    .diag-lbl { color: #94a3b8; }
+    .diag-val { color: #f8fafc; font-weight: 700; text-align: right; }
+    .diag-val.good { color: #34d399; }
+    .diag-val.warn { color: #fbbf24; }
+    .diag-val.bad  { color: #f87171; }
+    .diag-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 6px 0; }
   </style>
 </head>
 <body>
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div id="lcToast"></div>
+
+<!-- Dev Performance Diagnostics Overlay (Toggle with Shift+D) -->
+<div id="lcDevDiagnostics">
+  <div class="diag-head">
+    <strong><i class="fa fa-tachometer"></i> Performance HUD</strong>
+    <span style="font-size: 9px; color: #64748b; margin-left: auto; margin-right: 8px;">(Shift+D)</span>
+    <button class="diag-x" onclick="toggleDevDiagnostics(false)">&times;</button>
+  </div>
+  <div id="diagContent">
+    <div style="color:#94a3b8;font-size:11px;">Initializing diagnostics...</div>
+  </div>
+</div>
+
 <!-- Fullscreen exit button (shown in fullscreen mode) -->
 <button class="screen-fs-exit" id="screenFsExit" onclick="exitScreenFullscreen()">
   <i class="fa fa-compress"></i> Exit Fullscreen
@@ -1132,9 +1177,9 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <?php endif; ?>
     <?php if($isTeacher): ?>
-    <div id="attentionPill" onclick="openInteractionsModal()" title="Live student attention monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
+    <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
       <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
-      <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Attention: --%</span>
+      <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Est. Engagement: --%</span>
     </div>
     <div id="connPanel" onclick="toggleConnOverlay()" title="Student connectivity">
       <div style="display:flex;gap:4px;align-items:center;" id="cpDots"></div>
@@ -1263,7 +1308,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         <i class="fa fa-file-powerpoint-o" id="pptIcon" style="color:#f97316;font-size:15px;"></i>
       </button>
       <?php if($isTeacher): ?>
-      <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Live Student Attention &amp; Engagement Hub" aria-label="Attention Monitor" style="position:relative;">
+      <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Estimated Student Engagement Hub" aria-label="Estimated Engagement Hub" style="position:relative;">
         <i class="fa fa-eye" style="color:#2dd4bf;font-size:15px;"></i>
         <span id="btnAttBadge" style="position:absolute;top:-4px;right:-4px;background:#10b981;color:#fff;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.4);display:none;">--</span>
       </button>
@@ -1399,13 +1444,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 </div>
 
-<!-- ── Student Attention & Engagement Monitor Modal (Teacher) ── -->
+<!-- ── Student Engagement Monitor Modal (Teacher) ── -->
 <div class="lc-modal-overlay" id="interactionsModal">
   <div class="lc-modal" style="max-width:680px;">
     <div class="lc-modal-head" style="background:linear-gradient(135deg,#0c1a2e,#064e3b);">
       <h4 style="display:flex;align-items:center;gap:8px;">
         <i class="fa fa-eye" style="color:#2dd4bf;"></i>
-        <span>Live Student Attention &amp; Engagement Hub</span>
+        <span>Live Student Engagement Hub (Estimated)</span>
       </h4>
       <button class="lc-modal-x" onclick="closeModal('interactionsModal')">&times;</button>
     </div>
@@ -1413,8 +1458,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
     </div>
     <div class="lc-modal-foot" style="background:#0f172a;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
-      <div style="font-size:11px;color:#94a3b8;">
-        <i class="fa fa-shield" style="color:#2dd4bf;"></i> Powered by real-time MediaPipe 3D Face AI
+      <div style="font-size:11px;color:#94a3b8;line-height:1.4;">
+        <i class="fa fa-info-circle" style="color:#2dd4bf;"></i> Estimated Engagement/Attention Score based on visible video activity &amp; head pose. Experimental indicator, not a definitive measurement of actual student attention.
       </div>
       <button class="btn-lc ghost" onclick="closeModal('interactionsModal')">Close</button>
     </div>
@@ -1753,41 +1798,71 @@ function showCallUI(){
 function stopCall(){
   inCall = false;
 
-  if(myStream)     myStream.getTracks().forEach(function(t){ t.stop(); });
-  if(screenStream) screenStream.getTracks().forEach(function(t){ t.stop(); });
+  // 1. Stop all media streams cleanly
+  if(myStream){ myStream.getTracks().forEach(function(t){ t.stop(); }); myStream = null; }
+  if(screenStream){ screenStream.getTracks().forEach(function(t){ t.stop(); }); screenStream = null; }
+  if(pptCanvasStream){ pptCanvasStream.getTracks().forEach(function(t){ t.stop(); }); pptCanvasStream = null; }
 
+  // 2. Close and clean up all DataChannels & WebRTC peer calls
+  Object.values(dataChannels).forEach(function(dc){ try{ dc.close(); }catch(e){} });
+  dataChannels = {};
   Object.values(peers).forEach(function(call){ try{ call.close(); }catch(e){} });
   peers = {};
   _prevStats = {};
-  dataChannels = {};
+  _peerCallAttempts = {};
 
+  // 3. Destroy PeerJS instance
   if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
 
-  clearInterval(statusPollInterval);
-  statusPollInterval = null;
-  clearInterval(_peerCleanupInterval);
-  _peerCleanupInterval = null;
-  clearInterval(_peerHeartbeatInterval);
-  _peerHeartbeatInterval = null;
-  clearInterval(_discoveryInterval);
-  _discoveryInterval = null;
+  // 4. Clear all intervals and timers
+  if(statusPollInterval){ clearInterval(statusPollInterval); statusPollInterval = null; }
+  if(_peerCleanupInterval){ clearInterval(_peerCleanupInterval); _peerCleanupInterval = null; }
+  if(_peerHeartbeatInterval){ clearInterval(_peerHeartbeatInterval); _peerHeartbeatInterval = null; }
+  if(_discoveryInterval){ clearInterval(_discoveryInterval); _discoveryInterval = null; }
+  if(_awayBroadcastTimer){ clearTimeout(_awayBroadcastTimer); _awayBroadcastTimer = null; }
+  if(_gridRafTimer){ cancelAnimationFrame(_gridRafTimer); _gridRafTimer = null; }
+  if(_diagInterval){ clearInterval(_diagInterval); _diagInterval = null; }
 
+  // 5. Clean up Presentation / PowerPoint handlers & observers
+  if(window._pptKeyHandler){
+    document.removeEventListener('keydown', window._pptKeyHandler);
+    window._pptKeyHandler = null;
+  }
+  if(window._pptResizeObs){
+    try { window._pptResizeObs.disconnect(); } catch(e){}
+    window._pptResizeObs = null;
+  }
+  if(window._pptResizeTimer){
+    clearTimeout(window._pptResizeTimer);
+    window._pptResizeTimer = null;
+  }
+  removeSharingBadge();
+  currentPresenter = null;
+  pptState.active = false;
+  pptState.pdfDoc = null;
+
+  // 6. Stop student detection & engagement engines
   if(!IS_TEACHER){
     stopFaceDetection();
     stopActivityDetection();
     stopConnMonitor();
-    // BUG 3 FIX: beacon removed here — leaveCall() already sends the leave request
-    // sendBeacon is only used as a last-resort on page unload (see beforeunload handler)
     if(currentSessionId && _leavingByUnload){
       navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
     }
   }
-  // Stop adaptive quality loop on call end (both teacher and student)
+
+  // 7. Stop adaptive quality loop
   _stopAdaptiveQuality();
 
+  // 8. Reset state variables
   currentSessionId = null;
   currentRoomId    = null;
+  teacherPeerId    = null;
   micOn = true; camOn = true; screenOn = false;
+  _handRaised = false;
+  _isFaceInferencing = false;
+  _lastBroadcastState = { level: null, score: null, camOff: null, faceReason: null, tabVisible: null, winFocused: null };
+  _lastBroadcastTime = 0;
 
   /* Reset grid */
   var grid = document.getElementById('videoGrid');
@@ -1808,13 +1883,20 @@ function stopCall(){
   var bCam = document.getElementById('btnCam'); if(bCam) bCam.className = 'ctrl-btn on';
   var sIco = document.getElementById('screenIcon'); if(sIco) sIco.className = 'fa fa-desktop';
   var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn';
+  var bPpt = document.getElementById('btnPpt'); if(bPpt) bPpt.className = 'ctrl-btn';
+  var bHand = document.getElementById('btnRaiseHand'); if(bHand) bHand.className = 'ctrl-btn';
 
   if(IS_TEACHER){
     _studentConn = {};
+    _studentInteractions = {};
     var dotsEl = document.getElementById('cpDots');
     var panel  = document.getElementById('connPanel');
+    var attPill = document.getElementById('attentionPill');
+    var attBadge = document.getElementById('btnAttBadge');
     if(dotsEl) dotsEl.innerHTML = '';
     if(panel)  panel.style.display = 'none';
+    if(attPill) attPill.style.display = 'none';
+    if(attBadge) attBadge.style.display = 'none';
   }
 
   /* Restart session refresh */
@@ -2976,7 +3058,7 @@ function updateTeacherAttentionSummary(){
   }
   var lbl = document.getElementById('attLabel');
   if(lbl){
-    lbl.textContent = 'Attention: ' + avg + '% (' + focusedCount + '/' + total + ')';
+    lbl.textContent = 'Est. Engagement: ' + avg + '% (' + focusedCount + '/' + total + ')';
   }
   if(btnBadge){
     btnBadge.style.display = 'block';
@@ -2997,7 +3079,7 @@ function renderInteractionsModal(){
     body.innerHTML = '<div style="text-align:center;padding:36px 20px;color:#94a3b8;">'
       + '<i class="fa fa-users" style="font-size:36px;color:#475569;margin-bottom:12px;display:block;"></i>'
       + '<div style="font-size:15px;font-weight:700;color:#f1f5f9;">No students connected yet</div>'
-      + '<div style="font-size:12px;color:#94a3b8;margin-top:5px;">When students join with cameras enabled, real-time MediaPipe Face AI tracking metrics will stream here automatically.</div>'
+      + '<div style="font-size:12px;color:#94a3b8;margin-top:5px;">When students join with cameras enabled, estimated engagement tracking metrics will stream here automatically.</div>'
       + '</div>';
     return;
   }
@@ -3024,7 +3106,7 @@ function renderInteractionsModal(){
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;">';
   html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
   html += '    <div style="font-size:22px;font-weight:800;color:' + avgColor + ';">' + avg + '%</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Class Average</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Class Est. Engagement</div>';
   html += '  </div>';
   html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
   html += '    <div style="font-size:22px;font-weight:800;color:#10b981;">' + focusedCount + '</div>';
@@ -4111,9 +4193,20 @@ function _computeEngagement(){
   return Math.min(100, Math.max(0, score));
 }
 
-/* ── Broadcast full engagement payload — to teacher data channel only ── */
-function _broadcastEngagement(){
-  if(!inCall) return;
+/* ── Broadcast engagement payload — optimized to ~1–2 updates/s with meaningful delta detection ── */
+var _lastBroadcastTime = 0;
+var _lastBroadcastState = {
+  level: null,
+  score: null,
+  camOff: null,
+  faceReason: null,
+  tabVisible: null,
+  winFocused: null
+};
+
+function _broadcastEngagement(immediate){
+  if(!inCall || IS_TEACHER) return;
+
   var score = _computeEngagement();
   _engagementScore = score;
 
@@ -4122,6 +4215,38 @@ function _broadcastEngagement(){
   else if(score >= 75)                level = 'focused';
   else if(score >= 40)                level = 'partial';
   else                                level = 'away';
+
+  var currentFaceReason = camOn ? _faceReason : '';
+  var now = Date.now();
+
+  // Check if meaningful state change occurred (level shift, reason shift, score delta >= 5)
+  var levelChanged  = (level !== _lastBroadcastState.level);
+  var reasonChanged = (currentFaceReason !== _lastBroadcastState.faceReason);
+  var camChanged    = ((!camOn) !== _lastBroadcastState.camOff);
+  var visChanged    = (_tabVisible !== _lastBroadcastState.tabVisible || _windowFocused !== _lastBroadcastState.winFocused);
+  var scoreDelta    = Math.abs(score - (_lastBroadcastState.score !== null ? _lastBroadcastState.score : -99));
+
+  var isMeaningfulChange = levelChanged || reasonChanged || camChanged || visChanged || (scoreDelta >= 5);
+
+  // Rate-limiting: minimum interval between transmissions
+  // Meaningful changes or explicit immediate transmissions can send at ~2 updates/sec (min 450ms gap).
+  // Routine steady-state heartbeats send once per ~1s (min 900ms gap).
+  var minInterval = (immediate || isMeaningfulChange) ? 450 : 900;
+  if((now - _lastBroadcastTime) < minInterval){
+    return;
+  }
+
+  _lastBroadcastTime = now;
+  _lastBroadcastState = {
+    level: level,
+    score: score,
+    camOff: !camOn,
+    faceReason: currentFaceReason,
+    tabVisible: _tabVisible,
+    winFocused: _windowFocused
+  };
+
+  if(_aiDiagnostics) _aiDiagnostics.broadcastCount++;
 
   var targetTeacher = teacherPeerId || currentRoomId;
   var dc = dataChannels[targetTeacher];
@@ -4144,7 +4269,7 @@ function _broadcastEngagement(){
         tabVisible : _tabVisible,
         winFocused : _windowFocused,
         audioActive: micOn && _audioActive,
-        faceReason : camOn ? _faceReason : '',
+        faceReason : currentFaceReason,
         name       : MY_NAME
       }));
     } catch(e){}
@@ -4158,14 +4283,13 @@ function startActivityDetection(){
   _windowFocused = document.hasFocus();
   _lastInteraction = Date.now();
 
-  /* State-change handlers — fire immediately on change */
-  /* State-change handlers — fire asynchronously on change */
+  /* State-change handlers — debounced, send immediately on meaningful visibility transition */
   _visibilityHandler = function(){
     if(!inCall) return;
     requestAnimationFrame(function(){
       _tabVisible = !document.hidden;
       clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
     });
   };
   _blurHandler = function(){
@@ -4173,7 +4297,7 @@ function startActivityDetection(){
     requestAnimationFrame(function(){
       _windowFocused = false;
       clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
     });
   };
   _focusHandler = function(){
@@ -4181,7 +4305,7 @@ function startActivityDetection(){
     requestAnimationFrame(function(){
       _windowFocused = true;
       clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(_broadcastEngagement, 300);
+      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
     });
   };
 
@@ -4212,11 +4336,12 @@ function startActivityDetection(){
     startFaceDetection();
   }
 
-  /* Periodic broadcast every 15 s */
+  /* Steady-state engagement heartbeat: 1 update per second (gentle on DataChannel) */
+  if(_engagementTimer) clearInterval(_engagementTimer);
   _engagementTimer = setInterval(function(){
     if(!inCall) return;
-    _broadcastEngagement();
-  }, 15000);
+    _broadcastEngagement(false);
+  }, 1000);
 }
 
 var _idleInterval = null;
@@ -4673,30 +4798,60 @@ async function capBitrate(pc){
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   MediaPipe Face Mesh Attention Engine
-   Real-time GPU WebGL facial landmark detection with 10-frame sliding window
-   temporal smoothing, per-student auto-calibration, iris gaze tracking, and
-   configurable pose thresholds.
+   Estimated Engagement & Head Pose Engine (MediaPipe Face Mesh)
+   - Non-overlapping asynchronous scheduler (one inference at a time)
+   - Completely decoupled from WebRTC video pipeline (zero stream interruption)
+   - Adaptive 5–10 FPS frame pacing & busy frame skipping
+   - Auto-calibration, iris gaze tracking, and temporal smoothing
+   - Short state hysteresis and NO_FACE grace period (1.8s)
+   - Note: Provides an estimated engagement approximation based on visible head
+     pose and activity; not a definitive measurement of actual student attention.
    ══════════════════════════════════════════════════════════════════════════ */
 var FACE_SETTINGS = {
-  processingInterval: 200, // Process camera frame every 200ms (~5 FPS)
-  smoothingFrames: 10,     // 10-frame sliding window = ~2s buffer (prevents false penalties from water sips, glasses adjustments, etc.)
-  yawThreshold: 0.16,      // Horizontal head turn threshold
-  pitchUpThreshold: 0.18,  // Upward head tilt threshold
-  pitchDownThreshold: 0.22 // Downward head tilt threshold (relaxed from 0.18 — laptop cameras sit below eye level)
+  minInterval: 100,         // 10 FPS cap (~100ms)
+  maxInterval: 200,         // 5 FPS floor (~200ms)
+  smoothingFrames: 8,       // Temporal smoothing sliding window length
+  yawThreshold: 0.16,       // Horizontal head turn threshold
+  pitchUpThreshold: 0.18,   // Upward head tilt threshold
+  pitchDownThreshold: 0.22, // Downward head tilt threshold (relaxed for laptop angles)
+  noFaceGracePeriodMs: 1800 // 1.8s grace period before classifying as NO_FACE
 };
 
-var faceMeshInstance = null;
-var faceMeshReady = false;
-var faceMeshLoading = false;
-var _faceHistory = [];
+var faceMeshInstance       = null;
+var faceMeshReady          = false;
+var faceMeshLoading        = false;
+var _faceHistory           = [];
 var _currentAttentionState = 'ATTENTIVE'; // ATTENTIVE, LOOKING_SIDEWAYS, LOOKING_UP, LOOKING_DOWN, NO_FACE
 
-/* ── Per-student auto-calibration (collects 15 neutral frames ≈ 3s on join) ── */
-var _faceCalibFrames = [];  // raw ratio samples during calibration window
-var _faceCalibrated  = false;
-var _baseNoseXRatio  = 0.50; // personal neutral horizontal nose position (default: mathematical center)
-var _baseNoseYRatio  = 0.45; // personal neutral vertical nose position (default: slightly above center)
+/* Non-overlapping scheduler & adaptive frame pacing state */
+var _faceScheduleTimer     = null;
+var _isFaceInferencing     = false;
+var _faceAdaptiveInterval  = 125; // default ~8 FPS (125ms)
+var _noFaceStartTime       = null;
+var _hysteresisCounter     = 0;
+var _pendingState          = 'ATTENTIVE';
+
+/* Per-student auto-calibration (collects 15 neutral frames ≈ 2–3s on join) */
+var _faceCalibFrames       = [];
+var _faceCalibrated        = false;
+var _baseNoseXRatio        = 0.50;
+var _baseNoseYRatio        = 0.45;
+
+/* Development-only Performance Diagnostics State */
+var _aiDiagnostics = {
+  enabled: true,
+  inferenceTimes: [],
+  lastInferenceMs: 0,
+  avgInferenceMs: 0,
+  fps: 0,
+  completedInferences: 0,
+  skippedFrames: 0,
+  broadcastCount: 0,
+  broadcastRate: 0,
+  lastBroadcastCheck: Date.now(),
+  lastBroadcastCountSnapshot: 0,
+  completedSinceLastTick: 0
+};
 
 function initializeFaceMesh() {
   if (faceMeshReady || faceMeshLoading) return Promise.resolve(faceMeshReady);
@@ -4751,9 +4906,7 @@ function calculateHeadPose(landmarks) {
   var faceWidth  = Math.abs(rightCheek.x - leftCheek.x);
   var faceHeight = Math.abs(chin.y - forehead.y);
 
-  // ── Phase 1: Auto-calibration (first 15 frames ≈ 3 seconds) ──────────────
-  // Collect the student's personal neutral-pose ratios before classifying.
-  // This eliminates bias from laptop camera angle, student height, etc.
+  // ── Phase 1: Auto-calibration (first 15 frames) ──────────────────────────
   if (!_faceCalibrated) {
     if (faceWidth > 0.001 && faceHeight > 0.001) {
       _faceCalibFrames.push({
@@ -4762,7 +4915,6 @@ function calculateHeadPose(landmarks) {
       });
     }
     if (_faceCalibFrames.length >= 15) {
-      // Use median (not mean) — robust against brief head movements during calibration
       var sortedX = _faceCalibFrames.map(function(f){ return f.rx; }).sort(function(a,b){ return a-b; });
       var sortedY = _faceCalibFrames.map(function(f){ return f.ry; }).sort(function(a,b){ return a-b; });
       _baseNoseXRatio = sortedX[Math.floor(sortedX.length / 2)];
@@ -4770,7 +4922,7 @@ function calculateHeadPose(landmarks) {
       _faceCalibrated = true;
       console.log('[FaceMesh] Calibrated — baseX:', _baseNoseXRatio.toFixed(3), 'baseY:', _baseNoseYRatio.toFixed(3));
     }
-    return 'ATTENTIVE'; // treat as attentive while collecting calibration frames
+    return 'ATTENTIVE';
   }
 
   // ── Phase 2: Horizontal yaw (head turn) vs personal baseline ─────────────
@@ -4794,9 +4946,7 @@ function calculateHeadPose(landmarks) {
     }
   }
 
-  // ── Phase 4: Iris gaze tracking — catches phone/side-screen distraction ──
-  // refineLandmarks:true loads 478 landmarks incl. iris centers at 468 & 473.
-  // Eye corners: left (33=inner, 133=outer), right (362=inner, 263=outer).
+  // ── Phase 4: Iris gaze tracking — catches side-screen/phone distraction ───
   if (landmarks.length >= 478) {
     var lInner = landmarks[33],  lOuter = landmarks[133];
     var rInner = landmarks[362], rOuter = landmarks[263];
@@ -4805,12 +4955,12 @@ function calculateHeadPose(landmarks) {
       var leftEyeW  = Math.abs(lOuter.x - lInner.x);
       var rightEyeW = Math.abs(rOuter.x - rInner.x);
       if (leftEyeW > 0.001 && rightEyeW > 0.001) {
-        var leftGazeX  = (lIris.x - lInner.x) / leftEyeW;   // 0=hard left, 1=hard right
+        var leftGazeX  = (lIris.x - lInner.x) / leftEyeW;
         var rightGazeX = (rIris.x - rInner.x) / rightEyeW;
         var avgGazeX   = (leftGazeX + rightGazeX) / 2;
-        var gazeOffset = Math.abs(avgGazeX - 0.50);           // 0=center, grows toward edges
+        var gazeOffset = Math.abs(avgGazeX - 0.50);
         if (gazeOffset > 0.18) {
-          return 'LOOKING_SIDEWAYS'; // eyes deviate significantly even if head is forward
+          return 'LOOKING_SIDEWAYS';
         }
       }
     }
@@ -4841,6 +4991,9 @@ function smoothAttentionState(newState) {
 }
 
 function updateAttentionUI(state) {
+  var prevDetected = _lastFaceDetected;
+  var prevReason   = _faceReason;
+
   if (state === 'ATTENTIVE') {
     _lastFaceDetected = true;
     _faceReason = '';
@@ -4858,18 +5011,122 @@ function updateAttentionUI(state) {
     _faceReason = 'No Face Detected';
   }
 
-  _broadcastEngagement();
+  // Only broadcast if detected state or reason changed to prevent DataChannel flooding
+  if (prevDetected !== _lastFaceDetected || prevReason !== _faceReason) {
+    _broadcastEngagement(false);
+  }
 }
 
 function processFaceResults(results) {
   var rawState = 'NO_FACE';
-  if (results && results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+  var hasLandmarks = (results && results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0);
+
+  if (hasLandmarks) {
     rawState = calculateHeadPose(results.multiFaceLandmarks[0]);
+    _noFaceStartTime = null; // Reset grace period on valid face detection
+  } else {
+    // Face not detected in this frame — apply grace period (1.8s) before declaring NO_FACE
+    var now = Date.now();
+    if (!_noFaceStartTime) {
+      _noFaceStartTime = now;
+    }
+    if (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs) {
+      // Retain previous state during brief occlusion/sip/blink
+      rawState = (_currentAttentionState !== 'NO_FACE') ? _currentAttentionState : 'ATTENTIVE';
+    } else {
+      rawState = 'NO_FACE';
+    }
   }
 
   var smoothedState = smoothAttentionState(rawState);
-  _currentAttentionState = smoothedState;
-  updateAttentionUI(smoothedState);
+
+  // Short state hysteresis:
+  // Returning to ATTENTIVE requires 2 consecutive smoothed frames.
+  // Transitioning to inattentive requires 3 consecutive smoothed frames.
+  if (smoothedState === _currentAttentionState) {
+    _hysteresisCounter = 0;
+    _pendingState = smoothedState;
+  } else {
+    if (smoothedState === _pendingState) {
+      _hysteresisCounter++;
+      var threshold = (smoothedState === 'ATTENTIVE') ? 2 : 3;
+      if (_hysteresisCounter >= threshold) {
+        _currentAttentionState = smoothedState;
+        _hysteresisCounter = 0;
+        updateAttentionUI(smoothedState);
+      }
+    } else {
+      _pendingState = smoothedState;
+      _hysteresisCounter = 1;
+    }
+  }
+}
+
+/* ── Non-Overlapping AI Inference Scheduler ──────────────────────────────── */
+function _scheduleNextFaceInference(delay) {
+  if (!inCall || !camOn || !faceMeshInstance) return;
+  if (_faceScheduleTimer) clearTimeout(_faceScheduleTimer);
+  _faceScheduleTimer = setTimeout(_runFaceInferenceTick, Math.max(10, delay));
+}
+
+async function _runFaceInferenceTick() {
+  _faceScheduleTimer = null;
+  if (!inCall || !camOn || !faceMeshInstance) return;
+
+  if (!_tabVisible || !_windowFocused) {
+    _faceHistory = [];
+    _scheduleNextFaceInference(250);
+    return;
+  }
+
+  // Frame skipping: if previous inference is still running, do not overlap!
+  if (_isFaceInferencing) {
+    _aiDiagnostics.skippedFrames++;
+    _scheduleNextFaceInference(40);
+    return;
+  }
+
+  var activeVid = document.querySelector('#tile_local video');
+  if (!activeVid || activeVid.paused || activeVid.ended || activeVid.readyState < 2) {
+    _scheduleNextFaceInference(200);
+    return;
+  }
+
+  _isFaceInferencing = true;
+  var startTime = performance.now();
+
+  try {
+    // Feed video frame into FaceMesh — WebRTC stream/tracks are never touched
+    await faceMeshInstance.send({ image: activeVid });
+  } catch (e) {
+    console.warn('[FaceMesh non-overlapping send error]', e);
+  } finally {
+    var duration = performance.now() - startTime;
+    _isFaceInferencing = false;
+
+    // Record diagnostics
+    _aiDiagnostics.lastInferenceMs = Math.round(duration * 10) / 10;
+    _aiDiagnostics.completedInferences++;
+    _aiDiagnostics.completedSinceLastTick++;
+    _aiDiagnostics.inferenceTimes.push(duration);
+    if (_aiDiagnostics.inferenceTimes.length > 20) _aiDiagnostics.inferenceTimes.shift();
+    var sum = 0;
+    for (var i = 0; i < _aiDiagnostics.inferenceTimes.length; i++) sum += _aiDiagnostics.inferenceTimes[i];
+    _aiDiagnostics.avgInferenceMs = Math.round((sum / _aiDiagnostics.inferenceTimes.length) * 10) / 10;
+
+    // Adaptive Frame Pacing (5–10 FPS):
+    // If inference is heavy (>70ms), back off toward 5 FPS (200ms) to conserve CPU/GPU
+    // If inference is fast (<35ms), accelerate toward 10 FPS (100ms) for smoother tracking
+    if (duration > 70) {
+      _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 15);
+    } else if (duration < 35) {
+      _faceAdaptiveInterval = Math.max(FACE_SETTINGS.minInterval, _faceAdaptiveInterval - 10);
+    }
+
+    // Target interval spacing from start of previous inference
+    var remainingDelay = Math.max(10, Math.round(_faceAdaptiveInterval - duration));
+    _scheduleNextFaceInference(remainingDelay);
+  }
 }
 
 async function startFaceDetection(videoEl) {
@@ -4882,40 +5139,161 @@ async function startFaceDetection(videoEl) {
     return;
   }
 
-  var activeVid = videoEl || document.querySelector('#tile_local video');
-
-  faceInterval = setInterval(async function() {
-    if (!inCall || !camOn || !faceMeshInstance) return;
-    if (!_tabVisible || !_windowFocused) {
-      // Flush stale smoothing history so old frames don't contaminate state when tab resumes
-      _faceHistory = [];
-      return;
-    }
-
-    if (!activeVid || !activeVid.parentNode) {
-      activeVid = document.querySelector('#tile_local video');
-    }
-    if (!activeVid || activeVid.paused || activeVid.ended || activeVid.readyState < 2) return;
-
-    try {
-      await faceMeshInstance.send({ image: activeVid });
-    } catch (e) {
-      console.warn('[FaceMesh send error]', e);
-    }
-  }, FACE_SETTINGS.processingInterval);
+  _faceAdaptiveInterval = 125; // Start at ~8 FPS
+  _scheduleNextFaceInference(60);
 }
 
 function stopFaceDetection() {
-  if (faceInterval) { clearInterval(faceInterval); faceInterval = null; }
-  _faceHistory       = [];
-  // Reset calibration so next call session re-calibrates fresh for the student
-  _faceCalibFrames   = [];
-  _faceCalibrated    = false;
-  _baseNoseXRatio    = 0.50;
-  _baseNoseYRatio    = 0.45;
+  if (_faceScheduleTimer) {
+    clearTimeout(_faceScheduleTimer);
+    _faceScheduleTimer = null;
+  }
+  _isFaceInferencing     = false;
+  _faceHistory           = [];
+  _faceCalibFrames       = [];
+  _faceCalibrated        = false;
+  _baseNoseXRatio        = 0.50;
+  _baseNoseYRatio        = 0.45;
+  _noFaceStartTime       = null;
+  _hysteresisCounter     = 0;
   _currentAttentionState = 'ATTENTIVE';
-  _lastFaceDetected  = true;
-  _faceReason        = '';
+  _lastFaceDetected      = true;
+  _faceReason            = '';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Development-Only Performance Diagnostics (HUD)
+   - Real-time AI Inference Latency, FPS, and Skipped Frames
+   - Participant count, active PeerJS connections, and WebRTC ICE states
+   - Engagement broadcast transmission frequency
+   - Toggleable via Shift+D or window.toggleDevDiagnostics()
+   ══════════════════════════════════════════════════════════════════════════ */
+var _diagInterval = null;
+var _diagVisible  = false;
+
+function toggleDevDiagnostics(forceState) {
+  _diagVisible = (typeof forceState === 'boolean') ? forceState : !_diagVisible;
+  var el = document.getElementById('lcDevDiagnostics');
+  if (!el) return;
+  el.classList.toggle('show', _diagVisible);
+
+  if (_diagVisible) {
+    _updateDevDiagnostics();
+    if (!_diagInterval) {
+      _diagInterval = setInterval(_updateDevDiagnostics, 1000);
+    }
+  } else {
+    if (_diagInterval) {
+      clearInterval(_diagInterval);
+      _diagInterval = null;
+    }
+  }
+}
+window.toggleDevDiagnostics = toggleDevDiagnostics;
+
+// Toggle shortcut: Shift + D
+window.addEventListener('keydown', function(e) {
+  if (e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+    // Only toggle if not actively typing in an input or textarea
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    e.preventDefault();
+    toggleDevDiagnostics();
+  }
+});
+
+// Auto-open if ?diag=1 or ?dev=1 is in URL
+if (window.location.search.indexOf('diag=1') !== -1 || window.location.search.indexOf('dev=1') !== -1) {
+  setTimeout(function(){ toggleDevDiagnostics(true); }, 500);
+}
+
+function _updateDevDiagnostics() {
+  var content = document.getElementById('diagContent');
+  if (!content || !_diagVisible) return;
+
+  var now = Date.now();
+  var secDelta = Math.max(1, (now - _aiDiagnostics.lastBroadcastCheck) / 1000);
+
+  // Calculate actual FPS and broadcast rate
+  _aiDiagnostics.fps = Math.round((_aiDiagnostics.completedSinceLastTick / secDelta) * 10) / 10;
+  _aiDiagnostics.completedSinceLastTick = 0;
+
+  var bCountDiff = _aiDiagnostics.broadcastCount - _aiDiagnostics.lastBroadcastCountSnapshot;
+  _aiDiagnostics.broadcastRate = Math.round((bCountDiff / secDelta) * 10) / 10;
+  _aiDiagnostics.lastBroadcastCountSnapshot = _aiDiagnostics.broadcastCount;
+  _aiDiagnostics.lastBroadcastCheck = now;
+
+  // Active peers & WebRTC connection states
+  var peerKeys = Object.keys(peers);
+  var peerDetails = [];
+  peerKeys.forEach(function(pid) {
+    var c = peers[pid];
+    var pc = c ? c.peerConnection : null;
+    var iceState = pc ? pc.iceConnectionState : 'closed';
+    var sigState = pc ? pc.signalingState : 'closed';
+    peerDetails.push(pid.substring(0, 8) + ' (' + iceState + ')');
+  });
+
+  var openDataChannels = Object.keys(dataChannels).filter(function(k){
+    return dataChannels[k] && dataChannels[k].readyState === 'open';
+  }).length;
+
+  var latClass = _aiDiagnostics.avgInferenceMs < 50 ? 'good' : (_aiDiagnostics.avgInferenceMs < 90 ? 'warn' : 'bad');
+  var fpsClass = _aiDiagnostics.fps >= 6 ? 'good' : (_aiDiagnostics.fps >= 4 ? 'warn' : 'bad');
+  var skipClass = _aiDiagnostics.skippedFrames === 0 ? 'good' : 'warn';
+
+  var aiStatus = IS_TEACHER
+    ? '<span class="diag-val">N/A (Teacher)</span>'
+    : (camOn && inCall
+        ? '<span class="diag-val good">Active (' + (1000 / _faceAdaptiveInterval).toFixed(0) + ' FPS target)</span>'
+        : '<span class="diag-val warn">Paused (' + (!inCall ? 'Not in call' : 'Cam Off') + ')</span>');
+
+  var calibStatus = _faceCalibrated
+    ? '<span class="diag-val good">Yes (' + _baseNoseXRatio.toFixed(2) + ', ' + _baseNoseYRatio.toFixed(2) + ')</span>'
+    : '<span class="diag-val warn">Calibrating (' + _faceCalibFrames.length + '/15)</span>';
+
+  var graceActive = (_noFaceStartTime && (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs));
+
+  var html = '';
+  // Section 1: AI Engine
+  html += '<div class="diag-sec-title">Face AI Engine (MediaPipe)</div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Status:</span>' + aiStatus + '</div>';
+  if (!IS_TEACHER) {
+    html += '<div class="diag-row"><span class="diag-lbl">Inference Latency:</span><span class="diag-val ' + latClass + '">' + _aiDiagnostics.lastInferenceMs + ' ms (avg ' + _aiDiagnostics.avgInferenceMs + ' ms)</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Inference FPS:</span><span class="diag-val ' + fpsClass + '">' + _aiDiagnostics.fps + ' FPS</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Skipped Frames:</span><span class="diag-val ' + skipClass + '">' + _aiDiagnostics.skippedFrames + '</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Calibrated Baseline:</span>' + calibStatus + '</div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Attention State:</span><span class="diag-val">' + escHtml(_currentAttentionState) + (graceActive ? ' <em style="color:#f59e0b;">(Grace)</em>' : '') + '</span></div>';
+    if (_faceReason) {
+      html += '<div class="diag-row"><span class="diag-lbl">State Reason:</span><span class="diag-val warn">' + escHtml(_faceReason) + '</span></div>';
+    }
+  }
+
+  html += '<div class="diag-sep"></div>';
+
+  // Section 2: Engagement & DataChannel
+  html += '<div class="diag-sec-title">Engagement DataChannel</div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Broadcast Rate:</span><span class="diag-val ' + (_aiDiagnostics.broadcastRate <= 2 ? 'good' : 'warn') + '">' + _aiDiagnostics.broadcastRate + ' msgs/sec</span></div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Total Broadcasts:</span><span class="diag-val">' + _aiDiagnostics.broadcastCount + '</span></div>';
+  if (!IS_TEACHER) {
+    html += '<div class="diag-row"><span class="diag-lbl">Est. Score (Local):</span><span class="diag-val ' + (_engagementScore >= 75 ? 'good' : (_engagementScore >= 40 ? 'warn' : 'bad')) + '">' + _engagementScore + '% (' + (_lastBroadcastState.level || 'focused') + ')</span></div>';
+  } else {
+    var trackedCount = Object.keys(_studentInteractions).length;
+    html += '<div class="diag-row"><span class="diag-lbl">Tracked Students:</span><span class="diag-val">' + trackedCount + '</span></div>';
+  }
+
+  html += '<div class="diag-sep"></div>';
+
+  // Section 3: WebRTC & Topology
+  html += '<div class="diag-sec-title">WebRTC &amp; Mesh Status</div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Local Peer ID:</span><span class="diag-val" style="font-size:9.5px;">' + escHtml((MY_PEER_ID || (peer ? peer.id : 'None')).substring(0, 16)) + '</span></div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Active Peers:</span><span class="diag-val">' + peerKeys.length + ' connected</span></div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Open DataChannels:</span><span class="diag-val ' + (openDataChannels > 0 ? 'good' : 'warn') + '">' + openDataChannels + '</span></div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Presenter Lock:</span><span class="diag-val">' + (currentPresenter ? escHtml(currentPresenter.name) : 'None') + '</span></div>';
+  if (peerDetails.length > 0) {
+    html += '<div style="margin-top:4px;font-size:9px;color:#64748b;max-height:45px;overflow-y:auto;">Peers: ' + peerDetails.join(', ') + '</div>';
+  }
+
+  content.innerHTML = html;
 }
 </script>
 </body>

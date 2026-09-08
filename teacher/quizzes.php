@@ -583,7 +583,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="subject_repository.php" class="btn-create-quiz" style="background:#f8fafc;color:#334155;border:1.5px solid #e2e8f0;text-decoration:none;"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Past Quizzes Archive</a>
       <button class="btn-create-quiz" onclick="openCreateQuizModal()" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none;"><i class="fa fa-plus-circle"></i> Create New Quiz</button>
     </div>
   </header>
