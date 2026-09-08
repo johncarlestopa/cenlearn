@@ -1,6 +1,7 @@
 <?php
 include '../includes/session.php';
 include '../includes/conn.php';
+require_once __DIR__ . '/../shared/grading_engine.php';
 
 if(strtoupper($user['user_group']) !== 'STUDENT'){
     header('location: dashboard.php'); exit;
@@ -25,21 +26,7 @@ if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
 
 // Load weights
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
-$weights = $wq->num_rows > 0 ? $wq->fetch_assoc() : [
-    'written_pct'=>20,
-    'performance_pct'=>40,
-    'exam_pct'=>30,
-    'attendance_pct'=>10,
-    'grading_method'=>'sum_of_points',
-    'base_grade'=>0,
-    'midterm_weight'=>40,
-    'final_weight'=>60,
-    'extra_weights'=>'[]'
-];
-if(!isset($weights['grading_method'])) $weights['grading_method'] = 'sum_of_points';
-if(!isset($weights['base_grade'])) $weights['base_grade'] = 0;
-if(!isset($weights['midterm_weight'])) $weights['midterm_weight'] = 40;
-if(!isset($weights['final_weight'])) $weights['final_weight'] = 60;
+$weights = $wq->num_rows > 0 ? array_merge(GradingEngine::DEFAULT_WEIGHTS, $wq->fetch_assoc()) : GradingEngine::DEFAULT_WEIGHTS;
 if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
 
 // Load columns & scores for both terms
@@ -100,69 +87,7 @@ foreach($finalCols as $col) {
 
 // Compute grades
 function computeStudentGrade($studentCode, $colsByComp, $scores, $weights) {
-    $method = $weights['grading_method'] ?? 'sum_of_points';
-    $base = (int)($weights['base_grade'] ?? 0);
-    if ($base < 0 || $base >= 100) $base = 0;
-
-    $compAvg = [];
-    foreach(['written','performance','exam','deportment'] as $comp) {
-        $cols = $colsByComp[$comp] ?? [];
-        $regularCols = array_filter($cols, fn($c) => empty($c['session_id']));
-        if(empty($regularCols)){ $compAvg[$comp] = null; }
-        else {
-            if ($method === 'avg_of_pct') {
-                $pcts = [];
-                foreach($regularCols as $col) {
-                    $sc = $scores[$col['id']] ?? null;
-                    if($sc !== null && $col['max_score'] > 0){
-                        $pcts[] = ($sc / $col['max_score']) * 100;
-                    }
-                }
-                $raw = count($pcts) ? (array_sum($pcts) / count($pcts)) : null;
-            } else {
-                $total = 0; $max = 0; $hasAny = false;
-                foreach($regularCols as $col) {
-                    $sc = $scores[$col['id']] ?? null;
-                    if($sc !== null){ 
-                        $total += $sc; 
-                        $max += $col['max_score']; 
-                        $hasAny = true; 
-                    }
-                }
-                $raw = ($hasAny && $max > 0) ? ($total / $max) * 100 : null;
-            }
-
-            if ($raw !== null) {
-                $compAvg[$comp] = round($raw * (100 - $base) / 100 + $base, 2);
-            } else {
-                $compAvg[$comp] = null;
-            }
-        }
-    }
-
-    $wTotal = 0; $wWeight = 0;
-    $compMap = [
-        'written'    => 'written_pct',
-        'performance'=> 'performance_pct',
-        'exam'       => 'exam_pct',
-        'deportment' => 'attendance_pct',
-    ];
-    foreach($compMap as $comp => $key) {
-        if(isset($compAvg[$comp]) && $compAvg[$comp] !== null && isset($weights[$key])) {
-            $wTotal  += $compAvg[$comp] * $weights[$key];
-            $wWeight += $weights[$key];
-        }
-    }
-    if(!empty($weights['extra_weights'])){
-        $extraArr = json_decode($weights['extra_weights'], true);
-        if(is_array($extraArr)){
-            foreach($extraArr as $ew){
-                $wWeight += intval($ew['pct'] ?? 0);
-            }
-        }
-    }
-    $final = $wWeight > 0 ? round($wTotal / $wWeight, 2) : null;
-    return ['components'=>$compAvg,'final'=>$final];
+    return GradingEngine::computeStudentGrade($studentCode, $colsByComp, $scores, $weights);
 }
 
 $myGrade = computeStudentGrade($uc, $colsByComp, $scores, $weights);
@@ -193,9 +118,10 @@ $publishedGrade = $pubQ->num_rows > 0 ? $pubQ->fetch_assoc() : null;
 // Helper transmutation
 function transmuteGrade($grade) {
     if($grade === null) return '—';
-    if($grade >= 99) return '1.00'; if($grade >= 96) return '1.25'; if($grade >= 93) return '1.50';
-    if($grade >= 90) return '1.75'; if($grade >= 87) return '2.00'; if($grade >= 84) return '2.25';
-    if($grade >= 81) return '2.50'; if($grade >= 78) return '2.75'; if($grade >= 75) return '3.00';
+    $r = round(floatval($grade));
+    if($r >= 98) return '1.00'; if($r >= 95) return '1.25'; if($r >= 92) return '1.50';
+    if($r >= 89) return '1.75'; if($r >= 86) return '2.00'; if($r >= 83) return '2.25';
+    if($r >= 80) return '2.50'; if($r >= 77) return '2.75'; if($r >= 75) return '3.00';
     return '5.00';
 }
 
@@ -223,7 +149,7 @@ foreach ($sessions as $s) {
         }
     }
 }
-$attPct = $totalSessions > 0 ? round(($totalAttPoints / ($totalSessions * 2)) * 100, 1) : null;
+$attPct = $myGrade['components']['attendance'] ?? ($totalSessions > 0 ? round(($totalAttPoints / ($totalSessions * 2)) * 100, 1) : null);
 
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
@@ -420,24 +346,40 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                   <tr>
                     <th>Component Name</th>
                     <th>Weight</th>
-                    <th>Your Avg %</th>
+                    <th>Raw Score</th>
+                    <th>Transmuted Grade</th>
                     <th>Contribution</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php
-                  $compNames = ['written'=>'Quiz', 'performance'=>'Performance Task', 'exam'=>'Exam', 'attendance'=>'Deportment'];
-                  $compKeys  = ['written'=>'written_pct', 'performance'=>'performance_pct', 'exam'=>'exam_pct', 'attendance'=>'attendance_pct'];
+                  $compNames = [
+                      'performance' => 'Performance Task',
+                      'exam'        => 'Exam',
+                      'written'     => 'Quiz',
+                      'deportment'  => 'Deportment',
+                      'attendance'  => 'Attendance'
+                  ];
+                  $compKeys  = [
+                      'performance' => 'performance_pct',
+                      'exam'        => 'exam_pct',
+                      'written'     => 'written_pct',
+                      'deportment'  => 'deportment_pct',
+                      'attendance'  => 'attendance_pct'
+                  ];
                   foreach($compNames as $comp => $label):
-                    $avg = $myGrade['components'][$comp] ?? null;
+                    $raw = $myGrade['raw'][$comp] ?? null;
+                    $total = $myGrade['total_items'][$comp] ?? 0;
+                    $trans = $myGrade['transmuted'][$comp] ?? null;
                     $weight = $weights[$compKeys[$comp]] ?? 0;
-                    $contrib = ($avg !== null) ? round($avg * $weight / 100, 2) : null;
+                    $contrib = $myGrade['weighted'][$comp] ?? null;
                   ?>
                   <tr>
                     <td><strong><?php echo $label; ?></strong></td>
                     <td><?php echo $weight; ?>%</td>
-                    <td style="font-weight:700; color:<?php echo $avg>=75?'#166534':'#0f172a'; ?>;"><?php echo $avg !== null ? $avg.'%' : '—'; ?></td>
-                    <td style="font-weight:700; color:#1792bb;"><?php echo $contrib !== null ? $contrib.'%' : '—'; ?></td>
+                    <td><?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?></td>
+                    <td style="font-weight:700; color:<?php echo $trans>=75?'#166534':'#0f172a'; ?>;"><?php echo $trans !== null ? number_format($trans, 2) : '—'; ?></td>
+                    <td style="font-weight:700; color:#1792bb;"><?php echo $contrib !== null ? number_format($contrib, 2).'%' : '—'; ?></td>
                   </tr>
                   <?php endforeach; ?>
                 </tbody>
@@ -618,24 +560,27 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
             </thead>
             <tbody>
               <?php 
-              $myDepCols = array_filter($columns, fn($c) => !empty($c['is_f2f']));
+              $myDepCols = array_filter($columns, fn($c) => ($c['component'] === 'deportment'));
               if(empty($myDepCols)): ?>
               <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No deportment grades recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($myDepCols as $col): 
                 $sc = $scores[$col['id']] ?? null;
+                $colMax = floatval($col['max_score'] ?? 10);
               ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
                 <td><?php echo date('M d, Y', strtotime($col['created_at'])); ?></td>
                 <td style="text-align:center; font-weight:700;">
-                  <?php echo $sc !== null ? ($sc == 1 ? 'Present (1.00 / 1.00)' : 'Absent (0.00 / 1.00)') : '—'; ?>
+                  <?php echo $sc !== null ? ($sc . ' / ' . $colMax) : '—'; ?>
                 </td>
                 <td style="text-align:center;">
-                  <?php if($sc !== null && $sc == 1): ?>
-                    <span class="status-badge badge-pass"><i class="fa fa-check"></i> Passed</span>
-                  <?php elseif($sc !== null && $sc == 0): ?>
-                    <span class="status-badge badge-fail"><i class="fa fa-times"></i> Failed</span>
+                  <?php if($sc !== null): 
+                    $pct = ($colMax > 0) ? ($sc / $colMax) * 100 : 0;
+                  ?>
+                    <span class="status-badge <?php echo $pct >= 75 ? 'badge-pass' : 'badge-fail'; ?>">
+                      <?php echo round($pct, 1); ?>%
+                    </span>
                   <?php else: ?>
                     <span class="status-badge badge-pending">Unrecorded</span>
                   <?php endif; ?>
@@ -668,13 +613,13 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No live session attendance logs recorded yet.</td></tr>
               <?php else: ?>
               <?php foreach($sessions as $sess): 
-                $statusHtml = '<span class="status-badge badge-fail"><i class="fa fa-times"></i> Absent</span>';
+                $statusHtml = '<span class="status-badge badge-fail"><i class="fa fa-times"></i> Absent (0 pts)</span>';
                 if(!empty($sess['joined_at'])) {
                     $startedTime = strtotime($sess['started_at']);
                     $joinedTime = strtotime($sess['joined_at']);
                     $diffMinutes = ($joinedTime - $startedTime) / 60;
                     if($diffMinutes >= 15) {
-                        $statusHtml = '<span class="status-badge badge-pending" style="background:#fff3cd; color:#856404;"><i class="fa fa-exclamation-triangle"></i> Late (1 pt)</span>';
+                        $statusHtml = '<span class="status-badge badge-pending" style="background:#fff3cd; color:#856404;"><i class="fa fa-clock-o"></i> Late (1 pt)</span>';
                     } else {
                         $statusHtml = '<span class="status-badge badge-pass"><i class="fa fa-check"></i> Present (2 pts)</span>';
                     }

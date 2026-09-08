@@ -1132,6 +1132,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <?php endif; ?>
     <?php if($isTeacher): ?>
+    <div id="attentionPill" onclick="openInteractionsModal()" title="Live student attention monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
+      <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
+      <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Attention: --%</span>
+    </div>
     <div id="connPanel" onclick="toggleConnOverlay()" title="Student connectivity">
       <div style="display:flex;gap:4px;align-items:center;" id="cpDots"></div>
       <span class="cp-label">Connectivity</span>
@@ -1258,6 +1262,18 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <button class="ctrl-btn" id="btnPpt" onclick="openPptModal()" title="PowerPoint &amp; Presentation" aria-label="PowerPoint">
         <i class="fa fa-file-powerpoint-o" id="pptIcon" style="color:#f97316;font-size:15px;"></i>
       </button>
+      <?php if($isTeacher): ?>
+      <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Live Student Attention &amp; Engagement Hub" aria-label="Attention Monitor" style="position:relative;">
+        <i class="fa fa-eye" style="color:#2dd4bf;font-size:15px;"></i>
+        <span id="btnAttBadge" style="position:absolute;top:-4px;right:-4px;background:#10b981;color:#fff;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.4);display:none;">--</span>
+      </button>
+      <button class="ctrl-btn" id="btnMuteAll" onclick="muteAllStudents()" title="Mute All Students" aria-label="Mute All">
+        <i class="fa fa-microphone-slash" style="color:#f87171;font-size:15px;"></i>
+      </button>
+      <button class="ctrl-btn" id="btnNudgeDistracted" onclick="nudgeDistractedStudents()" title="Nudge Distracted Students" aria-label="Nudge Distracted">
+        <i class="fa fa-bell-o" style="color:#fbbf24;font-size:15px;"></i>
+      </button>
+      <?php endif; ?>
       <button class="ctrl-btn end" id="btnLeave" onclick="leaveCall()" title="<?php echo $isTeacher ? 'End Session' : 'Leave Call'; ?>" aria-label="<?php echo $isTeacher ? 'End Session' : 'Leave Call'; ?>">
         <i class="fa fa-phone" style="font-size:15px;"></i>
       </button>
@@ -1379,6 +1395,28 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <div class="lc-modal-foot">
       <button class="btn-lc ghost" onclick="closeModal('attendanceModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Student Attention & Engagement Monitor Modal (Teacher) ── -->
+<div class="lc-modal-overlay" id="interactionsModal">
+  <div class="lc-modal" style="max-width:680px;">
+    <div class="lc-modal-head" style="background:linear-gradient(135deg,#0c1a2e,#064e3b);">
+      <h4 style="display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-eye" style="color:#2dd4bf;"></i>
+        <span>Live Student Attention &amp; Engagement Hub</span>
+      </h4>
+      <button class="lc-modal-x" onclick="closeModal('interactionsModal')">&times;</button>
+    </div>
+    <div class="lc-modal-body" id="interactionsModalBody" style="max-height:480px;overflow-y:auto;background:#0f172a;color:#f8fafc;padding:20px;">
+      <div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+    </div>
+    <div class="lc-modal-foot" style="background:#0f172a;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:11px;color:#94a3b8;">
+        <i class="fa fa-shield" style="color:#2dd4bf;"></i> Powered by real-time MediaPipe 3D Face AI
+      </div>
+      <button class="btn-lc ghost" onclick="closeModal('interactionsModal')">Close</button>
     </div>
   </div>
 </div>
@@ -1666,14 +1704,18 @@ function viewAttendance(sessionId, title){
   $.get('live_handler.php', {action:'attendance', session_id:sessionId}, function(r){
     if(!r.success){ document.getElementById('attModalBody').innerHTML = '<p style="color:#ef4444;padding:16px;">' + escHtml(r.msg) + '</p>'; return; }
     if(!r.attendance.length){ document.getElementById('attModalBody').innerHTML = '<p style="color:#64748b;text-align:center;padding:24px;">No attendance recorded.</p>'; return; }
-    var html = '<table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Joined</th><th>Left</th></tr></thead><tbody>';
+    var html = '<table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Joined</th><th>Left</th><th>Status &amp; Points</th></tr></thead><tbody>';
     r.attendance.forEach(function(a, i){
       // BUG 9 FIX: all user-supplied values escaped before inserting into innerHTML
+      var statusBadge = (a.score >= 1.5)
+        ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;"><i class="fa fa-check"></i> Present (2 pts)</span>'
+        : '<span style="background:#fffbeb;color:#b45309;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;"><i class="fa fa-clock-o"></i> Late (1 pt)</span>';
       html += '<tr><td style="color:#475569;">' + (i+1) + '</td>'
         + '<td style="font-weight:600;color:#f1f5f9;">' + escHtml(a.first_name) + ' ' + escHtml(a.last_name) + '</td>'
         + '<td><span style="background:rgba(23,146,187,.15);color:#1792bb;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;">' + escHtml(a.student_code) + '</span></td>'
         + '<td>' + escHtml(new Date(a.joined_at).toLocaleTimeString()) + '</td>'
         + '<td>' + (a.left_at ? escHtml(new Date(a.left_at).toLocaleTimeString()) : '<span style="color:#10b981;">Still in</span>') + '</td>'
+        + '<td>' + statusBadge + '</td>'
         + '</tr>';
     });
     html += '</tbody></table>';
@@ -1933,7 +1975,14 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 function removeTile(peerId, studentCode, name){
   if(peerId) delete peers[peerId];
   if(peerId) delete dataChannels[peerId];
-  if(IS_TEACHER && peerId) removeFromConnPanel(peerId);
+  if(IS_TEACHER && peerId) {
+    removeFromConnPanel(peerId);
+    delete _studentInteractions[peerId];
+    if(typeof updateTeacherAttentionSummary === 'function') updateTeacherAttentionSummary();
+    if(document.getElementById('interactionsModal') && document.getElementById('interactionsModal').classList.contains('open')){
+      if(typeof renderInteractionsModal === 'function') renderInteractionsModal();
+    }
+  }
   
   cleanupDuplicateTiles(peerId, studentCode, name);
 
@@ -2590,6 +2639,23 @@ function handleDataMsg(raw, peerId){
 
     if(data.type === 'nudge' && !IS_TEACHER){
       showToast('🔔 Teacher requested your attention!', 'blue');
+      try {
+        if(navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        var _AC = window.AudioContext || window.webkitAudioContext;
+        if(_AC){
+          var ctx = new _AC();
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.4);
+        }
+      } catch(e){}
     }
 
     if(data.type === 'question' && !IS_TEACHER){
@@ -2631,10 +2697,15 @@ function handleDataMsg(raw, peerId){
           name: data.name || tileName || 'Student',
           level: lvl,
           score: score,
-          reason: (lvl === 'focused' ? 'Focused' : (lvl === 'partial' ? (data.faceReason || 'Partial') : reason))
+          reason: (lvl === 'focused' ? 'Focused' : (lvl === 'partial' ? (data.faceReason || 'Partial') : reason)),
+          camOff: !!data.camOff,
+          tabVisible: !!data.tabVisible,
+          winFocused: !!data.winFocused,
+          updatedAt: Date.now()
         };
+        if(typeof updateTeacherAttentionSummary === 'function') updateTeacherAttentionSummary();
         if(document.getElementById('interactionsModal') && document.getElementById('interactionsModal').classList.contains('open')){
-          renderInteractionsModal();
+          if(typeof renderInteractionsModal === 'function') renderInteractionsModal();
         }
       }
 
@@ -2858,10 +2929,202 @@ function toggleRaiseHand(){
   });
 }
 
-/* ── Teacher Quick Controls ── */
+/* ── Teacher Quick Controls & Attention Suite ── */
 var _studentInteractions = {};
 
-/* ── Controls ── */
+function openInteractionsModal(){
+  if(!IS_TEACHER) return;
+  renderInteractionsModal();
+  openModal('interactionsModal');
+}
+
+function updateTeacherAttentionSummary(){
+  if(!IS_TEACHER) return;
+  var keys = Object.keys(_studentInteractions);
+  var total = keys.length;
+  var pill = document.getElementById('attentionPill');
+  var btnBadge = document.getElementById('btnAttBadge');
+
+  if(total === 0){
+    if(pill) pill.style.display = 'none';
+    if(btnBadge) btnBadge.style.display = 'none';
+    return;
+  }
+  if(pill) pill.style.display = 'inline-flex';
+
+  var sum = 0;
+  var focusedCount = 0;
+  var partialCount = 0;
+  var awayCount = 0;
+
+  keys.forEach(function(pid){
+    var s = _studentInteractions[pid];
+    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
+    sum += sc;
+    if(s.level === 'focused') focusedCount++;
+    else if(s.level === 'partial') partialCount++;
+    else awayCount++;
+  });
+
+  var avg = Math.round(sum / total);
+  var dotColor = (avg >= 75) ? '#10b981' : ((avg >= 50) ? '#f59e0b' : '#ef4444');
+
+  var dot = document.getElementById('attDot');
+  if(dot){
+    dot.style.background = dotColor;
+    dot.style.boxShadow = '0 0 6px ' + dotColor;
+  }
+  var lbl = document.getElementById('attLabel');
+  if(lbl){
+    lbl.textContent = 'Attention: ' + avg + '% (' + focusedCount + '/' + total + ')';
+  }
+  if(btnBadge){
+    btnBadge.style.display = 'block';
+    btnBadge.textContent = avg + '%';
+    btnBadge.style.background = dotColor;
+  }
+}
+
+function renderInteractionsModal(){
+  if(!IS_TEACHER) return;
+  var body = document.getElementById('interactionsModalBody');
+  if(!body) return;
+
+  var keys = Object.keys(_studentInteractions);
+  var total = keys.length;
+
+  if(total === 0){
+    body.innerHTML = '<div style="text-align:center;padding:36px 20px;color:#94a3b8;">'
+      + '<i class="fa fa-users" style="font-size:36px;color:#475569;margin-bottom:12px;display:block;"></i>'
+      + '<div style="font-size:15px;font-weight:700;color:#f1f5f9;">No students connected yet</div>'
+      + '<div style="font-size:12px;color:#94a3b8;margin-top:5px;">When students join with cameras enabled, real-time MediaPipe Face AI tracking metrics will stream here automatically.</div>'
+      + '</div>';
+    return;
+  }
+
+  var sum = 0;
+  var focusedCount = 0;
+  var partialCount = 0;
+  var awayCount = 0;
+
+  keys.forEach(function(pid){
+    var s = _studentInteractions[pid];
+    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
+    sum += sc;
+    if(s.level === 'focused') focusedCount++;
+    else if(s.level === 'partial') partialCount++;
+    else awayCount++;
+  });
+
+  var avg = Math.round(sum / total);
+  var avgColor = (avg >= 75) ? '#10b981' : ((avg >= 50) ? '#f59e0b' : '#ef4444');
+
+  var html = '';
+  // Top Stats Cards
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;">';
+  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
+  html += '    <div style="font-size:22px;font-weight:800;color:' + avgColor + ';">' + avg + '%</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Class Average</div>';
+  html += '  </div>';
+  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
+  html += '    <div style="font-size:22px;font-weight:800;color:#10b981;">' + focusedCount + '</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Focused</div>';
+  html += '  </div>';
+  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
+  html += '    <div style="font-size:22px;font-weight:800;color:#f59e0b;">' + partialCount + '</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Partial Focus</div>';
+  html += '  </div>';
+  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
+  html += '    <div style="font-size:22px;font-weight:800;color:#ef4444;">' + awayCount + '</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Away / Distracted</div>';
+  html += '  </div>';
+  html += '</div>';
+
+  // Quick Action Buttons
+  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">';
+  html += '  <button class="btn-lc sm" onclick="nudgeDistractedStudents()" style="background:#f59e0b;color:#000;font-weight:700;border:none;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
+  html += '    <i class="fa fa-bell"></i> Nudge Inattentive (' + (partialCount + awayCount) + ')';
+  html += '  </button>';
+  html += '  <button class="btn-lc sm" onclick="nudgeStudents()" style="background:rgba(255,255,255,.1);color:#fff;font-weight:600;border:1px solid #475569;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
+  html += '    <i class="fa fa-bullhorn"></i> Ping All Students';
+  html += '  </button>';
+  html += '  <button class="btn-lc sm" onclick="promptClassQuestion()" style="background:rgba(255,255,255,.1);color:#fff;font-weight:600;border:1px solid #475569;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
+  html += '    <i class="fa fa-question-circle"></i> Quick Class Question';
+  html += '  </button>';
+  html += '</div>';
+
+  // Students Table / List
+  html += '<div style="display:flex;flex-direction:column;gap:8px;">';
+  keys.forEach(function(pid){
+    var s = _studentInteractions[pid];
+    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
+    var badgeBg = (s.level === 'focused') ? 'rgba(16,185,129,.2)' : ((s.level === 'partial') ? 'rgba(245,158,11,.2)' : 'rgba(239,68,68,.2)');
+    var badgeColor = (s.level === 'focused') ? '#34d399' : ((s.level === 'partial') ? '#fbbf24' : '#f87171');
+    var badgeBorder = (s.level === 'focused') ? 'rgba(16,185,129,.35)' : ((s.level === 'partial') ? 'rgba(245,158,11,.35)' : 'rgba(239,68,68,.35)');
+    var statusIcon = (s.level === 'focused') ? '👁' : '⚠';
+    var reasonText = s.reason || (s.level === 'focused' ? 'Focused' : 'Away');
+
+    var init = (s.name || 'S').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0,2).toUpperCase();
+
+    html += '<div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;">';
+    html += '  <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">';
+    html += '    <div style="width:36px;height:36px;border-radius:50%;background:#334155;color:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">' + init + '</div>';
+    html += '    <div style="min-width:0;flex:1;">';
+    html += '      <div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(s.name) + '</div>';
+    html += '      <div style="display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap;">';
+    html += '        <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:' + badgeBg + ';color:' + badgeColor + ';border:1px solid ' + badgeBorder + ';">';
+    html += '          ' + statusIcon + ' ' + escHtml(reasonText);
+    html += '        </span>';
+    html += '        <div style="width:70px;height:6px;background:#334155;border-radius:3px;overflow:hidden;flex-shrink:0;">';
+    html += '          <div style="width:' + sc + '%;height:100%;background:' + badgeColor + ';border-radius:3px;transition:width .3s;"></div>';
+    html += '        </div>';
+    html += '        <span style="font-size:11px;font-weight:700;color:' + badgeColor + ';">' + sc + '%</span>';
+    html += '      </div>';
+    html += '    </div>';
+    html += '  </div>';
+    html += '  <button onclick="nudgeSingleStudent(\'' + pid + '\')" title="Send attention notification to this student" style="background:rgba(255,255,255,.08);color:#cbd5e1;border:1px solid #475569;border-radius:7px;padding:6px 11px;font-size:11px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;gap:5px;">';
+    html += '    <i class="fa fa-bell-o" style="color:#fbbf24;"></i> Nudge';
+    html += '  </button>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  body.innerHTML = html;
+}
+
+function nudgeSingleStudent(peerId){
+  if(!IS_TEACHER) return;
+  var dc = dataChannels[peerId];
+  if(dc && dc.readyState === 'open'){
+    try {
+      dc.send(JSON.stringify({type:'nudge'}));
+      var stName = (_studentInteractions[peerId] && _studentInteractions[peerId].name) ? _studentInteractions[peerId].name : 'student';
+      showToast('🔔 Nudge sent to ' + stName + '.', 'blue');
+    } catch(e){}
+  } else {
+    showToast('Cannot send nudge: student connection unavailable.', 'red');
+  }
+}
+
+function nudgeDistractedStudents(){
+  if(!IS_TEACHER) return;
+  var count = 0;
+  Object.keys(_studentInteractions).forEach(function(pid){
+    var s = _studentInteractions[pid];
+    if(s && (s.level === 'away' || s.level === 'partial')){
+      var dc = dataChannels[pid];
+      if(dc && dc.readyState === 'open'){
+        try { dc.send(JSON.stringify({type:'nudge'})); count++; } catch(e){}
+      }
+    }
+  });
+  if(count > 0){
+    showToast('🔔 Attention notification sent to ' + count + ' inattentive student(s).', 'amber');
+  } else {
+    showToast('✨ All connected students are currently attentive!', 'green');
+  }
+}
+
 function muteAllStudents(){
   if(!IS_TEACHER) return;
   if(!confirm('Mute all students microphones?')) return;
@@ -2875,7 +3138,7 @@ function muteAllStudents(){
       } catch(e){}
     }
   });
-  showToast('Mute signal sent to all connected students.', 'green');
+  showToast('Mute signal sent to ' + count + ' student(s).', 'green');
 }
 
 function nudgeStudents(){
@@ -2887,7 +3150,7 @@ function nudgeStudents(){
       try { dc.send(JSON.stringify({type:'nudge'})); count++; } catch(e){}
     }
   });
-  showToast('Attention notification sent to students.', 'blue');
+  showToast('🔔 Attention notification sent to all students.', 'blue');
 }
 
 function promptClassQuestion(){
@@ -3816,10 +4079,15 @@ function _computeEngagement(){
     
     if(_lastFaceDetected) {
       score += 40;
-    } else if(_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up' || _faceReason === 'Looking Down' || _faceReason === 'Looking Away') {
+    } else if(_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up') {
       score += 15;
+    } else if(_faceReason === 'Looking Down') {
+      // Note-taking leniency: if student interacted within last 10s (typing, clicking)
+      // they are almost certainly writing notes — give near-attentive score instead of penalty
+      var _noteSecs = (Date.now() - _lastInteraction) / 1000;
+      score += (_noteSecs < 10) ? 35 : 15;
     } else {
-      score += 0;
+      score += 0; // NO_FACE or unknown — camera blocked/occlusion
     }
     
     // Interaction/Voice: up to 20 pts
@@ -4406,15 +4674,16 @@ async function capBitrate(pc){
 
 /* ══════════════════════════════════════════════════════════════════════════
    MediaPipe Face Mesh Attention Engine
-   Real-time GPU WebGL facial landmark detection with 3-frame sliding window
-   temporal smoothing and configurable pose thresholds.
+   Real-time GPU WebGL facial landmark detection with 10-frame sliding window
+   temporal smoothing, per-student auto-calibration, iris gaze tracking, and
+   configurable pose thresholds.
    ══════════════════════════════════════════════════════════════════════════ */
 var FACE_SETTINGS = {
   processingInterval: 200, // Process camera frame every 200ms (~5 FPS)
-  smoothingFrames: 3,      // 3-frame sliding window to prevent UI flicker
+  smoothingFrames: 10,     // 10-frame sliding window = ~2s buffer (prevents false penalties from water sips, glasses adjustments, etc.)
   yawThreshold: 0.16,      // Horizontal head turn threshold
   pitchUpThreshold: 0.18,  // Upward head tilt threshold
-  pitchDownThreshold: 0.18 // Downward head tilt threshold
+  pitchDownThreshold: 0.22 // Downward head tilt threshold (relaxed from 0.18 — laptop cameras sit below eye level)
 };
 
 var faceMeshInstance = null;
@@ -4422,6 +4691,12 @@ var faceMeshReady = false;
 var faceMeshLoading = false;
 var _faceHistory = [];
 var _currentAttentionState = 'ATTENTIVE'; // ATTENTIVE, LOOKING_SIDEWAYS, LOOKING_UP, LOOKING_DOWN, NO_FACE
+
+/* ── Per-student auto-calibration (collects 15 neutral frames ≈ 3s on join) ── */
+var _faceCalibFrames = [];  // raw ratio samples during calibration window
+var _faceCalibrated  = false;
+var _baseNoseXRatio  = 0.50; // personal neutral horizontal nose position (default: mathematical center)
+var _baseNoseYRatio  = 0.45; // personal neutral vertical nose position (default: slightly above center)
 
 function initializeFaceMesh() {
   if (faceMeshReady || faceMeshLoading) return Promise.resolve(faceMeshReady);
@@ -4473,26 +4748,71 @@ function calculateHeadPose(landmarks) {
 
   if (!nose || !leftCheek || !rightCheek || !forehead || !chin) return 'NO_FACE';
 
-  // Horizontal yaw (head turn)
-  var faceWidth = Math.abs(rightCheek.x - leftCheek.x);
+  var faceWidth  = Math.abs(rightCheek.x - leftCheek.x);
+  var faceHeight = Math.abs(chin.y - forehead.y);
+
+  // ── Phase 1: Auto-calibration (first 15 frames ≈ 3 seconds) ──────────────
+  // Collect the student's personal neutral-pose ratios before classifying.
+  // This eliminates bias from laptop camera angle, student height, etc.
+  if (!_faceCalibrated) {
+    if (faceWidth > 0.001 && faceHeight > 0.001) {
+      _faceCalibFrames.push({
+        rx: (nose.x - leftCheek.x) / faceWidth,
+        ry: (nose.y - forehead.y) / faceHeight
+      });
+    }
+    if (_faceCalibFrames.length >= 15) {
+      // Use median (not mean) — robust against brief head movements during calibration
+      var sortedX = _faceCalibFrames.map(function(f){ return f.rx; }).sort(function(a,b){ return a-b; });
+      var sortedY = _faceCalibFrames.map(function(f){ return f.ry; }).sort(function(a,b){ return a-b; });
+      _baseNoseXRatio = sortedX[Math.floor(sortedX.length / 2)];
+      _baseNoseYRatio = sortedY[Math.floor(sortedY.length / 2)];
+      _faceCalibrated = true;
+      console.log('[FaceMesh] Calibrated — baseX:', _baseNoseXRatio.toFixed(3), 'baseY:', _baseNoseYRatio.toFixed(3));
+    }
+    return 'ATTENTIVE'; // treat as attentive while collecting calibration frames
+  }
+
+  // ── Phase 2: Horizontal yaw (head turn) vs personal baseline ─────────────
   if (faceWidth > 0.001) {
     var noseXRatio = (nose.x - leftCheek.x) / faceWidth;
-    var yawOffset  = Math.abs(noseXRatio - 0.50);
+    var yawOffset  = Math.abs(noseXRatio - _baseNoseXRatio);
     if (yawOffset > FACE_SETTINGS.yawThreshold) {
       return 'LOOKING_SIDEWAYS';
     }
   }
 
-  // Vertical pitch (head tilt)
-  var faceHeight = Math.abs(chin.y - forehead.y);
+  // ── Phase 3: Vertical pitch (head tilt) vs personal baseline ─────────────
   if (faceHeight > 0.001) {
-    var noseYRatio = (nose.y - forehead.y) / faceHeight;
-    var pitchOffset = noseYRatio - 0.45;
+    var noseYRatio  = (nose.y - forehead.y) / faceHeight;
+    var pitchOffset = noseYRatio - _baseNoseYRatio;
     if (pitchOffset < -FACE_SETTINGS.pitchUpThreshold) {
       return 'LOOKING_UP';
     }
     if (pitchOffset > FACE_SETTINGS.pitchDownThreshold) {
       return 'LOOKING_DOWN';
+    }
+  }
+
+  // ── Phase 4: Iris gaze tracking — catches phone/side-screen distraction ──
+  // refineLandmarks:true loads 478 landmarks incl. iris centers at 468 & 473.
+  // Eye corners: left (33=inner, 133=outer), right (362=inner, 263=outer).
+  if (landmarks.length >= 478) {
+    var lInner = landmarks[33],  lOuter = landmarks[133];
+    var rInner = landmarks[362], rOuter = landmarks[263];
+    var lIris  = landmarks[468], rIris  = landmarks[473];
+    if (lInner && lOuter && rInner && rOuter && lIris && rIris) {
+      var leftEyeW  = Math.abs(lOuter.x - lInner.x);
+      var rightEyeW = Math.abs(rOuter.x - rInner.x);
+      if (leftEyeW > 0.001 && rightEyeW > 0.001) {
+        var leftGazeX  = (lIris.x - lInner.x) / leftEyeW;   // 0=hard left, 1=hard right
+        var rightGazeX = (rIris.x - rInner.x) / rightEyeW;
+        var avgGazeX   = (leftGazeX + rightGazeX) / 2;
+        var gazeOffset = Math.abs(avgGazeX - 0.50);           // 0=center, grows toward edges
+        if (gazeOffset > 0.18) {
+          return 'LOOKING_SIDEWAYS'; // eyes deviate significantly even if head is forward
+        }
+      }
     }
   }
 
@@ -4566,7 +4886,11 @@ async function startFaceDetection(videoEl) {
 
   faceInterval = setInterval(async function() {
     if (!inCall || !camOn || !faceMeshInstance) return;
-    if (!_tabVisible || !_windowFocused) return;
+    if (!_tabVisible || !_windowFocused) {
+      // Flush stale smoothing history so old frames don't contaminate state when tab resumes
+      _faceHistory = [];
+      return;
+    }
 
     if (!activeVid || !activeVid.parentNode) {
       activeVid = document.querySelector('#tile_local video');
@@ -4583,10 +4907,15 @@ async function startFaceDetection(videoEl) {
 
 function stopFaceDetection() {
   if (faceInterval) { clearInterval(faceInterval); faceInterval = null; }
-  _faceHistory = [];
+  _faceHistory       = [];
+  // Reset calibration so next call session re-calibrates fresh for the student
+  _faceCalibFrames   = [];
+  _faceCalibrated    = false;
+  _baseNoseXRatio    = 0.50;
+  _baseNoseYRatio    = 0.45;
   _currentAttentionState = 'ATTENTIVE';
-  _lastFaceDetected = true;
-  _faceReason = '';
+  _lastFaceDetected  = true;
+  _faceReason        = '';
 }
 </script>
 </body>

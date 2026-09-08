@@ -142,12 +142,12 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
         // Create the attendance column for this session with max_score = 2.00
         $conn->query("INSERT INTO class_record_columns
                       (class_id, component, title, max_score, sort_order, session_id, term)
-                      VALUES ($class_id, 'written', '$attTitle', 2.00, 0, $session_id, '$termToUse')");
+                      VALUES ($class_id, 'attendance', '$attTitle', 2.00, 0, $session_id, '$termToUse')");
         $col_id = $conn->insert_id;
     } else {
         $col_id = intval($colQ->fetch_assoc()['id']);
-        // Ensure max_score is updated to 2.00 for live class attendance
-        $conn->query("UPDATE class_record_columns SET max_score = 2.00 WHERE id = $col_id");
+        // Ensure max_score is updated to 2.00 and component is attendance
+        $conn->query("UPDATE class_record_columns SET component = 'attendance', max_score = 2.00 WHERE id = $col_id");
     }
 
     // Insert score for this student
@@ -187,12 +187,24 @@ if($action === 'session_status'){
 // ── Get attendance for a session ──────────────────────────────────────────
 if($action === 'attendance' && $role === 'TEACHER'){
     $session_id = intval($_GET['session_id'] ?? 0);
+    $sq = $conn->query("SELECT started_at, scheduled_at FROM live_sessions WHERE id=$session_id LIMIT 1");
+    $sessInfo = ($sq && $sq->num_rows > 0) ? $sq->fetch_assoc() : null;
+    $sessStart = $sessInfo['started_at'] ?? $sessInfo['scheduled_at'] ?? null;
+    $startedTs = $sessStart ? strtotime($sessStart) : 0;
+
     $res = $conn->query("SELECT a.student_code, a.joined_at, a.left_at,
                                 u.first_name, u.last_name, u.year_level, u.section
                          FROM live_attendance a LEFT JOIN users u ON a.student_code=u.user_code
                          WHERE a.session_id=$session_id ORDER BY a.joined_at ASC");
     $list = [];
-    while($r = $res->fetch_assoc()) $list[] = $r;
+    while($r = $res->fetch_assoc()){
+        $joinedTs = strtotime($r['joined_at']);
+        $diffMins = ($startedTs > 0 && $joinedTs > $startedTs) ? ($joinedTs - $startedTs)/60 : 0;
+        $score = ($diffMins >= 15) ? 1.00 : 2.00;
+        $r['score'] = $score;
+        $r['status_label'] = ($diffMins >= 15) ? 'Late (1 pt)' : 'Present (2 pts)';
+        $list[] = $r;
+    }
     echo json_encode(['success'=>true,'attendance'=>$list]);
     exit;
 }

@@ -237,11 +237,12 @@ if (!function_exists('cenlearn_sync_schema')) {
                     `id` int(11) NOT NULL AUTO_INCREMENT,
                     `class_id` int(11) NOT NULL,
                     `written_pct` int(11) NOT NULL DEFAULT 20,
-                    `performance_pct` int(11) NOT NULL DEFAULT 40,
-                    `exam_pct` int(11) NOT NULL DEFAULT 30,
+                    `performance_pct` int(11) NOT NULL DEFAULT 20,
+                    `exam_pct` int(11) NOT NULL DEFAULT 40,
                     `attendance_pct` int(11) NOT NULL DEFAULT 10,
+                    `deportment_pct` int(11) NOT NULL DEFAULT 10,
                     `grading_method` varchar(20) NOT NULL DEFAULT 'sum_of_points',
-                    `base_grade` int(11) NOT NULL DEFAULT 0,
+                    `base_grade` int(11) NOT NULL DEFAULT 50,
                     `midterm_weight` int(11) NOT NULL DEFAULT 40,
                     `final_weight` int(11) NOT NULL DEFAULT 60,
                     PRIMARY KEY (`id`),
@@ -570,6 +571,7 @@ if (!function_exists('cenlearn_sync_schema')) {
 
             safeAddColumns($conn, 'class_record_weights', [
                 'attendance_pct' => 'int(11) NOT NULL DEFAULT 10',
+                'deportment_pct' => 'int(11) NOT NULL DEFAULT 10',
                 'grading_method' => "varchar(20) NOT NULL DEFAULT 'sum_of_points'",
                 'base_grade'     => 'int(11) NOT NULL DEFAULT 0',
                 'midterm_weight' => 'int(11) NOT NULL DEFAULT 40',

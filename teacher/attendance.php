@@ -532,9 +532,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
         <div class="table-header">
           <h4><i class="fa fa-th-list" style="color:#10b981;"></i> Attendance Matrix Sheet &bull; <?php echo ucfirst($active_term); ?> Term</h4>
           <span style="font-size:11px;color:#64748b;font-weight:600;">
-            <span style="color:#15803d;">● Present (1.0)</span> &bull;
-            <span style="color:#b45309;">● Late (0.5)</span> &bull;
-            <span style="color:#b91c1c;">● Absent (0.0)</span>
+            <span style="color:#15803d;">● Present (2 pts)</span> &bull;
+            <span style="color:#b45309;">● Late (1 pt)</span> &bull;
+            <span style="color:#b91c1c;">● Absent (0 pts)</span>
           </span>
         </div>
 
@@ -581,8 +581,8 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                     elseif($stStatus === 'absent') $stAbsent++;
                     elseif($stStatus === 'excused') $stExcused++;
                   }
-                  $stTotalEarned = ($stPresent * 1.0) + ($stLate * 0.5) + ($stExcused * 1.0);
-                  $stTotalMax    = count($sessions) * 1.0;
+                  $stTotalEarned = ($stPresent * 2.0) + ($stLate * 1.0) + ($stExcused * 2.0);
+                  $stTotalMax    = count($sessions) * 2.0;
                   $stPct         = $stTotalMax > 0 ? round(($stTotalEarned / $stTotalMax) * 100, 1) : 0;
                 ?>
                 <tr>
@@ -674,19 +674,19 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                   <div class="status-radio-group">
                     <label class="status-radio-item opt-present">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="present">
-                      <span>Present</span>
+                      <span>Present (2 pts)</span>
                     </label>
                     <label class="status-radio-item opt-late">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="late">
-                      <span>Late</span>
+                      <span>Late (1 pt)</span>
                     </label>
                     <label class="status-radio-item opt-absent">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="absent">
-                      <span>Absent</span>
+                      <span>Absent (0 pts)</span>
                     </label>
                     <label class="status-radio-item opt-excused">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="excused">
-                      <span>Excused</span>
+                      <span>Excused (2 pts)</span>
                     </label>
                   </div>
                 </td>
