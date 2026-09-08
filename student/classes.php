@@ -472,6 +472,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
     </ul>
   </nav>
   <div class="s-footer">
@@ -554,10 +555,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           My Classes
           <span class="badge-num"><?php echo $classCount; ?></span>
         </button>
-        <button class="tab-btn-modern" onclick="switchTab('tab-available',this)">
-          Available to Join
-          <span class="badge-num"><?php echo $availCount; ?></span>
-        </button>
         <button class="tab-btn-modern" onclick="switchTab('tab-history',this)">
           History
           <span class="badge-num"><?php echo $archivedCount; ?></span>
@@ -568,7 +565,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     <!-- ── ACTIVE CLASSES TAB ── -->
     <div class="tab-panel active" id="tab-active">
 
-      <?php if($classCount === 0 && $availCount === 0): ?>
+      <?php if($classCount === 0): ?>
       <div class="empty-state">
         <div class="empty-icon"><i class="fa fa-book"></i></div>
         <h5>No classes available</h5>
@@ -660,54 +657,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
       <?php endif; ?>
     </div><!-- /tab-active -->
-
-    <!-- ── AVAILABLE TO JOIN TAB ── -->
-    <div class="tab-panel" id="tab-available">
-      <?php if($availCount > 0): ?>
-      <div class="sec-hdr" style="margin-bottom:16px;">
-        <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
-          <i class="fa fa-compass" style="color:#0284c7;"></i> Available Classes
-        </h4>
-        <span style="font-size:13px; color:#64748b; font-weight:500;"><?php echo $availCount; ?> class<?php echo $availCount!==1?'es':''; ?> you can join</span>
-      </div>
-
-      <div id="availableGrid">
-        <?php
-        while($c = $available_classes->fetch_assoc()):
-          $teacherName2 = trim(($c['teacher_first']??'').' '.($c['teacher_last']??''));
-        ?>
-        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName2)); ?>">
-          <div class="crc-left">
-            <div class="crc-info">
-              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta">
-                <span class="code-badge-green"><i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Code: <?php echo htmlspecialchars($c['class_code']); ?></span>
-                <span class="dot">&bull;</span>
-                <span><i class="fa fa-user" style="color:#3b82f6; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName2 ?: 'Instructor'); ?></span>
-                <span class="dot">&bull;</span>
-                <span><?php echo htmlspecialchars($c['program_code'] ?: 'All Programs'); ?></span>
-                <?php if(!empty($c['year_level'])): ?><span class="dot">&bull;</span><span>Year <?php echo $c['year_level']; ?></span><?php endif; ?>
-                <?php if(!empty($c['section'])): ?><span class="dot">&bull;</span><span>Sec <?php echo htmlspecialchars($c['section']); ?></span><?php endif; ?>
-              </div>
-            </div>
-          </div>
-
-          <div class="crc-actions">
-            <button type="button" class="crc-btn" onclick="quickJoin(<?php echo $c['id']; ?>, this)" style="border:1.5px solid #10b981; background:#f0fdf4; color:#059669; font-weight:700;">
-              <i class="fa fa-sign-in"></i> Join Class
-            </button>
-          </div>
-        </div>
-        <?php endwhile; ?>
-      </div>
-      <?php else: ?>
-      <div class="empty-state">
-        <div class="empty-icon" style="background:#f0fdf4;border-color:rgba(16,185,129,0.3);"><i class="fa fa-check-circle" style="color:#10b981;"></i></div>
-        <h5>All caught up!</h5>
-        <p>You have joined all available classes for your program. Click "+ Join Class" above to enter a class code.</p>
-      </div>
-      <?php endif; ?>
-    </div><!-- /tab-available -->
 
     <div class="tab-panel" id="tab-history">
 

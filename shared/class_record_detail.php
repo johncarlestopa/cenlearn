@@ -768,7 +768,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <li><a href="../teacher/quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="../teacher/assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="../teacher/logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="../teacher/class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
     </ul>
   </nav>

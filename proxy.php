@@ -40,11 +40,13 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
     $res = $conn->query("
         SELECT c.id FROM classes c 
         WHERE $clause 
+          AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
           AND NOT EXISTS (
               SELECT 1 FROM class_members cm 
               JOIN classes c2 ON cm.class_id = c2.id 
               WHERE cm.user_code = '$uc' 
-                AND (cm.class_id = c.id OR UPPER(TRIM(c2.class_name)) = UPPER(TRIM(c.class_name)))
+                AND (cm.class_id = c.id OR (c2.is_subject_only = 0 AND c2.is_archived = 0 AND UPPER(TRIM(c2.class_name)) = UPPER(TRIM(c.class_name))))
           )
     ");
     if($res) while($cl=$res->fetch_assoc()){

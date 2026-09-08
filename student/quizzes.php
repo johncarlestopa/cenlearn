@@ -583,6 +583,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li class="active"><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
     </ul>
   </nav>
   <div class="sb-footer">

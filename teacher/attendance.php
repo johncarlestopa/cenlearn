@@ -393,7 +393,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li class="active"><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="logbook.php"><i class="fa fa-pencil-square-o"></i> Manage Subject</a></li>
       <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>

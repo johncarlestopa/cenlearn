@@ -143,3 +143,11 @@ if (isset($conn) && $conn) {
     $forceSync = isset($_GET['migrate']) && ($_GET['migrate'] === '1' || $_GET['migrate'] === 'force');
     cenlearn_sync_schema($conn, $forceSync);
 }
+
+// ── TechnoPal Integration API Configuration ────────────────────────────────
+if (!defined('TECHNOPAL_API_URL')) {
+    define('TECHNOPAL_API_URL', 'https://s1.bagocitycollege.com/bccweb/api/index.php');
+}
+if (!defined('TECHNOPAL_API_TOKEN')) {
+    define('TECHNOPAL_API_TOKEN', 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI');
+}
