@@ -561,6 +561,11 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .video-tile video {
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; display: block;
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      will-change: transform;
     }
     /* Vertical/portrait camera streams should use contain to avoid clipping */
     .video-tile video.portrait { object-fit: contain; background: #000; }
@@ -1436,20 +1441,41 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <div class="lc-modal-body" style="padding:20px;background:#0f172a;color:#f8fafc;">
       
-      <!-- Option 1: Share PowerPoint Window -->
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
-            <i class="fa fa-desktop"></i>
+      <!-- Option 1A: Entire Screen / Full Slide Show (Recommended) -->
+      <div style="background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(14,116,144,.10));border:1px solid rgba(16,185,129,.35);border-radius:12px;padding:15px 16px;margin-bottom:12px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(16,185,129,.14);color:#10b981;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+              <i class="fa fa-arrows-alt"></i>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:#f8fafc;">Fullscreen Slide Show — Entire Screen</div>
+              <div style="font-size:11px;color:#a7f3d0;line-height:1.45;margin-top:3px;">Recommended for F5 / Slide Show. After choosing your monitor, PowerPoint's fullscreen slide show is captured without the editor ribbon or slide thumbnails.</div>
+            </div>
           </div>
-          <div>
-            <div style="font-size:13px;font-weight:700;color:#f8fafc;">Present PowerPoint Application Window</div>
-            <div style="font-size:11px;color:#94a3b8;">Present your open PowerPoint software window via Screen Share</div>
-          </div>
+          <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('monitor');" style="background:linear-gradient(135deg,#10b981,#047857);border:none;flex-shrink:0;">
+            <i class="fa fa-play"></i> Present Fullscreen
+          </button>
         </div>
-        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare();" style="background:linear-gradient(135deg,#f97316,#ea580c);border:none;">
-          <i class="fa fa-play"></i> Present Window
-        </button>
+        <div style="margin:10px 0 0 52px;font-size:10.5px;color:#94a3b8;line-height:1.45;">Tip: choose <strong style="color:#d1fae5;">Entire Screen</strong> in the browser picker, then start PowerPoint Slide Show (F5).</div>
+      </div>
+
+      <!-- Option 1B: PowerPoint / WPS Application Window -->
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+              <i class="fa fa-window-maximize"></i>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#f8fafc;">Application Window Only</div>
+              <div style="font-size:11px;color:#94a3b8;line-height:1.45;margin-top:3px;">Capture only the PowerPoint / WPS window. For a cleaner single-window presentation, use PowerPoint <strong style="color:#e2e8f0;">Slide Show &gt; Set Up Slide Show &gt; Browsed by an individual (window)</strong>.</div>
+            </div>
+          </div>
+          <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('window');" style="background:linear-gradient(135deg,#f97316,#ea580c);border:none;flex-shrink:0;">
+            <i class="fa fa-play"></i> Present Window
+          </button>
+        </div>
       </div>
 
       <!-- Option 2: Choose Class Materials -->
@@ -1664,13 +1690,14 @@ async function _applyQualityToPeers(tier){
         if(!params.encodings || !params.encodings.length) params.encodings = [{}];
         var enc = params.encodings[0];
         if(sender.track.kind === 'video'){
-          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
+          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track))
+                      || (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
           if(isScreen){
-            // Screen sharing optimization: prefer detail and avoid dynamic downscaling
-            enc.maxBitrate            = 900000; // keep animation fluid without excessive queueing
-            enc.maxFramerate          = 24;
+            // Screen sharing optimization: prefer smooth 30fps transitions and avoid dropping animation frames
+            enc.maxBitrate            = 1200000; // 1.2 Mbps headroom for high-motion slide transitions
+            enc.maxFramerate          = 30;
             enc.scaleResolutionDownBy = 1;
-            enc.degradationPreference = 'balanced';
+            enc.degradationPreference = 'maintain-framerate';
           } else {
             // Camera optimization: prioritize frame rate under low bandwidth
             enc.maxBitrate            = vbr;
@@ -3552,14 +3579,25 @@ function removeSharingBadge() {
 
 function toggleScreen(){
   if(!screenOn){
-    navigator.mediaDevices.getDisplayMedia({
+    var displayOptions = {
       video: {
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { max: 24, ideal: 20 }
+        frameRate: { ideal: 30, max: 30 }
       },
       audio: false
-    }).then(function(stream){
+    };
+    var captureController = null;
+    try {
+      if(window.CaptureController){
+        captureController = new CaptureController();
+        displayOptions.controller = captureController;
+      }
+    } catch(e){ captureController = null; }
+    navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
+      if(captureController && typeof captureController.setFocusBehavior === 'function'){
+        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
+      }
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
@@ -3596,8 +3634,10 @@ function toggleScreen(){
       vid.play().catch(function(){});
 
       var screenTrack = stream.getVideoTracks()[0];
-      // Instruct encoder to prioritize sharpness over framerate (critical for text)
-      if(screenTrack){ try{ screenTrack.contentHint = 'detail'; }catch(e){} }
+      if(screenTrack){
+        try{ screenTrack.contentHint = 'motion'; }catch(e){}
+        try{ screenTrack.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(function(){}); }catch(e){}
+      }
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender) sender.replaceTrack(screenTrack);
@@ -3807,7 +3847,9 @@ function openPptModal() {
   openModal('pptModal');
 }
 
-function launchPowerPointScreenShare() {
+function launchPowerPointScreenShare(mode) {
+  mode = (mode === 'window') ? 'window' : 'monitor';
+
   if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
     showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
     return;
@@ -3816,31 +3858,40 @@ function launchPowerPointScreenShare() {
   if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
     var displayOptions = {
       video: {
-        displaySurface: "window",
+        displaySurface: mode,
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { max: 24, ideal: 20 }
+        frameRate: { ideal: 30, max: 30 }
       },
-      audio: false
+      audio: false,
+      monitorTypeSurfaces: 'include'
     };
     var captureController = null;
     try {
       if(window.CaptureController){
         captureController = new CaptureController();
         displayOptions.controller = captureController;
+        // Request captured-surface focus immediately when supported
+        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
       }
     } catch(e){ captureController = null; }
     navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
+      var screenTrack = stream.getVideoTracks()[0];
+      var actualSurface = screenTrack && screenTrack.getSettings ? screenTrack.getSettings().displaySurface : mode;
+
       if(captureController && typeof captureController.setFocusBehavior === 'function'){
-        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
+        try {
+          captureController.setFocusBehavior(actualSurface === 'window' || actualSurface === 'browser' ? 'focus-captured-surface' : 'no-focus-change');
+        } catch(e) {}
       }
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
       var bPpt = document.getElementById('btnPpt'); if(bPpt) bPpt.className = 'ctrl-btn on';
 
-      _broadcastPresenterLock(true, 'PowerPoint Window');
-      showSharingBadge('Sharing PowerPoint Window');
+      var shareTitle = (mode === 'monitor' || actualSurface === 'monitor') ? 'Fullscreen Slide Show' : 'PowerPoint Window';
+      _broadcastPresenterLock(true, shareTitle);
+      showSharingBadge('Sharing ' + shareTitle);
 
       var grid = document.getElementById('videoGrid');
       var tile = document.createElement('div');
@@ -3861,7 +3912,7 @@ function launchPowerPointScreenShare() {
       monitor.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,13,24,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.10);color:#fff;';
       monitor.innerHTML = '<div style="display:flex;align-items:center;gap:7px;min-width:0;">'
                        + '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8);flex:none;"></span>'
-                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Presenting PowerPoint — Active</span></div>'
+                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (mode === 'monitor' || actualSurface === 'monitor' ? 'Presenting Fullscreen Slide Show' : 'Presenting PowerPoint Window') + ' — Active</span></div>'
                        + '<div style="display:flex;gap:5px;align-items:center;">'
                        + '<button type="button" class="ppt-fs-btn" id="pptPipBtn" title="Picture-in-Picture"><i class="fa fa-external-link-square"></i> PiP</button>'
                        + '<button type="button" class="ppt-stop-btn" onclick="stopScreen()"><i class="fa fa-stop"></i> Stop</button>'
@@ -3888,8 +3939,10 @@ function launchPowerPointScreenShare() {
       vid.srcObject = stream;
       vid.play().catch(function(){});
 
-      var screenTrack = stream.getVideoTracks()[0];
-      if(screenTrack){ try{ screenTrack.contentHint = 'detail'; }catch(e){} }
+      if(screenTrack){
+        try{ screenTrack.contentHint = 'motion'; }catch(e){}
+        try{ screenTrack.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(function(){}); }catch(e){}
+      }
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender) sender.replaceTrack(screenTrack);
@@ -3900,7 +3953,7 @@ function launchPowerPointScreenShare() {
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
         if(dc && dc.readyState === 'open'){
-          try { dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME + ' (PowerPoint)'})); } catch(e){}
+          try { dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME + ' (' + shareTitle + ')'})); } catch(e){}
         }
       });
     }).catch(function(e){
@@ -3928,7 +3981,7 @@ function handleLocalPptSelect(input) {
     var url = URL.createObjectURL(file);
     startPptFromUrl(url, file.name);
   } else {
-    launchPowerPointScreenShare();
+    launchPowerPointScreenShare('monitor');
   }
 }
 
@@ -3958,10 +4011,10 @@ function startPptFromUrl(url, title) {
       renderPptTile();
       renderPptSlide(1);
     }).catch(function() {
-      launchPowerPointScreenShare();
+      launchPowerPointScreenShare('monitor');
     });
   } else {
-    launchPowerPointScreenShare();
+    launchPowerPointScreenShare('monitor');
   }
 }
 
