@@ -1605,6 +1605,14 @@ var BITRATE_TABLE = {
   2: { few: 450000, some: 250000, many: 140000, classroom: 85000 }, // high tier
 };
 
+// Screen sharing bitrate table per tier and peer count (avoids upload bufferbloat during slide transitions)
+var SCREEN_BITRATE_TABLE = {
+  // [tier][peerCount bucket] => maxBitrate in bps
+  0: { few: 450000,  some: 300000, many: 200000, classroom: 150000 }, // low tier (poor connection)
+  1: { few: 800000,  some: 500000, many: 350000, classroom: 250000 }, // medium tier (fair connection)
+  2: { few: 1200000, some: 750000, many: 500000, classroom: 350000 }, // high tier (good connection)
+};
+
 function _getPeerBucket(){
   var n = Object.keys(peers).length;
   if(n <= 2)  return 'few';
@@ -1617,7 +1625,9 @@ function _getPeerBucket(){
 async function _applyQualityToPeers(tier){
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
+  var sbr = SCREEN_BITRATE_TABLE[tier][bucket];
   var abr = (bucket === 'classroom') ? 32000 : 48000; // 32kbps Voice in large classes
+  var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
   var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms
   var maxFps    = (bucket === 'classroom') ? 12 : (tier === 0 ? 15 : (tier === 1 ? 20 : 24));
 
@@ -1635,19 +1645,27 @@ async function _applyQualityToPeers(tier){
         if(!params.encodings || !params.encodings.length) params.encodings = [{}];
         var enc = params.encodings[0];
         if(sender.track.kind === 'video'){
-          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
+          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track)) ||
+                         (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
           if(isScreen){
-            // Screen sharing optimization: prefer detail and avoid dynamic downscaling
-            enc.maxBitrate            = 1200000;
+            // Screen sharing optimization: adaptive bitrate to prevent network bufferbloat on slide transitions
+            enc.maxBitrate            = sbr;
             enc.maxFramerate          = 30;
             enc.scaleResolutionDownBy = 1;
-            enc.degradationPreference = 'maintain-framerate';
+            enc.degradationPreference = 'balanced';
           } else {
-            // Camera optimization: prioritize frame rate under low bandwidth
-            enc.maxBitrate            = vbr;
-            enc.maxFramerate          = maxFps;
-            enc.scaleResolutionDownBy = scaleDown;
-            enc.degradationPreference = 'maintain-framerate';
+            // Camera optimization: when presenting, throttle camera to save upload bandwidth for slides
+            if(isSharingActive){
+              enc.maxBitrate            = Math.min(vbr, 60000);
+              enc.maxFramerate          = 15;
+              enc.scaleResolutionDownBy = 2;
+              enc.degradationPreference = 'maintain-framerate';
+            } else {
+              enc.maxBitrate            = vbr;
+              enc.maxFramerate          = maxFps;
+              enc.scaleResolutionDownBy = scaleDown;
+              enc.degradationPreference = 'maintain-framerate';
+            }
           }
         } else if(sender.track.kind === 'audio'){
           enc.maxBitrate = abr;
@@ -2041,11 +2059,14 @@ function tuneLowLatencyReceiver(pc){
 function watchLowLatencyReceiver(pc){
   if(!pc) return;
   tuneLowLatencyReceiver(pc);
+  if(pc._hasLowLatencyWatcher) return;
+  pc._hasLowLatencyWatcher = true;
   try {
     pc.addEventListener('track', function(){ setTimeout(function(){ tuneLowLatencyReceiver(pc); }, 0); });
     pc.addEventListener('connectionstatechange', function(){ tuneLowLatencyReceiver(pc); });
   } catch(e) {}
 }
+
 
 /* ── Add video tile ── */
 function addTile(stream, name, isLocal, tileId, studentCode){
@@ -2589,6 +2610,7 @@ function joinCall(sessionId, roomId){
           addTile(rs, name, false, call.peer, studentCode);
           setupDataChannel(call, call.peer);
           capBitrate(call.peerConnection);
+          watchLowLatencyReceiver(call.peerConnection);
           _applyScreenTrackToPeer(call);
 
           // Fast Mesh Signaling: Teacher broadcasts the new student to all other students
@@ -2728,6 +2750,7 @@ function joinAsStudent(sessionId, roomId){
           addTile(rs, 'Teacher', false, teacherCall.peer);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
+          watchLowLatencyReceiver(teacherCall.peerConnection);
           setTimeout(function(){ _broadcastEngagement(); }, 800);
           setTimeout(function(){
             var localVid = document.querySelector('#tile_local video');
@@ -2777,6 +2800,7 @@ function joinAsStudent(sessionId, roomId){
         addTile(rs, isTeacherCall ? 'Teacher' : name, false, incomingCall.peer, code);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
+        watchLowLatencyReceiver(incomingCall.peerConnection);
       });
       incomingCall.on('close', function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
       incomingCall.on('error',  function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
@@ -2801,6 +2825,7 @@ function joinAsStudent(sessionId, roomId){
               addTile(rs, 'Teacher', false, call.peer);
               setupDataChannel(call, call.peer);
               capBitrate(call.peerConnection);
+              watchLowLatencyReceiver(call.peerConnection);
             });
             call.on('close', function(){
               showToast('The teacher has ended the class.', 'red');
@@ -3542,8 +3567,8 @@ function toggleScreen(){
       video: {
         /* Prefer the full monitor so Alt+Tab/app switching remains visible to viewers. */
         displaySurface: "monitor",
-        width: { max: 1920, ideal: 1280 },
-        height: { max: 1080, ideal: 720 },
+        width: { ideal: 1280, max: 1280 },
+        height: { ideal: 720, max: 720 },
         frameRate: { ideal: 30, max: 30 },
         cursor: 'always'
       },
@@ -3815,8 +3840,8 @@ function launchPowerPointScreenShare() {
         /* Monitor capture is intentional: viewers follow whatever the presenter
            is currently showing on the selected monitor (PowerPoint, WPS, browser, etc.). */
         displaySurface: "monitor",
-        width: { max: 1920, ideal: 1280 },
-        height: { max: 1080, ideal: 720 },
+        width: { ideal: 1280, max: 1280 },
+        height: { ideal: 720, max: 720 },
         frameRate: { ideal: 30, max: 30 },
         cursor: 'always'
       },
@@ -3833,6 +3858,10 @@ function launchPowerPointScreenShare() {
       if(captureController && typeof captureController.setFocusBehavior === 'function'){
         try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
       }
+      try {
+        var _screenTrack = stream.getVideoTracks()[0];
+        if(_screenTrack && _screenTrack.contentHint !== undefined) _screenTrack.contentHint = 'motion';
+      } catch(e) {}
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
@@ -3851,10 +3880,20 @@ function launchPowerPointScreenShare() {
       vid.setAttribute('playsinline', '');
       vid.setAttribute('muted', '');
       vid.muted = true;
-      vid.style.display = 'block';
+      vid.style.display = 'none';
       vid.style.objectFit = 'contain';
       vid.style.background = '#050811';
       tile.appendChild(vid);
+
+      var placeholder = document.createElement('div');
+      placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:radial-gradient(ellipse at center, #0f172a 0%, #050811 100%);color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
+      placeholder.innerHTML = '<div style="width:52px;height:52px;border-radius:50%;background:rgba(249,115,22,.15);border:1px solid rgba(249,115,22,.3);display:flex;align-items:center;justify-content:center;color:#fb923c;font-size:22px;"><i class="fa fa-file-powerpoint-o"></i></div>'
+                            + '<h4 style="margin:0;font-size:15px;font-weight:700;color:#f8fafc;">Presenting Follow Presenter / Entire Monitor</h4>'
+                            + '<p style="margin:0;font-size:12px;color:#94a3b8;max-width:320px;line-height:1.5;">Local preview is paused to save GPU resources and prevent recursive screen lag. All students are receiving your slides in 30 FPS HD.</p>'
+                            + '<div style="display:flex;gap:8px;margin-top:6px;">'
+                            + '<button type="button" class="btn-lc red sm" onclick="stopScreen()" style="padding:6px 14px;font-size:12px;border-radius:8px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>'
+                            + '</div>';
+      tile.appendChild(placeholder);
 
       var monitor = document.createElement('div');
       monitor.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,13,24,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.10);color:#fff;';
@@ -4984,6 +5023,7 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
     setupDataChannel(outCall, outCall.peer);
     capBitrate(outCall.peerConnection);
+    watchLowLatencyReceiver(outCall.peerConnection);
 
     // ICE state cleanup for student-to-student calls
     outCall.peerConnection.oniceconnectionstatechange = function(){
@@ -5068,9 +5108,11 @@ async function capBitrate(pc){
     // Use current adaptive quality tier instead of fixed values
     var bucket = _getPeerBucket();
     var vbr    = BITRATE_TABLE[_qualityTier][bucket];
-    var abr    = 48000; // 48kbps — clear, not choppy
-    var scaleDown = _qualityTier === 0 ? 2 : 1;
-    var maxFps    = _qualityTier === 0 ? 15 : (_qualityTier === 1 ? 20 : 24);
+    var sbr    = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
+    var abr    = (bucket === 'classroom') ? 32000 : 48000;
+    var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
+    var scaleDown = (_qualityTier === 0 || bucket === 'classroom') ? 2 : 1;
+    var maxFps    = (bucket === 'classroom') ? 12 : (_qualityTier === 0 ? 15 : (_qualityTier === 1 ? 20 : 24));
 
     var senders = pc.getSenders();
     for(var i = 0; i < senders.length; i++){
@@ -5080,19 +5122,27 @@ async function capBitrate(pc){
       if(!params.encodings || !params.encodings.length) params.encodings = [{}];
       var enc = params.encodings[0];
       if(sender.track.kind === 'video'){
-        var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
+        var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track)) ||
+                       (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
         if(isScreen){
-          // Screen sharing optimization
-          enc.maxBitrate            = 1500000;
-          enc.maxFramerate          = 15;
+          // Screen sharing optimization: 30 FPS, balanced degradation, dynamic screen bitrate
+          enc.maxBitrate            = sbr;
+          enc.maxFramerate          = 30;
           enc.scaleResolutionDownBy = 1;
-          enc.degradationPreference = 'maintain-resolution';
+          enc.degradationPreference = 'balanced';
         } else {
-          // Camera optimization
-          enc.maxBitrate            = vbr;
-          enc.maxFramerate          = maxFps;
-          enc.scaleResolutionDownBy = scaleDown;
-          enc.degradationPreference = 'maintain-framerate';
+          // Camera optimization: throttle camera when screen sharing to prioritize slide transitions
+          if(isSharingActive){
+            enc.maxBitrate            = Math.min(vbr, 60000);
+            enc.maxFramerate          = 15;
+            enc.scaleResolutionDownBy = 2;
+            enc.degradationPreference = 'maintain-framerate';
+          } else {
+            enc.maxBitrate            = vbr;
+            enc.maxFramerate          = maxFps;
+            enc.scaleResolutionDownBy = scaleDown;
+            enc.degradationPreference = 'maintain-framerate';
+          }
         }
       } else if(sender.track.kind === 'audio'){
         enc.maxBitrate = abr;
@@ -5100,6 +5150,7 @@ async function capBitrate(pc){
       await sender.setParameters(params);
     }
   } catch(e){ console.warn('[capBitrate]', e); }
+  tuneLowLatencyReceiver(pc);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
