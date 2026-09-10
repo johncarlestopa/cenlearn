@@ -255,25 +255,29 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     @media (max-width: 900px) {
       #videoGrid.screen-mode {
         flex-direction: column !important;
+        gap: 0 !important;
+        padding: 8px !important;
       }
       .screen-stage-wrap {
-        flex: 0 0 var(--ppt-split-percent, 60%) !important;
+        flex: 0 0 var(--ppt-split-percent, 74%) !important;
         width: 100% !important;
-        min-height: 180px !important;
+        min-height: 220px !important;
+        max-height: 75dvh !important;
       }
       .lc-resize-divider {
         width: 100% !important;
-        height: 12px !important;
-        cursor: row-resize !important;
+        height: 8px !important;
+        cursor: default !important;
+        touch-action: auto !important;
       }
       .lc-resize-divider::after {
         width: 38px !important;
-        height: 4px !important;
+        height: 3px !important;
       }
       .lc-resize-divider:hover::after,
       .lc-resize-divider.dragging::after {
-        width: 60px !important;
-        height: 4px !important;
+        width: 48px !important;
+        height: 3px !important;
       }
       .screen-students-wrap {
         flex-direction: row !important;
@@ -281,14 +285,74 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         overflow-y: hidden !important;
         padding-left: 0 !important;
         padding-top: 6px !important;
-        height: auto !important;
-        flex: 1 !important;
+        height: 85px !important;
+        min-height: 85px !important;
+        flex: 0 0 85px !important;
+        gap: 8px !important;
+        scrollbar-width: thin;
       }
       .screen-students-wrap .video-tile:not(.screen-tile) {
-        width: 160px !important;
-        height: 100% !important;
+        width: 140px !important;
+        height: 79px !important;
+        min-width: 140px !important;
         aspect-ratio: 16 / 9 !important;
       }
+      .screen-stage-wrap .screen-tile { object-fit: contain !important; }
+      .ppt-canvas-wrap {
+        touch-action: pinch-zoom;
+        padding: 6px 6px 0;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .lc-resize-divider { display: none !important; }
+      .screen-stage-wrap {
+        flex-basis: 74% !important;
+        height: 74dvh !important;
+        max-height: 74dvh !important;
+      }
+      .screen-students-wrap {
+        height: 85px !important;
+        min-height: 85px !important;
+        flex-basis: 85px !important;
+      }
+      #videoGrid.screen-mode { touch-action: pan-y; }
+    }
+
+    /* Manual pin / spotlight controls */
+    .tile-pin-btn, .tile-fs-btn {
+      position: absolute; z-index: 20;
+      width: 30px; height: 30px;
+      border: 1px solid rgba(255,255,255,.18); border-radius: 9px;
+      background: rgba(15,23,42,.78); color: #e2e8f0;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; backdrop-filter: blur(8px); opacity: 0;
+      transition: opacity .18s, background .18s, transform .12s;
+    }
+    .video-tile:hover .tile-pin-btn, .video-tile:hover .tile-fs-btn,
+    .video-tile:focus-within .tile-pin-btn, .video-tile:focus-within .tile-fs-btn,
+    .video-tile.manual-pinned .tile-pin-btn { opacity: 1; }
+    .tile-pin-btn { top: 8px; right: 8px; }
+    .tile-fs-btn { bottom: 8px; right: 8px; }
+    .tile-pin-btn:hover, .tile-fs-btn:hover {
+      background: rgba(37,99,235,.9); color: #fff; transform: scale(1.04);
+    }
+    .video-tile.manual-pinned {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 3px rgba(56,189,248,.18), 0 12px 34px rgba(0,0,0,.5) !important;
+    }
+    .stage-unpin-btn {
+      position: absolute; top: 10px; right: 48px; z-index: 21;
+      border: 0; border-radius: 99px; padding: 5px 9px;
+      background: rgba(239,68,68,.88); color: #fff;
+      font-size: 10px; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    @media (max-width: 900px) {
+      .tile-pin-btn, .tile-fs-btn { opacity: 1; }
+      .tile-pin-btn { width: 32px; height: 32px; top: 6px; right: 6px; }
+      .tile-fs-btn { width: 32px; height: 32px; bottom: 6px; right: 6px; }
+      .screen-stage-wrap .tile-pin-btn { display: none; }
     }
 
     /* ── PPT / PDF Slide Viewer ── */
@@ -1527,6 +1591,9 @@ function _getInitialVideoConstraints(){
 // Current quality tier: 0=low, 1=medium, 2=high
 var _qualityTier = 1;
 var _adaptiveInterval = null;
+var _presenterPollInterval = null;
+var _serverPresenter = null;
+var manualPinnedPeerId = null;
 
 // Bitrate table per tier and peer count (engineered for up to 30+ students)
 var BITRATE_TABLE = {
@@ -1548,7 +1615,7 @@ function _getPeerBucket(){
 async function _applyQualityToPeers(tier){
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
-  var abr = (bucket === 'classroom') ? 32000 : 48000; // 32kbps Opus voice in large classes
+  var abr = (bucket === 'classroom') ? 32000 : 48000; // 32kbps Voice in large classes
   var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms
   var maxFps    = (bucket === 'classroom') ? 12 : (tier === 0 ? 15 : (tier === 1 ? 20 : 24));
 
@@ -1570,7 +1637,7 @@ async function _applyQualityToPeers(tier){
           if(isScreen){
             // Screen sharing optimization: prefer detail and avoid dynamic downscaling
             enc.maxBitrate            = 1500000; // 1.5 Mbps cap for crisp screen share
-            enc.maxFramerate          = 15;
+            enc.maxFramerate          = 10;
             enc.scaleResolutionDownBy = 1;
             enc.degradationPreference = 'maintain-resolution';
           } else {
@@ -1836,6 +1903,7 @@ function stopCall(){
   if(statusPollInterval){ clearInterval(statusPollInterval); statusPollInterval = null; }
   if(_peerCleanupInterval){ clearInterval(_peerCleanupInterval); _peerCleanupInterval = null; }
   if(_peerHeartbeatInterval){ clearInterval(_peerHeartbeatInterval); _peerHeartbeatInterval = null; }
+  if(_presenterPollInterval){ clearInterval(_presenterPollInterval); _presenterPollInterval = null; }
   if(_discoveryInterval){ clearInterval(_discoveryInterval); _discoveryInterval = null; }
   if(_awayBroadcastTimer){ clearTimeout(_awayBroadcastTimer); _awayBroadcastTimer = null; }
   if(_gridRafTimer){ cancelAnimationFrame(_gridRafTimer); _gridRafTimer = null; }
@@ -1876,6 +1944,8 @@ function stopCall(){
   currentSessionId = null;
   currentRoomId    = null;
   teacherPeerId    = null;
+  manualPinnedPeerId = null;
+  _serverPresenter = null;
   micOn = true; camOn = true; screenOn = false;
   _handRaised = false;
   _isFaceInferencing = false;
@@ -2032,6 +2102,25 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     tile.appendChild(connBadge);
   }
 
+  /* Manual pin / spotlight button */
+  var pinBtn = document.createElement('button');
+  pinBtn.type = 'button';
+  pinBtn.className = 'tile-pin-btn';
+  pinBtn.title = 'Pin to main stage';
+  pinBtn.setAttribute('aria-label', 'Pin ' + (name || 'participant') + ' to main stage');
+  pinBtn.innerHTML = '<i class="fa fa-thumb-tack"></i>';
+  pinBtn.addEventListener('click', function(e){
+    e.preventDefault(); e.stopPropagation();
+    toggleManualPin(tileId);
+  });
+  tile.appendChild(pinBtn);
+
+  /* Double-tap / double-click spotlight */
+  tile.addEventListener('dblclick', function(e){
+    if(e.target && e.target.closest && (e.target.closest('.tile-pin-btn') || e.target.closest('.tile-fs-btn') || e.target.closest('.screen-stop-btn'))) return;
+    toggleManualPin(tileId);
+  });
+
   /* Append tile to grid BEFORE setting srcObject */
   grid.appendChild(tile);
 
@@ -2086,6 +2175,12 @@ function removeTile(peerId, studentCode, name){
   
   cleanupDuplicateTiles(peerId, studentCode, name);
 
+  if(manualPinnedPeerId === peerId){
+    manualPinnedPeerId = null;
+    var gridUnpin = document.getElementById('videoGrid');
+    if(gridUnpin && gridUnpin.querySelectorAll('.screen-tile').length === 0) gridUnpin.classList.remove('screen-mode');
+  }
+
   // If the leaving participant was presenting, release the lock for everyone
   if(currentPresenter && currentPresenter.peerId === peerId){
     currentPresenter = null;
@@ -2108,6 +2203,70 @@ function removeTile(peerId, studentCode, name){
   } else {
     updateGrid();
   }
+}
+
+/* ── Manual Pin / Spotlight ── */
+function toggleManualPin(peerId){
+  if(!peerId || peerId === 'local') return;
+  var tile = document.getElementById('tile_' + peerId);
+  if(!tile) return;
+  var grid = document.getElementById('videoGrid');
+  var hasSharedPresentation = !!(grid && Array.from(grid.querySelectorAll('.screen-tile')).some(function(t){
+    return t.id !== ('tile_' + peerId) && !t.classList.contains('manual-pinned');
+  }));
+  if(hasSharedPresentation){
+    showToast('The shared presentation is already on the main stage. Fullscreen it to focus the slides.', 'blue');
+    return;
+  }
+  if(tile.classList.contains('screen-tile') && !tile.classList.contains('manual-pinned')){
+    showToast('The shared presentation is already on the main stage.', 'blue');
+    return;
+  }
+  if(manualPinnedPeerId === peerId){ unpinManualTile(); return; }
+  if(manualPinnedPeerId){
+    var prev = document.getElementById('tile_' + manualPinnedPeerId);
+    if(prev){
+      prev.classList.remove('manual-pinned');
+      prev.classList.remove('screen-tile');
+      var oldFs = prev.querySelector('.tile-fs-btn'); if(oldFs) oldFs.remove();
+      var oldUnpin = prev.querySelector('.stage-unpin-btn'); if(oldUnpin) oldUnpin.remove();
+    }
+  }
+  manualPinnedPeerId = peerId;
+  tile.classList.add('manual-pinned', 'screen-tile');
+  var fsBtn = tile.querySelector('.tile-fs-btn');
+  if(!fsBtn){
+    fsBtn = document.createElement('button');
+    fsBtn.type = 'button'; fsBtn.className = 'tile-fs-btn'; fsBtn.title = 'Fullscreen';
+    fsBtn.innerHTML = '<i class="fa fa-expand"></i>';
+    fsBtn.onclick = function(e){ e.preventDefault(); e.stopPropagation(); enterScreenFullscreen(tile); };
+    tile.appendChild(fsBtn);
+  }
+  var unpin = document.createElement('button');
+  unpin.type = 'button'; unpin.className = 'stage-unpin-btn';
+  unpin.innerHTML = '<i class="fa fa-thumb-tack"></i> Unpin';
+  unpin.onclick = function(e){ e.preventDefault(); e.stopPropagation(); unpinManualTile(); };
+  tile.appendChild(unpin);
+  var grid = document.getElementById('videoGrid');
+  if(grid) grid.classList.add('screen-mode');
+  showToast('Pinned to main stage', 'green');
+  updateGrid();
+}
+
+function unpinManualTile(){
+  var peerId = manualPinnedPeerId;
+  if(peerId){
+    var tile = document.getElementById('tile_' + peerId);
+    if(tile){
+      tile.classList.remove('manual-pinned', 'screen-tile');
+      var fs = tile.querySelector('.tile-fs-btn'); if(fs) fs.remove();
+      var unpin = tile.querySelector('.stage-unpin-btn'); if(unpin) unpin.remove();
+    }
+  }
+  manualPinnedPeerId = null;
+  var grid = document.getElementById('videoGrid');
+  if(grid && grid.querySelectorAll('.screen-tile').length === 0) grid.classList.remove('screen-mode');
+  updateGrid();
 }
 
 /* ── Grid layout with auto-fit, auto-resizing & smooth response ── */
@@ -2370,6 +2529,7 @@ function joinCall(sessionId, roomId){
         $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'TEACHER'});
         _startPeerHeartbeat(sessionId);
         _startAdaptiveQuality();
+        _startPresenterPoll(sessionId);
       });
 
       peer.on('call', function(call){
@@ -2513,6 +2673,7 @@ function joinAsStudent(sessionId, roomId){
       $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'STUDENT'});
       _startPeerHeartbeat(sessionId);
       _startAdaptiveQuality();
+      _startPresenterPoll(sessionId);
 
       // ── Helper to Call the teacher ──────────────────────────────────────
       function connectToTeacher(teacherPeerId){
@@ -3358,7 +3519,7 @@ function toggleScreen(){
       video: {
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { max: 15, ideal: 10 }
+        frameRate: { max: 10, ideal: 8 }
       },
       audio: false
     }).then(function(stream){
@@ -3405,6 +3566,7 @@ function toggleScreen(){
         if(sender) sender.replaceTrack(screenTrack);
       });
       screenTrack.onended = function(){ stopScreen(); };
+      _applyQualityToPeers(_qualityTier);
 
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
@@ -3465,6 +3627,7 @@ function stopScreen(){
 
   /* Broadcast screen sharing stop state */
   _broadcastPresenterLock(false);
+  _applyQualityToPeers(_qualityTier);
 
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
@@ -3526,6 +3689,15 @@ function _broadcastPresenterLock(active, title){
       try { dc.send(JSON.stringify(payload)); } catch(e){}
     }
   });
+
+  /* Durable server-side presenter state for late join / packet-loss recovery */
+  if(currentSessionId){
+    $.post('live_handler.php', {
+      action:'set_presenter', session_id:currentSessionId,
+      is_presenting: active ? 1 : 0,
+      presenting_title: active ? (title || 'Presentation') : ''
+    }).fail(function(){ console.warn('[presenter state sync] failed'); });
+  }
 
   _updatePresenterLockUI();
 }
@@ -3608,8 +3780,9 @@ function launchPowerPointScreenShare() {
     navigator.mediaDevices.getDisplayMedia({
       video: {
         displaySurface: "window",
-        width: { max: 1920, ideal: 1280 },
-        height: { max: 1080, ideal: 720 }
+        width: { max: 1280, ideal: 1280 },
+        height: { max: 720, ideal: 720 },
+        frameRate: { max: 10, ideal: 8 }
       },
       audio: false
     }).then(function(stream){
@@ -3649,11 +3822,13 @@ function launchPowerPointScreenShare() {
       vid.play().catch(function(){});
 
       var screenTrack = stream.getVideoTracks()[0];
+      if(screenTrack){ try{ screenTrack.contentHint = 'detail'; }catch(e){} }
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender) sender.replaceTrack(screenTrack);
       });
       screenTrack.onended = function(){ stopScreen(); };
+      _applyQualityToPeers(_qualityTier);
 
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
@@ -3823,7 +3998,7 @@ function calculateSlideFit() {
   if (!canvas || !canvasWrap || !pptState._currentRenderPage) return;
 
   var rect = canvasWrap.getBoundingClientRect();
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   var availW = Math.max(rect.width - 20, 160);
   var availH = Math.max(rect.height - 20, 120);
 
@@ -3900,7 +4075,7 @@ function renderPptSlide(num) {
       // Stream canvas to WebRTC peers
       if(pptState.isPresenter && canvas.captureStream) {
         if(!pptCanvasStream || !pptCanvasStream.active){
-          pptCanvasStream = canvas.captureStream(24);
+          pptCanvasStream = canvas.captureStream(10);
           var pptTrack = pptCanvasStream.getVideoTracks()[0];
           if(pptTrack) {
             Object.values(peers).forEach(function(call) {
@@ -4676,6 +4851,91 @@ function _startPeerHeartbeat(sessionId){
   }, 10000); // every 10s
 }
 
+/* ── Server-backed Presenter Synchronization ── */
+function _startPresenterPoll(sessionId){
+  if(_presenterPollInterval) return;
+  _presenterPollInterval = setInterval(function(){
+    if(!inCall || !sessionId){
+      clearInterval(_presenterPollInterval);
+      _presenterPollInterval = null;
+      return;
+    }
+    $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+      if(r && r.peers) _syncServerPresenter(r.peers);
+    }, 'json');
+  }, 3500);
+}
+
+function _syncServerPresenter(peersList){
+  if(!inCall) return;
+  var grid = document.getElementById('videoGrid');
+  if(!grid) return;
+
+  var presentingPeer = Array.isArray(peersList) ? peersList.find(function(p){ return parseInt(p.is_screen_on) === 1; }) : null;
+
+  // If local user is presenting, local tile takes precedence
+  if(screenOn || (pptState.active && pptState.isPresenter)) return;
+
+  if(presentingPeer && presentingPeer.peer_id !== MY_PEER_ID){
+    var peerTile = document.getElementById('tile_' + presentingPeer.peer_id);
+    if(peerTile && !peerTile.classList.contains('screen-tile')){
+      peerTile.classList.add('screen-tile');
+      var video = peerTile.querySelector('video');
+      if(video) video.classList.add('portrait');
+
+      var badge = peerTile.querySelector('.screen-badge');
+      if(!badge){
+        badge = document.createElement('div');
+        badge.className = 'screen-badge';
+        peerTile.appendChild(badge);
+      }
+      badge.innerHTML = '<i class="fa fa-desktop"></i> ' + escHtml(presentingPeer.name || 'Participant') + ' is sharing';
+
+      var fsBtn = peerTile.querySelector('.screen-fs-btn');
+      if(!fsBtn){
+        fsBtn = document.createElement('button');
+        fsBtn.type = 'button';
+        fsBtn.className = 'screen-fs-btn';
+        fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
+        fsBtn.onclick = function(e){ e.stopPropagation(); enterScreenFullscreen(peerTile); };
+        peerTile.appendChild(fsBtn);
+      }
+
+      currentPresenter = {
+        peerId: presentingPeer.peer_id,
+        name: presentingPeer.name || 'Presenter',
+        isTeacher: presentingPeer.role === 'TEACHER',
+        title: 'Presentation'
+      };
+      _updatePresenterLockUI();
+
+      grid.classList.add('screen-mode');
+      updateGrid();
+    }
+  } else if(!presentingPeer && !manualPinnedPeerId){
+    // Remote presenter stopped on server — clear stale screen-tile if not locally pinned
+    var remoteScreenTiles = grid.querySelectorAll('.screen-tile:not(#tile_screen):not(#tile_ppt)');
+    if(remoteScreenTiles.length > 0 && (!currentPresenter || currentPresenter.peerId !== MY_PEER_ID)){
+      var changed = false;
+      remoteScreenTiles.forEach(function(st){
+        if(!st.classList.contains('manual-pinned')){
+          st.classList.remove('screen-tile');
+          var video = st.querySelector('video'); if(video) video.classList.remove('portrait');
+          var badge = st.querySelector('.screen-badge'); if(badge) badge.remove();
+          var fsBtn = st.querySelector('.screen-fs-btn'); if(fsBtn) fsBtn.remove();
+          changed = true;
+        }
+      });
+      if(changed){
+        if(currentPresenter && currentPresenter.peerId !== MY_PEER_ID) currentPresenter = null;
+        _updatePresenterLockUI();
+        if(grid.querySelectorAll('.screen-tile').length === 0) grid.classList.remove('screen-mode');
+        updateGrid();
+      }
+    }
+  }
+}
+
 var _peerCallAttempts = {};
 
 function _connectToSinglePeer(targetPeerId, targetName, targetCode){
@@ -4736,6 +4996,7 @@ function _discoverAndCallPeers(sessionId){
   $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
     _isDiscoveringPeers = false;
     if(!r.success || !r.peers) return;
+    _syncServerPresenter(r.peers);
     r.peers.forEach(function(p){
       // Skip teacher (already connected via teacherCall)
       if(p.peer_id === currentRoomId || p.peer_id === teacherPeerId || p.role === 'TEACHER' || p.peer_id === MY_PEER_ID) return;

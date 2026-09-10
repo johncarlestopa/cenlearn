@@ -166,6 +166,7 @@ if($action === 'leave' && $role === 'STUDENT'){
     $session_id = intval($_POST['session_id'] ?? 0);
     $conn->query("UPDATE live_attendance SET left_at=NOW()
                   WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
     calculateSessionParticipation($conn, $session_id, $uc);
     echo json_encode(['success'=>true]);
     exit;
@@ -201,13 +202,25 @@ if($action === 'register_peer'){
 if($action === 'get_peers'){
     $session_id = intval($_GET['session_id'] ?? 0);
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
-    $res = $conn->query("SELECT peer_id, name, role, user_code FROM live_peers
+    $res = $conn->query("SELECT peer_id, name, role, user_code, COALESCE(is_screen_on, 0) AS is_screen_on FROM live_peers
                          WHERE session_id=$session_id
                            AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
                            AND user_code != '$uc'");
     $peerList = [];
     while($row = $res->fetch_assoc()) $peerList[] = $row;
     echo json_encode(['success'=>true,'peers'=>$peerList]);
+    exit;
+}
+
+// Presenter registry: update presenter / screen share status
+if($action === 'set_presenter'){
+    $session_id    = intval($_POST['session_id'] ?? 0);
+    $is_presenting = intval($_POST['is_presenting'] ?? 0);
+    if($session_id){
+        $conn->query("UPDATE live_peers SET is_screen_on=$is_presenting, last_seen=NOW()
+                      WHERE session_id=$session_id AND user_code='$uc'");
+    }
+    echo json_encode(['success'=>true]);
     exit;
 }
 
