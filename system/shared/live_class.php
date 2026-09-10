@@ -340,7 +340,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     }
 
     /* Manual pin / spotlight controls */
-    .tile-pin-btn, .tile-fs-btn {
+    .tile-pin-btn {
       position: absolute; z-index: 20;
       width: 30px; height: 30px;
       border: 1px solid rgba(255,255,255,.18); border-radius: 9px;
@@ -349,12 +349,11 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       cursor: pointer; backdrop-filter: blur(8px); opacity: 0;
       transition: opacity .18s, background .18s, transform .12s;
     }
-    .video-tile:hover .tile-pin-btn, .video-tile:hover .tile-fs-btn,
-    .video-tile:focus-within .tile-pin-btn, .video-tile:focus-within .tile-fs-btn,
+    .video-tile:hover .tile-pin-btn,
+    .video-tile:focus-within .tile-pin-btn,
     .video-tile.manual-pinned .tile-pin-btn { opacity: 1; }
     .tile-pin-btn { top: 8px; right: 8px; }
-    .tile-fs-btn { bottom: 8px; right: 8px; }
-    .tile-pin-btn:hover, .tile-fs-btn:hover {
+    .tile-pin-btn:hover {
       background: rgba(37,99,235,.9); color: #fff; transform: scale(1.04);
     }
     .video-tile.manual-pinned {
@@ -369,9 +368,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       backdrop-filter: blur(8px);
     }
     @media (max-width: 900px) {
-      .tile-pin-btn, .tile-fs-btn { opacity: 1; }
+      .tile-pin-btn { opacity: 1; }
       .tile-pin-btn { width: 32px; height: 32px; top: 6px; right: 6px; }
-      .tile-fs-btn { width: 32px; height: 32px; bottom: 6px; right: 6px; }
       .screen-stage-wrap .tile-pin-btn { display: none; }
     }
 
@@ -691,36 +689,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       transition: background .15s;
     }
     .screen-stop-btn:hover { background: rgba(239,68,68,1); }
-    /* Fullscreen button on screen tile */
-    .screen-fs-btn {
-      position: absolute; bottom: 10px; right: 12px; z-index: 3;
-      background: rgba(0,0,0,.65); color: #fff;
-      padding: 5px 11px; border-radius: 99px; font-size: 11px; font-weight: 700;
-      border: none; cursor: pointer; display: flex; align-items: center; gap: 5px;
-      backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,.3);
-      transition: background .15s, opacity .15s;
-    }
-    .screen-fs-btn:hover { background: rgba(0,0,0,.88); }
-    /* Double-click hint overlay */
-    #tile_screen:hover .screen-fs-btn { opacity: 1; }
-    /* Fullscreen: hide controls inside fullscreen element */
-    #tile_screen:fullscreen .screen-badge,
-    #tile_screen:fullscreen .screen-stop-btn,
-    #tile_screen:fullscreen .tile-label { display: none !important; }
-    #tile_screen:-webkit-full-screen .screen-badge,
-    #tile_screen:-webkit-full-screen .screen-stop-btn,
-    #tile_screen:-webkit-full-screen .tile-label { display: none !important; }
-    /* Fullscreen exit button shown only in fullscreen */
-    .screen-fs-exit {
-      display: none;
-      position: fixed; bottom: 24px; right: 24px; z-index: 999999;
-      background: rgba(239,68,68,.92); color: #fff;
-      padding: 10px 22px; border-radius: 99px; font-size: 13px; font-weight: 700;
-      border: none; cursor: pointer; gap: 8px; align-items: center;
-      box-shadow: 0 4px 20px rgba(0,0,0,.5); backdrop-filter: blur(4px);
-    }
-    .screen-fs-exit.show { display: flex; }
-
     /* ── Floating Screen Share Badge Icon ── */
     .sharing-floating-badge {
       position: fixed; top: 70px; right: 20px; z-index: 999999;
@@ -1176,11 +1144,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 </div>
 
-<!-- Fullscreen exit button (shown in fullscreen mode) -->
-<button class="screen-fs-exit" id="screenFsExit" onclick="exitScreenFullscreen()">
-  <i class="fa fa-compress"></i> Exit Fullscreen
-</button>
-
 <?php if ($isTeacher): 
   $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
@@ -1441,41 +1404,23 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <div class="lc-modal-body" style="padding:20px;background:#0f172a;color:#f8fafc;">
       
-      <!-- Option 1A: Entire Screen / Full Slide Show (Recommended) -->
-      <div style="background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(14,116,144,.10));border:1px solid rgba(16,185,129,.35);border-radius:12px;padding:15px 16px;margin-bottom:12px;">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;">
-            <div style="width:40px;height:40px;border-radius:10px;background:rgba(16,185,129,.14);color:#10b981;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
-              <i class="fa fa-arrows-alt"></i>
-            </div>
-            <div>
-              <div style="font-size:13px;font-weight:800;color:#f8fafc;">Fullscreen Slide Show — Entire Screen</div>
-              <div style="font-size:11px;color:#a7f3d0;line-height:1.45;margin-top:3px;">Recommended for F5 / Slide Show. After choosing your monitor, PowerPoint's fullscreen slide show is captured without the editor ribbon or slide thumbnails.</div>
+      <!-- PowerPoint application window -->
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="display:flex;align-items:flex-start;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+            <i class="fa fa-window-maximize"></i>
+          </div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:13px;font-weight:700;color:#f8fafc;">Present PowerPoint / WPS Application Window</div>
+            <div style="font-size:11px;color:#94a3b8;line-height:1.5;margin-top:3px;">CenLearn continuously tracks the selected application window while you advance slides, scroll, or edit.</div>
+            <div style="margin-top:10px;padding:9px 10px;border-radius:9px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.18);font-size:10.5px;color:#bae6fd;line-height:1.45;">
+              <strong style="color:#7dd3fc;">PowerPoint tip:</strong> Use <b>Slide Show → Set Up Slide Show → Browsed by an individual (window)</b> when you want F5 to stay inside one captured window.
             </div>
           </div>
-          <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('monitor');" style="background:linear-gradient(135deg,#10b981,#047857);border:none;flex-shrink:0;">
-            <i class="fa fa-play"></i> Present Fullscreen
-          </button>
         </div>
-        <div style="margin:10px 0 0 52px;font-size:10.5px;color:#94a3b8;line-height:1.45;">Tip: choose <strong style="color:#d1fae5;">Entire Screen</strong> in the browser picker, then start PowerPoint Slide Show (F5).</div>
-      </div>
-
-      <!-- Option 1B: PowerPoint / WPS Application Window -->
-      <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
-          <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;">
-            <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
-              <i class="fa fa-window-maximize"></i>
-            </div>
-            <div>
-              <div style="font-size:13px;font-weight:700;color:#f8fafc;">Application Window Only</div>
-              <div style="font-size:11px;color:#94a3b8;line-height:1.45;margin-top:3px;">Capture only the PowerPoint / WPS window. For a cleaner single-window presentation, use PowerPoint <strong style="color:#e2e8f0;">Slide Show &gt; Set Up Slide Show &gt; Browsed by an individual (window)</strong>.</div>
-            </div>
-          </div>
-          <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('window');" style="background:linear-gradient(135deg,#f97316,#ea580c);border:none;flex-shrink:0;">
-            <i class="fa fa-play"></i> Present Window
-          </button>
-        </div>
+        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare();" style="margin-top:12px;background:linear-gradient(135deg,#f97316,#ea580c);border:none;width:100%;justify-content:center;">
+          <i class="fa fa-play"></i> Present Application Window
+        </button>
       </div>
 
       <!-- Option 2: Choose Class Materials -->
@@ -1690,11 +1635,10 @@ async function _applyQualityToPeers(tier){
         if(!params.encodings || !params.encodings.length) params.encodings = [{}];
         var enc = params.encodings[0];
         if(sender.track.kind === 'video'){
-          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track))
-                      || (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
+          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
           if(isScreen){
-            // Screen sharing optimization: prefer smooth 30fps transitions and avoid dropping animation frames
-            enc.maxBitrate            = 1200000; // 1.2 Mbps headroom for high-motion slide transitions
+            // Screen sharing optimization: prefer detail and avoid dynamic downscaling
+            enc.maxBitrate            = 1200000;
             enc.maxFramerate          = 30;
             enc.scaleResolutionDownBy = 1;
             enc.degradationPreference = 'maintain-framerate';
@@ -2078,6 +2022,31 @@ function cleanupDuplicateTiles(peerId, studentCode, name){
   });
 }
 
+/* ── Low-latency receiver tuning ── */
+function tuneLowLatencyReceiver(pc){
+  if(!pc || !pc.getReceivers) return;
+  try {
+    pc.getReceivers().forEach(function(receiver){
+      if(!receiver || !receiver.track || receiver.track.kind !== 'video') return;
+      /* Keep buffering small so slide/mouse motion reaches the viewer quickly.
+         Browsers may ignore this hint when network conditions require more buffering. */
+      if('jitterBufferTarget' in receiver){
+        try { receiver.jitterBufferTarget = 20; } catch(e) {}
+      }
+    });
+  } catch(e) {}
+}
+
+/* Re-run receiver tuning after connection state changes because receivers can appear later. */
+function watchLowLatencyReceiver(pc){
+  if(!pc) return;
+  tuneLowLatencyReceiver(pc);
+  try {
+    pc.addEventListener('track', function(){ setTimeout(function(){ tuneLowLatencyReceiver(pc); }, 0); });
+    pc.addEventListener('connectionstatechange', function(){ tuneLowLatencyReceiver(pc); });
+  } catch(e) {}
+}
+
 /* ── Add video tile ── */
 function addTile(stream, name, isLocal, tileId, studentCode){
   // Self-tile guard: never add remote tile for local user
@@ -2103,6 +2072,16 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   video.setAttribute('autoplay', '');
   video.setAttribute('playsinline', '');
   video.setAttribute('webkit-playsinline', '');
+   video.playsInline = true;
+   video.autoplay = true;
+   video.disablePictureInPicture = true;
+   video.style.transform = 'translateZ(0)';
+   video.style.webkitTransform = 'translateZ(0)';
+   video.style.backfaceVisibility = 'hidden';
+   video.style.willChange = 'transform';
+   video.addEventListener('canplay', function(){
+     try{ video.play(); }catch(e){}
+   });
   if(isLocal){ video.setAttribute('muted', ''); video.muted = true; }
   tile.appendChild(video);
 
@@ -2181,7 +2160,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 
   /* Double-tap / double-click spotlight */
   tile.addEventListener('dblclick', function(e){
-    if(e.target && e.target.closest && (e.target.closest('.tile-pin-btn') || e.target.closest('.tile-fs-btn') || e.target.closest('.screen-stop-btn'))) return;
+    if(e.target && e.target.closest && (e.target.closest('.tile-pin-btn') || e.target.closest('.screen-stop-btn'))) return;
     toggleManualPin(tileId);
   });
 
@@ -2191,6 +2170,10 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   /* Set srcObject and play AFTER DOM append */
   if(stream){
     video.srcObject = stream;
+    // Explicit inline rendering helps mobile browsers decode the incoming WebRTC track immediately.
+    video.playsInline = true;
+    video.autoplay = true;
+    if(!isLocal) video.muted = true;
     var playPromise = video.play();
     if(playPromise !== undefined){
       playPromise.catch(function(e){
@@ -2279,7 +2262,7 @@ function toggleManualPin(peerId){
     return t.id !== ('tile_' + peerId) && !t.classList.contains('manual-pinned');
   }));
   if(hasSharedPresentation){
-    showToast('The shared presentation is already on the main stage. Fullscreen it to focus the slides.', 'blue');
+    showToast('The shared presentation is already on the main stage.', 'blue');
     return;
   }
   if(tile.classList.contains('screen-tile') && !tile.classList.contains('manual-pinned')){
@@ -2292,20 +2275,11 @@ function toggleManualPin(peerId){
     if(prev){
       prev.classList.remove('manual-pinned');
       prev.classList.remove('screen-tile');
-      var oldFs = prev.querySelector('.tile-fs-btn'); if(oldFs) oldFs.remove();
       var oldUnpin = prev.querySelector('.stage-unpin-btn'); if(oldUnpin) oldUnpin.remove();
     }
   }
   manualPinnedPeerId = peerId;
   tile.classList.add('manual-pinned', 'screen-tile');
-  var fsBtn = tile.querySelector('.tile-fs-btn');
-  if(!fsBtn){
-    fsBtn = document.createElement('button');
-    fsBtn.type = 'button'; fsBtn.className = 'tile-fs-btn'; fsBtn.title = 'Fullscreen';
-    fsBtn.innerHTML = '<i class="fa fa-expand"></i>';
-    fsBtn.onclick = function(e){ e.preventDefault(); e.stopPropagation(); enterScreenFullscreen(tile); };
-    tile.appendChild(fsBtn);
-  }
   var unpin = document.createElement('button');
   unpin.type = 'button'; unpin.className = 'stage-unpin-btn';
   unpin.innerHTML = '<i class="fa fa-thumb-tack"></i> Unpin';
@@ -2323,7 +2297,6 @@ function unpinManualTile(){
     var tile = document.getElementById('tile_' + peerId);
     if(tile){
       tile.classList.remove('manual-pinned', 'screen-tile');
-      var fs = tile.querySelector('.tile-fs-btn'); if(fs) fs.remove();
       var unpin = tile.querySelector('.stage-unpin-btn'); if(unpin) unpin.remove();
     }
   }
@@ -3109,9 +3082,7 @@ function handleDataMsg(raw, peerId){
         if(data.sharing){
           peerTile.classList.add('screen-tile');
           var video = peerTile.querySelector('video');
-          if(video) {
-            video.classList.add('portrait');
-          }
+          if(video) video.classList.remove('portrait');
           var badge = peerTile.querySelector('.screen-badge');
           if(!badge) {
             badge = document.createElement('div');
@@ -3119,16 +3090,6 @@ function handleDataMsg(raw, peerId){
             peerTile.appendChild(badge);
           }
           badge.innerHTML = '<i class="fa fa-desktop"></i> ' + (data.name || 'Participant') + ' is sharing';
-          
-          var fsBtn = peerTile.querySelector('.screen-fs-btn');
-          if(!fsBtn) {
-            fsBtn = document.createElement('button');
-            fsBtn.className = 'screen-fs-btn';
-            fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
-            fsBtn.onclick = function(e){ e.stopPropagation(); enterScreenFullscreen(peerTile); };
-            peerTile.appendChild(fsBtn);
-          }
-          
           grid.classList.add('screen-mode');
         } else {
           peerTile.classList.remove('screen-tile');
@@ -3136,8 +3097,6 @@ function handleDataMsg(raw, peerId){
           if(video) video.classList.remove('portrait');
           var badge = peerTile.querySelector('.screen-badge');
           if(badge) badge.remove();
-          var fsBtn = peerTile.querySelector('.screen-fs-btn');
-          if(fsBtn) fsBtn.remove();
           
           if(grid.querySelectorAll('.screen-tile').length === 0){
             grid.classList.remove('screen-mode');
@@ -3579,25 +3538,15 @@ function removeSharingBadge() {
 
 function toggleScreen(){
   if(!screenOn){
-    var displayOptions = {
+    navigator.mediaDevices.getDisplayMedia({
       video: {
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { ideal: 30, max: 30 }
+        frameRate: { ideal: 30, max: 30 },
+        cursor: 'always'
       },
       audio: false
-    };
-    var captureController = null;
-    try {
-      if(window.CaptureController){
-        captureController = new CaptureController();
-        displayOptions.controller = captureController;
-      }
-    } catch(e){ captureController = null; }
-    navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
-      if(captureController && typeof captureController.setFocusBehavior === 'function'){
-        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
-      }
+    }).then(function(stream){
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
@@ -3634,10 +3583,10 @@ function toggleScreen(){
       vid.play().catch(function(){});
 
       var screenTrack = stream.getVideoTracks()[0];
-      if(screenTrack){
-        try{ screenTrack.contentHint = 'motion'; }catch(e){}
-        try{ screenTrack.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(function(){}); }catch(e){}
-      }
+       if(screenTrack){
+         try{ screenTrack.contentHint = 'motion'; }catch(e){}
+         try{ screenTrack.applyConstraints({frameRate:{ideal:30,max:30}}); }catch(e){}
+       }
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender) sender.replaceTrack(screenTrack);
@@ -3847,9 +3796,7 @@ function openPptModal() {
   openModal('pptModal');
 }
 
-function launchPowerPointScreenShare(mode) {
-  mode = (mode === 'window') ? 'window' : 'monitor';
-
+function launchPowerPointScreenShare() {
   if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
     showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
     return;
@@ -3858,40 +3805,32 @@ function launchPowerPointScreenShare(mode) {
   if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
     var displayOptions = {
       video: {
-        displaySurface: mode,
+        displaySurface: "window",
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { ideal: 30, max: 30 }
+        frameRate: { ideal: 30, max: 30 },
+        cursor: 'always'
       },
-      audio: false,
-      monitorTypeSurfaces: 'include'
+      audio: false
     };
     var captureController = null;
     try {
       if(window.CaptureController){
         captureController = new CaptureController();
         displayOptions.controller = captureController;
-        // Request captured-surface focus immediately when supported
-        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
       }
     } catch(e){ captureController = null; }
     navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
-      var screenTrack = stream.getVideoTracks()[0];
-      var actualSurface = screenTrack && screenTrack.getSettings ? screenTrack.getSettings().displaySurface : mode;
-
       if(captureController && typeof captureController.setFocusBehavior === 'function'){
-        try {
-          captureController.setFocusBehavior(actualSurface === 'window' || actualSurface === 'browser' ? 'focus-captured-surface' : 'no-focus-change');
-        } catch(e) {}
+        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
       }
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
       var bPpt = document.getElementById('btnPpt'); if(bPpt) bPpt.className = 'ctrl-btn on';
 
-      var shareTitle = (mode === 'monitor' || actualSurface === 'monitor') ? 'Fullscreen Slide Show' : 'PowerPoint Window';
-      _broadcastPresenterLock(true, shareTitle);
-      showSharingBadge('Sharing ' + shareTitle);
+      _broadcastPresenterLock(true, 'PowerPoint Window');
+      showSharingBadge('Sharing PowerPoint Window');
 
       var grid = document.getElementById('videoGrid');
       var tile = document.createElement('div');
@@ -3912,7 +3851,7 @@ function launchPowerPointScreenShare(mode) {
       monitor.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,13,24,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.10);color:#fff;';
       monitor.innerHTML = '<div style="display:flex;align-items:center;gap:7px;min-width:0;">'
                        + '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8);flex:none;"></span>'
-                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (mode === 'monitor' || actualSurface === 'monitor' ? 'Presenting Fullscreen Slide Show' : 'Presenting PowerPoint Window') + ' — Active</span></div>'
+                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Presenting PowerPoint — Active</span></div>'
                        + '<div style="display:flex;gap:5px;align-items:center;">'
                        + '<button type="button" class="ppt-fs-btn" id="pptPipBtn" title="Picture-in-Picture"><i class="fa fa-external-link-square"></i> PiP</button>'
                        + '<button type="button" class="ppt-stop-btn" onclick="stopScreen()"><i class="fa fa-stop"></i> Stop</button>'
@@ -3939,10 +3878,11 @@ function launchPowerPointScreenShare(mode) {
       vid.srcObject = stream;
       vid.play().catch(function(){});
 
-      if(screenTrack){
-        try{ screenTrack.contentHint = 'motion'; }catch(e){}
-        try{ screenTrack.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(function(){}); }catch(e){}
-      }
+      var screenTrack = stream.getVideoTracks()[0];
+       if(screenTrack){
+         try{ screenTrack.contentHint = 'motion'; }catch(e){}
+         try{ screenTrack.applyConstraints({frameRate:{ideal:30,max:30}}); }catch(e){}
+       }
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender) sender.replaceTrack(screenTrack);
@@ -3953,7 +3893,7 @@ function launchPowerPointScreenShare(mode) {
       Object.keys(dataChannels).forEach(function(peerId){
         var dc = dataChannels[peerId];
         if(dc && dc.readyState === 'open'){
-          try { dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME + ' (' + shareTitle + ')'})); } catch(e){}
+          try { dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME + ' (PowerPoint)'})); } catch(e){}
         }
       });
     }).catch(function(e){
@@ -3981,7 +3921,7 @@ function handleLocalPptSelect(input) {
     var url = URL.createObjectURL(file);
     startPptFromUrl(url, file.name);
   } else {
-    launchPowerPointScreenShare('monitor');
+    launchPowerPointScreenShare();
   }
 }
 
@@ -4011,10 +3951,10 @@ function startPptFromUrl(url, title) {
       renderPptTile();
       renderPptSlide(1);
     }).catch(function() {
-      launchPowerPointScreenShare('monitor');
+      launchPowerPointScreenShare();
     });
   } else {
-    launchPowerPointScreenShare('monitor');
+    launchPowerPointScreenShare();
   }
 }
 
@@ -4068,7 +4008,6 @@ function renderPptTile() {
     + '</div>'
     + '<span class="ppt-title-lbl"><i class="fa fa-file-powerpoint-o" style="color:#f97316;margin-right:4px;"></i>' + escHtml(pptState.title) + '</span>'
     + '<div style="display:flex;align-items:center;gap:5px;">'
-    + '<button class="ppt-fs-btn" onclick="enterScreenFullscreen(document.getElementById(\"tile_ppt\"))" title="Fullscreen"><i class="fa fa-expand"></i></button>'
     + '<button class="ppt-stop-btn" onclick="stopPptPresentation()"><i class="fa fa-stop"></i> Stop</button>'
     + '</div>';
   tile.appendChild(bar);
@@ -4199,7 +4138,7 @@ function renderPptSlide(num) {
       // Stream canvas to WebRTC peers
       if(pptState.isPresenter && canvas.captureStream) {
         if(!pptCanvasStream || !pptCanvasStream.active){
-          pptCanvasStream = canvas.captureStream(24);
+          pptCanvasStream = canvas.captureStream(30);
           var pptTrack = pptCanvasStream.getVideoTracks()[0];
           if(pptTrack) {
             Object.values(peers).forEach(function(call) {
@@ -4289,43 +4228,6 @@ function stopPptPresentation() {
       try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){}
     }
   });
-}
-
-/* ── Screen share fullscreen ─────────────────────────────────────────────── */
-function enterScreenFullscreen(tileEl){
-  var tile = tileEl || document.querySelector('.screen-tile');
-  if(!tile) return;
-  var req = tile.requestFullscreen || tile.webkitRequestFullscreen
-         || tile.mozRequestFullScreen || tile.msRequestFullscreen;
-  if(req){ req.call(tile); }
-}
-
-function exitScreenFullscreen(){
-  var exit = document.exitFullscreen || document.webkitExitFullscreen
-          || document.mozCancelFullScreen || document.msExitFullscreen;
-  if(exit){ exit.call(document); }
-}
-
-// Show/hide the overlay exit button when fullscreen state changes
-document.addEventListener('fullscreenchange',       _onFsChange);
-document.addEventListener('webkitfullscreenchange', _onFsChange);
-document.addEventListener('mozfullscreenchange',    _onFsChange);
-document.addEventListener('MSFullscreenChange',     _onFsChange);
-
-function _onFsChange(){
-  var fsEl  = document.fullscreenElement || document.webkitFullscreenElement
-           || document.mozFullScreenElement || document.msFullscreenElement;
-  var exitBtn = document.getElementById('screenFsExit');
-  var fsBtn   = document.getElementById('screenFsBtn');
-  if(fsEl && fsEl.classList.contains('screen-tile')){
-    // Entered fullscreen — show overlay exit button, update fullscreen btn icon
-    if(exitBtn) exitBtn.classList.add('show');
-    if(fsBtn)   fsBtn.innerHTML = '<i class="fa fa-compress"></i> Exit';
-  } else {
-    // Left fullscreen
-    if(exitBtn) exitBtn.classList.remove('show');
-    if(fsBtn)   fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
-  }
 }
 
 function leaveCall(){
@@ -5005,7 +4907,7 @@ function _syncServerPresenter(peersList){
     if(peerTile && !peerTile.classList.contains('screen-tile')){
       peerTile.classList.add('screen-tile');
       var video = peerTile.querySelector('video');
-      if(video) video.classList.add('portrait');
+      if(video) video.classList.remove('portrait');
 
       var badge = peerTile.querySelector('.screen-badge');
       if(!badge){
@@ -5014,16 +4916,6 @@ function _syncServerPresenter(peersList){
         peerTile.appendChild(badge);
       }
       badge.innerHTML = '<i class="fa fa-desktop"></i> ' + escHtml(presentingPeer.name || 'Participant') + ' is sharing';
-
-      var fsBtn = peerTile.querySelector('.screen-fs-btn');
-      if(!fsBtn){
-        fsBtn = document.createElement('button');
-        fsBtn.type = 'button';
-        fsBtn.className = 'screen-fs-btn';
-        fsBtn.innerHTML = '<i class="fa fa-expand"></i> Fullscreen';
-        fsBtn.onclick = function(e){ e.stopPropagation(); enterScreenFullscreen(peerTile); };
-        peerTile.appendChild(fsBtn);
-      }
 
       currentPresenter = {
         peerId: presentingPeer.peer_id,
@@ -5046,7 +4938,6 @@ function _syncServerPresenter(peersList){
           st.classList.remove('screen-tile');
           var video = st.querySelector('video'); if(video) video.classList.remove('portrait');
           var badge = st.querySelector('.screen-badge'); if(badge) badge.remove();
-          var fsBtn = st.querySelector('.screen-fs-btn'); if(fsBtn) fsBtn.remove();
           changed = true;
         }
       });
