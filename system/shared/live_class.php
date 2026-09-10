@@ -1404,7 +1404,26 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
     <div class="lc-modal-body" style="padding:20px;background:#0f172a;color:#f8fafc;">
       
-      <!-- PowerPoint application window -->
+      <!-- Recommended: capture the whole monitor so the slideshow follows the teacher exactly -->
+      <div style="background:linear-gradient(135deg,#172554,#0f172a);border:1px solid #2563eb;border-radius:12px;padding:16px;margin-bottom:12px;">
+        <div style="display:flex;align-items:flex-start;gap:12px;">
+          <div style="width:40px;height:40px;border-radius:10px;background:rgba(37,99,235,.18);color:#60a5fa;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+            <i class="fa fa-desktop"></i>
+          </div>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#f8fafc;">
+              <span>Present Full-Screen Slideshow / Monitor</span>
+              <span style="font-size:9px;padding:3px 7px;border-radius:99px;background:#2563eb;color:#fff;letter-spacing:.3px;">RECOMMENDED</span>
+            </div>
+            <div style="font-size:11px;color:#bfdbfe;line-height:1.5;margin-top:3px;">CenLearn captures the monitor continuously, so the student sees the same PowerPoint/WPS slideshow, mouse movement, animations, clicks, and window changes shown on that screen.</div>
+          </div>
+        </div>
+        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('monitor');" style="margin-top:12px;background:linear-gradient(135deg,#2563eb,#1d4ed8);border:none;width:100%;justify-content:center;">
+          <i class="fa fa-play"></i> Present Full-Screen Slideshow
+        </button>
+      </div>
+
+      <!-- Optional: capture only the PowerPoint / WPS application window -->
       <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin-bottom:16px;">
         <div style="display:flex;align-items:flex-start;gap:12px;">
           <div style="width:40px;height:40px;border-radius:10px;background:rgba(249,115,22,.15);color:#f97316;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
@@ -1412,14 +1431,14 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           </div>
           <div style="min-width:0;flex:1;">
             <div style="font-size:13px;font-weight:700;color:#f8fafc;">Present PowerPoint / WPS Application Window</div>
-            <div style="font-size:11px;color:#94a3b8;line-height:1.5;margin-top:3px;">CenLearn continuously tracks the selected application window while you advance slides, scroll, or edit.</div>
+            <div style="font-size:11px;color:#94a3b8;line-height:1.5;margin-top:3px;">Use this when the slideshow stays inside the same captured application window.</div>
             <div style="margin-top:10px;padding:9px 10px;border-radius:9px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.18);font-size:10.5px;color:#bae6fd;line-height:1.45;">
-              <strong style="color:#7dd3fc;">PowerPoint tip:</strong> Use <b>Slide Show → Set Up Slide Show → Browsed by an individual (window)</b> when you want F5 to stay inside one captured window.
+              <strong style="color:#7dd3fc;">PowerPoint tip:</strong> Use <b>Slide Show → Set Up Slide Show → Browsed by an individual (window)</b> so F5 stays in one captured window.
             </div>
           </div>
         </div>
-        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare();" style="margin-top:12px;background:linear-gradient(135deg,#f97316,#ea580c);border:none;width:100%;justify-content:center;">
-          <i class="fa fa-play"></i> Present Application Window
+        <button class="btn-lc accent sm" onclick="closeModal('pptModal'); launchPowerPointScreenShare('window');" style="margin-top:12px;background:linear-gradient(135deg,#f97316,#ea580c);border:none;width:100%;justify-content:center;">
+          <i class="fa fa-window-maximize"></i> Present Application Window
         </button>
       </div>
 
@@ -3545,7 +3564,11 @@ function toggleScreen(){
         frameRate: { ideal: 30, max: 30 },
         cursor: 'always'
       },
-      audio: false
+      audio: false,
+      monitorTypeSurfaces: 'include',
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+      preferCurrentTab: false
     }).then(function(stream){
       screenStream = stream;
       screenOn = true;
@@ -3602,6 +3625,7 @@ function toggleScreen(){
       });
     }).catch(function(e){
       screenOn = false;
+  window._pptCaptureController = null;
       if(e && (e.name === 'NotAllowedError' || e.name === 'AbortError')){
         showToast('Screen sharing cancelled', 'blue');
       } else {
@@ -3796,7 +3820,23 @@ function openPptModal() {
   openModal('pptModal');
 }
 
-function launchPowerPointScreenShare() {
+function focusCapturedPresentationWindow(){
+  if(!window._pptCaptureController){
+    showToast('Automatic application focus is not supported by this browser.', 'blue');
+    return false;
+  }
+  try {
+    window._pptCaptureController.setFocusBehavior('focus-captured-surface');
+    showToast('Focus sent to the captured PowerPoint/WPS window.', 'green');
+    return true;
+  } catch(e){
+    showToast('The browser could not switch focus to the captured window.', 'blue');
+    return false;
+  }
+}
+
+function launchPowerPointScreenShare(mode) {
+  mode = (mode === 'window') ? 'window' : 'monitor';
   if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
     showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
     return;
@@ -3805,32 +3845,68 @@ function launchPowerPointScreenShare() {
   if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
     var displayOptions = {
       video: {
-        displaySurface: "window",
+        displaySurface: mode,
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
         frameRate: { ideal: 30, max: 30 },
         cursor: 'always'
       },
-      audio: false
+      audio: false,
+      // Prefer a real monitor for fullscreen PowerPoint so F5/slideshow changes
+      // stay in the exact surface students receive. The browser still asks the
+      // teacher to choose the monitor/window in the native picker.
+      monitorTypeSurfaces: 'include',
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+      preferCurrentTab: false
     };
     var captureController = null;
     try {
       if(window.CaptureController){
         captureController = new CaptureController();
+
+        /*
+         * Ask the browser to move focus to the PowerPoint/WPS window selected
+         * in the native share picker as soon as capture starts.
+         *
+         * This is supported only on browsers that implement CaptureController.
+         * The native picker itself must still be used by the teacher.
+         */
+        try {
+          captureController.setFocusBehavior('focus-captured-surface');
+        } catch(e) {}
         displayOptions.controller = captureController;
+        window._pptCaptureController = captureController;
       }
     } catch(e){ captureController = null; }
+
     navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
+      /*
+       * Re-apply immediately after the picker resolves. This covers browsers
+       * that allow the focus decision either before getDisplayMedia() or
+       * immediately after its promise resolves.
+       */
       if(captureController && typeof captureController.setFocusBehavior === 'function'){
         try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
       }
+
+      var track = stream.getVideoTracks()[0];
+      var settings = track && track.getSettings ? track.getSettings() : {};
+
+      /* Tell the teacher exactly what was selected. */
+      if(settings.displaySurface === 'window'){
+        showToast('PowerPoint/WPS window selected — switching focus automatically.', 'green');
+      } else if(settings.displaySurface === 'monitor'){
+        showToast('Monitor selected — the slideshow on that monitor will be shared.', 'blue');
+      }
+
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
       var bPpt = document.getElementById('btnPpt'); if(bPpt) bPpt.className = 'ctrl-btn on';
 
-      _broadcastPresenterLock(true, 'PowerPoint Window');
-      showSharingBadge('Sharing PowerPoint Window');
+      _broadcastPresenterLock(true, mode === 'monitor' ? 'PowerPoint Full-Screen Slideshow' : 'PowerPoint Window');
+      showSharingBadge(mode === 'monitor' ? 'Sharing PowerPoint Full-Screen Slideshow' : 'Sharing PowerPoint Window');
 
       var grid = document.getElementById('videoGrid');
       var tile = document.createElement('div');
@@ -3851,7 +3927,7 @@ function launchPowerPointScreenShare() {
       monitor.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,13,24,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.10);color:#fff;';
       monitor.innerHTML = '<div style="display:flex;align-items:center;gap:7px;min-width:0;">'
                        + '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8);flex:none;"></span>'
-                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Presenting PowerPoint — Active</span></div>'
+                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PowerPoint slideshow — Live tracking</span></div>'
                        + '<div style="display:flex;gap:5px;align-items:center;">'
                        + '<button type="button" class="ppt-fs-btn" id="pptPipBtn" title="Picture-in-Picture"><i class="fa fa-external-link-square"></i> PiP</button>'
                        + '<button type="button" class="ppt-stop-btn" onclick="stopScreen()"><i class="fa fa-stop"></i> Stop</button>'
