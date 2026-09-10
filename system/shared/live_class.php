@@ -263,6 +263,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         width: 100% !important;
         min-height: 220px !important;
         max-height: 75dvh !important;
+        justify-content: center !important;
       }
       .lc-resize-divider {
         width: 100% !important;
@@ -319,6 +320,25 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       #videoGrid.screen-mode { touch-action: pan-y; }
     }
 
+    @media (max-width: 900px) and (orientation: landscape) {
+      .screen-stage-wrap {
+        flex-basis: 100% !important;
+        height: calc(100dvh - 16px) !important;
+        max-height: calc(100dvh - 16px) !important;
+      }
+      .screen-students-wrap {
+        position: absolute !important;
+        left: 10px; bottom: 10px; right: 10px;
+        height: 72px !important; min-height: 72px !important;
+        flex-basis: 72px !important;
+        z-index: 30;
+        padding: 5px !important;
+        border-radius: 12px;
+        background: rgba(8,13,24,.78);
+        backdrop-filter: blur(12px);
+      }
+    }
+
     /* Manual pin / spotlight controls */
     .tile-pin-btn, .tile-fs-btn {
       position: absolute; z-index: 20;
@@ -363,6 +383,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       align-items: stretch !important;
       justify-content: stretch !important;
       overflow: hidden !important;
+      touch-action: pinch-zoom;
     }
     .ppt-canvas-wrap {
       flex: 1;
@@ -527,6 +548,16 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       box-shadow: 0 0 0 3px rgba(<?php echo $accentRgb; ?>,.25);
     }
     .video-tile.screen-tile { aspect-ratio: unset; border-color: rgba(<?php echo $accentRgb; ?>,.4); }
+    /* Presentation streams must preserve the full 16:9 slide instead of cropping. */
+    .video-tile.screen-tile video,
+    .screen-stage-wrap video,
+    #tile_screen video,
+    #tile_ppt video {
+      object-fit: contain !important;
+      background: #050811 !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
     .video-tile video {
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; display: block;
@@ -1636,10 +1667,10 @@ async function _applyQualityToPeers(tier){
           var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track));
           if(isScreen){
             // Screen sharing optimization: prefer detail and avoid dynamic downscaling
-            enc.maxBitrate            = 1500000; // 1.5 Mbps cap for crisp screen share
-            enc.maxFramerate          = 10;
+            enc.maxBitrate            = 900000; // keep animation fluid without excessive queueing
+            enc.maxFramerate          = 24;
             enc.scaleResolutionDownBy = 1;
-            enc.degradationPreference = 'maintain-resolution';
+            enc.degradationPreference = 'balanced';
           } else {
             // Camera optimization: prioritize frame rate under low bandwidth
             enc.maxBitrate            = vbr;
@@ -2050,6 +2081,12 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 
   /* Detect portrait/vertical streams and apply contain to prevent cropping */
   var checkOrientation = function(){
+    /* Screen/presentation tiles always use contain; only normal camera tiles need portrait detection. */
+    var isPresentation = tile.classList.contains('screen-tile');
+    if(isPresentation){
+      video.classList.remove('portrait');
+      return;
+    }
     if(video.videoWidth > 0 && video.videoHeight > video.videoWidth){
       video.classList.add('portrait');
     } else {
@@ -3519,7 +3556,7 @@ function toggleScreen(){
       video: {
         width: { max: 1920, ideal: 1280 },
         height: { max: 1080, ideal: 720 },
-        frameRate: { max: 10, ideal: 8 }
+        frameRate: { max: 24, ideal: 20 }
       },
       audio: false
     }).then(function(stream){
@@ -3777,15 +3814,26 @@ function launchPowerPointScreenShare() {
   }
 
   if(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-    navigator.mediaDevices.getDisplayMedia({
+    var displayOptions = {
       video: {
         displaySurface: "window",
-        width: { max: 1280, ideal: 1280 },
-        height: { max: 720, ideal: 720 },
-        frameRate: { max: 10, ideal: 8 }
+        width: { max: 1920, ideal: 1280 },
+        height: { max: 1080, ideal: 720 },
+        frameRate: { max: 24, ideal: 20 }
       },
       audio: false
-    }).then(function(stream){
+    };
+    var captureController = null;
+    try {
+      if(window.CaptureController){
+        captureController = new CaptureController();
+        displayOptions.controller = captureController;
+      }
+    } catch(e){ captureController = null; }
+    navigator.mediaDevices.getDisplayMedia(displayOptions).then(function(stream){
+      if(captureController && typeof captureController.setFocusBehavior === 'function'){
+        try { captureController.setFocusBehavior('focus-captured-surface'); } catch(e) {}
+      }
       screenStream = stream;
       screenOn = true;
       var bScr = document.getElementById('btnScreen'); if(bScr) bScr.className = 'ctrl-btn on';
@@ -3804,16 +3852,35 @@ function launchPowerPointScreenShare() {
       vid.setAttribute('playsinline', '');
       vid.setAttribute('muted', '');
       vid.muted = true;
-      vid.style.display = 'none';
+      vid.style.display = 'block';
+      vid.style.objectFit = 'contain';
+      vid.style.background = '#050811';
       tile.appendChild(vid);
 
-      var placeholder = document.createElement('div');
-      placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:#0b0f19;color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
-      placeholder.innerHTML = '<div style="width:52px;height:52px;border-radius:50%;background:rgba(249,115,22,.15);display:flex;align-items:center;justify-content:center;color:#f97316;font-size:22px;margin-bottom:4px;"><i class="fa fa-file-powerpoint-o"></i></div>'
-                            + '<h4 style="margin:0;font-size:14px;font-weight:700;">Presenting PowerPoint Window</h4>'
-                            + '<p style="margin:0;font-size:11px;color:#94a3b8;max-width:280px;line-height:1.4;">PowerPoint window is active. All participants are watching your slides in real-time.</p>'
-                            + '<button class="btn-lc red sm" onclick="stopScreen()" style="margin-top:6px;padding:5px 12px;font-size:11px;border-radius:6px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>';
-      tile.appendChild(placeholder);
+      var monitor = document.createElement('div');
+      monitor.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,13,24,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.10);color:#fff;';
+      monitor.innerHTML = '<div style="display:flex;align-items:center;gap:7px;min-width:0;">'
+                       + '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8);flex:none;"></span>'
+                       + '<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Presenting PowerPoint — Active</span></div>'
+                       + '<div style="display:flex;gap:5px;align-items:center;">'
+                       + '<button type="button" class="ppt-fs-btn" id="pptPipBtn" title="Picture-in-Picture"><i class="fa fa-external-link-square"></i> PiP</button>'
+                       + '<button type="button" class="ppt-stop-btn" onclick="stopScreen()"><i class="fa fa-stop"></i> Stop</button>'
+                       + '</div>';
+      tile.appendChild(monitor);
+
+      var pipBtn = monitor.querySelector('#pptPipBtn');
+      if(pipBtn){
+        pipBtn.onclick = function(e){
+          e.stopPropagation();
+          if(document.pictureInPictureElement){
+            document.exitPictureInPicture().catch(function(){});
+          } else if(document.pictureInPictureEnabled && vid.requestPictureInPicture){
+            vid.requestPictureInPicture().catch(function(){ showToast('Picture-in-Picture is not available here.', 'blue'); });
+          } else {
+            showToast('Picture-in-Picture is not supported by this browser.', 'blue');
+          }
+        };
+      }
 
       grid.insertBefore(tile, grid.firstChild);
       grid.classList.add('screen-mode');
@@ -4017,6 +4084,8 @@ function calculateSlideFit() {
 
 function renderPptSlide(num) {
   if(!pptState.pdfDoc) return;
+  pptState._renderToken = (pptState._renderToken || 0) + 1;
+  var renderToken = pptState._renderToken;
   pptState.currentSlide = num;
 
   // Update badge
@@ -4042,7 +4111,7 @@ function renderPptSlide(num) {
   pptState.pdfDoc.getPage(num).then(function(page) {
     pptState._currentRenderPage = page;
     var canvasWrap = document.querySelector('.ppt-canvas-wrap');
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     var rect = canvasWrap ? canvasWrap.getBoundingClientRect() : null;
     var tileEl = document.getElementById('tile_ppt');
@@ -4069,13 +4138,15 @@ function renderPptSlide(num) {
 
     var ctx = canvas.getContext('2d');
     page.render({ canvasContext: ctx, viewport: renderViewport }).promise.then(function() {
-      canvas.style.opacity = '1';
+      if(renderToken !== pptState._renderToken) return;
+      canvas.style.opacity = '0.35';
+      requestAnimationFrame(function(){ canvas.style.opacity = '1'; });
       if(overlay) overlay.style.opacity = '0';
 
       // Stream canvas to WebRTC peers
       if(pptState.isPresenter && canvas.captureStream) {
         if(!pptCanvasStream || !pptCanvasStream.active){
-          pptCanvasStream = canvas.captureStream(10);
+          pptCanvasStream = canvas.captureStream(24);
           var pptTrack = pptCanvasStream.getVideoTracks()[0];
           if(pptTrack) {
             Object.values(peers).forEach(function(call) {
