@@ -8,7 +8,7 @@
  */
 
 if (!defined('CENLEARN_SCHEMA_VERSION')) {
-    define('CENLEARN_SCHEMA_VERSION', 16);
+    define('CENLEARN_SCHEMA_VERSION', 18);
 }
 
 if (!function_exists('cenlearn_sync_schema')) {
@@ -42,8 +42,158 @@ if (!function_exists('cenlearn_sync_schema')) {
                 }
             }
 
-            // 2. Core Tables Creation
+            // 2. Core Tables Creation (Complete 34 Tables)
             $tables = [
+                // Users Master Table
+                "CREATE TABLE IF NOT EXISTS `users` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `user_code` varchar(50) NOT NULL,
+                    `password_hash` varchar(255) NOT NULL,
+                    `first_name` varchar(50) NOT NULL,
+                    `middle_name` varchar(50) DEFAULT NULL,
+                    `last_name` varchar(50) NOT NULL,
+                    `email_address` varchar(100) DEFAULT NULL,
+                    `cp_number` varchar(20) DEFAULT NULL,
+                    `address` text DEFAULT NULL,
+                    `gender` varchar(10) DEFAULT NULL,
+                    `year_level` int(11) DEFAULT 0,
+                    `section` varchar(20) DEFAULT NULL,
+                    `program_code` varchar(20) DEFAULT NULL,
+                    `program_description` varchar(150) DEFAULT NULL,
+                    `rfid` varchar(50) DEFAULT NULL,
+                    `user_group` varchar(20) NOT NULL DEFAULT 'STUDENT',
+                    `is_active` tinyint(1) NOT NULL DEFAULT 1,
+                    `last_login` datetime DEFAULT NULL,
+                    `graduated_at` datetime DEFAULT NULL,
+                    `user_status` varchar(20) DEFAULT 'enrolled',
+                    `session_token` varchar(64) DEFAULT NULL,
+                    `api_cached_at` datetime DEFAULT NULL,
+                    `admin_override` tinyint(1) DEFAULT 0,
+                    `department` varchar(20) DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `user_code` (`user_code`),
+                    KEY `idx_user_group` (`user_group`),
+                    KEY `idx_program` (`program_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Classes Master Table
+                "CREATE TABLE IF NOT EXISTS `classes` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `class_code` varchar(50) NOT NULL,
+                    `class_name` varchar(100) NOT NULL,
+                    `subject` varchar(100) DEFAULT NULL,
+                    `section` varchar(20) DEFAULT NULL,
+                    `year_level` int(11) DEFAULT 0,
+                    `program_code` varchar(20) DEFAULT NULL,
+                    `teacher_code` varchar(50) NOT NULL,
+                    `schedule_json` text DEFAULT NULL,
+                    `schedule_room` varchar(50) DEFAULT NULL,
+                    `school_year` varchar(20) DEFAULT NULL,
+                    `is_archived` tinyint(1) NOT NULL DEFAULT 0,
+                    `archived_at` datetime DEFAULT NULL,
+                    `is_subject_only` tinyint(1) NOT NULL DEFAULT 0,
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `teacher_code` (`teacher_code`),
+                    KEY `idx_classes_archived` (`is_archived`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Class Members
+                "CREATE TABLE IF NOT EXISTS `class_members` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `class_id` int(11) NOT NULL,
+                    `user_code` varchar(50) NOT NULL,
+                    `joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `class_user` (`class_id`,`user_code`),
+                    KEY `idx_user_code` (`user_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Student Study Plan History
+                "CREATE TABLE IF NOT EXISTS `student_study_plan_history` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `student_code` varchar(50) NOT NULL,
+                    `overall_risk` varchar(50) NOT NULL DEFAULT 'on_track',
+                    `risk_score` int(11) NOT NULL DEFAULT 0,
+                    `recommendations_json` text DEFAULT NULL,
+                    `topic_plans_json` longtext DEFAULT NULL,
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_student_plan` (`student_code`, `created_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Student Weak Topics
+                "CREATE TABLE IF NOT EXISTS `student_weak_topics` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `student_code` varchar(50) NOT NULL,
+                    `topic` varchar(255) NOT NULL,
+                    `error_count` int(11) NOT NULL DEFAULT 1,
+                    `last_missed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    `recommended_review` text DEFAULT NULL,
+                    `status` enum('active','resolved') NOT NULL DEFAULT 'active',
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `student_topic_weak` (`student_code`,`topic`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Teacher Violations
+                "CREATE TABLE IF NOT EXISTS `teacher_violations` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `teacher_code` varchar(50) NOT NULL,
+                    `quiz_id` int(11) NOT NULL,
+                    `quiz_title` varchar(200) NOT NULL,
+                    `rule_broken` varchar(100) NOT NULL,
+                    `reason` text NOT NULL,
+                    `irrelevance_pct` decimal(5,2) DEFAULT NULL,
+                    `status` enum('flagged','dismissed','resolved') NOT NULL DEFAULT 'flagged',
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `reviewed_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_teacher_viol` (`teacher_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Summative Tests
+                "CREATE TABLE IF NOT EXISTS `summative_tests` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `class_id` int(11) NOT NULL,
+                    `teacher_code` varchar(50) NOT NULL,
+                    `title` varchar(200) NOT NULL,
+                    `description` text DEFAULT NULL,
+                    `due_date` datetime DEFAULT NULL,
+                    `time_limit` int(11) DEFAULT 60,
+                    `term` varchar(20) NOT NULL DEFAULT 'midterm',
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `class_id` (`class_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Summative Questions
+                "CREATE TABLE IF NOT EXISTS `summative_questions` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `test_id` int(11) NOT NULL,
+                    `topic` varchar(255) DEFAULT NULL,
+                    `question_text` text NOT NULL,
+                    `question_type` varchar(30) NOT NULL DEFAULT 'multiple_choice',
+                    `options` text DEFAULT NULL,
+                    `correct_answer` text DEFAULT NULL,
+                    `points` int(11) NOT NULL DEFAULT 1,
+                    `sort_order` int(11) DEFAULT 0,
+                    PRIMARY KEY (`id`),
+                    KEY `test_id` (`test_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Summative Submissions
+                "CREATE TABLE IF NOT EXISTS `summative_submissions` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `test_id` int(11) NOT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `answers` text DEFAULT NULL,
+                    `score` decimal(5,2) DEFAULT NULL,
+                    `total_points` int(11) DEFAULT NULL,
+                    `essay_scores` text DEFAULT NULL,
+                    `submitted_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `test_student` (`test_id`,`student_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 // Assignments
                 "CREATE TABLE IF NOT EXISTS `assignments` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -502,6 +652,7 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'tab_switches'         => 'int(11) DEFAULT 0',
                 'fullscreen_exits'     => 'int(11) DEFAULT 0',
                 'essay_feedback'       => 'text DEFAULT NULL',
+                'essay_scores'         => 'text DEFAULT NULL',
                 'rubric_scores'        => 'text DEFAULT NULL',
                 'ai_suggested_scores'  => 'text DEFAULT NULL',
                 'teacher_overrides'    => 'text DEFAULT NULL',
@@ -511,6 +662,7 @@ if (!function_exists('cenlearn_sync_schema')) {
             ]);
 
             safeAddColumns($conn, 'quiz_attempts', [
+                'start_time'           => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
                 'last_heartbeat'       => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
                 'total_paused_seconds' => 'int(11) NOT NULL DEFAULT 0',
                 'shuffle_seed'         => 'bigint(20) DEFAULT NULL',
@@ -522,12 +674,58 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'term' => "varchar(20) NOT NULL DEFAULT 'midterm'"
             ]);
 
+            safeAddColumns($conn, 'live_peers', [
+                'is_video_on'    => 'tinyint(1) NOT NULL DEFAULT 1',
+                'is_audio_on'    => 'tinyint(1) NOT NULL DEFAULT 1',
+                'is_screen_on'   => 'tinyint(1) NOT NULL DEFAULT 0',
+                'is_hand_raised' => 'tinyint(1) NOT NULL DEFAULT 0',
+                'last_heartbeat' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP'
+            ]);
+
             safeAddColumns($conn, 'live_attendance', [
                 'duration_minutes'      => 'int(11) DEFAULT 0',
                 'duration_seconds'      => 'int(11) DEFAULT 0',
                 'participation_percent' => 'decimal(5,2) DEFAULT 0.00',
                 'status'                => "varchar(20) NOT NULL DEFAULT 'present'",
                 'score'                 => 'decimal(4,2) DEFAULT 2.00'
+            ]);
+
+            safeAddColumns($conn, 'class_material_folders', [
+                'teacher_code' => "varchar(50) NOT NULL DEFAULT ''",
+                'color'        => "varchar(20) DEFAULT '#1792bb'"
+            ]);
+
+            safeAddColumns($conn, 'material_repository', [
+                'description'  => 'text DEFAULT NULL',
+                'file_type'    => 'varchar(100) DEFAULT NULL',
+                'subject'      => 'varchar(100) DEFAULT NULL',
+                'program_code' => 'varchar(20) DEFAULT NULL'
+            ]);
+
+            safeAddColumns($conn, 'class_modules', [
+                'teacher_code' => "varchar(50) NOT NULL DEFAULT ''",
+                'description'  => 'text DEFAULT NULL',
+                'file_type'    => 'varchar(100) DEFAULT NULL',
+                'topic'        => 'varchar(255) DEFAULT NULL',
+                'folder_id'    => 'int(11) DEFAULT NULL',
+                'term'         => "varchar(20) NOT NULL DEFAULT 'midterm'"
+            ]);
+
+            safeAddColumns($conn, 'class_module_links', [
+                'term'      => "varchar(20) NOT NULL DEFAULT 'midterm'",
+                'folder_id' => 'int(11) DEFAULT NULL'
+            ]);
+
+            safeAddColumns($conn, 'topic_performance', [
+                'total_questions' => 'int(11) NOT NULL DEFAULT 0',
+                'correct_answers' => 'int(11) NOT NULL DEFAULT 0',
+                'score_pct'       => 'decimal(5,2) NOT NULL DEFAULT 0.00',
+                'last_updated'    => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+            ]);
+
+            safeAddColumns($conn, 'class_topic_difficulty', [
+                'students_attempted' => 'int(11) NOT NULL DEFAULT 0',
+                'difficulty_label'   => "varchar(20) NOT NULL DEFAULT 'Moderate'"
             ]);
 
             safeAddColumns($conn, 'class_attendance_sessions', [
@@ -589,7 +787,15 @@ if (!function_exists('cenlearn_sync_schema')) {
                 SELECT 'Resequence aborted: Primary keys cannot be safely renumbered without cascading foreign keys.' AS `status`;
             END");
 
-            // 5. Update Schema Version in Database and Session
+            // 5. Seed default administrator if users table is empty (Fresh install self-heal)
+            $uCountRes = $conn->query("SELECT COUNT(*) AS total FROM `users`");
+            if ($uCountRes && (int)$uCountRes->fetch_assoc()['total'] === 0) {
+                $adminPw = password_hash('admin123', PASSWORD_DEFAULT);
+                $conn->query("INSERT INTO `users` (user_code, password_hash, first_name, last_name, user_group, is_active)
+                    VALUES ('admin', '$adminPw', 'System', 'Administrator', 'SUPERADMIN', 1)");
+            }
+
+            // 6. Update Schema Version in Database and Session
             $v = CENLEARN_SCHEMA_VERSION;
             $conn->query("INSERT INTO `system_meta` (`meta_key`, `meta_value`) VALUES ('schema_version', '$v') ON DUPLICATE KEY UPDATE `meta_value`='$v'");
             $_SESSION['cenlearn_schema_synced_v'] = $v;

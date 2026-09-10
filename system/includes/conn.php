@@ -2,32 +2,82 @@
 // Set system timezone to ensure strict date & time synchronization across servers
 date_default_timezone_set('Asia/Manila');
 
-// Ensure upload directories exist with writable permissions
+// Ensure all required upload directories exist with writable permissions
 $baseUploadDir = dirname(__DIR__) . '/uploads';
-foreach (['modules', 'submissions'] as $subDir) {
+foreach (['modules', 'submissions', 'materials', 'avatars', 'temp', 'quizzes'] as $subDir) {
     $targetDir = $baseUploadDir . '/' . $subDir;
     if (!is_dir($targetDir)) {
         @mkdir($targetDir, 0755, true);
     }
 }
 
+// ── 1. Check db_config.php in multiple possible deployment paths ─────────────
 if (!defined('DB_HOST')) {
-    if (file_exists(__DIR__ . '/db_config.php')) {
-        include_once __DIR__ . '/db_config.php';
+    $configCandidates = [
+        __DIR__ . '/db_config.php',
+        dirname(__DIR__) . '/db_config.php',
+        dirname(__DIR__, 2) . '/db_config.php',
+    ];
+    foreach ($configCandidates as $cfgPath) {
+        if (file_exists($cfgPath)) {
+            include_once $cfgPath;
+            break;
+        }
     }
 }
 
+// ── 2. Check .env / .cenlearn.env files ──────────────────────────────────────
 if (!defined('DB_HOST')) {
-    $rawHost = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? 'localhost');
-    $host = strtolower(preg_replace('/:\d+$/', '', trim($rawHost))); // remove port if present
+    $envCandidates = [
+        __DIR__ . '/.env',
+        dirname(__DIR__) . '/.env',
+        dirname(__DIR__, 2) . '/.env',
+        dirname(__DIR__, 3) . '/.env',
+        dirname(__DIR__, 2) . '/.cenlearn.env',
+        dirname(__DIR__, 3) . '/.cenlearn.env',
+    ];
+    foreach ($envCandidates as $envFile) {
+        if (file_exists($envFile)) {
+            $lines = @file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (is_array($lines)) {
+                foreach ($lines as $line) {
+                    $trimLine = trim($line);
+                    if ($trimLine === '' || strpos($trimLine, '#') === 0) continue;
+                    $parts = explode('=', $trimLine, 2);
+                    if (count($parts) === 2) {
+                        $k = trim($parts[0]);
+                        $v = trim($parts[1], " \t\n\r\0\x0B\"'");
+                        putenv("$k=$v");
+                        $_ENV[$k] = $v;
+                        $_SERVER[$k] = $v;
+                    }
+                }
+            }
+            break;
+        }
+    }
+}
 
-    // ── Universal Local & Multi-WiFi Network Detection ──────────────────────────
-    // Detects localhost, 127.0.0.1, IPv6 loopback, and all private LAN/WiFi subnets:
-    // - 192.168.0.0/16 (Home / Mobile Hotspot / Office WiFis)
-    // - 10.0.0.0/8 (Campus / Corporate Enterprise WiFis)
-    // - 172.16.0.0/12 (172.16.x.x - 172.31.x.x Subnets)
-    // - Local mDNS / dev domains (.local, .test, .lan, .internal, or single hostname)
-    $isLocal = ($host === 'localhost' || $host === '127.0.0.1' || $host === '::1')
+// ── 3. Parse DATABASE_URL / CLEARDB_DATABASE_URL if available ───────────────
+if (!defined('DB_HOST')) {
+    $dbUrl = getenv('DATABASE_URL') ?: (getenv('CLEARDB_DATABASE_URL') ?: ($_ENV['DATABASE_URL'] ?? ($_SERVER['DATABASE_URL'] ?? null)));
+    if ($dbUrl) {
+        $parsed = parse_url($dbUrl);
+        if ($parsed && isset($parsed['host'])) {
+            define('DB_HOST', $parsed['host'] . (isset($parsed['port']) ? ':' . $parsed['port'] : ''));
+            define('DB_USER', $parsed['user'] ?? 'root');
+            define('DB_PASS', $parsed['pass'] ?? '');
+            define('DB_NAME', ltrim($parsed['path'] ?? '', '/'));
+        }
+    }
+}
+
+// ── 4. Host-based and Environment Detection ──────────────────────────────────
+if (!defined('DB_HOST')) {
+    $rawHost = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '');
+    $host = strtolower(preg_replace('/:\d+$/', '', trim($rawHost)));
+
+    $isLocal = ($host === 'localhost' || $host === '127.0.0.1' || $host === '::1' || $host === '')
             || (strpos($host, '192.168.') === 0)
             || (strpos($host, '10.') === 0)
             || (preg_match('/^172\.(1[6-9]|2[0-9]|3[0-1])\./', $host) === 1)
@@ -35,29 +85,18 @@ if (!defined('DB_HOST')) {
             || (strpos($host, '.') === false)
             || (getenv('APP_ENV') === 'local');
 
-    if ($isLocal) {
-        // ── LOCAL (XAMPP / Multi-WiFi LAN) ──────────────────────────────────
+    if ($isLocal && !getenv('DB_HOST')) {
+        // Local XAMPP default
         define('DB_HOST', 'localhost');
         define('DB_USER', 'root');
         define('DB_PASS', '');
         define('DB_NAME', 'cenlearn_db');
     } else {
-        // ── LIVE SERVER — load from .env file outside webroot ─────────────
-        $envFile = dirname(__DIR__, 3) . '/.cenlearn.env';
-        if (!file_exists($envFile)) {
-            $envFile = dirname(__DIR__, 2) . '/.cenlearn.env';
-        }
-        if (file_exists($envFile)) {
-            foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-                if (strpos(trim($line), '#') === 0) continue; // skip comments
-                [$k, $v] = explode('=', $line, 2) + ['', ''];
-                putenv(trim($k) . '=' . trim($v));
-            }
-        }
-        define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
-        define('DB_USER', getenv('DB_USER') ?: 'u520834156_usrCenLrn');
-        define('DB_PASS', getenv('DB_PASS') ?: 'h+JWyp9X9D1');
-        define('DB_NAME', getenv('DB_NAME') ?: 'u520834156_dbCenLearn26');
+        // Production fallback (Hostinger / cPanel / Cloud)
+        define('DB_HOST', getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? ($_SERVER['DB_HOST'] ?? 'localhost')));
+        define('DB_USER', getenv('DB_USER') ?: ($_ENV['DB_USER'] ?? ($_SERVER['DB_USER'] ?? 'u520834156_usrCenLrn')));
+        define('DB_PASS', getenv('DB_PASS') ?: ($_ENV['DB_PASS'] ?? ($_SERVER['DB_PASS'] ?? 'h+JWyp9X9D1')));
+        define('DB_NAME', getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? ($_SERVER['DB_NAME'] ?? 'u520834156_dbCenLearn26')));
     }
 }
 
@@ -103,7 +142,7 @@ if (!isset($conn)) {
             <div class="card">
                 <h2>⚠️ MySQL Database Offline</h2>
                 <p>Could not connect to MySQL database <strong>' . htmlspecialchars(DB_NAME) . '</strong> on host <strong>' . htmlspecialchars(DB_HOST) . '</strong>.</p>
-                <p>If you are running locally or on WiFi LAN, please ensure <strong>MySQL</strong> is running in <strong>XAMPP Control Panel</strong>.</p>
+                <p>Please check your database credentials in <code>includes/db_config.php</code> or environment variables.</p>
                 <div class="code">Error: ' . htmlspecialchars($errDetail) . '</div>
                 <a href="javascript:location.reload()" class="btn">🔄 Retry Connection</a>
             </div>
@@ -113,6 +152,7 @@ if (!isset($conn)) {
         }
     }
     $conn->set_charset('utf8mb4');
+    @$conn->query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
 }
 
 // ── Global Helper for safe dynamic column addition (cached & protected) ──────
