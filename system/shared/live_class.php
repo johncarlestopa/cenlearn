@@ -1131,6 +1131,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div id="lcToast"></div>
+<div id="remoteAudioContainer" style="display:none;" aria-hidden="true"></div>
 
 <!-- Dev Performance Diagnostics Overlay (Toggle with Shift+D) -->
 <div id="lcDevDiagnostics">
@@ -1590,6 +1591,16 @@ function _getInitialVideoConstraints(){
   return {width:{ideal:480,max:640},height:{ideal:360,max:480},frameRate:{ideal:20,max:24}};
 }
 
+// High-fidelity, ultra-low-latency microphone audio constraints (no delay, smooth voice)
+var AUDIO_CONSTRAINTS = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+  channelCount: { ideal: 1 }, // Mono voice stream: cuts packet processing overhead and eliminates phase delay
+  sampleRate: { ideal: 48000 }, // 48kHz HD voice
+  latency: { ideal: 0 } // Request direct zero-latency hardware buffer from operating system
+};
+
 // Current quality tier: 0=low, 1=medium, 2=high
 var _qualityTier = 1;
 var _adaptiveInterval = null;
@@ -1674,9 +1685,13 @@ async function _applyQualityToPeers(tier){
             }
           }
         } else if(sender.track.kind === 'audio'){
-          enc.maxBitrate = abr;
+          try {
+            enc.priority = 'high';
+            enc.networkPriority = 'high';
+            enc.maxBitrate = Math.max(abr, 48000);
+          } catch(e){}
         }
-        await sender.setParameters(params);
+        try { await sender.setParameters(params); } catch(e){}
       }
     } catch(e){ console.warn('[applyQuality]', e); }
   }
@@ -1905,6 +1920,8 @@ function showCallUI(){
   document.getElementById('lcControls').classList.add('show');
   addTile(myStream, MY_NAME + ' (You)', true, 'local');
   updateGrid();
+  // Pre-prime audio pipeline using the user's Join/Start button click gesture
+  _unblockAudioOnGesture();
 }
 function stopCall(){
   inCall = false;
@@ -1978,6 +1995,10 @@ function stopCall(){
   _lastBroadcastState = { level: null, score: null, camOff: null, faceReason: null, tabVisible: null, winFocused: null };
   _lastBroadcastTime = 0;
 
+  // Clean up remote audio elements
+  var audContainer = document.getElementById('remoteAudioContainer');
+  if(audContainer) audContainer.innerHTML = '';
+
   /* Reset grid */
   var grid = document.getElementById('videoGrid');
   grid.innerHTML = '<div id="connectingOverlay"><div class="conn-spinner"></div><p>Connecting to session...</p></div>';
@@ -2040,7 +2061,10 @@ function cleanupDuplicateTiles(peerId, studentCode, name){
         try { peers[oldPeerId]._superseded = true; peers[oldPeerId].close(); } catch(e){}
         delete peers[oldPeerId];
       }
-      if(oldPeerId && oldPeerId !== peerId) delete dataChannels[oldPeerId];
+      if(oldPeerId && oldPeerId !== peerId){
+        _removeRemoteAudio(oldPeerId);
+        delete dataChannels[oldPeerId];
+      }
       t.remove();
     }
   });
@@ -2051,11 +2075,19 @@ function tuneLowLatencyReceiver(pc){
   if(!pc || !pc.getReceivers) return;
   try {
     pc.getReceivers().forEach(function(receiver){
-      if(!receiver || !receiver.track || receiver.track.kind !== 'video') return;
-      /* Keep buffering small so slide/mouse motion reaches the viewer quickly.
-         Browsers may ignore this hint when network conditions require more buffering. */
+      if(!receiver || !receiver.track) return;
+      /* Target minimal jitter buffer delay (~20ms) so speech is instantaneous and smooth without delay */
       if('jitterBufferTarget' in receiver){
-        try { receiver.jitterBufferTarget = 20; } catch(e) {}
+        try {
+          if(receiver.track.kind === 'audio'){
+            receiver.jitterBufferTarget = 20; // 20ms audio jitter target for real-time speech
+          } else if(receiver.track.kind === 'video'){
+            receiver.jitterBufferTarget = 20;
+          }
+        } catch(e) {}
+      }
+      if('playoutDelayHint' in receiver){
+        try { receiver.playoutDelayHint = 0; } catch(e) {}
       }
     });
   } catch(e) {}
@@ -2073,6 +2105,51 @@ function watchLowLatencyReceiver(pc){
   } catch(e) {}
 }
 
+
+/* ── Remote Audio Playback Helpers (Decoupled from Video Tiles) ── */
+function _attachRemoteAudio(stream, peerId){
+  if(!stream || !peerId || peerId === 'local' || peerId === 'screen') return;
+  var currentLocalId = (typeof MY_PEER_ID !== 'undefined' && MY_PEER_ID) ? MY_PEER_ID : (peer ? peer.id : '');
+  if(peerId === currentLocalId) return;
+
+  var container = document.getElementById('remoteAudioContainer');
+  if(!container){
+    container = document.createElement('div');
+    container.id = 'remoteAudioContainer';
+    container.style.display = 'none';
+    document.body.appendChild(container);
+  }
+  var audio = document.getElementById('audio_' + peerId);
+  if(!audio){
+    audio = document.createElement('audio');
+    audio.id = 'audio_' + peerId;
+    audio.className = 'remote-audio';
+    audio.autoplay = true;
+    audio.setAttribute('playsinline', '');
+    audio.playsInline = true;
+    audio.preload = 'auto';
+    audio.volume = 1.0;
+    container.appendChild(audio);
+  }
+  audio.srcObject = stream;
+  audio.muted = false;
+  var p = audio.play();
+  if(p !== undefined){
+    p.catch(function(e){
+      // Autoplay queued silently; will unblock on user gesture without any intrusive banner
+      console.warn('[remote audio queued for ' + peerId + ']', e);
+    });
+  }
+}
+function _removeRemoteAudio(peerId){
+  if(!peerId) return;
+  var audio = document.getElementById('audio_' + peerId);
+  if(audio){
+    try { audio.pause(); } catch(e){}
+    audio.srcObject = null;
+    audio.remove();
+  }
+}
 
 /* ── Add video tile ── */
 function addTile(stream, name, isLocal, tileId, studentCode){
@@ -2200,19 +2277,18 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     // Explicit inline rendering helps mobile browsers decode the incoming WebRTC track immediately.
     video.playsInline = true;
     video.autoplay = true;
-    if(!isLocal) video.muted = true;
+    // Video element is always muted: local prevents echo, remote prevents video freeze from browser autoplay policy
+    video.muted = true;
     var playPromise = video.play();
     if(playPromise !== undefined){
       playPromise.catch(function(e){
         console.warn('[video.play autoplay notice]', e);
-        if(!isLocal){
-          // Autoplay policy fallback: mute initially to allow video rendering, unblock audio on gesture
-          video.muted = true;
-          video.play().then(function(){
-            _unblockAudioOnGesture();
-          }).catch(function(e2){ console.warn('[video.play fallback error]', e2); });
-        }
       });
+    }
+
+    // Remote audio is handled by a dedicated <audio> element so audio is never cut off when camera is off
+    if(!isLocal){
+      _attachRemoteAudio(stream, tileId);
     }
   }
 
@@ -2236,7 +2312,10 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 
 /* ── Remove tile (on disconnect or leave) ── */
 function removeTile(peerId, studentCode, name){
-  if(peerId) delete peers[peerId];
+  if(peerId){
+    delete peers[peerId];
+    _removeRemoteAudio(peerId);
+  }
   if(peerId) delete dataChannels[peerId];
   if(IS_TEACHER && peerId) {
     removeFromConnPanel(peerId);
@@ -2574,9 +2653,10 @@ function joinCall(sessionId, roomId){
   var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
-    audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
+    audio: AUDIO_CONSTRAINTS
   }).then(function(stream){
     myStream = stream;
+    _watchMicrophoneTrack(myStream);
     showCallUI();
     showConnecting(true);
 
@@ -2713,9 +2793,10 @@ function joinAsStudent(sessionId, roomId){
   var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
-    audio: {echoCancellation:true, noiseSuppression:true, autoGainControl:true}
+    audio: AUDIO_CONSTRAINTS
   }).then(function(stream){
     myStream = stream;
+    _watchMicrophoneTrack(myStream);
     showCallUI();
     showConnecting(true);
 
@@ -2725,6 +2806,7 @@ function joinAsStudent(sessionId, roomId){
     var bMic = document.getElementById('btnMic'); if(bMic) bMic.className = 'ctrl-btn';
     var mIco = document.getElementById('micIcon'); if(mIco) mIco.className = 'fa fa-microphone-slash';
     var badge = document.getElementById('micoff_local'); if(badge) badge.classList.add('show');
+    showToast('Microphone muted by default. Click the mic button to speak.', 'blue');
 
     $.post('live_handler.php', {action:'record_attendance', session_id:sessionId});
     startActivityDetection();
@@ -2751,7 +2833,12 @@ function joinAsStudent(sessionId, roomId){
         teacherCall.on('stream', function(rs){
           showConnecting(false);
           var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
-          if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+          if(existingVid){
+            existingVid.srcObject = rs;
+            existingVid.play().catch(function(){});
+            _attachRemoteAudio(rs, teacherCall.peer);
+            return;
+          }
           peers[teacherCall.peer] = teacherCall;
           addTile(rs, 'Teacher', false, teacherCall.peer);
           setupDataChannel(teacherCall, teacherCall.peer);
@@ -2801,7 +2888,12 @@ function joinAsStudent(sessionId, roomId){
       incomingCall.on('stream', function(rs){
         showConnecting(false);
         var existingVid = document.querySelector('#tile_' + incomingCall.peer + ' video');
-        if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+        if(existingVid){
+          existingVid.srcObject = rs;
+          existingVid.play().catch(function(){});
+          _attachRemoteAudio(rs, incomingCall.peer);
+          return;
+        }
         peers[incomingCall.peer] = incomingCall;
         addTile(rs, isTeacherCall ? 'Teacher' : name, false, incomingCall.peer, code);
         setupDataChannel(incomingCall, incomingCall.peer);
@@ -3482,10 +3574,15 @@ function promptClassQuestion(){
   showToast('Question sent to all students.', 'green');
 }
 
-/* ── Browser Autoplay Audio Unblocker ── */
+/* ── Browser Autoplay Audio Unblocker (Silent & Smooth) ── */
 function _unblockAudioOnGesture(){
+  document.querySelectorAll('audio.remote-audio').forEach(function(a){
+    if(a.paused){
+      a.play().catch(function(){});
+    }
+  });
   document.querySelectorAll('#videoGrid video').forEach(function(v){
-    if(v.srcObject && v.paused && !v.muted){
+    if(v.srcObject && v.paused){
       v.play().catch(function(){});
     }
   });
@@ -3496,6 +3593,25 @@ function _unblockAudioOnGesture(){
 window.addEventListener('click', _unblockAudioOnGesture, {passive: true});
 window.addEventListener('touchstart', _unblockAudioOnGesture, {passive: true});
 window.addEventListener('keydown', _unblockAudioOnGesture, {passive: true});
+
+/* ── Microphone health monitor: detect device disconnection or track ended ── */
+function _watchMicrophoneTrack(stream){
+  if(!stream) return;
+  var tracks = stream.getAudioTracks();
+  tracks.forEach(function(track){
+    track.addEventListener('ended', function(){
+      micOn = false;
+      var icon = document.getElementById('micIcon');
+      var btn = document.getElementById('btnMic');
+      var badge = document.getElementById('micoff_local');
+      if(icon) icon.className = 'fa fa-microphone-slash';
+      if(btn) btn.className = 'ctrl-btn';
+      if(badge) badge.classList.add('show');
+      broadcastMicState(false);
+      showToast('Microphone disconnected.', 'red');
+    });
+  });
+}
 
 function toggleMic(){
   if(!myStream) return;
@@ -5077,7 +5193,12 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
 
   outCall.on('stream', function(rs){
     var existingVid = document.querySelector('#tile_' + outCall.peer + ' video');
-    if(existingVid){ existingVid.srcObject = rs; existingVid.play().catch(function(){}); return; }
+    if(existingVid){
+      existingVid.srcObject = rs;
+      existingVid.play().catch(function(){});
+      _attachRemoteAudio(rs, outCall.peer);
+      return;
+    }
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
     setupDataChannel(outCall, outCall.peer);
     capBitrate(outCall.peerConnection);
@@ -5206,9 +5327,13 @@ async function capBitrate(pc){
           }
         }
       } else if(sender.track.kind === 'audio'){
-        enc.maxBitrate = abr;
+        try {
+          enc.priority = 'high';
+          enc.networkPriority = 'high';
+          enc.maxBitrate = Math.max(abr, 48000);
+        } catch(e){}
       }
-      await sender.setParameters(params);
+      try { await sender.setParameters(params); } catch(e){}
     }
   } catch(e){ console.warn('[capBitrate]', e); }
   tuneLowLatencyReceiver(pc);
