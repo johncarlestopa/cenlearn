@@ -111,11 +111,41 @@ $myAssignSubs = []; $myQuizSubs = []; $myQuizSubsByTitle = [];
 if(!$isTeacher){
     $as = $conn->query("SELECT assignment_id, grade FROM assignment_submissions WHERE student_code='$uc'");
     if($as) while($r = $as->fetch_assoc()) $myAssignSubs[$r['assignment_id']] = $r;
-    $qs2 = $conn->query("SELECT qs.quiz_id, qs.score, qs.total_points, q.title FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id = q.id WHERE qs.student_code='$uc'");
+    $qs2 = $conn->query("SELECT qs.quiz_id, qs.score, qs.total_points, COALESCE(qs.is_released, q.scores_released, 0) AS is_released, q.title FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id = q.id WHERE qs.student_code='$uc'");
     if($qs2) while($r = $qs2->fetch_assoc()) {
         $myQuizSubs[$r['quiz_id']] = $r;
         $tClean = strtolower(trim($r['title'] ?? ''));
         if($tClean !== '') $myQuizSubsByTitle[$tClean] = $r;
+    }
+}
+
+// Live & Scheduled Sessions for this class
+$classLiveSession = null;
+$classNextSchedSession = null;
+$lsQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled') ORDER BY status DESC, scheduled_at ASC LIMIT 1");
+if ($lsQ && $lsQ->num_rows > 0) {
+    $lsRow = $lsQ->fetch_assoc();
+    if ($lsRow['status'] === 'live') {
+        $classLiveSession = $lsRow;
+    } else {
+        $classNextSchedSession = $lsRow;
+    }
+}
+
+// Student pending tasks count in this class
+$classPendingQuizCount = 0;
+$classPendingAssignCount = 0;
+if (!$isTeacher) {
+    foreach ($quizzes as $qz) {
+        $tClean = strtolower(trim($qz['title'] ?? ''));
+        if (!isset($myQuizSubs[$qz['id']]) && (!isset($myQuizSubsByTitle[$tClean]))) {
+            $classPendingQuizCount++;
+        }
+    }
+    foreach ($assignments as $as) {
+        if (!isset($myAssignSubs[$as['id']])) {
+            $classPendingAssignCount++;
+        }
     }
 }
 
@@ -1329,12 +1359,35 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="nav-item"><a href="../student/classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li class="nav-item <?php echo $tab==='materials'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
-      <li class="nav-item <?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
-      <li class="nav-item"><a href="live_class.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
+      <li class="nav-item <?php echo $tab==='classwork'?'active':''; ?>">
+        <a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+          <span><i class="fa fa-tasks"></i> Classwork</span>
+          <?php if(!$isTeacher && ($classPendingQuizCount + $classPendingAssignCount) > 0): ?>
+            <span style="background:#f59e0b;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo ($classPendingQuizCount + $classPendingAssignCount); ?></span>
+          <?php endif; ?>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a href="live_class.php?id=<?php echo $class_id;?>" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+          <span><i class="fa fa-video-camera"></i> Online Class</span>
+          <?php if($classLiveSession): ?>
+            <span style="background:#ef4444;color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:10px;margin-right:8px;animation:live-pulse 1.5s infinite;">LIVE</span>
+          <?php elseif($classNextSchedSession): ?>
+            <span style="background:#0284c7;color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:10px;margin-right:8px;">Upcoming</span>
+          <?php endif; ?>
+        </a>
+      </li>
       <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
-      <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li class="nav-item">
+        <a href="../student/quizzes.php" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+          <span><i class="fa fa-question-circle"></i> My Quizzes</span>
+          <?php if(!$isTeacher && $classPendingQuizCount > 0): ?>
+            <span style="background:#8b5cf6;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo $classPendingQuizCount; ?></span>
+          <?php endif; ?>
+        </a>
+      </li>
       <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sidebar-footer">
@@ -1360,6 +1413,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="cv-cover-inner">
       <div class="cv-cover-left">
         <h1><?php echo htmlspecialchars($class['class_name']); ?></h1>
+        <div class="cv-cover-meta">
           <?php 
           $exactSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? '')));
           if(!empty($exactSubj)): 
@@ -1369,6 +1423,22 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <?php if($class['program_code']): ?><span class="cv-meta-pill"><i class="fa fa-university"></i><?php echo htmlspecialchars($class['program_code']); ?></span><?php endif; ?>
           <span class="cv-meta-pill"><i class="fa fa-user"></i><?php echo htmlspecialchars($class['tf'].' '.$class['tl']); ?></span>
         </div>
+
+        <?php if(!$isTeacher): ?>
+          <?php if($classLiveSession): ?>
+          <div style="margin-top:12px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(220,38,38,0.4);">
+            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,0.7);animation:live-pulse 1.5s infinite;"></span>
+            <strong style="font-size:12.5px;">LIVE Online Class is in progress!</strong>
+            <a href="live_class.php?id=<?php echo $class_id; ?>" style="background:#fff;color:#dc2626;font-weight:800;border-radius:6px;padding:3px 10px;font-size:11.5px;text-decoration:none;">Join Session &rarr;</a>
+          </div>
+          <?php elseif($classNextSchedSession): ?>
+          <div style="margin-top:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);color:#fff;padding:6px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:8px;font-size:12px;">
+            <i class="fa fa-video-camera" style="color:#38bdf8;"></i>
+            <span><strong>Upcoming Online Class:</strong> <?php echo date('M d, Y \a\t g:i A', strtotime($classNextSchedSession['scheduled_at'])); ?></span>
+            <a href="live_class.php?id=<?php echo $class_id; ?>" style="color:#7dd3fc;font-weight:700;margin-left:4px;text-decoration:none;">View &rarr;</a>
+          </div>
+          <?php endif; ?>
+        <?php endif; ?>
       </div>
       <div class="cv-cover-right"></div>
     </div>
@@ -1620,6 +1690,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
                 <span class="status-pill status-submitted"><i class="fa fa-check"></i> Submitted</span>
                 <?php endif; ?>
               <?php elseif(!$isDue): ?>
+              <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1.5px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Coming Task</span>
               <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="submitAssignment(<?php echo (int)$a['id']; ?>, <?php echo htmlspecialchars(json_encode($a['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-upload"></i> Submit</button>
               <?php else: ?>
               <span class="status-pill status-closed"><i class="fa fa-times"></i> Past Due</span>
@@ -1675,11 +1746,17 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             <button type="button" class="btn-icon-del" onclick="deleteQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-trash"></i></button>
             <?php else: ?>
               <?php if($mySub): ?>
-              <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
-              <a href="../student/quizzes.php?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
+                <?php if(intval($mySub['is_released'] ?? 0) === 1 || intval($qz['scores_released'] ?? 0) === 1): ?>
+                  <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
+                  <a href="../student/quizzes.php?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
+                <?php else: ?>
+                  <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;"><i class="fa fa-clock-o"></i> Under Review</span>
+                  <span style="font-size:12px;font-weight:600;color:#64748b;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-hourglass-half"></i> Awaiting Release</span>
+                <?php endif; ?>
               <?php elseif($isUpcoming): ?>
               <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Scheduled</span>
               <?php elseif($qz['is_active'] && !$isDue): ?>
+              <span class="status-pill" style="background:#faf5ff;color:#7c3aed;border:1.5px solid #d8b4fe;font-weight:700;"><i class="fa fa-bolt"></i> Coming Quiz</span>
               <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="takeQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-play"></i> Take Quiz</button>
               <?php else: ?>
               <span class="status-pill status-closed"><i class="fa fa-times"></i> <?php echo $isDue?'Past Due':'Closed'; ?></span>
@@ -2341,6 +2418,37 @@ Essay: (teacher grades)</pre>
           </button>
           <button type="button" id="btnConfirmFinalSubmit" onclick="executeFinalSubmit()" style="flex:1;padding:11px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 4px 12px rgba(139,92,246,0.35);">
             Yes, Submit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ POST-SUBMISSION CONFIRMATION / SUCCESS MODAL ═══════════ -->
+    <div id="quizPostSubmitModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:999999;align-items:center;justify-content:center;padding:20px;">
+      <div style="background:#fff;border-radius:20px;max-width:480px;width:100%;padding:32px 28px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);text-align:center;position:relative;">
+        <div style="width:72px;height:72px;border-radius:50%;background:#f0fdf4;border:2px solid #bbf7d0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 20px rgba(22,163,74,0.18);">
+          <i class="fa fa-check" style="font-size:36px;color:#16a34a;"></i>
+        </div>
+        <h3 style="font-size:21px;font-weight:800;color:#0f172a;margin:0 0 6px;">Quiz Successfully Submitted!</h3>
+        <p style="font-size:13.5px;color:#64748b;line-height:1.5;margin:0 0 20px;">
+          Your exam responses have been securely recorded. Ready to see your score and AI Tutor Feedback?
+        </p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:22px;text-align:left;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;">
+            <span style="color:#64748b;">Status:</span>
+            <strong style="color:#16a34a;"><i class="fa fa-check-circle"></i> Submitted &amp; Recorded</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+            <span style="color:#64748b;">Feedback:</span>
+            <span style="color:#0284c7;font-weight:700;"><i class="fa fa-lightbulb-o"></i> AI Analysis Ready</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <a id="btnPostSubmitViewScore" href="../student/quizzes.php" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 4px 14px rgba(2,132,199,0.35);transition:transform .15s;">
+            <i class="fa fa-lightbulb-o"></i> View My Score &amp; AI Feedback
+          </a>
+          <button type="button" onclick="closePostSubmitModal()" style="padding:11px 18px;border-radius:10px;border:1.5px solid #e2e8f0;background:#f8fafc;color:#475569;font-weight:600;font-size:13px;cursor:pointer;">
+            <i class="fa fa-list"></i> Return to Classwork
           </button>
         </div>
       </div>
@@ -3213,12 +3321,33 @@ function viewQuizResults(quizId, title){
       + '</div>'
       + '</div>';
 
+    var isAllReleased = parseInt(r.scores_released || 0) === 1;
+    var releaseAllBtn = isAllReleased
+      ? '<button type="button" onclick="toggleQuizScoresRelease(' + _currentQuizId + ', 1)" style="border-radius:8px;font-weight:700;padding:7px 14px;background:#f1f5f9;color:#475569;border:1.5px solid #cbd5e1;cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-eye-slash"></i> Hide Scores from Students</button>'
+      : '<button type="button" onclick="toggleQuizScoresRelease(' + _currentQuizId + ', 0)" style="border-radius:8px;font-weight:700;padding:7px 14px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;box-shadow:0 3px 10px rgba(16,185,129,0.3);cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-paper-plane"></i> Release All Scores to Students</button>';
+
+    var releaseBanner = '<div style="background:#fff;border:1.5px solid ' + (isAllReleased ? '#86efac' : '#fde68a') + ';border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">'
+      + '<div>'
+      + '<div style="font-size:13px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;">'
+      + '<i class="fa fa-shield" style="color:#6366f1;"></i> Score Release Status: '
+      + (isAllReleased ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:5px;font-size:11.5px;"><i class="fa fa-check-circle"></i> Scores Released</span>' : '<span style="background:#fffbeb;color:#b45309;padding:2px 8px;border-radius:5px;font-size:11.5px;"><i class="fa fa-clock-o"></i> Hidden (Pending Verification)</span>')
+      + '</div>'
+      + '<div style="font-size:11.5px;color:#64748b;margin-top:3px;">'
+      + (isAllReleased ? 'Students in this class can view their quiz score and AI tutor feedback.' : 'Students cannot see their quiz scores or AI tutor feedback until you send or release them.')
+      + '</div>'
+      + '</div>'
+      + '<div>' + releaseAllBtn + '</div>'
+      + '</div>';
+
+    html += releaseBanner;
+
     html += '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
       + '<thead><tr style="background:#0f2d4a;color:#fff;">'
       + '<th style="padding:12px 14px;font-size:12px;font-weight:700;text-align:left;">Student</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:left;">Student Code</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:left;">Score</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:center;">Percentage</th>'
+      + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:center;">Status</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:left;">Anti-Cheat Log</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:left;">Submitted Date</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:center;">Action</th>'
@@ -3248,16 +3377,26 @@ function viewQuizResults(quizId, title){
       }
 
       var subQuizId = s.quiz_id || _currentQuizId;
+      var isSubReleased = (parseInt(s.is_released || 0) === 1 || isAllReleased);
+      var statusBadge = isSubReleased
+        ? '<span style="background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:800;white-space:nowrap;"><i class="fa fa-check-circle"></i> Sent</span>'
+        : '<span style="background:#fffbeb;color:#b45309;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:800;white-space:nowrap;"><i class="fa fa-clock-o"></i> Pending</span>';
+
+      var sendBtn = (!isSubReleased)
+        ? '<button type="button" onclick="releaseStudentScore(' + subQuizId + ',\'' + escapeCqAttr(s.student_code) + '\')" style="border-radius:6px;font-weight:700;padding:6px 12px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;box-shadow:0 2px 5px rgba(2,132,199,0.25);display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;" title="Verify and send score & AI feedback to this student"><i class="fa fa-paper-plane"></i> Send Score</button>'
+        : '';
 
       html += '<tr style="border-bottom:1px solid #f1f5f9;">'
         + '<td style="padding:12px 14px;font-weight:800;color:#0f172a;">' + escapeCqHtml(s.student_name) + '</td>'
         + '<td style="padding:12px 10px;"><span style="color:#e11d48;background:#ffe4e6;padding:2px 8px;border-radius:4px;font-family:monospace;font-size:11.5px;font-weight:600;">' + escapeCqHtml(s.student_code) + '</span></td>'
         + '<td style="padding:12px 10px;font-weight:700;color:#0f172a;">' + scoreVal.toFixed(2) + ' / ' + totalPts + '</td>'
         + '<td style="padding:12px 10px;text-align:center;"><span style="background:' + pctBg + ';color:' + pctColor + ';padding:3px 8px;border-radius:4px;font-size:11.5px;font-weight:700;">' + pct + '%</span></td>'
+        + '<td style="padding:12px 10px;text-align:center;">' + statusBadge + '</td>'
         + '<td style="padding:12px 10px;">' + integrityHtml + '</td>'
         + '<td style="padding:12px 10px;color:#475569;font-size:12px;">' + escapeCqHtml(s.submitted_at) + '</td>'
         + '<td style="padding:12px 10px;text-align:center;">'
         + '<div style="display:inline-flex;align-items:center;gap:6px;">'
+        + sendBtn
         + '<button type="button" onclick="viewStudentAnswers(' + subQuizId + ',\'' + escapeCqAttr(s.student_code) + '\')" style="border-radius:6px;font-weight:700;padding:6px 12px;background:linear-gradient(135deg,#4f46e5,#4338ca);color:#fff;border:none;box-shadow:0 2px 5px rgba(79,70,229,0.25);display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;"><i class="fa fa-list-alt"></i> View Answers</button>'
         + '<button type="button" onclick="allowStudentRetake(' + subQuizId + ',\'' + escapeCqAttr(s.student_code) + '\',\'' + escapeCqAttr(s.student_name) + '\')" style="border-radius:6px;font-weight:700;padding:6px 12px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;box-shadow:0 2px 5px rgba(245,158,11,0.25);display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;" title="Reset attempt and allow student to retake this quiz"><i class="fa fa-refresh"></i> Retake</button>'
         + '</div>'
@@ -3268,6 +3407,51 @@ function viewQuizResults(quizId, title){
     document.getElementById('quizResBody').innerHTML = html;
   }).fail(function(xhr, status, err){
     document.getElementById('quizResBody').innerHTML = '<div style="padding:30px;text-align:center;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Failed to load results. (' + (err || status) + ')</p></div>';
+  });
+}
+
+function releaseStudentScore(quizId, studentCode){
+  if(!confirm('Verify and send this student\'s quiz score and AI feedback now?')) return;
+
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+
+  $.post(postUrl, { action: 'release_student_score', quiz_id: quizId, student_code: studentCode }, function(res){
+    if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
+    if(res && res.success){
+      alert(res.msg || 'Score verified and sent to student!');
+      if(typeof _currentQuizId !== 'undefined' && _currentQuizId){
+        viewQuizResults(_currentQuizId);
+      }
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to send score.');
+    }
+  }, 'json').fail(function(xhr, status, err){
+    alert('Request failed: ' + (xhr.responseText || err || 'Network error'));
+  });
+}
+
+function toggleQuizScoresRelease(quizId, currentStatus){
+  var actionName = currentStatus ? 'unrelease_all_scores' : 'release_all_scores';
+  var confirmMsg = currentStatus 
+    ? 'Are you sure you want to hide quiz scores and AI feedback from students in this class?' 
+    : 'Are you sure you want to verify and release all quiz scores and AI feedback to students in this class?';
+
+  if(!confirm(confirmMsg)) return;
+
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+
+  $.post(postUrl, { action: actionName, quiz_id: quizId }, function(res){
+    if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
+    if(res && res.success){
+      alert(res.msg || 'Score release status updated successfully!');
+      if(typeof _currentQuizId !== 'undefined' && _currentQuizId){
+        viewQuizResults(_currentQuizId);
+      }
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to update score release status.');
+    }
+  }, 'json').fail(function(xhr, status, err){
+    alert('Request failed: ' + (xhr.responseText || err || 'Network error'));
   });
 }
 
@@ -3459,6 +3643,11 @@ function viewStudentAnswers(quizId, studentCode){
     var intBg  = totalV === 0 ? '#dcfce7' : (totalV >= 3 ? '#fee2e2' : '#fef3c7');
     var intTxt = totalV === 0 ? '✅ Clean Attempt' : '⚠ ' + totalV + ' Flag' + (totalV !== 1 ? 's' : '') + ' (Tabs: ' + tabSw + ', Fullscreen: ' + fsEx + ')';
 
+    var isAnswerReleased = parseInt(r.is_released || 0) === 1;
+    var sendScoreBtnHtml = !isAnswerReleased
+      ? '<button type="button" onclick="releaseStudentScore(' + quizId + ',\'' + escapeCqAttr(studentCode) + '\')" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 5px rgba(2,132,199,0.25);" title="Verify and release score to this student"><i class="fa fa-paper-plane"></i> Send Score to Student</button>'
+      : '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-check-circle"></i> Score Sent</span>';
+
     var html = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;gap:8px 12px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,0.02);">'
       + '<div style="min-width:70px;"><div id="saTopScore" style="font-size:15px;font-weight:800;color:#0f172a;line-height:1.2;">' + r.score + ' / ' + r.total_points + '</div><div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700;margin-top:2px;">Score</div></div>'
       + '<div style="min-width:70px;"><div id="saTopPct" style="font-size:15px;font-weight:800;color:#4f46e5;line-height:1.2;">' + pct + '%</div><div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700;margin-top:2px;">Percentage</div></div>'
@@ -3468,6 +3657,7 @@ function viewStudentAnswers(quizId, studentCode){
       + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Correct / Wrong</div></div>'
       + '<div style="min-width:110px;"><div style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + intBg + ';color:' + intClr + ';display:inline-block;">' + intTxt + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Integrity</div></div>'
       + '<div style="min-width:110px;"><div style="font-size:11.5px;font-weight:600;color:#475569;line-height:1.2;">' + r.submitted_at + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Submitted</div></div>'
+      + '<div>' + sendScoreBtnHtml + '</div>'
       + '</div>';
 
 
@@ -4639,6 +4829,12 @@ function cancelQuizSubmit(){
   if(confirmModal) confirmModal.style.display = 'none';
 }
 
+function closePostSubmitModal(){
+  var postModal = document.getElementById('quizPostSubmitModal');
+  if(postModal) postModal.style.display = 'none';
+  location.reload();
+}
+
 function executeFinalSubmit(){
   if(_isSubmitting || !_quizId) return;
   _isSubmitting = true;
@@ -4663,42 +4859,18 @@ function executeFinalSubmit(){
     _isSubmitting = false;
     if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
     if(r.success){
-      var pct = r.total>0?Math.round(r.score/r.total*100):0;
-      var grade, gclr, gbg;
-      if(pct>=90){grade='A';gclr='#166534';gbg='#dcfce7';}
-      else if(pct>=80){grade='B';gclr='#1d4ed8';gbg='#dbeafe';}
-      else if(pct>=70){grade='C';gclr='#92400e';gbg='#fef3c7';}
-      else if(pct>=60){grade='D';gclr='#c2410c';gbg='#ffedd5';}
-      else{grade='F';gclr='#991b1b';gbg='#fee2e2';}
+      var submittedQuizId = _quizId;
+      closeQuizModalDirect();
 
-      var barW = pct+'%';
-      var barClr = pct>=75?'#10b981':pct>=50?'#f59e0b':'#ef4444';
-
-      document.getElementById('takeQuizBody').innerHTML=
-        '<div style="text-align:center;padding:32px 24px;">'
-        +'<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 8px 24px rgba(139,92,246,.35);">'
-        +'<i class="fa fa-check" style="color:#fff;font-size:32px;"></i></div>'
-        +'<h3 style="font-size:20px;font-weight:800;color:#0f172a;margin:0 0 4px;">Quiz Submitted!</h3>'
-        +'<p style="font-size:13px;color:#64748b;margin:0 0 24px;">Here\'s how you did</p>'
-        +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;">'
-        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:#0f172a;">'+r.score+'<span style="font-size:14px;color:#94a3b8;font-weight:400;"> / '+r.total+'</span></div>'
-        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Score</div></div>'
-        +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:#8b5cf6;">'+pct+'%</div>'
-        +'<div style="font-size:11px;color:#64748b;font-weight:600;margin-top:2px;">Percentage</div></div>'
-        +'<div style="background:'+gbg+';border:1px solid '+gbg+';border-radius:12px;padding:16px;">'
-        +'<div style="font-size:24px;font-weight:800;color:'+gclr+';">'+grade+'</div>'
-        +'<div style="font-size:11px;color:'+gclr+';font-weight:600;margin-top:2px;opacity:.7;">Grade</div></div>'
-        +'</div>'
-        +'<div style="background:#f8fafc;border-radius:10px;padding:12px 16px;">'
-        +'<div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">'
-        +'<span>Performance</span><span>'+pct+'%</span></div>'
-        +'<div style="background:#e2e8f0;border-radius:99px;height:8px;overflow:hidden;">'
-        +'<div style="height:100%;border-radius:99px;width:'+barW+';background:'+barClr+';transition:width .5s;"></div></div></div>'
-        +'</div>';
-      document.getElementById('takeQuizFoot').style.display='none';
-      setTimeout(function(){ closeQuizModalDirect(); }, 3000);
+      // Show post-submission confirmation dialog
+      var postModal = document.getElementById('quizPostSubmitModal');
+      var viewBtn = document.getElementById('btnPostSubmitViewScore');
+      if(postModal && viewBtn){
+        viewBtn.href = '../student/quizzes.php?review=' + submittedQuizId;
+        postModal.style.display = 'flex';
+      } else {
+        location.href = '../student/quizzes.php?review=' + submittedQuizId;
+      }
     } else {
       document.getElementById('takeQuizBody').insertAdjacentHTML('beforeend',
         '<div style="padding:10px 13px;border-radius:9px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:12px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;">'

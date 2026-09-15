@@ -13,7 +13,7 @@ $displayName = $user['display_name'] ?? 'Teacher';
 
 // Fetch teacher's active created classes for filter and modal dropdowns
 $classesQ = $conn->query("
-    SELECT id, class_name, subject, section, program_code
+    SELECT id, class_name, subject, section, year_level, program_code
     FROM classes
     WHERE teacher_code = '$tc' 
       AND (is_archived = 0 OR is_archived IS NULL)
@@ -569,7 +569,11 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
                 <button class="qz-act-btn" title="View Submissions & Grade" onclick="viewSubmissions('<?php echo $allIds; ?>', '<?php echo addslashes($a['title']); ?>')">
                   <i class="fa fa-eye" style="color:#10b981;"></i>
                 </button>
-                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $a['id']; ?>, '<?php echo addslashes($a['title']); ?>')">
+                <?php
+                  $assignedClassIds = array_values(array_unique(array_filter(array_column($a['subjects'], 'class_id'))));
+                  $assignedIdsJson = htmlspecialchars(json_encode($assignedClassIds), ENT_QUOTES, 'UTF-8');
+                ?>
+                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $a['id']; ?>, '<?php echo addslashes($a['title']); ?>', <?php echo $assignedIdsJson; ?>)">
                   <i class="fa fa-plus-circle" style="color:#059669;"></i>
                 </button>
                 <button class="qz-act-btn btn-danger" title="Delete Assignment" onclick="deleteAssignment('<?php echo $allIds; ?>')">
@@ -606,42 +610,30 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
       <div class="ca-modal-body">
         <form id="createAssignmentForm" onsubmit="event.preventDefault(); submitCreateAssignment();">
           
-          <!-- Unified Multi-Course & Multi-Class Target Selector -->
-          <div class="row">
-            <div class="col-md-5 form-group mb-3">
-              <label style="font-weight:700; font-size:12px; color:#1e293b;"><i class="fa fa-filter" style="color:#0284c7;"></i> Course / Program Filter</label>
-              <select class="form-control-custom" id="asProgramCode" onchange="filterAssignmentClassesByProgram()">
-                <option value="">— All Courses / Programs —</option>
-                <?php if (!empty($BCC_PROGRAMS)): ?>
-                  <?php foreach ($BCC_PROGRAMS as $p): ?>
-                    <option value="<?php echo htmlspecialchars($p['code']); ?>"><?php echo htmlspecialchars($p['code'] . ' — ' . ($p['desc'] ?? $p['code'])); ?></option>
-                  <?php endforeach; ?>
-                <?php else: ?>
-                  <option value="IS">IS</option>
-                  <option value="CRIM">CRIM</option>
-                  <option value="ARTS">ARTS (BSOA, AB)</option>
-                  <option value="EDUCATION">EDUCATION (BEED, BSED, BPED)</option>
-                <?php endif; ?>
-              </select>
-            </div>
-            
-            <div class="col-md-7 form-group mb-3">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
-                <label style="font-weight:700; font-size:12px; color:#1e293b; margin:0;"><i class="fa fa-graduation-cap" style="color:#10b981;"></i> Target Class & Section(s) <span class="text-danger">*</span></label>
-                <div style="font-size:11px;">
-                  <a href="javascript:void(0)" onclick="selectAllTargetClasses(true)" style="color:#10b981; font-weight:700; text-decoration:none; margin-right:8px;"><i class="fa fa-check-square-o"></i> Select All</a>
-                  <a href="javascript:void(0)" onclick="selectAllTargetClasses(false)" style="color:#64748b; font-weight:600; text-decoration:none;"><i class="fa fa-square-o"></i> Clear</a>
-                </div>
-              </div>
-              <select class="form-control-custom" id="asClassId" multiple style="height:115px; padding:6px; border-radius:10px;" required>
-                <?php foreach($classes as $c): ?>
-                  <option value="<?php echo $c['id']; ?>" data-prog="<?php echo htmlspecialchars($c['program_code'] ?? ''); ?>">
-                    <?php echo htmlspecialchars($c['class_name'].' ('.$c['subject'].') - Sec '.$c['section']); ?>
-                  </option>
-                <?php endforeach; ?>
-              </select>
-              <small style="color:#64748b; font-size:11px; margin-top:4px; display:block;"><i class="fa fa-info-circle"></i> Hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd> on Mac) to select multiple courses and classes simultaneously.</small>
-            </div>
+          <!-- Target Class Selector -->
+          <div class="form-group mb-3">
+            <label style="font-weight:700; font-size:12px; color:#1e293b;"><i class="fa fa-graduation-cap" style="color:#10b981;"></i> Target Class to Add / Assign <span class="text-danger">*</span></label>
+            <select class="form-control-custom" id="asClassId" required style="border-radius:8px; font-size:13px; height:40px;">
+              <option value="">Select Target Class...</option>
+              <?php foreach($classes as $c): 
+                $cName = trim($c['class_name'] ?? '');
+                $course = trim($c['program_code'] ?? '');
+                $yr = trim($c['year_level'] ?? '');
+                $sec = trim($c['section'] ?? '');
+                
+                $parts = [];
+                if ($course !== '') $parts[] = $course;
+                if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+                if ($sec !== '') $parts[] = 'Section ' . $sec;
+                
+                $detailStr = implode(' - ', $parts);
+                $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+              ?>
+                <option value="<?php echo $c['id']; ?>">
+                  <?php echo htmlspecialchars($displayLabel); ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
           </div>
 
           <!-- Assignment Title -->
@@ -750,8 +742,21 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
           <label style="font-weight:600;font-size:12px;">Select Target Class Section <span class="text-danger">*</span></label>
           <select class="form-control-custom" id="copyTargetClassId">
             <option value="">— Select Target Class —</option>
-            <?php foreach($classes as $c): ?>
-              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($c['class_name'].' ('.$c['subject'].') - Sec '.$c['section']); ?></option>
+            <?php foreach($classes as $c): 
+              $cName = trim($c['class_name'] ?? '');
+              $course = trim($c['program_code'] ?? '');
+              $yr = trim($c['year_level'] ?? '');
+              $sec = trim($c['section'] ?? '');
+              
+              $parts = [];
+              if ($course !== '') $parts[] = $course;
+              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+              if ($sec !== '') $parts[] = 'Section ' . $sec;
+              
+              $detailStr = implode(' - ', $parts);
+              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+            ?>
+              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -848,26 +853,9 @@ function aiEnhanceInstructions() {
   updateInstructionStats();
 }
 
-function filterAssignmentClassesByProgram() {
-  var prog = $('#asProgramCode').val();
-  $('#asClassId option').each(function(){
-    var optProg = $(this).data('prog');
-    if(!prog || !optProg || optProg === prog) {
-      $(this).show();
-    } else {
-      $(this).hide();
-      $(this).prop('selected', false);
-    }
-  });
-}
-
-function selectAllTargetClasses(selectState) {
-  $('#asClassId option:visible').prop('selected', selectState);
-}
-
 function openCreateAssignmentModal() {
   $('#createAssignmentForm')[0].reset();
-  filterAssignmentClassesByProgram();
+  $('#asClassId').val('');
   updateInstructionStats();
   $('#createAssignmentModal').modal('show');
 }
@@ -880,16 +868,16 @@ function submitCreateAssignment() {
   var due_date = $('#asDueDate').val();
   var is_active = $('#asIsActive').is(':checked') ? 1 : 0;
 
-  var selectedClasses = $('#asClassId').val() || [];
+  var selectedClass = $('#asClassId').val();
 
-  if(!selectedClasses || selectedClasses.length === 0) { alert('Please select at least one target class section.'); return; }
+  if(!selectedClass) { alert('Please select a target class.'); return; }
   if(!title) { alert('Please enter an assignment title.'); return; }
 
   $('#btnSaveAssignment').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
 
   $.post('../shared/assignment_handler.php', {
     action: 'create',
-    class_ids: selectedClasses,
+    class_id: selectedClass,
     title: title,
     instructions: instructions,
     points: points,
@@ -957,18 +945,66 @@ function viewAssignedClasses(title, subjects) {
   $('#assignedClassesModal').modal('show');
 }
 
-function openCopyModal(assignmentId, title) {
+function openCopyModal(assignmentId, title, assignedClassIds) {
   $('#copySourceAssignmentId').val(assignmentId);
   $('#copyAssignmentTitle').text(title);
-  $('#copyTargetClassId').val('');
+  
+  var assignedSet = {};
+  if (Array.isArray(assignedClassIds)) {
+    assignedClassIds.forEach(function(cid){
+      assignedSet[parseInt(cid)] = true;
+    });
+  }
+
+  var selectEl = document.getElementById('copyTargetClassId');
+  var availableCount = 0;
+
+  if (selectEl) {
+    selectEl.value = '';
+    for (var i = 0; i < selectEl.options.length; i++) {
+      var opt = selectEl.options[i];
+      if (!opt.value) continue;
+      var optCid = parseInt(opt.value);
+
+      if (!opt.getAttribute('data-original-label')) {
+        opt.setAttribute('data-original-label', opt.textContent);
+      }
+      var origLabel = opt.getAttribute('data-original-label');
+
+      if (assignedSet[optCid]) {
+        opt.disabled = true;
+        opt.textContent = origLabel + ' — (Already Added)';
+        opt.style.color = '#94a3b8';
+        opt.style.backgroundColor = '#f8fafc';
+      } else {
+        opt.disabled = false;
+        opt.textContent = origLabel;
+        opt.style.color = '';
+        opt.style.backgroundColor = '';
+        availableCount++;
+      }
+    }
+  }
+
+  if (availableCount === 0) {
+    $('#btnSubmitCopy').prop('disabled', true);
+  } else {
+    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-check"></i> Assign to Class');
+  }
+
   $('#copyAssignmentModal').modal('show');
 }
 
 function submitCopyAssignment() {
   var assignmentId = $('#copySourceAssignmentId').val();
   var targetClassId = $('#copyTargetClassId').val();
+  var selectEl = document.getElementById('copyTargetClassId');
+  var selectedOpt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
 
-  if(!targetClassId) { alert('Please select a target class section.'); return; }
+  if(!targetClassId || (selectedOpt && selectedOpt.disabled)) { 
+    alert('Please select an eligible target class section.'); 
+    return; 
+  }
 
   $('#btnSubmitCopy').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Assigning...');
 

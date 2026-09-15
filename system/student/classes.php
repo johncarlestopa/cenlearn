@@ -10,6 +10,62 @@ while($r = $pg_res->fetch_assoc()) {
     $publishedGradesMap[$r['class_id']][$r['term']] = $r;
 }
 
+// Active & Scheduled Live Sessions Map
+$liveSessionsMap = [];
+$schedSessionsMap = [];
+$liveQ = $conn->query("
+    SELECT ls.*, c.id AS class_id
+    FROM live_sessions ls
+    JOIN class_members cm ON ls.class_id = cm.class_id
+    JOIN classes c ON ls.class_id = c.id
+    WHERE cm.user_code = '$uc'
+      AND ls.status IN ('live', 'scheduled')
+    ORDER BY ls.status DESC, ls.scheduled_at ASC
+");
+if ($liveQ) {
+    while ($ls = $liveQ->fetch_assoc()) {
+        $cid = intval($ls['class_id']);
+        if ($ls['status'] === 'live') {
+            $liveSessionsMap[$cid][] = $ls;
+        } else if ($ls['status'] === 'scheduled') {
+            $schedSessionsMap[$cid][] = $ls;
+        }
+    }
+}
+
+// Pending Quizzes Map (Active quizzes not yet submitted by this student)
+$pendingQuizzesMap = [];
+$pqQ = $conn->query("
+    SELECT q.class_id, COUNT(DISTINCT q.id) AS count, MIN(q.due_date) AS next_due
+    FROM quizzes q
+    JOIN class_members cm ON q.class_id = cm.class_id
+    WHERE cm.user_code = '$uc'
+      AND q.is_active = 1
+      AND NOT EXISTS (SELECT 1 FROM quiz_submissions qs WHERE qs.quiz_id = q.id AND qs.student_code = '$uc')
+    GROUP BY q.class_id
+");
+if ($pqQ) {
+    while ($row = $pqQ->fetch_assoc()) {
+        $pendingQuizzesMap[intval($row['class_id'])] = $row;
+    }
+}
+
+// Pending Assignments Map (Assignments not yet submitted by this student)
+$pendingAssignMap = [];
+$paQ = $conn->query("
+    SELECT a.class_id, COUNT(DISTINCT a.id) AS count, MIN(a.due_date) AS next_due
+    FROM assignments a
+    JOIN class_members cm ON a.class_id = cm.class_id
+    WHERE cm.user_code = '$uc'
+      AND NOT EXISTS (SELECT 1 FROM assignment_submissions asub WHERE asub.assignment_id = a.id AND asub.student_code = '$uc')
+    GROUP BY a.class_id
+");
+if ($paQ) {
+    while ($row = $paQ->fetch_assoc()) {
+        $pendingAssignMap[intval($row['class_id'])] = $row;
+    }
+}
+
 $user['program_code'] = $user['program_code'] ?? '';
 $user['year_level']   = $user['year_level']   ?? '';
 $user['section']      = $user['section']       ?? '';
@@ -339,6 +395,15 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       box-shadow: 0 8px 24px rgba(23, 146, 187, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
       border-color: #7dd3fc;
     }
+    @keyframes live-pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+      70% { transform: scale(1.2); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+    }
+    .live-dot-pulse {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #fff;
+      animation: live-pulse 1.5s infinite;
+    }
     .crc-left {
       display: flex;
       align-items: center;
@@ -512,7 +577,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="s-footer">
@@ -664,6 +729,46 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
               <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
                   <span style="font-size:11px; color:#64748b; font-weight:700;"><i class="fa fa-graduation-cap" style="color:#8b5cf6;"></i> Released Grades:</span>
                   <?php echo $gradesHtml; ?>
+              </div>
+              <?php endif; ?>
+
+              <?php
+              $cid = intval($c['id']);
+              $hasLive = !empty($liveSessionsMap[$cid]);
+              $hasSched = !empty($schedSessionsMap[$cid]);
+              $hasPendingQuiz = !empty($pendingQuizzesMap[$cid]);
+              $hasPendingAssign = !empty($pendingAssignMap[$cid]);
+              if ($hasLive || $hasSched || $hasPendingQuiz || $hasPendingAssign):
+              ?>
+              <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                <span style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: .5px;"><i class="fa fa-bell-o" style="color:#38bdf8;"></i> Activities:</span>
+                <?php if ($hasLive): ?>
+                  <a href="../shared/live_class.php?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:800;text-decoration:none;box-shadow:0 2px 8px rgba(239,68,68,0.4);">
+                    <span class="live-dot-pulse"></span> LIVE Online Class Now &rarr;
+                  </a>
+                <?php elseif ($hasSched): 
+                  $sc = $schedSessionsMap[$cid][0];
+                ?>
+                  <a href="../shared/live_class.php?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                    <i class="fa fa-video-camera" style="color:#0284c7;"></i> Upcoming Class: <?php echo date('M d, g:i A', strtotime($sc['scheduled_at'])); ?>
+                  </a>
+                <?php endif; ?>
+
+                <?php if ($hasPendingQuiz): 
+                  $qc = intval($pendingQuizzesMap[$cid]['count']);
+                ?>
+                  <a href="../shared/class_view.php?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#faf5ff;color:#7c3aed;border:1px solid #d8b4fe;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                    <i class="fa fa-question-circle" style="color:#9333ea;"></i> <?php echo $qc; ?> Coming Quiz<?php echo $qc > 1 ? 'zes' : ''; ?>
+                  </a>
+                <?php endif; ?>
+
+                <?php if ($hasPendingAssign): 
+                  $ac = intval($pendingAssignMap[$cid]['count']);
+                ?>
+                  <a href="../shared/class_view.php?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                    <i class="fa fa-pencil-square-o" style="color:#d97706;"></i> <?php echo $ac; ?> Coming Assignment<?php echo $ac > 1 ? 's' : ''; ?>
+                  </a>
+                <?php endif; ?>
               </div>
               <?php endif; ?>
             </div>

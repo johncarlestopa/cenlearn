@@ -241,7 +241,7 @@ $recentAssignments = $conn->query("
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grades Dashboard — CenLearn</title>
+  <title>Grades — CenLearn</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -441,7 +441,7 @@ $recentAssignments = $conn->query("
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="active"><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li class="active"><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -461,7 +461,7 @@ $recentAssignments = $conn->query("
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div class="sd-topbar-title">
-        <h3>Grades Dashboard</h3>
+        <h3>Grades</h3>
         <p>Comprehensive academic records & official term evaluation</p>
       </div>
     </div>

@@ -672,6 +672,10 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'correct_replacement' => 'varchar(255) DEFAULT NULL'
             ]);
 
+            safeAddColumns($conn, 'quizzes', [
+                'scores_released'      => 'tinyint(1) DEFAULT 0'
+            ]);
+
             safeAddColumns($conn, 'quiz_submissions', [
                 'tab_switches'         => 'int(11) DEFAULT 0',
                 'fullscreen_exits'     => 'int(11) DEFAULT 0',
@@ -682,7 +686,9 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'teacher_overrides'    => 'text DEFAULT NULL',
                 'teacher_feedback'     => 'text DEFAULT NULL',
                 'final_score'          => 'decimal(6,2) DEFAULT NULL',
-                'module_version_used'  => "varchar(20) DEFAULT NULL"
+                'module_version_used'  => "varchar(20) DEFAULT NULL",
+                'is_released'          => 'tinyint(1) DEFAULT 0',
+                'released_at'          => 'datetime DEFAULT NULL'
             ]);
 
             safeAddColumns($conn, 'quiz_attempts', [

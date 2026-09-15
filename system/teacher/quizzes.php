@@ -12,7 +12,7 @@ $displayName = $user['display_name'] ?? 'Teacher';
 
 // Fetch teacher's active created classes for filter and modal dropdowns (excluding Manage Subject templates)
 $classesQ = $conn->query("
-    SELECT id, class_name, subject, section, program_code
+    SELECT id, class_name, subject, section, year_level, program_code
     FROM classes
     WHERE teacher_code = '$tc' 
       AND (is_archived = 0 OR is_archived IS NULL)
@@ -34,7 +34,7 @@ $statusFilter = isset($_GET['status']) && $_GET['status'] !== '' ? intval($_GET[
 
 $whereConds = ["(q.teacher_code = '$tc' OR c.teacher_code = '$tc')", "(c.is_archived = 0 OR c.is_archived IS NULL)"];
 if($classFilter > 0)  $whereConds[] = "q.class_id = $classFilter";
-if(in_array($termFilter, ['midterm','final','none'])) $whereConds[] = "q.term = '$termFilter'";
+if(in_array($termFilter, ['midterm','final','midterm_exam','final_exam','exam','none'])) $whereConds[] = "q.term = '$termFilter'";
 if($statusFilter === 1 || $statusFilter === 0) $whereConds[] = "q.is_active = $statusFilter";
 
 $whereSql = implode(' AND ', $whereConds);
@@ -324,6 +324,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .qz-term-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 2px 7px; border-radius: 5px; }
     .qz-term-midterm { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
     .qz-term-final { background: #fae8ff; color: #86198f; border: 1px solid #f5d0fe; }
+    .qz-term-midterm_exam, .qz-term-final_exam, .qz-term-exam { background: #faf5ff; color: #6b21a8; border: 1.5px solid #d8b4fe; font-weight: 800; }
     .qz-term-none { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
 
     .qrc-meta {
@@ -627,9 +628,22 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <div class="qz-filter-group">
         <select class="qz-select" onchange="applyFilters()" id="filterClass">
           <option value="0">All Classes</option>
-          <?php foreach($classes as $c): ?>
+          <?php foreach($classes as $c): 
+            $cName = trim($c['class_name'] ?? '');
+            $course = trim($c['program_code'] ?? '');
+            $yr = trim($c['year_level'] ?? '');
+            $sec = trim($c['section'] ?? '');
+            
+            $parts = [];
+            if ($course !== '') $parts[] = $course;
+            if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+            if ($sec !== '') $parts[] = 'Section ' . $sec;
+            
+            $detailStr = implode(' - ', $parts);
+            $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+          ?>
             <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] === $classFilter ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($c['class_name'].' ('.$c['subject'].')'); ?>
+              <?php echo htmlspecialchars($displayLabel); ?>
             </option>
           <?php endforeach; ?>
         </select>
@@ -638,6 +652,9 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <option value="">All Terms</option>
           <option value="midterm" <?php echo $termFilter === 'midterm' ? 'selected' : ''; ?>>Midterm</option>
           <option value="final" <?php echo $termFilter === 'final' ? 'selected' : ''; ?>>Final</option>
+          <option value="midterm_exam" <?php echo $termFilter === 'midterm_exam' ? 'selected' : ''; ?>>Midterm Exam</option>
+          <option value="final_exam" <?php echo $termFilter === 'final_exam' ? 'selected' : ''; ?>>Final Exam</option>
+          <option value="none" <?php echo $termFilter === 'none' ? 'selected' : ''; ?>>Practice</option>
         </select>
 
         <select class="qz-select" onchange="applyFilters()" id="filterStatus">
@@ -696,7 +713,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                     <i class="fa fa-file-text-o"></i> Unassigned Template
                   </span>
                 <?php endif; ?>
-                <span class="qz-term-badge <?php echo $termClass; ?>"><?php echo strtoupper($q['term']); ?></span>
+                <span class="qz-term-badge <?php echo $termClass; ?>"><?php echo strtoupper(str_replace('_', ' ', $q['term'])); ?></span>
                 <div class="qrc-meta">
                   <span class="qz-pill" title="Number of Questions"><i class="fa fa-question-circle" style="color:#6366f1;"></i> <strong><?php echo $q['question_count']; ?></strong> Questions</span>
                   <span class="qz-pill" title="Total Points"><i class="fa fa-trophy" style="color:#f59e0b;"></i> <strong><?php echo $q['calculated_points']; ?></strong> Pts</span>
@@ -721,7 +738,11 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 <button class="qz-act-btn" title="View Questions & Answer Key" onclick="viewSubmissions('<?php echo $allIds; ?>')">
                   <i class="fa fa-eye"></i>
                 </button>
-                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $q['id']; ?>, '<?php echo addslashes($q['title']); ?>', '<?php echo !empty($q['start_date']) ? date('Y-m-d\TH:i', strtotime($q['start_date'])) : ''; ?>', '<?php echo !empty($q['due_date']) ? date('Y-m-d\TH:i', strtotime($q['due_date'])) : ''; ?>')">
+                <?php
+                  $assignedClassIds = array_values(array_unique(array_filter(array_column($q['subjects'], 'class_id'))));
+                  $assignedIdsJson = htmlspecialchars(json_encode($assignedClassIds), ENT_QUOTES, 'UTF-8');
+                ?>
+                <button class="qz-act-btn" title="Add Class / Assign to Class" onclick="openCopyModal(<?php echo $q['id']; ?>, '<?php echo addslashes($q['title']); ?>', '<?php echo !empty($q['start_date']) ? date('Y-m-d\TH:i', strtotime($q['start_date'])) : ''; ?>', '<?php echo !empty($q['due_date']) ? date('Y-m-d\TH:i', strtotime($q['due_date'])) : ''; ?>', <?php echo $assignedIdsJson; ?>)">
                   <i class="fa fa-plus-circle" style="color:#10b981;"></i>
                 </button>
                 <button class="qz-act-btn btn-danger" title="Delete Quiz" onclick="deleteQuiz('<?php echo $allIds; ?>')">
@@ -841,11 +862,20 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <select class="form-control" id="copyTargetClassId" required style="border-radius:8px;font-size:13px;height:40px;">
             <option value="">Select Target Class...</option>
             <?php foreach($classes as $c): 
-              $secTag = !empty($c['section']) ? ' - Sec ' . $c['section'] : '';
-              $progTag = !empty($c['program_code']) ? ' [' . $c['program_code'] . ']' : '';
-              $cLabel = htmlspecialchars($c['class_name'] . $secTag . $progTag);
+              $cName = trim($c['class_name'] ?? '');
+              $course = trim($c['program_code'] ?? '');
+              $yr = trim($c['year_level'] ?? '');
+              $sec = trim($c['section'] ?? '');
+              
+              $parts = [];
+              if ($course !== '') $parts[] = $course;
+              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+              if ($sec !== '') $parts[] = 'Section ' . $sec;
+              
+              $detailStr = implode(' - ', $parts);
+              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
             ?>
-              <option value="<?php echo $c['id']; ?>"><?php echo $cLabel; ?></option>
+              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -927,6 +957,8 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <select class="form-control" id="cqQuizTerm" style="height: 32px; font-size: 11.5px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 8px; color: #1e293b;">
               <option value="midterm">Midterm</option>
               <option value="final">Final</option>
+              <option value="midterm_exam">Midterm Exam</option>
+              <option value="final_exam">Final Exam</option>
               <option value="none">Practice</option>
             </select>
           </div>
@@ -2319,20 +2351,45 @@ function viewSubmissions(quizId) {
     }
     $('#quizQuestionsContainer').html(qListHtml);
 
-    // ── RENDER STUDENT SUBMISSIONS & PER-STUDENT RETAKE BUTTONS ──
-    var subHtml = '';
+    // ── RENDER SUBMISSIONS TABLE ──
+    var isAllReleased = parseInt(res.quiz.scores_released || 0) === 1;
+    var releaseBtnHtml = isAllReleased 
+      ? `<button type="button" class="btn btn-sm" onclick="toggleQuizScoresRelease('${quizId}', 1)" style="background:#f1f5f9;color:#475569;border:1.5px solid #cbd5e1;font-weight:700;border-radius:8px;padding:7px 14px;cursor:pointer;"><i class="fa fa-eye-slash"></i> Hide Scores from Students</button>`
+      : `<button type="button" class="btn btn-sm" onclick="toggleQuizScoresRelease('${quizId}', 0)" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;font-weight:700;border-radius:8px;padding:7px 14px;cursor:pointer;box-shadow:0 3px 10px rgba(16,185,129,0.3);"><i class="fa fa-paper-plane"></i> Verify &amp; Release All Scores to Students</button>`;
+
+    var releaseBannerHtml = `
+      <div style="background:#fff;border:1.5px solid ${isAllReleased ? '#86efac' : '#fde68a'};border-radius:12px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:13px;color:#0f172a;"><i class="fa fa-shield" style="color:#6366f1;"></i> Student Score Visibility:</strong>
+            ${isAllReleased 
+              ? '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:800;"><i class="fa fa-check-circle"></i> Scores &amp; AI Feedback Released to Students</span>' 
+              : '<span style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:800;"><i class="fa fa-clock-o"></i> Scores Hidden (Pending Teacher Verification)</span>'}
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:4px;">
+            ${isAllReleased ? 'Students in this class can view their individual quiz scores and AI educational feedback.' : 'Students cannot see their quiz scores or AI tutor feedback until you verify and release them.'}
+          </div>
+        </div>
+        <div>
+          ${releaseBtnHtml}
+        </div>
+      </div>
+    `;
+
+    var subHtml = releaseBannerHtml;
     if(subs.length === 0){
-      subHtml = '<div class="alert alert-info" style="margin:10px 0;"><i class="fa fa-info-circle"></i> No student submissions recorded for this quiz yet.</div>';
+      subHtml += '<div class="alert alert-info" style="margin:10px 0;"><i class="fa fa-info-circle"></i> No students have submitted this quiz yet.</div>';
     } else {
-      subHtml = `
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-          <table class="table table-hover" style="margin:0;font-size:13px;">
+      subHtml += `
+        <div class="table-responsive" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <table class="table table-hover" style="margin:0;background:#fff;">
             <thead style="background:#f8fafc;color:#475569;font-weight:700;border-bottom:1px solid #e2e8f0;">
               <tr>
                 <th style="padding:12px 14px;">Student Name</th>
                 <th style="padding:12px 10px;">ID Number</th>
                 <th style="padding:12px 10px;">Score</th>
                 <th style="padding:12px 10px;text-align:center;">Percentage</th>
+                <th style="padding:12px 10px;text-align:center;">Status</th>
                 <th style="padding:12px 10px;">Submitted Date</th>
                 <th style="padding:12px 14px;text-align:right;">Actions</th>
               </tr>
@@ -2348,6 +2405,14 @@ function viewSubmissions(quizId) {
         var pctColor = (pct >= 75) ? '#15803d' : ((pct >= 60) ? '#b45309' : '#dc2626');
         var sName = escapeCqHtml(s.first_name + ' ' + s.last_name);
         var sCode = escapeCqHtml(s.user_code || s.student_code);
+        var isSubReleased = (parseInt(s.is_released || 0) === 1 || isAllReleased);
+        var releaseBadge = isSubReleased 
+          ? '<span style="background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;white-space:nowrap;"><i class="fa fa-check-circle"></i> Sent</span>'
+          : '<span style="background:#fffbeb;color:#b45309;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;white-space:nowrap;"><i class="fa fa-clock-o"></i> Pending</span>';
+
+        var sendBtn = (!isSubReleased) 
+          ? `<button type="button" class="btn btn-xs" onclick="releaseStudentScore('${quizId}','${escapeCqAttr(s.user_code || s.student_code)}')" style="background:#0284c7;color:#fff;border-radius:6px;font-weight:700;padding:5px 10px;border:none;" title="Verify and send score & feedback to this student"><i class="fa fa-paper-plane"></i> Send Score</button>`
+          : '';
 
         subHtml += `
           <tr style="border-bottom:1px solid #f1f5f9;">
@@ -2359,9 +2424,13 @@ function viewSubmissions(quizId) {
             <td style="padding:12px 10px;text-align:center;">
               <span style="background:${pctBg};color:${pctColor};padding:3px 8px;border-radius:6px;font-size:11.5px;font-weight:800;">${pct}%</span>
             </td>
+            <td style="padding:12px 10px;text-align:center;">
+              ${releaseBadge}
+            </td>
             <td style="padding:12px 10px;color:#64748b;font-size:12px;">${escapeCqHtml(s.submitted_at)}</td>
             <td style="padding:12px 14px;text-align:right;">
               <div style="display:inline-flex;align-items:center;gap:6px;">
+                ${sendBtn}
                 <button type="button" class="btn btn-xs" onclick="viewStudentAnswers('${quizId}','${escapeCqAttr(s.user_code || s.student_code)}')" style="background:#4f46e5;color:#fff;border-radius:6px;font-weight:700;padding:5px 10px;border:none;">
                   <i class="fa fa-eye"></i> View Answers
                 </button>
@@ -2430,6 +2499,9 @@ function viewStudentAnswers(quizId, studentCode) {
         <span class="label ${pctBadge}" style="font-size:13px;padding:6px 12px;border-radius:8px;">
           Score: <strong>${res.score}</strong> / ${res.total_points} (${pct}%)
         </span>
+        <button type="button" onclick="releaseStudentScore(currentActiveQuizId, '${escapeCqAttr(res.student_code)}')" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 4px rgba(2,132,199,0.25);" title="Verify and release score to this student">
+          <i class="fa fa-paper-plane"></i> Send Score to Student
+        </button>
         <button type="button" onclick="allowStudentRetake(currentActiveQuizId, '${escapeCqAttr(res.student_code)}', '${escapeCqAttr(res.student_name)}')" style="background:#d97706;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 4px rgba(217,119,6,0.25);" title="Reset ONLY this student's submission to allow retake">
           <i class="fa fa-refresh"></i> Allow Retake
         </button>
@@ -3032,13 +3104,101 @@ function saveEssayOverride(subId, qId, quizId, studentCode) {
   });
 }
 
-function openCopyModal(quizId, quizTitle, startDate, dueDate) {
+function toggleQuizScoresRelease(quizId, currentStatus) {
+  var actionName = currentStatus ? 'unrelease_all_scores' : 'release_all_scores';
+  var confirmMsg = currentStatus 
+    ? 'Are you sure you want to hide quiz scores and AI feedback from students?' 
+    : 'Are you sure you want to verify and release all quiz scores and AI educational feedback to students in this class?';
+
+  if(!confirm(confirmMsg)) return;
+
+  $.post('../shared/quiz_handler.php', {
+    action: actionName,
+    quiz_id: quizId
+  }, function(res){
+    if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
+    if(res && res.success){
+      alert(res.msg || 'Score release status updated successfully!');
+      viewSubmissions(quizId);
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to update score release status.');
+    }
+  }, 'json').fail(function(xhr, status, error){
+    alert('Request failed: ' + (xhr.responseText || error || 'Network error'));
+  });
+}
+
+function releaseStudentScore(quizId, studentCode) {
+  if(!confirm('Verify and send this student\'s quiz score and AI feedback now?')) return;
+
+  $.post('../shared/quiz_handler.php', {
+    action: 'release_student_score',
+    quiz_id: quizId,
+    student_code: studentCode
+  }, function(res){
+    if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
+    if(res && res.success){
+      alert(res.msg || 'Score verified and sent to student!');
+      viewSubmissions(quizId);
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to send score.');
+    }
+  }, 'json').fail(function(xhr, status, error){
+    alert('Request failed: ' + (xhr.responseText || error || 'Network error'));
+  });
+}
+
+function openCopyModal(quizId, quizTitle, startDate, dueDate, assignedClassIds) {
   $('#copySourceId').val(quizId);
-  $('#copyTargetClassId').val('');
   $('#copyStartDate').val(startDate || '');
   $('#copyDueDate').val(dueDate || '');
   $('#copyAlert').hide();
   $('#copyQuizModalTitle').html('<i class="fa fa-plus-circle"></i> Add Class &bull; ' + escapeCqHtml(quizTitle));
+
+  var assignedSet = {};
+  if (Array.isArray(assignedClassIds)) {
+    assignedClassIds.forEach(function(cid){
+      assignedSet[parseInt(cid)] = true;
+    });
+  }
+
+  var selectEl = document.getElementById('copyTargetClassId');
+  var availableCount = 0;
+
+  if (selectEl) {
+    selectEl.value = '';
+    for (var i = 0; i < selectEl.options.length; i++) {
+      var opt = selectEl.options[i];
+      if (!opt.value) continue;
+      var optCid = parseInt(opt.value);
+
+      if (!opt.getAttribute('data-original-label')) {
+        opt.setAttribute('data-original-label', opt.textContent);
+      }
+      var origLabel = opt.getAttribute('data-original-label');
+
+      if (assignedSet[optCid]) {
+        opt.disabled = true;
+        opt.textContent = origLabel + ' — (Already Added)';
+        opt.style.color = '#94a3b8';
+        opt.style.backgroundColor = '#f8fafc';
+      } else {
+        opt.disabled = false;
+        opt.textContent = origLabel;
+        opt.style.color = '';
+        opt.style.backgroundColor = '';
+        availableCount++;
+      }
+    }
+  }
+
+  if (availableCount === 0) {
+    $('#copyAlert').attr('class', 'alert alert-info').html('<i class="fa fa-info-circle"></i> This quiz has already been added to all of your available classes.').show();
+    $('#btnSubmitCopy').prop('disabled', true);
+  } else {
+    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-plus"></i> Add Class');
+  }
+
   $('#copyQuizModal').modal('show');
 }
 
@@ -3048,8 +3208,11 @@ function submitCopyQuiz() {
   const startDate = $('#copyStartDate').val();
   const dueDate = $('#copyDueDate').val();
 
-  if(!targetId) {
-    $('#copyAlert').attr('class','alert alert-danger').text('Please select a target class to add/assign this quiz.').show();
+  const selectEl = document.getElementById('copyTargetClassId');
+  const selectedOpt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
+
+  if(!targetId || (selectedOpt && selectedOpt.disabled)) {
+    $('#copyAlert').attr('class','alert alert-danger').text('Please select an eligible target class that does not already have this quiz.').show();
     return;
   }
 

@@ -358,9 +358,12 @@ if ($action === 'clone_quiz') {
     if ($term !== 'none') {
         $qColTitle = $conn->real_escape_string($titleToUse);
         $maxScore = $totalPoints > 0 ? $totalPoints : 100;
+        $isExam = (strpos($term, 'exam') !== false || $term === 'exam');
+        $comp = $isExam ? 'exam' : 'written';
+        $actualTerm = (strpos($term, 'final') !== false) ? 'final' : 'midterm';
         $conn->query("
             INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
-            VALUES ($target_class_id, 'written', '$qColTitle', $maxScore, 0, '$termSql', $new_quiz_id)
+            VALUES ($target_class_id, '$comp', '$qColTitle', $maxScore, 0, '$actualTerm', $new_quiz_id)
         ");
     }
 

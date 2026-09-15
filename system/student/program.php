@@ -242,7 +242,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">

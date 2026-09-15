@@ -14,9 +14,12 @@
 
 if (!function_exists('calculateSessionParticipation')) {
     function calculateSessionParticipation($conn, $session_id, $student_code = null) {
-        $sq = $conn->query("SELECT id, class_id, status, started_at, scheduled_at, ended_at, term, title, teacher_code FROM live_sessions WHERE id=$session_id LIMIT 1");
+        $sq = $conn->query("SELECT id, class_id, status, started_at, scheduled_at, ended_at, term, title, teacher_code, present_threshold, late_threshold FROM live_sessions WHERE id=$session_id LIMIT 1");
         if (!$sq || $sq->num_rows === 0) return [];
         $sess = $sq->fetch_assoc();
+
+        $presentThresh = (isset($sess['present_threshold']) && intval($sess['present_threshold']) > 0) ? floatval($sess['present_threshold']) : 70.0;
+        $lateThresh    = (isset($sess['late_threshold']) && intval($sess['late_threshold']) >= 0) ? floatval($sess['late_threshold']) : 30.0;
 
         $class_id    = intval($sess['class_id']);
         $sessStart   = $sess['started_at'] ?: $sess['scheduled_at'] ?: null;
@@ -92,11 +95,11 @@ if (!function_exists('calculateSessionParticipation')) {
 
                 $pct = ($sessionSecs > 0) ? min(100.0, round(($durSecs / $sessionSecs) * 100, 1)) : 100.0;
 
-                if ($pct >= 70.0) {
+                if ($pct >= $presentThresh) {
                     $status = 'present';
                     $score  = 2.00;
                     $status_label = 'Present (2 pts)';
-                } elseif ($pct >= 30.0) {
+                } elseif ($pct >= $lateThresh) {
                     $status = 'late';
                     $score  = 1.00;
                     $status_label = 'Late (1 pt)';

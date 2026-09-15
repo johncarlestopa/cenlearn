@@ -20,11 +20,13 @@ $action = $_POST['action'] ?? $_GET['action'] ?? '';
 if($action === 'schedule' && $role === 'TEACHER'){
     $class_id    = intval($_POST['class_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
-    if(!$title)  $title = $conn->real_escape_string('Live Class: ' . date('M d, g:i A'));
+    if(!$title)  $title = $conn->real_escape_string('Online Class: ' . date('M d, g:i A'));
     $scheduled   = trim($_POST['scheduled_at'] ?? '');
     $room_id     = $conn->real_escape_string('cenlearn_'.md5($uc.'_'.$class_id));
     $term        = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
     if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+    $present_thresh = isset($_POST['present_threshold']) ? max(1, min(100, intval($_POST['present_threshold']))) : 70;
+    $late_thresh    = isset($_POST['late_threshold']) ? max(0, min(99, intval($_POST['late_threshold']))) : 30;
 
     $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
     if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
@@ -32,8 +34,8 @@ if($action === 'schedule' && $role === 'TEACHER'){
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
 
-    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term)
-                  VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term')");
+    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
+                  VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term',$present_thresh,$late_thresh)");
     echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
     exit;
 }

@@ -93,15 +93,19 @@ if ($qzList) {
         $qmax = floatval($qptsRow['total'] ?? 0);
         if ($qmax <= 0) $qmax = 100;
         
+        $isExam = (strpos($qterm, 'exam') !== false || $qterm === 'exam');
+        $comp = $isExam ? 'exam' : 'written';
+        $actualTerm = (strpos($qterm, 'final') !== false) ? 'final' : 'midterm';
+        
         // Ensure column exists
         $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$qid LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
-                          VALUES ($class_id, 'written', '$qtitle', $qmax, 0, '$qterm', $qid)");
+                          VALUES ($class_id, '$comp', '$qtitle', $qmax, 0, '$actualTerm', $qid)");
             $col_id = $conn->insert_id;
         } else {
             $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET max_score=$qmax, title='$qtitle', term='$qterm' WHERE id=$col_id");
+            $conn->query("UPDATE class_record_columns SET component='$comp', max_score=$qmax, title='$qtitle', term='$actualTerm' WHERE id=$col_id");
         }
         
         // Sync student submissions for this quiz

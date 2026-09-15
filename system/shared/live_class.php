@@ -1205,7 +1205,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
       <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sidebar-footer">
@@ -1254,9 +1254,6 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <div style="display:flex;gap:4px;align-items:center;" id="cpDots"></div>
       <span class="cp-label">Connectivity</span>
     </div>
-    <button class="btn-lc accent sm" onclick="openAttendanceModal()">
-      <i class="fa fa-list"></i> Attendance
-    </button>
     <?php endif; ?>
   </div>
 </div>
@@ -1270,7 +1267,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <!-- Sessions card -->
     <div class="lc-card">
       <div class="lc-card-hdr">
-        <h3><i class="fa fa-video-camera"></i> Live Sessions</h3>
+        <h3><i class="fa fa-video-camera"></i> Online Classes</h3>
         <?php if($isTeacher): ?>
         <button class="btn-lc accent sm" onclick="openScheduleModal()">
           <i class="fa fa-plus"></i> New Session
@@ -1281,7 +1278,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         <?php if(empty($sessions)): ?>
         <div class="empty-state">
           <i class="fa fa-video-camera"></i>
-          <?php echo $isTeacher ? 'No sessions yet. Schedule your first live class.' : 'No live sessions scheduled yet.'; ?>
+          <?php echo $isTeacher ? 'No online classes yet. Schedule your first online class.' : 'No online classes scheduled yet.'; ?>
         </div>
         <?php else: ?>
         <?php foreach($sessions as $s):
@@ -1292,7 +1289,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         <div class="sess-card">
           <div class="sess-dot <?php echo $s['status']; ?>"></div>
           <div class="sess-info">
-            <div class="sess-title"><?php echo htmlspecialchars($s['title'] ?: 'Live Class'); ?></div>
+            <div class="sess-title"><?php echo htmlspecialchars(str_ireplace('Live Class', 'Online Class', $s['title'] ?: 'Online Class')); ?></div>
             <div class="sess-meta">
               <span><?php echo $statusLabel; ?></span>
               <?php if($s['scheduled_at']): ?>
@@ -1314,7 +1311,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
               <button class="btn-lc red sm" onclick="endSession(<?php echo $s['id']; ?>)"><i class="fa fa-stop"></i> End</button>
               <?php endif; ?>
               <?php if($s['status']==='ended' || $s['status']==='live'): ?>
-              <button class="btn-lc blue sm" onclick="viewAttendance(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars(addslashes($s['title']?:'Live Class')); ?>')"><i class="fa fa-list"></i> Attendance</button>
+              <button class="btn-lc blue sm" onclick="viewAttendance(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $s['title']?:'Online Class'))); ?>')"><i class="fa fa-list"></i> Attendance</button>
               <?php endif; ?>
             <?php else: ?>
               <?php if($s['status']==='live'): ?>
@@ -1474,28 +1471,88 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
 <!-- Schedule modal -->
 <div class="lc-modal-overlay" id="scheduleModal">
-  <div class="lc-modal">
+  <div class="lc-modal" style="max-width:480px;">
     <div class="lc-modal-head">
-      <h4><i class="fa fa-calendar-plus-o" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Schedule Live Class</h4>
+      <h4><i class="fa fa-calendar-plus-o" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Schedule Online Class</h4>
       <button class="lc-modal-x" onclick="closeModal('scheduleModal')">&times;</button>
     </div>
     <div class="lc-modal-body">
-      <div class="lc-field"><label>Scheduled Date &amp; Time</label><input type="datetime-local" id="sessDate"></div>
+      <!-- Date & Time split inputs -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+        <div class="lc-field" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;font-weight:600;margin-bottom:6px;">
+            <i class="fa fa-calendar" style="color:<?php echo $accent;?>;font-size:11px;"></i>
+            Scheduled Date <span style="color:#ef4444;">*</span>
+          </label>
+          <input type="date" id="sessDateDay" required style="width:100%;padding:10px 12px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;color:#f1f5f9;font-family:inherit;outline:none;">
+        </div>
+        <div class="lc-field" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;font-weight:600;margin-bottom:6px;">
+            <i class="fa fa-clock-o" style="color:<?php echo $accent;?>;font-size:11px;"></i>
+            Scheduled Time <span style="color:#ef4444;">*</span>
+          </label>
+          <input type="time" id="sessDateTime" required style="width:100%;padding:10px 12px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;color:#f1f5f9;font-family:inherit;outline:none;">
+        </div>
+      </div>
+
+      <!-- Attendance Join & Participation Percentage Thresholds -->
+      <div style="background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:#f1f5f9;font-weight:700;">
+            <i class="fa fa-percent" style="color:<?php echo $accent;?>;font-size:11px;"></i>
+            Attendance Percentage Criteria
+          </label>
+          <span style="font-size:10px;color:#94a3b8;">Based on % time in class</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:11px;color:#86efac;font-weight:600;display:flex;align-items:center;gap:4px;margin-bottom:4px;">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>
+              Present Threshold
+            </label>
+            <div style="position:relative;">
+              <input type="number" id="sessPresentThresh" value="70" min="1" max="100" style="width:100%;padding:8px 24px 8px 10px;background:rgba(255,255,255,.06);border:1.5px solid rgba(34,197,94,.3);border-radius:8px;font-size:13px;color:#f1f5f9;font-weight:700;outline:none;" oninput="updateThreshPreview()">
+              <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#94a3b8;font-weight:700;">%</span>
+            </div>
+            <span style="font-size:9.5px;color:#94a3b8;display:block;margin-top:3px;">Marked Present if &ge; this %</span>
+          </div>
+
+          <div>
+            <label style="font-size:11px;color:#fde047;font-weight:600;display:flex;align-items:center;gap:4px;margin-bottom:4px;">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#eab308;"></span>
+              Late Threshold
+            </label>
+            <div style="position:relative;">
+              <input type="number" id="sessLateThresh" value="30" min="0" max="99" style="width:100%;padding:8px 24px 8px 10px;background:rgba(255,255,255,.06);border:1.5px solid rgba(234,179,8,.3);border-radius:8px;font-size:13px;color:#f1f5f9;font-weight:700;outline:none;" oninput="updateThreshPreview()">
+              <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#94a3b8;font-weight:700;">%</span>
+            </div>
+            <span style="font-size:9.5px;color:#94a3b8;display:block;margin-top:3px;">Marked Late if &ge; this %</span>
+          </div>
+        </div>
+
+        <div id="threshSummary" style="font-size:10.5px;color:#cbd5e1;background:rgba(0,0,0,.25);padding:6px 10px;border-radius:6px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;border:1px dashed rgba(255,255,255,.08);">
+          <span><strong style="color:#4ade80;">● Present:</strong> &ge; <span id="lblPresentThresh">70</span>%</span>
+          <span><strong style="color:#facc15;">● Late:</strong> <span id="lblLateThresh">30</span>% &ndash; <span id="lblLateMaxThresh">69</span>%</span>
+          <span><strong style="color:#f87171;">● Absent:</strong> &lt; <span id="lblAbsentThresh">30</span>%</span>
+        </div>
+      </div>
+
       <div class="lc-field">
         <label style="display:flex;align-items:center;gap:6px;">
           <i class="fa fa-book" style="color:<?php echo $accent;?>;font-size:11px;"></i>
           Class Record Term
         </label>
-        <select id="sessTerm" style="width:100%;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:inherit;background:#fff;color:#1e293b;cursor:pointer;transition:border-color .2s;">
-          <option value="midterm">&#128337; Midterm</option>
+        <select id="sessTerm" style="width:100%;padding:10px 12px;border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;font-family:inherit;background:#1e293b;color:#f1f5f9;cursor:pointer;outline:none;">
+          <option value="midterm">&#128337; Midterm Term</option>
           <option value="final">&#128338; Final Term</option>
         </select>
       </div>
       <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>
     </div>
-    <div class="lc-modal-foot">
+    <div class="lc-modal-foot" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;">
       <button class="btn-lc ghost" onclick="closeModal('scheduleModal')">Cancel</button>
-      <button class="btn-lc accent" id="btnSchedule" onclick="scheduleSession()"><i class="fa fa-save"></i> Schedule</button>
+      <button class="btn-lc accent" id="btnSchedule" onclick="scheduleSession()" style="min-width:120px;font-weight:700;"><i class="fa fa-check"></i> Save Schedule</button>
     </div>
   </div>
 </div>
@@ -1773,33 +1830,85 @@ function openAttendanceModal(){
 
 /* ── Schedule ── */
 function openScheduleModal(){
-  document.getElementById('sessDate').value  = '';
-  document.getElementById('sessTerm').value  = 'midterm';
+  var now = new Date();
+  now.setHours(now.getHours() + 1, 0, 0, 0);
+
+  var yyyy = now.getFullYear();
+  var mm = String(now.getMonth() + 1).padStart(2, '0');
+  var dd = String(now.getDate()).padStart(2, '0');
+  var hh = String(now.getHours()).padStart(2, '0');
+  var min = String(now.getMinutes()).padStart(2, '0');
+
+  var dayEl = document.getElementById('sessDateDay');
+  var timeEl = document.getElementById('sessDateTime');
+  if(dayEl) dayEl.value = yyyy + '-' + mm + '-' + dd;
+  if(timeEl) timeEl.value = hh + ':' + min;
+
+  $('#sessPresentThresh').val(70);
+  $('#sessLateThresh').val(30);
+  updateThreshPreview();
+
+  document.getElementById('sessTerm').value = 'midterm';
   document.getElementById('scheduleAlert').style.display = 'none';
+  $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
   openModal('scheduleModal');
 }
+
+function updateThreshPreview(){
+  var p = parseInt($('#sessPresentThresh').val()) || 70;
+  var l = parseInt($('#sessLateThresh').val()) || 30;
+  if(p > 100) p = 100;
+  if(p < 1) p = 1;
+  if(l >= p) l = Math.max(0, p - 1);
+  if(l < 0) l = 0;
+
+  $('#lblPresentThresh').text(p);
+  $('#lblLateThresh').text(l);
+  $('#lblLateMaxThresh').text(Math.max(0, p - 1));
+  $('#lblAbsentThresh').text(l);
+}
+
 function scheduleSession(){
-  var date  = $('#sessDate').val();
-  var term  = $('#sessTerm').val();
-  if(!date){ showSchedAlert('Please select a date and time.'); return; }
-  
-  // Automatically generate a title based on the scheduled date/time (e.g. "Class: Jul 10, 02:30 PM")
-  var d = new Date(date);
+  var dayVal = $('#sessDateDay').val();
+  var timeVal = $('#sessDateTime').val();
+  var term = $('#sessTerm').val();
+  var presentThresh = parseInt($('#sessPresentThresh').val()) || 70;
+  var lateThresh = parseInt($('#sessLateThresh').val()) || 30;
+
+  if(!dayVal || !timeVal){
+    showSchedAlert('Please select both a date and a time.');
+    return;
+  }
+  if(lateThresh >= presentThresh){
+    showSchedAlert('Present threshold must be higher than the Late threshold.');
+    return;
+  }
+
+  var combinedDate = dayVal + 'T' + timeVal;
+  var d = new Date(combinedDate);
   var options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true };
   var title = "Live Class: " + d.toLocaleString('en-US', options);
 
-  $('#btnSchedule').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
-  $.post('live_handler.php', {action:'schedule', class_id:CLASS_ID, title:title, scheduled_at:date, term:term}, function(r){
-    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-save"></i> Schedule');
+  $('#btnSchedule').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
+  $.post('live_handler.php', {
+    action: 'schedule',
+    class_id: CLASS_ID,
+    title: title,
+    scheduled_at: combinedDate,
+    term: term,
+    present_threshold: presentThresh,
+    late_threshold: lateThresh
+  }, function(r){
     if(r.success){
-      document.getElementById('scheduleAlert').innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 13px;font-size:12px;color:#166534;display:flex;align-items:center;gap:8px;margin-top:10px;"><i class="fa fa-check-circle"></i><span style="font-weight:700;">Session scheduled!</span></div>';
-      document.getElementById('scheduleAlert').style.display = 'block';
-      setTimeout(function(){ closeModal('scheduleModal'); location.reload(); }, 2000);
+      closeModal('scheduleModal');
+      location.reload();
     }
-    else showSchedAlert(r.msg || 'Failed to schedule.');
+    else {
+      $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
+      showSchedAlert(r.msg || 'Failed to schedule.');
+    }
   }, 'json').fail(function(){
-    // BUG 8 FIX: re-enable button on network/server error so user is not stuck
-    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-save"></i> Schedule');
+    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
     showSchedAlert('Network error. Please try again.');
   });
 }

@@ -975,10 +975,16 @@ if ($action === 'create' && $role === 'TEACHER') {
     // Auto-create class_record_columns row
     if ($term !== 'none' && $class_id > 0) {
         $qColTitle = $conn->real_escape_string($title);
+        $isExam = (strpos($term, 'exam') !== false || $term === 'exam');
+        $comp = $isExam ? 'exam' : 'written';
+        $actualTerm = (strpos($term, 'final') !== false) ? 'final' : 'midterm';
         $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$quiz_id LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
-                          VALUES ($class_id, 'written', '$qColTitle', $quiz_max_score, 0, '$term', $quiz_id)");
+                          VALUES ($class_id, '$comp', '$qColTitle', $quiz_max_score, 0, '$actualTerm', $quiz_id)");
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET component='$comp', title='$qColTitle', max_score=$quiz_max_score, term='$actualTerm' WHERE id=$col_id");
         }
     }
 
@@ -1079,11 +1085,17 @@ if (($action === 'copy' || $action === 'assign_to_class') && in_array($role, ['T
     }
     $targetClass = $clsQ->fetch_assoc();
 
-    // Check if target class already has an active quiz with this title
+    // Check if source quiz is already in target class
+    if (intval($srcQuiz['class_id']) === $target_class_id) {
+        echo json_encode(['success' => false, 'msg' => "This quiz is already assigned to '{$targetClass['class_name']}'."]);
+        exit;
+    }
+
+    // Check if target class already has a quiz with this title
     $titleEsc = $conn->real_escape_string($srcQuiz['title']);
-    $dupCheck = $conn->query("SELECT id FROM quizzes WHERE class_id=$target_class_id AND title='$titleEsc' AND is_active=1 LIMIT 1");
+    $dupCheck = $conn->query("SELECT id FROM quizzes WHERE class_id=$target_class_id AND title='$titleEsc' LIMIT 1");
     if ($dupCheck && $dupCheck->num_rows > 0) {
-        echo json_encode(['success' => false, 'msg' => "Quiz is already assigned to '{$targetClass['class_name']}'."]);
+        echo json_encode(['success' => false, 'msg' => "This quiz is already assigned to '{$targetClass['class_name']}'."]);
         exit;
     }
 
@@ -1162,6 +1174,9 @@ if (($action === 'copy' || $action === 'assign_to_class') && in_array($role, ['T
     // Auto-create class_record_columns row for gradebook
     if ($term !== 'none' && $target_class_id > 0) {
         $qColTitle = $conn->real_escape_string($srcQuiz['title']);
+        $isExam = (strpos($term, 'exam') !== false || $term === 'exam');
+        $comp = $isExam ? 'exam' : 'written';
+        $actualTerm = (strpos($term, 'final') !== false) ? 'final' : 'midterm';
         $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$target_class_id AND quiz_id=$new_quiz_id LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $totPts = 0;
@@ -1169,7 +1184,10 @@ if (($action === 'copy' || $action === 'assign_to_class') && in_array($role, ['T
             if ($ptQ && $ptRow = $ptQ->fetch_assoc()) $totPts = floatval($ptRow['tp'] ?? 0);
             if ($totPts <= 0) $totPts = 100;
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
-                          VALUES ($target_class_id, 'written', '$qColTitle', $totPts, 99, '$term', $new_quiz_id)");
+                          VALUES ($target_class_id, '$comp', '$qColTitle', $totPts, 99, '$actualTerm', $new_quiz_id)");
+        } else {
+            $col_id = intval($colCheck->fetch_assoc()['id']);
+            $conn->query("UPDATE class_record_columns SET component='$comp', title='$qColTitle', term='$actualTerm' WHERE id=$col_id");
         }
     }
 
@@ -1772,6 +1790,46 @@ if ($action === 'toggle' && $role === 'TEACHER') {
     exit;
 }
 
+// ── Teacher: Release / Unrelease All Quiz Scores ───────────────────────────
+if ($action === 'release_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+    $rawQuizId = trim($_POST['quiz_id'] ?? '0');
+    $idArr = array_map('intval', explode(',', $rawQuizId));
+    $cleanIds = implode(',', array_filter($idArr));
+    if (!$cleanIds) { echo json_encode(['success' => false, 'msg' => 'Quiz ID required']); exit; }
+
+    $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code = '$uc'" : "";
+    $conn->query("UPDATE quizzes SET scores_released = 1 WHERE id IN ($cleanIds) $teacherCheck");
+    $conn->query("UPDATE quiz_submissions SET is_released = 1, released_at = NOW() WHERE quiz_id IN ($cleanIds)");
+    echo json_encode(['success' => true, 'msg' => 'All quiz scores and AI feedbacks have been verified and released to students!']);
+    exit;
+}
+
+if ($action === 'unrelease_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+    $rawQuizId = trim($_POST['quiz_id'] ?? '0');
+    $idArr = array_map('intval', explode(',', $rawQuizId));
+    $cleanIds = implode(',', array_filter($idArr));
+    if (!$cleanIds) { echo json_encode(['success' => false, 'msg' => 'Quiz ID required']); exit; }
+
+    $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code = '$uc'" : "";
+    $conn->query("UPDATE quizzes SET scores_released = 0 WHERE id IN ($cleanIds) $teacherCheck");
+    $conn->query("UPDATE quiz_submissions SET is_released = 0, released_at = NULL WHERE quiz_id IN ($cleanIds)");
+    echo json_encode(['success' => true, 'msg' => 'Quiz scores have been hidden from students.']);
+    exit;
+}
+
+// ── Teacher: Release Score to a Single Student ─────────────────────────────
+if ($action === 'release_student_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+    $rawQuizId    = trim($_POST['quiz_id'] ?? '0');
+    $idArr        = array_map('intval', explode(',', $rawQuizId));
+    $cleanIds     = implode(',', array_filter($idArr));
+    $student_code = $conn->real_escape_string(trim($_POST['student_code'] ?? ''));
+    if (!$cleanIds || !$student_code) { echo json_encode(['success' => false, 'msg' => 'Quiz ID and Student Code required']); exit; }
+
+    $conn->query("UPDATE quiz_submissions SET is_released = 1, released_at = NOW() WHERE quiz_id IN ($cleanIds) AND student_code = '$student_code'");
+    echo json_encode(['success' => true, 'msg' => 'Score and AI feedback verified and sent to student!']);
+    exit;
+}
+
 // ── Teacher / Admin: Get Submissions for a Quiz ─────────────────────────────
 if ($action === 'get_submissions') {
     $rawQuizId = trim($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? '0');
@@ -1779,7 +1837,7 @@ if ($action === 'get_submissions') {
     $cleanIds = implode(',', array_filter($idArr));
     if (!$cleanIds) $cleanIds = '0';
 
-    $qz = $conn->query("SELECT q.id, q.title, q.class_id, q.teacher_code FROM quizzes q WHERE q.id IN ($cleanIds) LIMIT 1");
+    $qz = $conn->query("SELECT q.id, q.title, q.class_id, q.teacher_code, COALESCE(q.scores_released, 0) AS scores_released FROM quizzes q WHERE q.id IN ($cleanIds) LIMIT 1");
     if (!$qz || $qz->num_rows === 0) {
         echo json_encode(['success' => false, 'msg' => 'Quiz not found']);
         exit;
@@ -1787,7 +1845,7 @@ if ($action === 'get_submissions') {
     $quiz = $qz->fetch_assoc();
 
     $subsQ = $conn->query("
-        SELECT s.*, u.first_name, u.last_name, u.user_code,
+        SELECT s.*, COALESCE(s.is_released, 0) AS is_released, u.first_name, u.last_name, u.user_code,
                ROUND(COALESCE(s.score / NULLIF(s.total_points,0)*100, 0), 1) AS percentage
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
@@ -1919,6 +1977,17 @@ if ($action === 'get_student_answers') {
         exit;
     }
     $sub = $subQ->fetch_assoc();
+
+    // Check if score is released if role is STUDENT
+    $isReleased = (intval($sub['is_released'] ?? 0) === 1) || (intval($quizRow['scores_released'] ?? 0) === 1);
+    if ($role === 'STUDENT' && !$isReleased) {
+        echo json_encode([
+            'success'         => false,
+            'pending_release' => true,
+            'msg'             => 'Your quiz submission is currently awaiting teacher verification and release. Your score and AI feedback will appear here once released by your instructor.'
+        ]);
+        exit;
+    }
 
     $answers = json_decode($sub['answers'] ?? '{}', true) ?: [];
     $aiScores = json_decode($sub['ai_suggested_scores'] ?? '{}', true) ?: (json_decode($sub['essay_scores'] ?? '{}', true) ?: []);

@@ -14,7 +14,7 @@ $initials = strtoupper(substr($user['first_name'] ?? 'T', 0, 1) . substr($user['
 
 // Fetch teacher's active classes
 $classesQ = $conn->query("
-    SELECT id, class_name, subject, section, program_code
+    SELECT id, class_name, subject, section, year_level, program_code
     FROM classes
     WHERE teacher_code = '$tc' AND (is_archived = 0 OR is_archived IS NULL)
     ORDER BY class_name ASC
@@ -288,6 +288,8 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
           <select class="form-control-custom" id="quizTerm" required>
             <option value="midterm">Midterm</option>
             <option value="final">Final</option>
+            <option value="midterm_exam">Midterm Exam</option>
+            <option value="final_exam">Final Exam</option>
             <option value="none">None (Practice)</option>
           </select>
         </div>
@@ -672,8 +674,21 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
           <label style="font-weight:600;">Target Class <span class="text-danger">*</span></label>
           <select class="form-control-custom" id="pubClassId" required>
             <option value="">Select Target Class...</option>
-            <?php foreach($classes as $c): ?>
-              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($c['class_name'].' - '.$c['subject']); ?></option>
+            <?php foreach($classes as $c): 
+              $cName = trim($c['class_name'] ?? '');
+              $course = trim($c['program_code'] ?? '');
+              $yr = trim($c['year_level'] ?? '');
+              $sec = trim($c['section'] ?? '');
+              
+              $parts = [];
+              if ($course !== '') $parts[] = $course;
+              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+              if ($sec !== '') $parts[] = 'Section ' . $sec;
+              
+              $detailStr = implode(' - ', $parts);
+              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+            ?>
+              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
             <?php endforeach; ?>
           </select>
         </div>

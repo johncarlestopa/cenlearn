@@ -176,6 +176,21 @@ $liveSessions = $conn->query("
     LIMIT 3
 ");
 
+$upcomingLiveSessions = $conn->query("
+    SELECT ls.*, c.class_name, c.id AS class_id
+    FROM live_sessions ls JOIN classes c ON ls.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
+    WHERE cm.user_code='$uc' AND ls.status='scheduled'
+      AND (c.is_archived=0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+    ORDER BY ls.scheduled_at ASC
+    LIMIT 4
+");
+
+$liveSessionsList = [];
+if ($liveSessions) while ($ls = $liveSessions->fetch_assoc()) $liveSessionsList[] = $ls;
+$upcomingLiveList = [];
+if ($upcomingLiveSessions) while ($us = $upcomingLiveSessions->fetch_assoc()) $upcomingLiveList[] = $us;
+
 // Initials for avatar
 $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_name'][0].'. ':'').$user['last_name']);
@@ -465,7 +480,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -566,10 +581,52 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         </div>
       </div>
     </div>
- 
 
+    <!-- ── Live & Upcoming Online Classes Notification Card ── -->
+    <?php if(!empty($liveSessionsList) || !empty($upcomingLiveList)): ?>
+    <div style="background:#ffffff;border:1.5px solid #e2e8f0;border-radius:16px;padding:16px 20px;margin-bottom:24px;box-shadow:0 4px 16px rgba(0,0,0,0.03);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h4 style="font-size:14px;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+          <i class="fa fa-video-camera" style="color:#ef4444;"></i> Online Class Sessions
+        </h4>
+        <span style="font-size:11px;font-weight:700;color:#64748b;">Live &amp; Scheduled Meetings</span>
+      </div>
 
-    <!-- ── Study Plan & Learning Recommendations Card ── -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
+        <?php foreach($liveSessionsList as $ls): ?>
+        <div style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1.5px solid #fca5a5;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(239,68,68,0.15);">
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,0.7);animation:live-pulse 1.5s infinite;"></span>
+              <strong style="color:#991b1b;font-size:12px;text-transform:uppercase;letter-spacing:.5px;">LIVE NOW</strong>
+            </div>
+            <div style="font-weight:800;font-size:13.5px;color:#0f172a;"><?php echo htmlspecialchars($ls['title'] ?: 'Live Class'); ?></div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:2px;"><i class="fa fa-book"></i> <?php echo htmlspecialchars($ls['class_name']); ?></div>
+          </div>
+          <a href="../shared/live_class.php?id=<?php echo $ls['class_id']; ?>" style="background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 3px 10px rgba(239,68,68,0.3);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fa fa-sign-in"></i> Join Live
+          </a>
+        </div>
+        <?php endforeach; ?>
+
+        <?php foreach($upcomingLiveList as $us): ?>
+        <div style="background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+              <span style="background:#0284c7;color:#fff;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:4px;text-transform:uppercase;">Upcoming</span>
+              <span style="font-size:11px;color:#0369a1;font-weight:700;"><i class="fa fa-calendar"></i> <?php echo date('M d, g:i A', strtotime($us['scheduled_at'])); ?></span>
+            </div>
+            <div style="font-weight:800;font-size:13.5px;color:#0f172a;"><?php echo htmlspecialchars($us['title'] ?: 'Live Class'); ?></div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:2px;"><i class="fa fa-book"></i> <?php echo htmlspecialchars($us['class_name']); ?></div>
+          </div>
+          <a href="../shared/live_class.php?id=<?php echo $us['class_id']; ?>" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+            <i class="fa fa-calendar-check-o"></i> View
+          </a>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
     <?php
     // Pre-fetch ALL teacher-uploaded modules this student can access, keyed by class_id
     // Ensures Phase 1 ALWAYS shows a specific module, never a generic button
@@ -1131,7 +1188,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sd-card" style="grid-column:1/-1;">
         <div class="sd-card-hdr" style="display:flex;align-items:center;justify-content:space-between;">
           <h4><i class="fa fa-bar-chart" style="color:#10b981;"></i> Recent Grades</h4>
-          <a href="grades.php" style="font-size:12px;font-weight:600;color:#1792bb;text-decoration:none;">Grades Dashboard &rarr;</a>
+          <a href="grades.php" style="font-size:12px;font-weight:600;color:#1792bb;text-decoration:none;">Grades &rarr;</a>
         </div>
         <?php if($recentGrades->num_rows === 0): ?>
         <div class="empty-msg"><i class="fa fa-inbox"></i>No grades yet.</div>

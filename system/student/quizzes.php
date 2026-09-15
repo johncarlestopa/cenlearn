@@ -32,12 +32,13 @@ if(!empty($classIds)){
                COALESCE(qs.id, qs_same.id) AS sub_id,
                COALESCE(qs.score, qs_same.score) AS score,
                COALESCE(qs.total_points, qs_same.total_points) AS total_points,
-               COALESCE(qs.submitted_at, qs_same.submitted_at) AS submitted_at
+               COALESCE(qs.submitted_at, qs_same.submitted_at) AS submitted_at,
+               COALESCE(qs.is_released, qs_same.is_released, q.scores_released, 0) AS is_released
         FROM quizzes q
         JOIN classes c ON q.class_id = c.id
         LEFT JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = '$uc'
         LEFT JOIN (
-            SELECT qs2.id, qs2.score, qs2.total_points, qs2.submitted_at, LOWER(TRIM(q2.title)) AS title_clean
+            SELECT qs2.id, qs2.score, qs2.total_points, qs2.submitted_at, COALESCE(qs2.is_released, 0) AS is_released, LOWER(TRIM(q2.title)) AS title_clean
             FROM quiz_submissions qs2
             JOIN quizzes q2 ON qs2.quiz_id = q2.id
             WHERE qs2.student_code = '$uc'
@@ -46,8 +47,10 @@ if(!empty($classIds)){
         GROUP BY q.id
         ORDER BY q.created_at DESC
     ");
-    while($r = $res->fetch_assoc()){
-        $quizzes[] = $r;
+    if($res){
+        while($r = $res->fetch_assoc()){
+            $quizzes[] = $r;
+        }
     }
 }
 
@@ -62,11 +65,14 @@ $totalScorePossible = 0;
 foreach($quizzes as $qz){
     $isSubmitted = !empty($qz['sub_id']);
     $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
+    $isReleased = intval($qz['is_released'] ?? 0) === 1;
     
     if($isSubmitted){
         $completedQuizzes++;
-        $totalScoreEarned += floatval($qz['score']);
-        $totalScorePossible += intval($qz['total_points']);
+        if($isReleased){
+            $totalScoreEarned += floatval($qz['score']);
+            $totalScorePossible += intval($qz['total_points']);
+        }
     } elseif($isDue){
         $missedQuizzes++;
     } else {
@@ -644,7 +650,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li class="active"><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -765,16 +771,33 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
 
         <div class="qrc-right">
           <?php if($isSubmitted): ?>
-            <div style="text-align:right;margin-right:4px;">
-              <div style="font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;">Score</div>
-              <div style="font-size:14px;font-weight:800;color:#0369a1;"><?php echo $qz['score']; ?> / <?php echo $qz['total_points']; ?></div>
-            </div>
-            <span class="status-pill status-graded" style="font-weight:700;"><i class="fa fa-check-circle"></i> Completed</span>
-            <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#0284c7,#0369a1);box-shadow:0 3px 10px rgba(2,132,199,0.3);padding:7px 13px;font-size:12px;" onclick="viewStudentQuizFeedback(<?php echo $qz['id']; ?>, <?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-lightbulb-o"></i> AI Feedback</button>
+            <?php $isReleased = intval($qz['is_released'] ?? 0) === 1; ?>
+            <?php if($isReleased): ?>
+              <div style="text-align:right;margin-right:4px;">
+                <div style="font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;">Score</div>
+                <div style="font-size:14px;font-weight:800;color:#0369a1;"><?php echo $qz['score']; ?> / <?php echo $qz['total_points']; ?></div>
+              </div>
+              <span class="status-pill status-graded" style="font-weight:700;"><i class="fa fa-check-circle"></i> Completed</span>
+              <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#0284c7,#0369a1);box-shadow:0 3px 10px rgba(2,132,199,0.3);padding:7px 13px;font-size:12px;" onclick="viewStudentQuizFeedback(<?php echo $qz['id']; ?>, <?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-lightbulb-o"></i> AI Feedback</button>
+            <?php else: ?>
+              <div style="text-align:right;margin-right:4px;">
+                <div style="font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;">Score</div>
+                <div style="font-size:12px;font-weight:700;color:#d97706;"><i class="fa fa-hourglass-half"></i> Pending Release</div>
+              </div>
+              <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Under Review</span>
+              <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(217,119,6,0.25);padding:7px 13px;font-size:12px;" onclick="showPendingReleaseNotice(<?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-info-circle"></i> Status Info</button>
+            <?php endif; ?>
           <?php elseif($isUpcoming): ?>
             <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
           <?php elseif(!$isDue): ?>
-            <span class="status-pill status-open"><i class="fa fa-play"></i> Ready</span>
+            <?php 
+              $isDueSoon = $qz['due_date'] && (strtotime($qz['due_date']) - time() <= 172800);
+            ?>
+            <?php if($isDueSoon): ?>
+              <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1.5px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Due Soon</span>
+            <?php else: ?>
+              <span class="status-pill" style="background:#faf5ff;color:#7c3aed;border:1.5px solid #d8b4fe;font-weight:700;"><i class="fa fa-bolt"></i> Coming Quiz</span>
+            <?php endif; ?>
             <button class="btn-take-quiz" onclick="takeQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-pencil"></i> Take Quiz</button>
           <?php else: ?>
             <span class="status-pill status-closed"><i class="fa fa-times-circle"></i> Missed</span>
@@ -849,6 +872,34 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
           </button>
           <button type="button" id="btnConfirmFinalSubmit" onclick="executeFinalSubmit()" style="flex:1;padding:11px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 4px 12px rgba(139,92,246,0.35);">
             Yes, Submit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ POST-SUBMISSION CONFIRMATION / SUCCESS MODAL ═══════════ -->
+    <div id="quizPostSubmitModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:999999;align-items:center;justify-content:center;padding:20px;">
+      <div style="background:#fff;border-radius:20px;max-width:480px;width:100%;padding:32px 28px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);text-align:center;position:relative;">
+        <div style="width:72px;height:72px;border-radius:50%;background:#f0fdf4;border:2px solid #bbf7d0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 20px rgba(22,163,74,0.18);">
+          <i class="fa fa-check" style="font-size:36px;color:#16a34a;"></i>
+        </div>
+        <h3 style="font-size:21px;font-weight:800;color:#0f172a;margin:0 0 6px;">Quiz Successfully Submitted!</h3>
+        <p style="font-size:13.5px;color:#64748b;line-height:1.5;margin:0 0 20px;">
+          Your responses have been recorded securely. Your score and AI educational feedback are currently pending teacher verification and release.
+        </p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:22px;text-align:left;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;">
+            <span style="color:#64748b;">Submission Status:</span>
+            <strong style="color:#16a34a;"><i class="fa fa-check-circle"></i> Securely Received</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+            <span style="color:#64748b;">Score &amp; AI Feedback:</span>
+            <span style="color:#d97706;font-weight:700;"><i class="fa fa-clock-o"></i> Pending Teacher Verification</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button type="button" onclick="closePostSubmitModal()" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(2,132,199,0.35);">
+            <i class="fa fa-check"></i> Got It &mdash; Return to Quizzes
           </button>
         </div>
       </div>
@@ -1877,6 +1928,12 @@ function cancelQuizSubmit(){
   if(confirmModal) confirmModal.style.display = 'none';
 }
 
+function closePostSubmitModal(){
+  var postModal = document.getElementById('quizPostSubmitModal');
+  if(postModal) postModal.style.display = 'none';
+  location.reload();
+}
+
 function executeFinalSubmit(){
   if(_isSubmitting) return;
   _isSubmitting = true;
@@ -1900,9 +1957,14 @@ function executeFinalSubmit(){
     _isSubmitting = false;
     if(btn) { btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
     if(r && (r.success || r.already_submitted || (r.msg && r.msg.toLowerCase().indexOf('already submitted') !== -1))){
-      var submittedQuizId = _quizId;
       closeQuizModalDirect();
-      viewStudentQuizFeedback(submittedQuizId);
+
+      var postModal = document.getElementById('quizPostSubmitModal');
+      if(postModal){
+        postModal.style.display = 'flex';
+      } else {
+        window.location.href = 'quizzes.php';
+      }
     } else {
       alert((r && r.msg) || 'Submission failed');
     }
@@ -1911,6 +1973,16 @@ function executeFinalSubmit(){
     if(btn) { btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
     alert('Network error while submitting. Please try again.');
   });
+}
+
+function closePostSubmitModal(){
+  var m = document.getElementById('quizPostSubmitModal');
+  if(m) m.style.display = 'none';
+  window.location.href = 'quizzes.php';
+}
+
+function showPendingReleaseNotice(quizTitle){
+  alert('Status for "' + (quizTitle || 'Quiz') + '":\n\nYour quiz has been submitted successfully! Your score and AI Tutor Feedback will become visible as soon as your teacher verifies and releases the scores.');
 }
 
 function closeQuizFeedbackModal(){
@@ -1934,13 +2006,154 @@ function viewStudentQuizFeedback(quizId, quizTitle){
   }, function(res){
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
     if(!res || !res.success){
-      body.innerHTML = '<div class="alert alert-danger" style="margin:20px;"><i class="fa fa-exclamation-circle"></i> ' + (res && res.msg ? res.msg : 'Failed to load feedback.') + '</div>';
+      var noticeIcon = (res && res.pending_release) ? 'fa-clock-o' : 'fa-exclamation-circle';
+      var alertClass = (res && res.pending_release) ? 'alert-warning' : 'alert-danger';
+      body.innerHTML = '<div class="alert ' + alertClass + '" style="margin:20px;font-size:13.5px;line-height:1.5;"><i class="fa ' + noticeIcon + '"></i> ' + (res && res.msg ? res.msg : 'Failed to load feedback.') + '</div>';
       return;
     }
     renderStudentFeedbackContent(res);
   }, 'json').fail(function(){
     body.innerHTML = '<div class="alert alert-danger" style="margin:20px;"><i class="fa fa-exclamation-circle"></i> Network error loading feedback. Please try again.</div>';
   });
+}
+
+function resolveOptionLabel(optId, options, optData){
+  if(optId === undefined || optId === null || optId === '') return '';
+  var s = String(optId).trim();
+  if(!s) return '';
+
+  // 1. Try options_data by exact ID
+  if(optData && Array.isArray(optData) && optData.length){
+    for(var i = 0; i < optData.length; i++){
+      var item = optData[i];
+      if(!item) continue;
+      var itemId = (typeof item === 'object' && item.id) ? String(item.id).trim() : '';
+      var itemText = (typeof item === 'object' && item.text !== undefined) ? String(item.text).trim() : String(item).trim();
+      if(itemId && (itemId === s || itemId.toLowerCase() === s.toLowerCase())){
+        return String.fromCharCode(65 + i) + '. ' + itemText;
+      }
+    }
+  }
+
+  // 2. Try positional format "opt-N" or "opt_N"
+  var numMatch = s.match(/^opt[\-_](\d+)$/i);
+  if(numMatch){
+    var idx = parseInt(numMatch[1], 10);
+    if(options && options[idx] !== undefined){
+      return String.fromCharCode(65 + idx) + '. ' + options[idx];
+    }
+    if(optData && optData[idx] !== undefined){
+      var oTxt = (typeof optData[idx] === 'object' && optData[idx].text !== undefined) ? optData[idx].text : optData[idx];
+      return String.fromCharCode(65 + idx) + '. ' + oTxt;
+    }
+  }
+
+  // 3. Try matching option text
+  if(options && Array.isArray(options)){
+    for(var j = 0; j < options.length; j++){
+      if(String(options[j]).trim().toLowerCase() === s.toLowerCase()){
+        return String.fromCharCode(65 + j) + '. ' + options[j];
+      }
+    }
+  }
+
+  return s;
+}
+
+function formatStudentAnswerDisplay(rawVal, options, type, pairs, optionsData){
+  if(rawVal === undefined || rawVal === null || rawVal === '') return '(No response provided)';
+  var optData = optionsData || [];
+
+  // Multi-select / Multiple answers
+  if(type === 'multi_select' || type === 'multiple_answers'){
+    var ids = [];
+    if(Array.isArray(rawVal)){
+      ids = rawVal;
+    } else if(rawVal && typeof rawVal === 'object'){
+      ids = Object.values(rawVal);
+    } else if(typeof rawVal === 'string' && rawVal.trim()){
+      try {
+        var p = JSON.parse(rawVal.trim());
+        if(Array.isArray(p)) ids = p;
+        else if(p && typeof p === 'object') ids = Object.values(p);
+        else ids = rawVal.split(',').map(function(item){ return item.trim(); });
+      } catch(e){
+        ids = rawVal.split(',').map(function(item){ return item.trim(); });
+      }
+    }
+    if(ids.length === 0) return '(No response provided)';
+    return ids.map(function(id){ return resolveOptionLabel(id, options, optData); }).join(', ');
+  }
+
+  // Matching type
+  if(type === 'matching' || (pairs && pairs.length > 0)){
+    var givenMap = {};
+    if(typeof rawVal === 'object' && rawVal !== null){
+      givenMap = rawVal;
+    } else if(typeof rawVal === 'string' && (rawVal.trim().startsWith('{') || rawVal.trim().startsWith('['))){
+      try { givenMap = JSON.parse(rawVal.trim()); } catch(e){ givenMap = {}; }
+    }
+    if(pairs && pairs.length){
+      var pairOutputs = [];
+      pairs.forEach(function(pair, pIdx){
+        var aId = pair.col_a_id || ('a-' + (pIdx + 1));
+        var aText = pair.col_a_text || ('Item ' + (pIdx + 1));
+        var studentChoiceBId = givenMap[aId] || givenMap[pIdx] || '';
+        var bText = '';
+        for(var k = 0; k < pairs.length; k++){
+          if(pairs[k].col_b_id === studentChoiceBId){
+            bText = pairs[k].col_b_text;
+            break;
+          }
+        }
+        if(!bText && studentChoiceBId) bText = studentChoiceBId;
+        if(studentChoiceBId){
+          pairOutputs.push((pIdx + 1) + '. ' + aText + ' → ' + (bText || '(Unmatched)'));
+        }
+      });
+      if(pairOutputs.length > 0) return pairOutputs.join('\n');
+    }
+  }
+
+  // Modified true/false
+  if(type === 'modified_true_false' || type === 'modified_tf'){
+    if(typeof rawVal === 'object' && rawVal !== null){
+      var t = rawVal.truth ? String(rawVal.truth).toUpperCase() : '';
+      var c = rawVal.correction ? (' — ' + rawVal.correction) : '';
+      return t + c;
+    }
+    if(typeof rawVal === 'string' && rawVal.trim().startsWith('{')){
+      try {
+        var mtf = JSON.parse(rawVal.trim());
+        var t2 = mtf.truth ? String(mtf.truth).toUpperCase() : '';
+        var c2 = mtf.correction ? (' — ' + mtf.correction) : '';
+        return t2 + c2;
+      } catch(e){}
+    }
+  }
+
+  // Single choice / MCQ
+  if(type === 'multiple_choice'){
+    var singleVal = rawVal;
+    if(Array.isArray(rawVal) && rawVal.length > 0) singleVal = rawVal[0];
+    else if(typeof rawVal === 'object' && rawVal !== null){
+      var objVals = Object.values(rawVal);
+      if(objVals.length > 0) singleVal = objVals[0];
+    } else if(typeof rawVal === 'string' && (rawVal.trim().startsWith('[') || rawVal.trim().startsWith('{'))){
+      try {
+        var pMcq = JSON.parse(rawVal.trim());
+        if(Array.isArray(pMcq) && pMcq.length > 0) singleVal = pMcq[0];
+      } catch(e){}
+    }
+    return resolveOptionLabel(singleVal, options, optData);
+  }
+
+  if(typeof rawVal === 'object' && rawVal !== null){
+    var objValues = Object.values(rawVal);
+    if(objValues.length > 0) return objValues.join(', ');
+  }
+
+  return String(rawVal);
 }
 
 function renderStudentFeedbackContent(res){
@@ -1986,16 +2199,34 @@ function renderStudentFeedbackContent(res){
   html += '    </div>';
   html += '  </div>';
 
-  // Stats chips
+  // Stats chips & Guidance summary
   html += '  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">';
   html += '    <span style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:6px;"><i class="fa fa-check-circle"></i> ' + correctCount + ' Correct</span>';
   if(partialCount > 0) html += '    <span style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:6px;"><i class="fa fa-adjust"></i> ' + partialCount + ' Partial Credit</span>';
-  html += '    <span style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:6px;"><i class="fa fa-times-circle"></i> ' + missedCount + ' Needs Review</span>';
+  if(missedCount > 0)  html += '    <span style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:6px;"><i class="fa fa-times-circle"></i> ' + missedCount + ' Needs Review</span>';
   html += '  </div>';
+
+  if(missedCount === 0 && partialCount === 0){
+    html += '  <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:12px 16px;margin-top:12px;display:flex;align-items:center;gap:10px;">';
+    html += '    <i class="fa fa-trophy" style="color:#16a34a;font-size:22px;"></i>';
+    html += '    <div style="font-size:12.5px;color:#166534;">';
+    html += '      <strong style="display:block;font-size:13px;margin-bottom:2px;">Outstanding! All questions correct!</strong>';
+    html += '      You achieved 100% mastery on this quiz. Great job!';
+    html += '    </div>';
+    html += '  </div>';
+  } else {
+    html += '  <div style="background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:10px;padding:12px 16px;margin-top:12px;display:flex;align-items:center;gap:10px;">';
+    html += '    <i class="fa fa-lightbulb-o" style="color:#0d9488;font-size:22px;"></i>';
+    html += '    <div style="font-size:12.5px;color:#115e59;">';
+    html += '      <strong style="display:block;font-size:13px;margin-bottom:2px;">AI Tutor Guidance Active</strong>';
+    html += '      Detailed AI feedback, learning tips, and improvement strategies are provided below for the question' + (missedCount + partialCount > 1 ? 's' : '') + ' that need review.';
+    html += '    </div>';
+    html += '  </div>';
+  }
   html += '</div>';
 
   // Missing Module notice if applicable (Rule 1)
-  if(!res.module_available){
+  if(!res.module_available && (missedCount > 0 || partialCount > 0)){
     html += '<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;gap:12px;align-items:flex-start;">';
     html += '  <i class="fa fa-info-circle" style="color:#d97706;font-size:18px;margin-top:2px;"></i>';
     html += '  <div style="font-size:12.5px;color:#92400e;line-height:1.45;">';
@@ -2020,15 +2251,28 @@ function renderStudentFeedbackContent(res){
         ? '<span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:800;"><i class="fa fa-adjust"></i> Partial Credit (' + earned + '/' + maxP + ' pts)</span>'
         : '<span style="background:#fee2e2;color:#991b1b;padding:3px 10px;border-radius:6px;font-size:11.5px;font-weight:800;"><i class="fa fa-times-circle"></i> Needs Review (0/' + maxP + ' pts)</span>');
 
-    // Format Given Answer
-    var givenStr = '(No response provided)';
-    if(q.given_answer !== null && q.given_answer !== undefined){
-      if(typeof q.given_answer === 'object'){
-        givenStr = JSON.stringify(q.given_answer);
-      } else {
-        givenStr = String(q.given_answer).trim() || '(No response provided)';
+    // Format Given Answer using readable labels
+    var givenStr = formatStudentAnswerDisplay(q.given_answer, q.options, q.question_type, q.matching_pairs, q.options_data);
+
+    // Format Correct Answer if wrong/partial
+    var corrStr = '';
+    if(!isCorr || earned < maxP){
+      if(q.question_type === 'multi_select' || q.question_type === 'multiple_answers'){
+        var corrIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
+        if(corrIds.length > 0){
+          corrStr = corrIds.map(function(id){ return resolveOptionLabel(id, q.options, q.options_data); }).join(', ');
+        } else if(q.correct_answer){
+          corrStr = formatStudentAnswerDisplay(q.correct_answer, q.options, q.question_type, q.matching_pairs, q.options_data);
+        }
+      } else if(q.question_type === 'multiple_choice'){
+        corrStr = resolveOptionLabel(q.correct_answer, q.options, q.options_data);
+      } else if(q.correct_answer && q.question_type !== 'essay'){
+        corrStr = String(q.correct_answer);
       }
     }
+
+    var ansBoxBg = isCorr ? '#f0fdf4' : (isPartial ? '#fffbeb' : '#fef2f2');
+    var ansBoxBorder = isCorr ? '#bbf7d0' : (isPartial ? '#fde68a' : '#fecaca');
 
     html += '<div style="background:#fff;border-radius:12px;border:1.5px solid ' + cardBorder + ';padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,0.02);">';
     html += '  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">';
@@ -2043,74 +2287,95 @@ function renderStudentFeedbackContent(res){
     html += '  <div style="font-size:14.5px;font-weight:700;color:#0f172a;line-height:1.45;margin-bottom:12px;">' + escapeCqHtml(q.question_text || '') + '</div>';
 
     // Student Answer Box
-    html += '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;">';
-    html += '    <strong style="color:#475569;display:block;margin-bottom:2px;font-size:11.5px;text-transform:uppercase;">Your Answer:</strong>';
-    html += '    <div style="color:#0f172a;font-weight:600;white-space:pre-wrap;">' + escapeCqHtml(givenStr) + '</div>';
-    html += '  </div>';
-
-    // AI Educational Feedback Assistant Box (5 Sections)
-    var sf = q.structured_feedback;
-    var well = sf ? sf.what_you_did_well : '';
-    var improve = sf ? sf.what_to_improve : '';
-    var tip = sf ? sf.learning_tip : '';
-    var again = sf ? sf.try_again : '';
-    var quote = sf ? sf.motivation : '';
-
-    if(!well && q.ai_feedback){
-      var fbText = String(q.ai_feedback);
-      var wellM = fbText.match(/🌟\s*What You Did Well\s*[\r\n]+([\s\S]*?)(?=💡|\n\n|$)/i);
-      var impM  = fbText.match(/💡\s*What to Improve\s*[\r\n]+([\s\S]*?)(?=📚|\n\n|$)/i);
-      var tipM  = fbText.match(/📚\s*Learning Tip\s*[\r\n]+([\s\S]*?)(?=✍️|\n\n|$)/i);
-      var agM   = fbText.match(/✍️\s*Try Again\s*[\r\n]+([\s\S]*?)(?=💬|\n\n|$)/i);
-      var qM    = fbText.match(/💬\s*Motivation\s*[\r\n]+([\s\S]*?)$/i);
-      if(wellM) well = wellM[1].trim();
-      if(impM)  improve = impM[1].trim();
-      if(tipM)  tip = tipM[1].trim();
-      if(agM)   again = agM[1].trim();
-      if(qM)    quote = qM[1].replace(/["“”]/g, '').trim();
+    html += '  <div style="background:' + ansBoxBg + ';border:1px solid ' + ansBoxBorder + ';border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;">';
+    html += '    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">';
+    html += '      <div style="flex:1;min-width:220px;">';
+    html += '        <strong style="color:#475569;display:block;margin-bottom:3px;font-size:11.5px;text-transform:uppercase;">Your Answer:</strong>';
+    html += '        <div style="color:#0f172a;font-weight:700;white-space:pre-wrap;font-size:13.5px;">' + escapeCqHtml(givenStr) + '</div>';
+    html += '      </div>';
+    if(!isCorr && corrStr){
+      html += '      <div style="flex:1;min-width:220px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;">';
+      html += '        <strong style="color:#15803d;display:block;margin-bottom:3px;font-size:11px;text-transform:uppercase;"><i class="fa fa-check-circle"></i> Correct Answer:</strong>';
+      html += '        <div style="color:#166534;font-weight:700;font-size:13px;">' + escapeCqHtml(corrStr) + '</div>';
+      html += '      </div>';
     }
-
-    html += '  <div style="background:#fcfdfd;border:1.5px solid #cbd5e1;border-radius:10px;padding:14px;margin-top:10px;">';
-    html += '    <div style="display:flex;align-items:center;gap:7px;margin-bottom:10px;">';
-    html += '      <span style="width:24px;height:24px;border-radius:6px;background:#0284c7;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;"><i class="fa fa-graduation-cap"></i></span>';
-    html += '      <strong style="color:#0369a1;font-size:13px;letter-spacing:-0.2px;">AI Educational Tutor Feedback</strong>';
     html += '    </div>';
-
-    if(well){
-      html += '    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#166534;line-height:1.45;">';
-      html += '      <strong style="color:#15803d;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-star" style="color:#eab308;"></i> What You Did Well</strong>';
-      html += '      <div>' + escapeCqHtml(well) + '</div>';
-      html += '    </div>';
-    }
-
-    if(improve){
-      html += '    <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#92400e;line-height:1.45;">';
-      html += '      <strong style="color:#b45309;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-lightbulb-o" style="color:#f59e0b;"></i> What to Improve</strong>';
-      html += '      <div>' + escapeCqHtml(improve) + '</div>';
-      html += '    </div>';
-    }
-
-    if(tip){
-      html += '    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#1e40af;line-height:1.45;">';
-      html += '      <strong style="color:#2563eb;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-book" style="color:#3b82f6;"></i> Learning Tip</strong>';
-      html += '      <div>' + escapeCqHtml(tip) + '</div>';
-      html += '    </div>';
-    }
-
-    if(again){
-      html += '    <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#3730a3;line-height:1.45;">';
-      html += '      <strong style="color:#4f46e5;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-pencil" style="color:#6366f1;"></i> Try Again (Next Attempt Strategy)</strong>';
-      html += '      <div>' + escapeCqHtml(again) + '</div>';
-      html += '    </div>';
-    }
-
-    if(quote){
-      html += '    <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:10px 14px;margin-bottom:4px;font-size:12.5px;color:#6b21a8;line-height:1.45;">';
-      html += '      <strong style="color:#7e22ce;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-commenting-o" style="color:#a855f7;"></i> Motivation</strong>';
-      html += '      <em>&ldquo;' + escapeCqHtml(quote) + '&rdquo;</em>';
-      html += '    </div>';
-    }
     html += '  </div>';
+
+    // If Correct: Show clean success card without bulky remedial box
+    if(isCorr && earned >= maxP){
+      html += '  <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:12px 16px;margin-top:10px;display:flex;align-items:center;gap:10px;">';
+      html += '    <span style="width:28px;height:28px;border-radius:50%;background:#16a34a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;"><i class="fa fa-check"></i></span>';
+      html += '    <div>';
+      html += '      <strong style="color:#15803d;font-size:13px;display:block;">Correct Answer!</strong>';
+      html += '      <span style="font-size:12px;color:#166534;">You answered this question accurately and demonstrated solid mastery of this concept.</span>';
+      html += '    </div>';
+      html += '  </div>';
+    } else {
+      // AI Educational Feedback Assistant Box for Incorrect / Partial questions
+      var sf = q.structured_feedback;
+      var well = sf ? sf.what_you_did_well : '';
+      var improve = sf ? sf.what_to_improve : '';
+      var tip = sf ? sf.learning_tip : '';
+      var again = sf ? sf.try_again : '';
+      var quote = sf ? sf.motivation : '';
+
+      if(!well && q.ai_feedback){
+        var fbText = String(q.ai_feedback);
+        var wellM = fbText.match(/🌟\s*What You Did Well\s*[\r\n]+([\s\S]*?)(?=💡|\n\n|$)/i);
+        var impM  = fbText.match(/💡\s*What to Improve\s*[\r\n]+([\s\S]*?)(?=📚|\n\n|$)/i);
+        var tipM  = fbText.match(/📚\s*Learning Tip\s*[\r\n]+([\s\S]*?)(?=✍️|\n\n|$)/i);
+        var agM   = fbText.match(/✍️\s*Try Again\s*[\r\n]+([\s\S]*?)(?=💬|\n\n|$)/i);
+        var qM    = fbText.match(/💬\s*Motivation\s*[\r\n]+([\s\S]*?)$/i);
+        if(wellM) well = wellM[1].trim();
+        if(impM)  improve = impM[1].trim();
+        if(tipM)  tip = tipM[1].trim();
+        if(agM)   again = agM[1].trim();
+        if(qM)    quote = qM[1].replace(/["“”]/g, '').trim();
+      }
+
+      html += '  <div style="background:#fcfdfd;border:1.5px solid #cbd5e1;border-radius:10px;padding:14px;margin-top:10px;">';
+      html += '    <div style="display:flex;align-items:center;gap:7px;margin-bottom:10px;">';
+      html += '      <span style="width:24px;height:24px;border-radius:6px;background:#0284c7;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;"><i class="fa fa-graduation-cap"></i></span>';
+      html += '      <strong style="color:#0369a1;font-size:13px;letter-spacing:-0.2px;">AI Educational Tutor Feedback</strong>';
+      html += '    </div>';
+
+      if(isPartial && well){
+        html += '    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#166534;line-height:1.45;">';
+        html += '      <strong style="color:#15803d;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-star" style="color:#eab308;"></i> What You Did Well</strong>';
+        html += '      <div>' + escapeCqHtml(well) + '</div>';
+        html += '    </div>';
+      }
+
+      if(improve){
+        html += '    <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#92400e;line-height:1.45;">';
+        html += '      <strong style="color:#b45309;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-lightbulb-o" style="color:#f59e0b;"></i> What to Improve</strong>';
+        html += '      <div>' + escapeCqHtml(improve) + '</div>';
+        html += '    </div>';
+      }
+
+      if(tip){
+        html += '    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#1e40af;line-height:1.45;">';
+        html += '      <strong style="color:#2563eb;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-book" style="color:#3b82f6;"></i> Learning Tip</strong>';
+        html += '      <div>' + escapeCqHtml(tip) + '</div>';
+        html += '    </div>';
+      }
+
+      if(again){
+        html += '    <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:12.5px;color:#3730a3;line-height:1.45;">';
+        html += '      <strong style="color:#4f46e5;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-pencil" style="color:#6366f1;"></i> Try Again (Next Attempt Strategy)</strong>';
+        html += '      <div>' + escapeCqHtml(again) + '</div>';
+        html += '    </div>';
+      }
+
+      if(quote){
+        html += '    <div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:10px 14px;margin-bottom:4px;font-size:12.5px;color:#6b21a8;line-height:1.45;">';
+        html += '      <strong style="color:#7e22ce;display:flex;align-items:center;gap:6px;margin-bottom:3px;"><i class="fa fa-commenting-o" style="color:#a855f7;"></i> Motivation</strong>';
+        html += '      <em>&ldquo;' + escapeCqHtml(quote) + '&rdquo;</em>';
+        html += '    </div>';
+      }
+      html += '  </div>';
+    }
 
     // Writing & Grammar Coaching Card (if present)
     if(q.grammar_feedback && q.grammar_feedback.has_grammar_issues){

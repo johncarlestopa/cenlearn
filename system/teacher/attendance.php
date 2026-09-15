@@ -459,9 +459,22 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
         <div class="filter-item">
           <span class="filter-label"><i class="fa fa-book" style="color:#10b981;"></i> Select Class:</span>
           <select class="select-custom" id="selectClassFilter" onchange="changeFilters()">
-            <?php foreach($classes as $c): ?>
+            <?php foreach($classes as $c): 
+              $cName = trim($c['class_name'] ?? '');
+              $course = trim($c['program_code'] ?? '');
+              $yr = trim($c['year_level'] ?? '');
+              $sec = trim($c['section'] ?? '');
+              
+              $parts = [];
+              if ($course !== '') $parts[] = $course;
+              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+              if ($sec !== '') $parts[] = 'Section ' . $sec;
+              
+              $detailStr = implode(' - ', $parts);
+              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+            ?>
               <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] == $selected_class_id ? 'selected' : ''; ?>>
-                <?php echo htmlspecialchars($c['class_name'] . ' (' . ($c['class_code']?:$c['subject']) . ')'); ?>
+                <?php echo htmlspecialchars($displayLabel); ?>
               </option>
             <?php endforeach; ?>
           </select>

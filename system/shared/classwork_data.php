@@ -137,7 +137,7 @@ if($action === 'quiz_results'){
         'fullscreen_exits' => 'int(11) DEFAULT 0'
     ]);
 
-    $q = $conn->query("SELECT id, title, teacher_code, class_id FROM quizzes WHERE id=$quiz_id");
+    $q = $conn->query("SELECT id, title, teacher_code, class_id, COALESCE(scores_released, 0) AS scores_released FROM quizzes WHERE id=$quiz_id");
     if(!$q || $q->num_rows === 0){
         if(ob_get_length()) ob_clean();
         echo json_encode(['success'=>false,'msg'=>'Quiz not found']);
@@ -166,7 +166,7 @@ if($action === 'quiz_results'){
     }
 
     $res = $conn->query("
-        SELECT s.*, u.first_name, u.last_name, u.user_code AS student_code
+        SELECT s.*, COALESCE(s.is_released, 0) AS is_released, u.first_name, u.last_name, u.user_code AS student_code
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
         WHERE s.quiz_id IN ($quizIdList) $classFilter
@@ -189,6 +189,7 @@ if($action === 'quiz_results'){
                 'student_name'     => $sName,
                 'score'            => floatval($r['score']),
                 'total_points'     => intval($r['total_points']),
+                'is_released'      => intval($r['is_released'] ?? 0),
                 'submitted_at'     => $r['submitted_at'] ? date('M d, Y g:i A', strtotime($r['submitted_at'])) : '—',
                 'tab_switches'     => intval($r['tab_switches'] ?? 0),
                 'fullscreen_exits' => intval($r['fullscreen_exits'] ?? 0),
@@ -196,7 +197,7 @@ if($action === 'quiz_results'){
         }
     }
     if(ob_get_length()) ob_clean();
-    echo json_encode(['success'=>true,'submissions'=>$subs,'quiz_title'=>$quiz['title']]);
+    echo json_encode(['success'=>true,'submissions'=>$subs,'quiz_title'=>$quiz['title'],'scores_released'=>intval($quiz['scores_released'] ?? 0)]);
     exit;
 }
 
@@ -226,7 +227,7 @@ if($action === 'student_answers'){
 
     // Get submission
     $subQ = $conn->query("
-        SELECT s.id, s.quiz_id, s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at, s.essay_scores,
+        SELECT s.id, s.quiz_id, s.answers, s.score, s.total_points, s.tab_switches, s.fullscreen_exits, s.submitted_at, s.essay_scores, COALESCE(s.is_released, 0) AS is_released,
                u.first_name, u.last_name, u.user_code AS student_code
         FROM quiz_submissions s
         LEFT JOIN users u ON s.student_code = u.user_code
@@ -568,9 +569,11 @@ if($action === 'student_answers'){
     echo json_encode([
         'success'          => true,
         'quiz_id'          => $actualQuizId,
+        'student_code'     => $student_code,
         'student_name'     => trim(($sub['first_name'] ?? '').' '.($sub['last_name'] ?? '')),
         'score'            => floatval($sub['score']),
         'total_points'     => intval($sub['total_points']),
+        'is_released'      => intval($sub['is_released'] ?? 0),
         'submitted_at'     => $sub['submitted_at'] ? date('M d, Y g:i A', strtotime($sub['submitted_at'])) : '—',
         'tab_switches'     => intval($sub['tab_switches'] ?? 0),
         'fullscreen_exits' => intval($sub['fullscreen_exits'] ?? 0),
@@ -771,6 +774,55 @@ if(($action === 'allow_retake' || $action === 'reset_student_quiz') && ($role ==
         'success' => true,
         'msg' => "Quiz attempt reset successfully. The student ($student_code) is now allowed to retake the quiz."
     ]);
+    exit;
+}
+
+// ── Teacher: Release Score to Student or All Students ────────────────────────
+if($action === 'release_student_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+    $quiz_id      = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
+    $student_code = trim($conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
+
+    if(!$quiz_id || empty($student_code)){
+        if(ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'msg' => 'Quiz ID and Student Code required']);
+        exit;
+    }
+
+    $conn->query("UPDATE quiz_submissions SET is_released = 1, released_at = NOW() WHERE quiz_id = $quiz_id AND student_code = '$student_code'");
+    if(ob_get_length()) ob_clean();
+    echo json_encode(['success' => true, 'msg' => 'Score and AI feedback verified and sent to student!']);
+    exit;
+}
+
+if($action === 'release_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+    $quiz_id = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
+    if(!$quiz_id){
+        if(ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'msg' => 'Quiz ID required']);
+        exit;
+    }
+
+    $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code = '$uc'" : "";
+    $conn->query("UPDATE quizzes SET scores_released = 1 WHERE id = $quiz_id $teacherCheck");
+    $conn->query("UPDATE quiz_submissions SET is_released = 1, released_at = NOW() WHERE quiz_id = $quiz_id");
+    if(ob_get_length()) ob_clean();
+    echo json_encode(['success' => true, 'msg' => 'All quiz scores and AI feedback verified and released to students!']);
+    exit;
+}
+
+if($action === 'unrelease_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+    $quiz_id = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
+    if(!$quiz_id){
+        if(ob_get_length()) ob_clean();
+        echo json_encode(['success' => false, 'msg' => 'Quiz ID required']);
+        exit;
+    }
+
+    $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code = '$uc'" : "";
+    $conn->query("UPDATE quizzes SET scores_released = 0 WHERE id = $quiz_id $teacherCheck");
+    $conn->query("UPDATE quiz_submissions SET is_released = 0, released_at = NULL WHERE quiz_id = $quiz_id");
+    if(ob_get_length()) ob_clean();
+    echo json_encode(['success' => true, 'msg' => 'Quiz scores have been hidden from students.']);
     exit;
 }
 

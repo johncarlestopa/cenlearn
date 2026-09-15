@@ -179,12 +179,19 @@ if (!function_exists('safeAddColumns')) {
 // Replaces 20+ per-request DDL checks with a smart version-cached manager.
 // This makes page reloads and API responses execute with 0ms schema overhead.
 if (isset($conn) && $conn) {
-    // Critical self-heal: guarantee essential classes columns exist on any database state
+    // Critical self-heal: guarantee essential columns exist on any database state
     safeAddColumns($conn, 'classes', [
         'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0',
         'is_archived'     => 'tinyint(1) NOT NULL DEFAULT 0',
         'school_year'     => 'varchar(20) DEFAULT NULL',
         'schedule_json'   => 'text DEFAULT NULL'
+    ]);
+    safeAddColumns($conn, 'quizzes', [
+        'scores_released' => 'tinyint(1) NOT NULL DEFAULT 0'
+    ]);
+    safeAddColumns($conn, 'quiz_submissions', [
+        'is_released' => 'tinyint(1) NOT NULL DEFAULT 0',
+        'released_at' => 'datetime DEFAULT NULL'
     ]);
 
     include_once __DIR__ . '/schema_sync.php';
