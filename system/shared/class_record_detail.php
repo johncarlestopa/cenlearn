@@ -773,11 +773,12 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div style="min-width:0;">
         <h3><?php echo htmlspecialchars($class['class_name']); ?> — Class Record</h3>
-        <p><?php echo htmlspecialchars($class['subject']?:''); ?><?php if($class['section']): ?> &bull; Sec <?php echo htmlspecialchars($class['section']); ?><?php endif; ?> &bull; <?php echo count($studentRows); ?> students</p>
+        <?php $cleanSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? ''))); ?>
+        <p><?php echo htmlspecialchars($cleanSubj ?: ($class['class_code'] ?? '')); ?><?php if($class['section']): ?> &bull; Sec <?php echo htmlspecialchars($class['section']); ?><?php endif; ?> &bull; <?php echo count($studentRows); ?> students</p>
       </div>
     </div>
-    <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-      <button class="btn-green" id="btnSaveWeights" onclick="saveWeights()"><i class="fa fa-save"></i> Save Weights</button>
+    <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <button class="btn-green" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 2px 8px rgba(16,185,129,.35);" onclick="openFormulaModal()"><i class="fa fa-calculator"></i> Configure Grading Formula</button>
       <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="publishTermGrades()"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
     </div>
   </header>
@@ -805,7 +806,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       </div>
 
       <!-- KPI Row -->
-      <div class="kpi-row">
+      <div class="kpi-row" style="margin-bottom: 20px;">
         <div class="kpi-card"><strong style="color:#10b981;"><?php echo $classAvg !== null ? $classAvg.'%' : '—'; ?></strong><span>Class Avg</span></div>
         <div class="kpi-card"><strong style="color:#1d4ed8;"><?php echo $topScore !== null ? $topScore.'%' : '—'; ?></strong><span>Top Score</span></div>
         <div class="kpi-card"><strong style="color:#ef4444;"><?php echo $lowScore !== null ? $lowScore.'%' : '—'; ?></strong><span>Lowest</span></div>
@@ -813,31 +814,16 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
         <div class="kpi-card"><strong style="color:#991b1b;"><?php echo $failing; ?></strong><span>Failing</span></div>
       </div>
 
-      <!-- Weights -->
-      <div class="weights-bar">
-        <i class="fa fa-sliders" style="color:#10b981;font-size:15px;"></i>
-        <strong style="font-size:12px;color:#0f172a;">Grade Weights:</strong>
-        <label><i class="fa fa-calendar-check-o" style="color:#1d4ed8;"></i> Attendance <input type="number" id="wAttendance" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">%</label>
-        <label><i class="fa fa-pencil" style="color:#15803d;"></i> Quiz <input type="number" id="wWritten" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">%</label>
-        <label><i class="fa fa-tasks" style="color:#b45309;"></i> Performance Task <input type="number" id="wPerformance" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">%</label>
-        <label><i class="fa fa-graduation-cap" style="color:#6b21a8;"></i> Exam <input type="number" id="wExam" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">%</label>
-        <label><i class="fa fa-smile-o" style="color:#0284c7;"></i> Deportment <input type="number" id="wDeportment" value="<?php echo $weights['deportment_pct'] ?? 10; ?>" min="0" max="100">%</label>
-        <span id="weightTotal" style="font-size:12px;font-weight:700;color:#10b981;">= <?php
-          echo (($weights['attendance_pct']??10)+$weights['written_pct']+$weights['performance_pct']+$weights['exam_pct']+($weights['deportment_pct']??10));
-        ?>%</span>
-
-        <button type="button" class="btn-ghost-sm" onclick="openFormulaModal()" style="border: 1.5px solid #10b981; color: #10b981; background: transparent; padding: 5px 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; font-weight: 600; cursor: pointer; margin-left: auto; font-family: 'Inter', sans-serif;">
-          <i class="fa fa-calculator"></i> Configure Grading Formula
-        </button>
-      </div>
-
       <!-- Consolidated Spreadsheet Table Section -->
       <?php if(empty($studentRows)): ?>
       <div class="empty-state"><i class="fa fa-users"></i><p>No students enrolled yet.</p></div>
       <?php else: ?>
       <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-        <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <span style="font-size:12px;color:#64748b;font-weight:600;"><i class="fa fa-table" style="color:#10b981;"></i> Consolidated Grade Book</span>
+          <button type="button" class="btn-ghost-sm" onclick="openFormulaModal()" style="border: 1.5px solid #10b981; color: #10b981; background: #fff; padding: 5px 12px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <i class="fa fa-calculator"></i> Configure Grading Formula
+          </button>
         </div>
         <button class="btn-export" onclick="exportCSV('tableUnifiedRecord','class_record')"><i class="fa fa-download"></i> Export CSV</button>
       </div>
@@ -851,7 +837,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
                 <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
-                    <span><i class="fa fa-calendar-check-o"></i> ATTENDANCE (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</span>
+                    <span><i class="fa fa-calendar-check-o"></i> ATTENDANCE</span>
                     <span style="font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.85);padding:1px 8px;border-radius:12px;border:1px solid #bfdbfe;">
                       <span style="color:#15803d;"><i class="fa fa-check"></i> Present</span>
                       <span style="color:#b45309;"><i class="fa fa-clock-o"></i> Late</span>
@@ -862,7 +848,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </th>
                 <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#f0f9ff;color:#0369a1;border-bottom:2px solid #0284c7;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
-                    <span><i class="fa fa-smile-o"></i> DEPORTMENT (<?php echo $weights['deportment_pct'] ?? 10; ?>%)</span>
+                    <span><i class="fa fa-smile-o"></i> DEPORTMENT</span>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #0284c7; color: #0284c7; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Deportment Column" onclick="quickAddDeportment(this)">
                       <i class="fa fa-plus"></i>
                     </button>
@@ -870,7 +856,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </th>
                 <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
-                    <span>QUIZ (<?php echo $weights['written_pct']; ?>%)</span>
+                    <span>QUIZ</span>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #10b981; color: #10b981; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Quiz Column" onclick="quickAddColumn('written', this)">
                       <i class="fa fa-plus"></i>
                     </button>
@@ -878,7 +864,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </th>
                 <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
-                    <span>PERFORMANCE TASK (<?php echo $weights['performance_pct']; ?>%)</span>
+                    <span>PERFORMANCE TASK</span>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #f59e0b; color: #f59e0b; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Performance Task Column" onclick="quickAddColumn('performance', this)">
                       <i class="fa fa-plus"></i>
                     </button>
@@ -886,7 +872,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 </th>
                 <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
-                    <span>EXAM (<?php echo $weights['exam_pct']; ?>%)</span>
+                    <span>EXAM</span>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #7c3aed; color: #7c3aed; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Exam Column" onclick="quickAddColumn('exam', this)">
                       <i class="fa fa-plus"></i>
                     </button>
@@ -1622,83 +1608,104 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
 <!-- Grading Formula Modal -->
 <div class="cr-modal-overlay" id="gradingFormulaModal">
-  <div class="cr-modal" style="max-width: 500px;">
-    <div class="cr-modal-head" style="background: linear-gradient(135deg, #10b981, #059669);">
-      <h4><i class="fa fa-calculator"></i> Grading Formula & Weights</h4>
-      <button class="cr-modal-x" onclick="closeModal('gradingFormulaModal')">&times;</button>
+  <div class="cr-modal" style="max-width: 520px; border-radius:14px; overflow:hidden; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2), 0 10px 10px -5px rgba(0,0,0,0.04);">
+    <div class="cr-modal-head" style="background: linear-gradient(135deg, #059669, #047857); padding:16px 20px; display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h4 style="margin:0; font-size:16px; font-weight:700; color:#fff; display:flex; align-items:center; gap:8px;">
+          <i class="fa fa-calculator"></i> Grading Formula & Weights
+        </h4>
+        <div style="font-size:11px; color:#d1fae5; margin-top:2px;">Weights & formula are configured here with real-time auto-save</div>
+      </div>
+      <button class="cr-modal-x" onclick="closeFormulaModal()" style="color:#fff; font-size:22px; opacity:0.85; background:none; border:none; cursor:pointer;" title="Close">&times;</button>
     </div>
-    <div class="cr-modal-body" style="max-height: 70vh; overflow-y: auto;">
+    <div class="cr-modal-body" style="max-height: 72vh; overflow-y: auto; padding: 20px;">
       
-      <!-- Weights Config -->
-      <h5 style="font-weight:700; font-size:13px; color:#0f172a; margin-top:0; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">1. Component Weights</h5>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:14px;">
-        <div class="cr-field">
-          <label>Attendance (%)</label>
-          <input type="number" id="modalWAttendance" class="cr-fc" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">
-        </div>
-        <div class="cr-field">
-          <label>Quiz (%)</label>
-          <input type="number" id="modalWWritten" class="cr-fc" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">
-        </div>
-        <div class="cr-field">
-          <label>Performance Task (%)</label>
-          <input type="number" id="modalWPerformance" class="cr-fc" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">
-        </div>
-        <div class="cr-field">
-          <label>Exam (%)</label>
-          <input type="number" id="modalWExam" class="cr-fc" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">
-        </div>
-        <div class="cr-field">
-          <label>Deportment (%)</label>
-          <input type="number" id="modalWDeportment" class="cr-fc" value="<?php echo $weights['deportment_pct'] ?? 10; ?>" min="0" max="100">
-        </div>
+      <!-- Real-time Status Banner -->
+      <div id="modalRealtimeBanner" style="display:flex; align-items:center; justify-content:space-between; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:9px 13px; margin-bottom:16px; font-size:12px; color:#166534; transition:all 0.2s ease;">
+        <span id="modalRealtimeStatus" style="font-weight:600; display:flex; align-items:center; gap:6px;">
+          <i class="fa fa-check-circle" style="color:#10b981;"></i> Real-time auto-save active
+        </span>
+        <span id="modalRealtimeTime" style="font-size:11px; color:#64748b;">Ready</span>
       </div>
 
+      <!-- 1. Component Weights -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-bottom:12px;">
+        <h5 style="font-weight:700; font-size:13px; color:#0f172a; margin:0;">1. Component Weights</h5>
+        <span id="modalWeightsTotalBadge" style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:12px; background:#dcfce7; color:#15803d; transition:all 0.2s ease;">
+          Total: <span id="modalWeightsTotalLabel">100%</span>
+        </span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:8px;">
+        <div class="cr-field">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Attendance (%)</label>
+          <input type="number" id="modalWAttendance" class="cr-fc modal-formula-input" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Quiz (%)</label>
+          <input type="number" id="modalWWritten" class="cr-fc modal-formula-input" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Performance Task (%)</label>
+          <input type="number" id="modalWPerformance" class="cr-fc modal-formula-input" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Exam (%)</label>
+          <input type="number" id="modalWExam" class="cr-fc modal-formula-input" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">
+        </div>
+        <div class="cr-field">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Deportment (%)</label>
+          <input type="number" id="modalWDeportment" class="cr-fc modal-formula-input" value="<?php echo $weights['deportment_pct'] ?? 10; ?>" min="0" max="100">
+        </div>
+      </div>
+      <div id="modalWeightsAlert" style="display:none; padding:7px 11px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:6px; font-size:11.5px; margin-bottom:14px; font-weight:600;"></div>
 
-
-      <!-- Grading Base -->
-      <h5 style="font-weight:700; font-size:13px; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:20px;">2. Grading Base (Passing Score Formula)</h5>
-      <div class="cr-field" style="margin-bottom:16px;">
-        <label>Base Grade Formula</label>
-        <select id="modalBaseGradeSelect" class="cr-fc" onchange="toggleModalCustomBase(this.value)">
-          <option value="0" <?php echo (int)$weights['base_grade'] === 0 ? 'selected' : ''; ?>>Standard (Base 0) — (raw score / total items) x 100</option>
-          <option value="50" <?php echo (int)$weights['base_grade'] === 50 ? 'selected' : ''; ?>>Adjusted Grade (Base 50) — (raw score / total items) x 50 + 50</option>
-          <option value="60" <?php echo (int)$weights['base_grade'] === 60 ? 'selected' : ''; ?>>Base 60 — (raw score / total items) x 40 + 60</option>
+      <!-- 2. Grading Base -->
+      <h5 style="font-weight:700; font-size:13px; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:16px; margin-bottom:12px;">2. Grading Base (Passing Score Formula)</h5>
+      <div class="cr-field" style="margin-bottom:10px;">
+        <label style="font-size:11px; font-weight:600; color:#475569;">Base Grade Formula</label>
+        <select id="modalBaseGradeSelect" class="cr-fc modal-formula-input" onchange="toggleModalCustomBase(this.value)">
+          <option value="0" <?php echo (int)$weights['base_grade'] === 0 ? 'selected' : ''; ?>>Standard (Base 0) &mdash; (raw score / total items) &times; 100</option>
+          <option value="50" <?php echo (int)$weights['base_grade'] === 50 ? 'selected' : ''; ?>>Adjusted Grade (Base 50) &mdash; (raw score / total items) &times; 50 + 50</option>
+          <option value="60" <?php echo (int)$weights['base_grade'] === 60 ? 'selected' : ''; ?>>Base 60 &mdash; (raw score / total items) &times; 40 + 60</option>
           <option value="custom" <?php echo !in_array((int)$weights['base_grade'], [0, 50, 60]) ? 'selected' : ''; ?>>Custom Base Grade</option>
         </select>
       </div>
-      <div class="cr-field" id="modalCustomBaseWrapper" style="display: <?php echo !in_array((int)$weights['base_grade'], [0, 50, 60]) ? 'block' : 'none'; ?>; margin-bottom:16px;">
-        <label>Custom Base Grade value (0 - 99)</label>
-        <input type="number" id="modalBaseGradeVal" class="cr-fc" value="<?php echo $weights['base_grade']; ?>" min="0" max="99">
+      <div class="cr-field" id="modalCustomBaseWrapper" style="display: <?php echo !in_array((int)$weights['base_grade'], [0, 50, 60]) ? 'block' : 'none'; ?>; margin-bottom:10px;">
+        <label style="font-size:11px; font-weight:600; color:#475569;">Custom Base Grade value (0 &ndash; 99)</label>
+        <input type="number" id="modalBaseGradeVal" class="cr-fc modal-formula-input" value="<?php echo $weights['base_grade']; ?>" min="0" max="99">
       </div>
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; font-size:11px; color:#475569; margin-bottom:16px; line-height:1.4;">
-        <i class="fa fa-info-circle" style="color:#3b82f6;"></i> Math Formula: <code id="formulaExplanation">Grade = (raw score / total items) x 100</code>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px 12px; font-size:11.5px; color:#475569; margin-bottom:16px; line-height:1.4;">
+        <i class="fa fa-info-circle" style="color:#3b82f6;"></i> Math Formula: <code id="formulaExplanation" style="background:#e2e8f0; padding:2px 6px; border-radius:4px; font-weight:600; color:#1e293b;">Grade = (raw score / total items) &times; 100</code>
       </div>
 
-      <!-- Term Weights -->
-      <h5 style="font-weight:700; font-size:13px; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:20px;">3. Term Weighting (Overall Grade)</h5>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+      <!-- 3. Term Weights -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-top:16px; margin-bottom:12px;">
+        <h5 style="font-weight:700; font-size:13px; color:#0f172a; margin:0;">3. Term Weighting (Overall Final Grade)</h5>
+        <span id="modalTermWeightsTotalBadge" style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:12px; background:#dcfce7; color:#15803d; transition:all 0.2s ease;">
+          Total: <span id="modalTermWeightsTotalLabel">100%</span>
+        </span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
         <div class="cr-field">
-          <label>Midterm Weight (%)</label>
-          <input type="number" id="modalTermMidterm" class="cr-fc" value="<?php echo $weights['midterm_weight'] ?? 40; ?>" min="0" max="100">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Midterm Weight (%)</label>
+          <input type="number" id="modalTermMidterm" class="cr-fc modal-formula-input" value="<?php echo $weights['midterm_weight'] ?? 40; ?>" min="0" max="100">
         </div>
         <div class="cr-field">
-          <label>Final Weight (%)</label>
-          <input type="number" id="modalTermFinal" class="cr-fc" value="<?php echo $weights['final_weight'] ?? 60; ?>" min="0" max="100">
+          <label style="font-size:11px; font-weight:600; color:#475569;">Final Weight (%)</label>
+          <input type="number" id="modalTermFinal" class="cr-fc modal-formula-input" value="<?php echo $weights['final_weight'] ?? 60; ?>" min="0" max="100">
         </div>
       </div>
-      
-      <!-- Total display -->
-      <div style="display:flex; justify-content:space-between; align-items:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px; font-size:12px; font-weight:700; color:#166534; margin-top:20px;">
-        <span>Combined Weights Total:</span>
-        <span id="modalWeightsTotalLabel">100%</span>
-      </div>
-      <div id="modalWeightsAlert" style="display:none; padding:8px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:8px; font-size:11px; margin-top:8px; font-weight:600;"></div>
+      <div id="modalTermWeightsAlert" style="display:none; padding:7px 11px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:6px; font-size:11.5px; margin-bottom:8px; font-weight:600;"></div>
 
     </div>
-    <div class="cr-modal-foot">
-      <button class="btn-ghost-sm" onclick="closeModal('gradingFormulaModal')">Cancel</button>
-      <button class="btn-green" id="btnSaveModalWeights" onclick="submitModalWeights()"><i class="fa fa-save"></i> Save Configuration</button>
+    <div class="cr-modal-foot" style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:12px 20px; border-top:1px solid #e2e8f0;">
+      <span id="modalFootStatus" style="font-size:11.5px; color:#64748b;">
+        <i class="fa fa-bolt" style="color:#10b981;"></i> Changes save automatically in real time
+      </span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-ghost-sm" onclick="closeFormulaModal()">Close</button>
+        <button class="btn-green" id="btnSaveModalWeights" onclick="forceSaveAndCloseFormula()"><i class="fa fa-check"></i> Apply & Done</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1924,7 +1931,15 @@ function switchTab(tabId, btn) {
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 document.querySelectorAll('.cr-modal-overlay').forEach(function(el){
-  el.addEventListener('click', function(e){ if(e.target===el) el.classList.remove('open'); });
+  el.addEventListener('click', function(e){
+    if(e.target===el){
+      if(el.id === 'gradingFormulaModal' && typeof hasSavedFormulaChanges !== 'undefined' && hasSavedFormulaChanges) {
+        location.reload();
+      } else {
+        el.classList.remove('open');
+      }
+    }
+  });
 });
 
 function openAddCol(comp){
@@ -2184,63 +2199,174 @@ $(document).on('keydown', '.score-input', function(e) {
   }
 });
 
-function updateWeightTotal(){
-  var a = Math.min(100, Math.max(0, parseInt(document.getElementById('wAttendance').value)||0));
-  var w = Math.min(100, Math.max(0, parseInt(document.getElementById('wWritten').value)||0));
-  var p = Math.min(100, Math.max(0, parseInt(document.getElementById('wPerformance').value)||0));
-  var e = Math.min(100, Math.max(0, parseInt(document.getElementById('wExam').value)||0));
-  var d = Math.min(100, Math.max(0, parseInt(document.getElementById('wDeportment').value)||0));
-  var total = a+w+p+e+d;
-  var el = document.getElementById('weightTotal');
-  el.textContent = '= '+total+'%';
-  el.style.color = total===100 ? '#10b981' : '#ef4444';
-  var saveBtn = document.getElementById('btnSaveWeights');
-  if(saveBtn) saveBtn.disabled = (total !== 100);
-}
+// ==========================================
+// Grading Formula & Weights Real-Time Save
+// ==========================================
+var formulaSaveTimer = null;
+var hasSavedFormulaChanges = false;
+var isSavingFormula = false;
 
-['wAttendance','wWritten','wPerformance','wExam','wDeportment'].forEach(function(id){
-  var el = document.getElementById(id);
-  if(el){
-    el.addEventListener('input', function(){
-      if(this.value > 100) this.value = 100;
-      if(this.value < 0)   this.value = 0;
-      updateWeightTotal();
-    });
-  }
-});
-
-function saveWeights(){
-  var a = document.getElementById('wAttendance').value;
-  var w = document.getElementById('wWritten').value;
-  var p = document.getElementById('wPerformance').value;
-  var e = document.getElementById('wExam').value;
-  var d = document.getElementById('wDeportment').value;
-  if(parseInt(a)+parseInt(w)+parseInt(p)+parseInt(e)+parseInt(d) !== 100){
-    alert('Weights must total exactly 100%.'); return;
-  }
-  $.post('class_record_handler.php',{
-    action:'save_weights', class_id:CLASS_ID,
-    attendance_pct:a, written_pct:w, performance_pct:p, exam_pct:e, deportment_pct:d,
-    grading_method: '<?php echo htmlspecialchars($weights['grading_method'] ?? 'sum_of_points'); ?>',
-    base_grade: '<?php echo $weights['base_grade'] ?? 50; ?>',
-    midterm_weight: '<?php echo $weights['midterm_weight'] ?? 40; ?>',
-    final_weight: '<?php echo $weights['final_weight'] ?? 60; ?>',
-    extra_weights: '[]'
-  }, function(r){
-    if(r.success) location.reload();
-    else alert(r.msg||'Failed');
-  },'json');
-}
-
-// Grading Formula Modal JS Configuration
 function openFormulaModal() {
+  hasSavedFormulaChanges = false;
   openModal('gradingFormulaModal');
-  updateModalWeightsTotal();
+  updateModalWeightsValidation();
   updateFormulaExplanation();
 }
 
+function closeFormulaModal() {
+  if (hasSavedFormulaChanges) {
+    location.reload();
+  } else {
+    closeModal('gradingFormulaModal');
+  }
+}
+
+function toggleModalCustomBase(val) {
+  var el = document.getElementById('modalCustomBaseWrapper');
+  if (el) el.style.display = val === 'custom' ? 'block' : 'none';
+  updateFormulaExplanation();
+  triggerRealtimeFormulaSave();
+}
+
+function updateFormulaExplanation() {
+  var selectEl = document.getElementById('modalBaseGradeSelect');
+  if (!selectEl) return;
+  var selectVal = selectEl.value;
+  var customVal = parseInt(document.getElementById('modalBaseGradeVal').value) || 0;
+  var base = selectVal === 'custom' ? customVal : parseInt(selectVal);
+  var formulaLabel = document.getElementById('formulaExplanation');
+  if (!formulaLabel) return;
+  if (base === 0) {
+    formulaLabel.textContent = "Grade = (raw score / total items) \u00d7 100";
+  } else if (base === 50) {
+    formulaLabel.textContent = "Grade = (raw score / total items) \u00d7 50 + 50";
+  } else {
+    var scale = 100 - base;
+    formulaLabel.textContent = "Grade = (raw score / total items) \u00d7 " + scale + " + " + base;
+  }
+}
+
+function updateModalWeightsValidation() {
+  var aEl = document.getElementById('modalWAttendance');
+  var wEl = document.getElementById('modalWWritten');
+  var pEl = document.getElementById('modalWPerformance');
+  var eEl = document.getElementById('modalWExam');
+  var dEl = document.getElementById('modalWDeportment');
+  if (!aEl || !wEl || !pEl || !eEl || !dEl) return false;
+
+  var a = Math.min(100, Math.max(0, parseInt(aEl.value) || 0));
+  var w = Math.min(100, Math.max(0, parseInt(wEl.value) || 0));
+  var p = Math.min(100, Math.max(0, parseInt(pEl.value) || 0));
+  var e = Math.min(100, Math.max(0, parseInt(eEl.value) || 0));
+  var d = Math.min(100, Math.max(0, parseInt(dEl.value) || 0));
+  var compTotal = a + w + p + e + d;
+
+  var midEl = document.getElementById('modalTermMidterm');
+  var finEl = document.getElementById('modalTermFinal');
+  var mid = midEl ? Math.min(100, Math.max(0, parseInt(midEl.value) || 0)) : 40;
+  var fin = finEl ? Math.min(100, Math.max(0, parseInt(finEl.value) || 0)) : 60;
+  var termTotal = mid + fin;
+
+  var compBadge = document.getElementById('modalWeightsTotalBadge');
+  var compLabel = document.getElementById('modalWeightsTotalLabel');
+  var compAlert = document.getElementById('modalWeightsAlert');
+
+  if (compLabel) compLabel.textContent = compTotal + '%';
+
+  var isCompValid = (compTotal === 100);
+  if (compBadge && compAlert) {
+    if (isCompValid) {
+      compBadge.style.background = '#dcfce7';
+      compBadge.style.color = '#15803d';
+      compAlert.style.display = 'none';
+    } else {
+      compBadge.style.background = '#fee2e2';
+      compBadge.style.color = '#b91c1c';
+      var diff = 100 - compTotal;
+      var diffText = diff > 0 ? '(need +' + diff + '%)' : '(over by ' + Math.abs(diff) + '%)';
+      compAlert.textContent = 'Component weights sum to ' + compTotal + '% ' + diffText + '. They must equal exactly 100%.';
+      compAlert.style.display = 'block';
+    }
+  }
+
+  var termBadge = document.getElementById('modalTermWeightsTotalBadge');
+  var termLabel = document.getElementById('modalTermWeightsTotalLabel');
+  var termAlert = document.getElementById('modalTermWeightsAlert');
+
+  if (termLabel) termLabel.textContent = termTotal + '%';
+
+  var isTermValid = (termTotal === 100);
+  if (termBadge && termAlert) {
+    if (isTermValid) {
+      termBadge.style.background = '#dcfce7';
+      termBadge.style.color = '#15803d';
+      termAlert.style.display = 'none';
+    } else {
+      termBadge.style.background = '#fee2e2';
+      termBadge.style.color = '#b91c1c';
+      var tDiff = 100 - termTotal;
+      var tDiffText = tDiff > 0 ? '(need +' + tDiff + '%)' : '(over by ' + Math.abs(tDiff) + '%)';
+      termAlert.textContent = 'Term weights sum to ' + termTotal + '% ' + tDiffText + '. Midterm + Final must equal exactly 100%.';
+      termAlert.style.display = 'block';
+    }
+  }
+
+  var isValid = isCompValid && isTermValid;
+  var applyBtn = document.getElementById('btnSaveModalWeights');
+  if (applyBtn) applyBtn.disabled = !isValid;
+
+  var footStatus = document.getElementById('modalFootStatus');
+  var banner = document.getElementById('modalRealtimeBanner');
+  var realtimeStatus = document.getElementById('modalRealtimeStatus');
+
+  if (!isValid) {
+    if (footStatus) {
+      footStatus.innerHTML = '<span style="color:#ef4444;"><i class="fa fa-exclamation-triangle"></i> Sum must equal 100% to save</span>';
+    }
+    if (banner && realtimeStatus) {
+      banner.style.background = '#fffbeb';
+      banner.style.borderColor = '#fde68a';
+      realtimeStatus.innerHTML = '<i class="fa fa-exclamation-circle" style="color:#d97706;"></i> Waiting for valid 100% total...';
+      realtimeStatus.style.color = '#92400e';
+    }
+  } else if (!isSavingFormula) {
+    if (banner && realtimeStatus) {
+      banner.style.background = '#f0fdf4';
+      banner.style.borderColor = '#bbf7d0';
+      realtimeStatus.innerHTML = '<i class="fa fa-check-circle" style="color:#10b981;"></i> Formula valid';
+      realtimeStatus.style.color = '#166534';
+    }
+  }
+
+  return isValid;
+}
+
+function triggerRealtimeFormulaSave() {
+  var isValid = updateModalWeightsValidation();
+  if (formulaSaveTimer) clearTimeout(formulaSaveTimer);
+
+  if (!isValid) return;
+
+  var footStatus = document.getElementById('modalFootStatus');
+  var banner = document.getElementById('modalRealtimeBanner');
+  var realtimeStatus = document.getElementById('modalRealtimeStatus');
+  if (footStatus) {
+    footStatus.innerHTML = '<span style="color:#2563eb;"><i class="fa fa-spinner fa-spin"></i> Saving changes in real time...</span>';
+  }
+  if (banner && realtimeStatus) {
+    banner.style.background = '#eff6ff';
+    banner.style.borderColor = '#bfdbfe';
+    realtimeStatus.innerHTML = '<i class="fa fa-spinner fa-spin" style="color:#2563eb;"></i> Saving changes in real time...';
+    realtimeStatus.style.color = '#1d4ed8';
+  }
+
+  formulaSaveTimer = setTimeout(function() {
+    executeSaveFormula(false);
+  }, 400);
+}
+
 function escapeHtml(text) {
-  return text
+  return String(text)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -2248,84 +2374,35 @@ function escapeHtml(text) {
       .replace(/'/g, "&#039;");
 }
 
-function toggleModalCustomBase(val) {
-  var el = document.getElementById('modalCustomBaseWrapper');
-  el.style.display = val === 'custom' ? 'block' : 'none';
-  updateFormulaExplanation();
-}
-
-function updateFormulaExplanation() {
-  var selectVal = document.getElementById('modalBaseGradeSelect').value;
-  var customVal = parseInt(document.getElementById('modalBaseGradeVal').value) || 0;
-  var base = selectVal === 'custom' ? customVal : parseInt(selectVal);
-  var formulaLabel = document.getElementById('formulaExplanation');
-  if (base === 0) {
-    formulaLabel.textContent = "Grade = (raw score / total items) x 100";
-  } else if (base === 50) {
-    formulaLabel.textContent = "Grade = (raw score / total items) x 50 + 50";
-  } else {
-    var scale = 100 - base;
-    formulaLabel.textContent = "Grade = (raw score / total items) x " + scale + " + " + base;
-  }
-}
-
-// Bind custom base inputs if present on load
-var baseInput = document.getElementById('modalBaseGradeVal');
-if(baseInput) baseInput.addEventListener('input', updateFormulaExplanation);
-
-function updateModalWeightsTotal() {
-  var a = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWAttendance').value)||0));
-  var w = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWWritten').value)||0));
-  var p = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWPerformance').value)||0));
-  var e = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWExam').value)||0));
-  var d = Math.min(100, Math.max(0, parseInt(document.getElementById('modalWDeportment').value)||0));
-  var total = a+w+p+e+d;
-  var label = document.getElementById('modalWeightsTotalLabel');
-  if(label) {
-    label.textContent = total + '%';
-    var alertDiv = document.getElementById('modalWeightsAlert');
-    if (total === 100) {
-      label.style.color = '#166534';
-      if(alertDiv) alertDiv.style.display = 'none';
-      document.getElementById('btnSaveModalWeights').disabled = false;
-    } else {
-      label.style.color = '#ef4444';
-      if(alertDiv) {
-        alertDiv.textContent = 'Warning: Combined weights sum to ' + total + '%. They must total exactly 100%.';
-        alertDiv.style.display = 'block';
-      }
-      document.getElementById('btnSaveModalWeights').disabled = true;
-    }
-  }
-}
-
-['modalWAttendance','modalWWritten','modalWPerformance','modalWExam','modalWDeportment'].forEach(function(id){
-  var el = document.getElementById(id);
-  if(el) el.addEventListener('input', updateModalWeightsTotal);
-});
-
-function submitModalWeights() {
+function executeSaveFormula(isManualClose) {
   var a = document.getElementById('modalWAttendance').value;
   var w = document.getElementById('modalWWritten').value;
   var p = document.getElementById('modalWPerformance').value;
   var e = document.getElementById('modalWExam').value;
   var d = document.getElementById('modalWDeportment').value;
-  
+
   var method = 'sum_of_points';
   var baseSelect = document.getElementById('modalBaseGradeSelect').value;
-  var baseVal = baseSelect === 'custom' ? parseInt(document.getElementById('modalBaseGradeVal').value)||0 : parseInt(baseSelect);
-  
-  var mid = parseInt(document.getElementById('modalTermMidterm').value)||0;
-  var fin = parseInt(document.getElementById('modalTermFinal').value)||0;
-  
-  if(parseInt(a)+parseInt(w)+parseInt(p)+parseInt(e)+parseInt(d) !== 100){
-    alert('Combined weights must total exactly 100%.'); return;
+  var baseVal = baseSelect === 'custom' ? parseInt(document.getElementById('modalBaseGradeVal').value) || 0 : parseInt(baseSelect);
+
+  var mid = parseInt(document.getElementById('modalTermMidterm').value) || 0;
+  var fin = parseInt(document.getElementById('modalTermFinal').value) || 0;
+
+  var compSum = (parseInt(a)||0) + (parseInt(w)||0) + (parseInt(p)||0) + (parseInt(e)||0) + (parseInt(d)||0);
+  var termSum = mid + fin;
+
+  if (compSum !== 100 || termSum !== 100) {
+    updateModalWeightsValidation();
+    if (isManualClose) {
+      alert('Weights must total exactly 100% before saving.');
+    }
+    return;
   }
-  if(mid + fin !== 100) {
-    alert('Midterm and Final term weights must total exactly 100% (e.g. 40% / 60%).'); return;
-  }
-  
-  document.getElementById('btnSaveModalWeights').disabled = true;
+
+  isSavingFormula = true;
+  var applyBtn = document.getElementById('btnSaveModalWeights');
+  if (applyBtn) applyBtn.disabled = true;
+
   $.post('class_record_handler.php', {
     action: 'save_weights',
     class_id: CLASS_ID,
@@ -2339,15 +2416,83 @@ function submitModalWeights() {
     midterm_weight: mid,
     final_weight: fin,
     extra_weights: '[]'
-  }, function(r){
-    document.getElementById('btnSaveModalWeights').disabled = false;
-    if(r.success) {
-      location.reload();
+  }, function(r) {
+    isSavingFormula = false;
+    if (applyBtn) applyBtn.disabled = false;
+
+    if (r.success) {
+      hasSavedFormulaChanges = true;
+      var now = new Date();
+      var timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      var footStatus = document.getElementById('modalFootStatus');
+      var banner = document.getElementById('modalRealtimeBanner');
+      var realtimeStatus = document.getElementById('modalRealtimeStatus');
+      var realtimeTime = document.getElementById('modalRealtimeTime');
+
+      if (footStatus) {
+        footStatus.innerHTML = '<span style="color:#166534;"><i class="fa fa-check-circle" style="color:#10b981;"></i> Saved in real time (' + timeStr + ')</span>';
+      }
+      if (banner && realtimeStatus) {
+        banner.style.background = '#f0fdf4';
+        banner.style.borderColor = '#bbf7d0';
+        realtimeStatus.innerHTML = '<i class="fa fa-check-circle" style="color:#10b981;"></i> Saved in real time';
+        realtimeStatus.style.color = '#166534';
+      }
+      if (realtimeTime) {
+        realtimeTime.textContent = timeStr;
+      }
+
+      if (isManualClose) {
+        location.reload();
+      }
     } else {
-      alert(r.msg || 'Failed to save configuration');
+      var err = r.msg || 'Failed to save formula';
+      var footStatus = document.getElementById('modalFootStatus');
+      if (footStatus) {
+        footStatus.innerHTML = '<span style="color:#dc2626;"><i class="fa fa-times-circle"></i> ' + escapeHtml(err) + '</span>';
+      }
+      if (isManualClose) {
+        alert(err);
+      }
     }
-  }, 'json');
+  }, 'json').fail(function() {
+    isSavingFormula = false;
+    if (applyBtn) applyBtn.disabled = false;
+    var footStatus = document.getElementById('modalFootStatus');
+    if (footStatus) {
+      footStatus.innerHTML = '<span style="color:#dc2626;"><i class="fa fa-times-circle"></i> Network error saving formula</span>';
+    }
+    if (isManualClose) {
+      alert('Network error saving formula');
+    }
+  });
 }
+
+function forceSaveAndCloseFormula() {
+  if (formulaSaveTimer) clearTimeout(formulaSaveTimer);
+  executeSaveFormula(true);
+}
+
+// Bind real-time input listeners to all formula fields
+['modalWAttendance','modalWWritten','modalWPerformance','modalWExam','modalWDeportment','modalBaseGradeVal','modalTermMidterm','modalTermFinal'].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', function() {
+      if (this.type === 'number') {
+        if (parseInt(this.value) > 100) this.value = 100;
+        if (parseInt(this.value) < 0) this.value = 0;
+      }
+      if (id === 'modalBaseGradeVal') {
+        updateFormulaExplanation();
+      }
+      triggerRealtimeFormulaSave();
+    });
+    el.addEventListener('change', function() {
+      triggerRealtimeFormulaSave();
+    });
+  }
+});
 
 // Bug 10 fix: exportCSV used col.innerText which returns empty for <input> elements.
 // Now reads input.value when available so score cells export correctly.

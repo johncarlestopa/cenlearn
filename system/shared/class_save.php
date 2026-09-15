@@ -507,16 +507,18 @@ if($action === 'create'){
         $yl   = $year_level > 0 ? $year_level : 'NULL';
         $sjson = $conn->real_escape_string($schedule_json);
         $srm  = $conn->real_escape_string($schedule_room);
+        $subjToSave = !empty($subject_code) ? $subject_code : (!empty($baseCode) ? $baseCode : $cr);
+        $subjToSaveEsc = $conn->real_escape_string($subjToSave);
 
         $codeEsc = $conn->real_escape_string($code);
         $insRes = @$conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
-                      VALUES ('$codeEsc','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+                      VALUES ('$codeEsc','$sb','$subjToSaveEsc','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
 
         if (!$insRes) {
             // Fallback for duplicate key error on live server: append random unique suffix and retry
             $codeEsc = $conn->real_escape_string($baseCode . '-' . strtoupper($sc) . '-' . substr(md5(uniqid()), 0, 4));
             $insRes = $conn->query("INSERT INTO classes (class_code,class_name,subject,section,year_level,program_code,teacher_code,schedule_json,schedule_room)
-                          VALUES ('$codeEsc','$sb','$cr','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
+                          VALUES ('$codeEsc','$sb','$subjToSaveEsc','$sc',".($yl==='NULL'?'NULL':$yl).",'$pc','$tc','$sjson','$srm')");
         }
 
         if(!$insRes) {

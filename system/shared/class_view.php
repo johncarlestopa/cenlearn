@@ -722,6 +722,65 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     #quizViolationBar.show { display:flex; }
     .violation-count { background:#ef4444;color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;margin-left:4px; }
 
+    /* ── Student Quiz Anti-Cheat & Anti-Screenshot Protections ── */
+    #takeQuizModal.proctor-active {
+      -webkit-user-select: none !important;
+      -moz-user-select: none !important;
+      -ms-user-select: none !important;
+      user-select: none !important;
+    }
+    #takeQuizModal.proctor-active input,
+    #takeQuizModal.proctor-active textarea {
+      -webkit-user-select: text !important;
+      -moz-user-select: text !important;
+      -ms-user-select: text !important;
+      user-select: text !important;
+    }
+    #quizWatermarkLayer {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      overflow: hidden;
+      opacity: 0.055;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: space-around;
+      justify-content: space-around;
+      user-select: none;
+    }
+    #quizBlurShield {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.98);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      z-index: 999999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      text-align: center;
+      padding: 24px;
+      user-select: none;
+    }
+    @media print {
+      body.proctoring-quiz * {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      body.proctoring-quiz::after {
+        content: "EXAM SECURITY VIOLATION: Printing or saving quiz content is strictly prohibited.";
+        display: block !important;
+        font-size: 24px;
+        font-weight: 800;
+        color: #ef4444;
+        text-align: center;
+        padding-top: 60px;
+      }
+    }
+
     @media(max-width:860px){ .cv-cover-inner,.cv-toolbar,.cv-content { padding-left:20px;padding-right:20px; } .cv-content { padding-top:20px; } 
       .summary-grid { grid-template-columns: repeat(3, 1fr) !important; }
       .an-grid { grid-template-columns: 1fr !important; }
@@ -1275,7 +1334,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
       <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/program.php"><i class="fa fa-university"></i> My Program</a></li>
+      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
     </ul>
   </nav>
   <div class="sidebar-footer">
@@ -1301,8 +1360,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="cv-cover-inner">
       <div class="cv-cover-left">
         <h1><?php echo htmlspecialchars($class['class_name']); ?></h1>
-        <div class="cv-cover-meta">
-          <?php if($class['subject']): ?><span class="cv-meta-pill"><i class="fa fa-book"></i><?php echo htmlspecialchars($class['subject']); ?></span><?php endif; ?>
+          <?php 
+          $exactSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? '')));
+          if(!empty($exactSubj)): 
+          ?><span class="cv-meta-pill"><i class="fa fa-book"></i>Subject: <?php echo htmlspecialchars($exactSubj); ?></span><?php endif; ?>
           <?php if($class['section']): ?><span class="cv-meta-pill"><i class="fa fa-tag"></i>Section <?php echo htmlspecialchars($class['section']); ?></span><?php endif; ?>
           <?php if($class['year_level']): ?><span class="cv-meta-pill"><i class="fa fa-calendar"></i>Year <?php echo htmlspecialchars($class['year_level']); ?></span><?php endif; ?>
           <?php if($class['program_code']): ?><span class="cv-meta-pill"><i class="fa fa-university"></i><?php echo htmlspecialchars($class['program_code']); ?></span><?php endif; ?>
@@ -1615,6 +1676,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             <?php else: ?>
               <?php if($mySub): ?>
               <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
+              <a href="../student/quizzes.php?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
               <?php elseif($isUpcoming): ?>
               <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Scheduled</span>
               <?php elseif($qz['is_active'] && !$isDue): ?>
@@ -2243,9 +2305,152 @@ Essay: (teacher grades)</pre>
       </div>
     </div>
     <div id="quizViolationBar"><i class="fa fa-exclamation-triangle"></i> <span id="quizViolationMsg">Warning: suspicious activity detected</span></div>
-    <div class="cv-modal-body" id="takeQuizBody" style="flex:1;overflow-y:auto;max-height:none;"><div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div></div>
+    
+    <!-- Security Privacy / Blur Shield (Anti-Alt-Tab, Anti-Blur, Anti-Screenshot) -->
+    <div id="quizBlurShield">
+      <div style="width:76px;height:76px;border-radius:50%;background:rgba(239,68,68,.18);border:2px solid #ef4444;display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:0 0 30px rgba(239,68,68,.35);">
+        <i class="fa fa-shield" style="font-size:38px;color:#ef4444;"></i>
+      </div>
+      <h3 style="font-size:22px;font-weight:800;color:#fff;margin:0 0 8px;letter-spacing:.5px;">QUIZ CONTENT PROTECTED</h3>
+      <p id="quizBlurShieldReason" style="font-size:14px;color:#cbd5e1;max-width:540px;margin:0 0 16px;line-height:1.5;">
+        Focus lost! Navigating away, switching windows/tabs (Alt+Tab), or capturing screens is strictly forbidden.
+      </p>
+      <div id="quizBlurShieldCountBadge" style="display:inline-flex;align-items:center;gap:6px;background:rgba(239,68,68,.2);border:1px solid #ef4444;color:#fca5a5;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;margin-bottom:22px;">
+        <i class="fa fa-exclamation-triangle"></i> <span id="quizBlurShieldCountText">Violation 1 of 3 recorded</span>
+      </div>
+      <div>
+        <button type="button" id="btnResumeQuiz" onclick="resumeQuizFromShield()" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);border:none;color:#fff;padding:12px 28px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(139,92,246,.5);">
+          <i class="fa fa-arrow-circle-right"></i> Return to Quiz &amp; Resume Fullscreen
+        </button>
+      </div>
+    </div>
+
+    <!-- In-DOM Confirmation Modal for Submitting Quiz (Prevents window.blur & False Violations) -->
+    <div id="quizConfirmSubmitModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:999998;align-items:center;justify-content:center;padding:20px;">
+      <div style="background:#fff;border-radius:18px;max-width:440px;width:100%;padding:26px 28px;box-shadow:0 20px 40px rgba(0,0,0,0.25);text-align:center;">
+        <div style="width:64px;height:64px;border-radius:50%;background:#f5f3ff;border:2px solid #ddd6fe;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+          <i class="fa fa-question-circle" style="font-size:32px;color:#8b5cf6;"></i>
+        </div>
+        <h3 style="font-size:19px;font-weight:800;color:#0f172a;margin:0 0 8px;">Submit Quiz?</h3>
+        <p id="quizConfirmSubmitText" style="font-size:13.5px;color:#64748b;line-height:1.5;margin:0 0 22px;">
+          Are you ready to submit your answers?
+        </p>
+        <div style="display:flex;gap:12px;justify-content:center;">
+          <button type="button" onclick="cancelQuizSubmit()" style="flex:1;padding:11px 18px;border-radius:10px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#475569;font-weight:700;font-size:13.5px;cursor:pointer;">
+            Review Questions
+          </button>
+          <button type="button" id="btnConfirmFinalSubmit" onclick="executeFinalSubmit()" style="flex:1;padding:11px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 4px 12px rgba(139,92,246,0.35);">
+            Yes, Submit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cv-modal-body" id="takeQuizBody" style="flex:1;overflow-y:auto;max-height:none;position:relative;">
+      <!-- Dynamic Security Watermark Layer -->
+      <div id="quizWatermarkLayer"></div>
+      <div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
+    </div>
     <div class="cv-modal-foot" id="takeQuizFoot" style="display:none;flex-shrink:0;">
       <button class="btn-modal-ok" id="btnSubmitQuiz" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 3px 10px rgba(139,92,246,.3);"><i class="fa fa-check"></i> Submit Quiz</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ MODIFY AI STUDY PLAN RECOMMENDATION MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="modifyStudyPlanModal" style="z-index:99999;">
+  <div class="cv-modal" style="max-width:540px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#0284c7,#0369a1);">
+      <h4 style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-pencil-square-o"></i> Review &amp; Modify Study Recommendation
+      </h4>
+      <button class="cv-modal-x" onclick="closeModal('modifyStudyPlanModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body" style="padding:20px;background:#f8fafc;">
+      <!-- Hidden IDs -->
+      <input type="hidden" id="msp_student_code">
+      <input type="hidden" id="msp_topic">
+      <input type="hidden" id="msp_pred_priority">
+      <input type="hidden" id="msp_pred_learning_need">
+      <input type="hidden" id="msp_pred_hours">
+      <input type="hidden" id="msp_pred_days">
+
+      <!-- Context Header Banner -->
+      <div style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid #0284c7;border-radius:10px;padding:12px 14px;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Student Target</div>
+            <div id="msp_student_name_disp" style="font-size:14px;font-weight:800;color:#0f172a;margin-top:1px;"></div>
+            <div id="msp_student_code_disp" style="font-size:11px;color:#64748b;"></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Weak Topic</div>
+            <div id="msp_topic_disp" style="font-size:13px;font-weight:800;color:#0284c7;margin-top:1px;"></div>
+            <div id="msp_score_disp" style="font-size:11px;font-weight:700;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Predictions vs Teacher Override Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <!-- Priority Level -->
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="font-weight:700;font-size:12px;color:#334155;">Priority Level</label>
+          <select id="msp_teacher_priority" class="cv-fc" style="border-radius:8px;font-size:13px;font-weight:600;">
+            <option value="High">🔴 High Priority (Immediate Remediation)</option>
+            <option value="Medium">🟡 Medium Priority (Reinforcement &amp; Practice)</option>
+            <option value="Low">🟢 Low Priority (Maintenance &amp; Enrichment)</option>
+          </select>
+          <span style="font-size:10.5px;color:#64748b;margin-top:3px;display:block;">AI Forecast: <strong id="msp_ai_priority_badge"></strong></span>
+        </div>
+
+        <!-- Learning Need -->
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="font-weight:700;font-size:12px;color:#334155;">Learning Need</label>
+          <select id="msp_teacher_learning_need" class="cv-fc" style="border-radius:8px;font-size:13px;font-weight:600;">
+            <option value="Remediation">Remediation (Core Concept Recall)</option>
+            <option value="Needs reinforcement">Needs reinforcement (Guided Application)</option>
+            <option value="Needs enrichment">Needs enrichment (Advanced Mastery)</option>
+          </select>
+          <span style="font-size:10.5px;color:#64748b;margin-top:3px;display:block;">AI Need: <strong id="msp_ai_need_badge"></strong></span>
+        </div>
+      </div>
+
+      <!-- Schedule Allocation Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+        <!-- Recommended Study Hours -->
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="font-weight:700;font-size:12px;color:#334155;"><i class="fa fa-clock-o"></i> Recommended Hours / Day</label>
+          <input type="number" id="msp_teacher_hours" class="cv-fc" min="0.5" max="6.0" step="0.5" style="border-radius:8px;font-size:13px;font-weight:700;">
+          <span style="font-size:10.5px;color:#64748b;margin-top:3px;display:block;">AI Recommendation: <strong id="msp_ai_hours_disp"></strong> hrs/day</span>
+        </div>
+
+        <!-- Recommended Study Days -->
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="font-weight:700;font-size:12px;color:#334155;"><i class="fa fa-calendar"></i> Study Days / Week</label>
+          <input type="number" id="msp_teacher_days" class="cv-fc" min="1" max="7" step="1" style="border-radius:8px;font-size:13px;font-weight:700;">
+          <span style="font-size:10.5px;color:#64748b;margin-top:3px;display:block;">AI Recommendation: <strong id="msp_ai_days_disp"></strong> days/wk</span>
+        </div>
+      </div>
+
+      <!-- Teacher Remarks / Instructions -->
+      <div class="cv-field" style="margin-bottom:0;">
+        <label style="font-weight:700;font-size:12px;color:#334155;"><i class="fa fa-commenting-o"></i> Teacher Remarks &amp; Student Guidance</label>
+        <textarea id="msp_teacher_remarks" class="cv-fc" rows="3" placeholder="Add specific guidance, module focus points, or remedial instructions for this student..." style="border-radius:8px;font-size:12px;resize:vertical;"></textarea>
+      </div>
+
+      <div id="msp_alert" style="display:none;margin-top:12px;"></div>
+    </div>
+    <div class="cv-modal-foot" style="background:#fff;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+      <button type="button" class="btn-modal-cancel" onclick="closeModal('modifyStudyPlanModal')">Cancel</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="submitTeacherStudyPlanDecision('rejected')" style="padding:8px 14px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
+          <i class="fa fa-times"></i> Reject Recommendation
+        </button>
+        <button type="button" onclick="submitTeacherStudyPlanDecision('modified')" style="padding:8px 18px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(2,132,199,.3);">
+          <i class="fa fa-check"></i> Save Modified Plan
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -3103,21 +3308,52 @@ function escapeCqHtml(str){
     .replace(/'/g, '&#039;');
 }
 
-function normalizeChoice(val, opts){
+function normalizeChoice(val, opts, optsData){
   if(val === undefined || val === null) return { index: -1, letter: '', text: '' };
   var str = String(val).trim();
   if(!str) return { index: -1, letter: '', text: '' };
   var strLower = str.toLowerCase();
 
-  // 1. If single letter A-Z
+  // 1. Check options_data for exact or case-insensitive ID match (e.g. "opt-mcq-001-04")
+  if(optsData && Array.isArray(optsData) && optsData.length){
+    for(var d = 0; d < optsData.length; d++){
+      var item = optsData[d];
+      if(!item) continue;
+      var dId = (typeof item === 'object' && item.id) ? String(item.id).trim() : '';
+      var dText = (typeof item === 'object' && item.text !== undefined) ? String(item.text).trim() : (typeof item === 'string' ? item.trim() : '');
+      if(dId && (dId === str || dId.toLowerCase() === strLower)){
+        var optTxt = (opts && opts[d] !== undefined) ? opts[d] : dText;
+        return { index: d, letter: String.fromCharCode(65 + d), text: optTxt };
+      }
+    }
+  }
+
+  // 2. Check if val matches positional format "opt-N" or "opt_N"
+  var optNumMatch = str.match(/^opt[\-_](\d+)$/i);
+  if(optNumMatch){
+    var pIdx = parseInt(optNumMatch[1], 10);
+    if(opts && opts[pIdx] !== undefined){
+      return { index: pIdx, letter: String.fromCharCode(65 + pIdx), text: opts[pIdx] };
+    }
+    if(optsData && optsData[pIdx] !== undefined){
+      var pText = (typeof optsData[pIdx] === 'object' && optsData[pIdx].text) ? optsData[pIdx].text : optsData[pIdx];
+      return { index: pIdx, letter: String.fromCharCode(65 + pIdx), text: pText };
+    }
+  }
+
+  // 3. If single letter A-Z
   if(str.length === 1 && /^[a-zA-Z]$/.test(str)){
     var idx = str.toUpperCase().charCodeAt(0) - 65;
     if(opts && opts[idx] !== undefined){
       return { index: idx, letter: str.toUpperCase(), text: opts[idx] };
     }
+    if(optsData && optsData[idx] !== undefined){
+      var oText = (typeof optsData[idx] === 'object' && optsData[idx].text) ? optsData[idx].text : optsData[idx];
+      return { index: idx, letter: str.toUpperCase(), text: oText };
+    }
   }
 
-  // 2. If starts with letter prefix like "C. Heart", "C) Heart", "C: Heart", "C - Heart"
+  // 4. If starts with letter prefix like "C. Heart", "C) Heart", "C: Heart", "C - Heart"
   var letterPrefixMatch = str.match(/^([a-zA-Z])[\.\)\:\-\s]+(.*)$/);
   if(letterPrefixMatch){
     var letChar = letterPrefixMatch[1].toUpperCase();
@@ -3125,9 +3361,13 @@ function normalizeChoice(val, opts){
     if(opts && opts[letIdx] !== undefined){
       return { index: letIdx, letter: letChar, text: opts[letIdx] };
     }
+    if(optsData && optsData[letIdx] !== undefined){
+      var lText = (typeof optsData[letIdx] === 'object' && optsData[letIdx].text) ? optsData[letIdx].text : optsData[letIdx];
+      return { index: letIdx, letter: letChar, text: lText };
+    }
   }
 
-  // 3. If number 0, 1, 2... or 1, 2, 3...
+  // 5. If number 0, 1, 2... or 1, 2, 3...
   if(/^\d+$/.test(str)){
     var num = parseInt(str, 10);
     if(opts && opts[num] !== undefined){
@@ -3138,7 +3378,7 @@ function normalizeChoice(val, opts){
     }
   }
 
-  // 4. Exact, trimmed, or stripped prefix match with option text
+  // 6. Exact, trimmed, or stripped prefix match with option text or options_data text
   var cleanVal = strLower.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
   if(opts && opts.length){
     for(var i = 0; i < opts.length; i++){
@@ -3146,6 +3386,16 @@ function normalizeChoice(val, opts){
       var cleanOpt = optStr.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
       if(optStr === strLower || cleanOpt === cleanVal || cleanOpt === strLower || optStr === cleanVal){
         return { index: i, letter: String.fromCharCode(65 + i), text: opts[i] };
+      }
+    }
+  }
+  if(optsData && Array.isArray(optsData) && optsData.length){
+    for(var j = 0; j < optsData.length; j++){
+      var dText2 = (typeof optsData[j] === 'object' && optsData[j].text !== undefined) ? String(optsData[j].text).trim().toLowerCase() : '';
+      var cleanDText = dText2.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+      if(dText2 && (dText2 === strLower || cleanDText === cleanVal || cleanDText === strLower || dText2 === cleanVal)){
+        var optTxt2 = (opts && opts[j] !== undefined) ? opts[j] : (optsData[j].text || '');
+        return { index: j, letter: String.fromCharCode(65 + j), text: optTxt2 };
       }
     }
   }
@@ -3401,20 +3651,71 @@ function viewStudentAnswers(quizId, studentCode){
           + '<div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.35;margin-bottom:8px;">' + escapeCqHtml(q.question_text) + '</div>';
 
         // Render answers based on question type
-        if(q.question_type === 'multiple_choice' && q.options && q.options.length){
-          var resGiven = normalizeChoice(q.given_answer, q.options);
-          var resCorr  = normalizeChoice(correct, q.options);
+        // 1. MULTIPLE CHOICE
+        if(q.question_type === 'multiple_choice' && ((q.options && q.options.length) || (q.options_data && q.options_data.length))){
+          var optsList = (q.options && q.options.length) ? q.options : q.options_data.map(function(o){ return (typeof o === 'object' && o.text) ? o.text : String(o); });
+          var optDataList = q.options_data || [];
+          var corrOptIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
+
+          // Unpack raw given answer
+          var rawG = q.given_answer;
+          if(Array.isArray(rawG)){
+            rawG = rawG.length > 0 ? rawG[0] : '';
+          } else if(rawG && typeof rawG === 'object'){
+            var oVals = Object.values(rawG);
+            rawG = oVals.length > 0 ? oVals[0] : '';
+          } else if(typeof rawG === 'string' && (rawG.trim().startsWith('[') || rawG.trim().startsWith('{'))){
+            try {
+              var p = JSON.parse(rawG.trim());
+              if(Array.isArray(p)) rawG = p.length > 0 ? p[0] : '';
+              else if(p && typeof p === 'object'){ var pv = Object.values(p); rawG = pv.length > 0 ? pv[0] : ''; }
+            } catch(e){}
+          }
+
+          var rawGStr = (rawG !== undefined && rawG !== null) ? String(rawG).trim() : '';
+          var hasStudentAnswer = (rawGStr !== '');
+          var resGiven = normalizeChoice(rawGStr, optsList, optDataList);
+          var resCorr  = normalizeChoice(correct, optsList, optDataList);
+          var cleanRawG = rawGStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+          var cleanCorr = correct.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+
+          var anyStudentPickMatched = false;
 
           html += '<div style="display:flex;flex-direction:column;gap:5px;margin-top:4px;">';
-          q.options.forEach(function(opt, optIdx){
+          optsList.forEach(function(opt, optIdx){
+            var realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? String(optDataList[optIdx].id).trim() : ('opt-' + optIdx);
             var letter = String.fromCharCode(65 + optIdx);
-            var cleanOpt = String(opt).trim().toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '');
-            var givenStr = (typeof q.given_answer === 'string') ? q.given_answer : '';
-            var cleanGiven = givenStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '');
-            var cleanCorr = correct.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '');
+            var optStr = String(opt).trim();
+            var cleanOpt = optStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
 
-            var isStudentPick = (resGiven.index === optIdx || (resGiven.index === -1 && (cleanGiven === cleanOpt || givenStr.toLowerCase() === opt.toLowerCase())));
-            var isCorrectPick = (resCorr.index === optIdx || (resCorr.index === -1 && (cleanCorr === cleanOpt || correct.toLowerCase() === opt.toLowerCase())));
+            var isStudentPick = false;
+            if(hasStudentAnswer){
+              if(resGiven.index === optIdx){
+                isStudentPick = true;
+              } else if(realOptId && (rawGStr.toLowerCase() === realOptId.toLowerCase())){
+                isStudentPick = true;
+              } else if(cleanRawG && cleanOpt && (cleanRawG === cleanOpt)){
+                isStudentPick = true;
+              } else if(rawGStr.toLowerCase() === optStr.toLowerCase()){
+                isStudentPick = true;
+              } else if(rawGStr.toLowerCase() === ('opt-' + optIdx) || rawGStr.toLowerCase() === ('opt_' + optIdx) || rawGStr === String(optIdx)){
+                isStudentPick = true;
+              }
+            }
+            if(isStudentPick) anyStudentPickMatched = true;
+
+            var isCorrectPick = false;
+            if(resCorr.index === optIdx){
+              isCorrectPick = true;
+            } else if(realOptId && corrOptIds.indexOf(realOptId) !== -1){
+              isCorrectPick = true;
+            } else if(corrOptIds.indexOf('opt-' + optIdx) !== -1 || corrOptIds.indexOf('opt_' + optIdx) !== -1 || corrOptIds.indexOf(String(optIdx)) !== -1){
+              isCorrectPick = true;
+            } else if(cleanCorr && cleanOpt && (cleanCorr === cleanOpt)){
+              isCorrectPick = true;
+            } else if(correct.toLowerCase() === optStr.toLowerCase()){
+              isCorrectPick = true;
+            }
 
             var bg = '#f8fafc', clr = '#334155', bdr = '1px solid #e2e8f0', tag = '';
             if(isStudentPick && isCorrectPick){
@@ -3433,7 +3734,19 @@ function viewStudentAnswers(quizId, studentCode){
               + '</div>';
           });
           html += '</div>';
-        } else if((q.question_type === 'multi_select' || q.question_type === 'multiple_answers') && q.options && q.options.length > 0){
+
+          if(!hasStudentAnswer){
+            html += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not answer this question (No answer submitted)</div>';
+          } else if(!anyStudentPickMatched){
+            html += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-info-circle"></i> <strong>Student Submitted Answer:</strong> <span>' + escapeCqHtml(formattedGiven || rawGStr) + '</span></div>';
+          }
+        }
+        // 2. MULTI-SELECT MULTIPLE CHOICE
+        else if((q.question_type === 'multi_select' || q.question_type === 'multiple_answers') && ((q.options && q.options.length) || (q.options_data && q.options_data.length))){
+          var optsList = (q.options && q.options.length) ? q.options : q.options_data.map(function(o){ return (typeof o === 'object' && o.text) ? o.text : String(o); });
+          var optDataList = q.options_data || [];
+          var corrOptIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
+
           var selArr = [];
           if(Array.isArray(q.given_answer)){
             selArr = q.given_answer;
@@ -3447,24 +3760,45 @@ function viewStudentAnswers(quizId, studentCode){
               else selArr = [q.given_answer];
             } catch(e){ selArr = q.given_answer.split(',').map(function(s){ return s.trim(); }); }
           }
-          var corrOptIds = q.correct_option_ids || [];
-          var optDataList = q.options_data || [];
+          var selArrLower = selArr.map(function(s){ return String(s).trim().toLowerCase(); });
+          var hasSelections = selArr.length > 0;
+
+          // If corrOptIds is empty, check comma-separated correct_answer (e.g. "A, C, D" or "Red, Blue")
+          var parsedCorrIds = corrOptIds.slice();
+          if(parsedCorrIds.length === 0 && correct){
+            var cParts = correct.split(',').map(function(s){ return s.trim(); });
+            cParts.forEach(function(cp){
+              var nc = normalizeChoice(cp, optsList, optDataList);
+              if(nc.index >= 0){
+                var rId = (optDataList[nc.index] && optDataList[nc.index].id) ? optDataList[nc.index].id : ('opt-' + nc.index);
+                if(parsedCorrIds.indexOf(rId) === -1) parsedCorrIds.push(rId);
+              }
+            });
+          }
 
           html += '<div style="display:flex;flex-direction:column;gap:5px;margin-top:4px;">';
-          q.options.forEach(function(opt, optIdx){
-            var realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? optDataList[optIdx].id : ('opt-' + optIdx);
+          optsList.forEach(function(opt, optIdx){
+            var realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? String(optDataList[optIdx].id).trim() : ('opt-' + optIdx);
             var letter = String.fromCharCode(65 + optIdx);
-            var isStudentPick = (
-              selArr.indexOf(realOptId) !== -1 ||
-              selArr.indexOf('opt-' + optIdx) !== -1 ||
-              selArr.indexOf(String(optIdx)) !== -1 ||
-              selArr.indexOf(opt) !== -1
+            var optStr = String(opt).trim();
+            var cleanOpt = optStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+
+            var isStudentPick = hasSelections && (
+              selArrLower.indexOf(realOptId.toLowerCase()) !== -1 ||
+              selArrLower.indexOf(('opt-' + optIdx).toLowerCase()) !== -1 ||
+              selArrLower.indexOf(('opt_' + optIdx).toLowerCase()) !== -1 ||
+              selArrLower.indexOf(String(optIdx)) !== -1 ||
+              selArrLower.indexOf(optStr.toLowerCase()) !== -1 ||
+              (cleanOpt && selArrLower.indexOf(cleanOpt) !== -1)
             );
+
             var isCorrectPick = (
-              corrOptIds.indexOf(realOptId) !== -1 ||
-              corrOptIds.indexOf('opt-' + optIdx) !== -1 ||
-              corrOptIds.indexOf(String(optIdx)) !== -1 ||
-              corrOptIds.indexOf(opt) !== -1
+              parsedCorrIds.indexOf(realOptId) !== -1 ||
+              parsedCorrIds.indexOf('opt-' + optIdx) !== -1 ||
+              parsedCorrIds.indexOf('opt_' + optIdx) !== -1 ||
+              parsedCorrIds.indexOf(String(optIdx)) !== -1 ||
+              parsedCorrIds.indexOf(optStr) !== -1 ||
+              (cleanOpt && parsedCorrIds.indexOf(cleanOpt) !== -1)
             );
 
             var bg = '#f8fafc', clr = '#334155', bdr = '1px solid #e2e8f0', tag = '';
@@ -3484,10 +3818,20 @@ function viewStudentAnswers(quizId, studentCode){
               + '</div>';
           });
           html += '</div>';
-        } else if(q.question_type === 'true_false'){
+
+          if(!hasSelections){
+            html += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not select any options (No answer submitted)</div>';
+          }
+        }
+        // 3. TRUE / FALSE
+        else if(q.question_type === 'true_false'){
           var tfOpts = ['True', 'False'];
           var normG = normalizeBool(q.given_answer);
           var normC = normalizeBool(correct);
+          if(!normC && q.truth_value !== undefined && q.truth_value !== null){
+            normC = (q.truth_value === 1 || q.truth_value === '1') ? 'true' : 'false';
+          }
+          var hasTfAnswer = (normG === 'true' || normG === 'false');
 
           html += '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;margin-top:4px;">';
           tfOpts.forEach(function(opt){
@@ -3512,7 +3856,91 @@ function viewStudentAnswers(quizId, studentCode){
               + '</div>';
           });
           html += '</div>';
-        } else if(q.question_type === 'essay'){
+
+          if(!hasTfAnswer){
+            html += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not answer this question (No answer submitted)</div>';
+          }
+        }
+        // 4. MODIFIED TRUE / FALSE
+        else if(q.question_type === 'modified_true_false'){
+          var mtfGiven = formattedGiven;
+          var hasMtfAnswer = (q.given_answer !== undefined && q.given_answer !== null && String(q.given_answer).trim() !== '');
+          var mtfExpected = '';
+          if(q.truth_value !== undefined && q.truth_value !== null){
+            if(q.truth_value == 1) mtfExpected = 'True';
+            else mtfExpected = 'False' + (q.correct_replacement ? (' — ' + q.correct_replacement) : '');
+          } else {
+            mtfExpected = correct || 'True';
+          }
+
+          html += '<div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">'
+            + '<div style="background:' + (q.is_correct ? '#f0fdf4' : '#fef2f2') + ';border:1px solid ' + (q.is_correct ? '#86efac' : '#fca5a5') + ';color:' + (q.is_correct ? '#14532d' : '#7f1d1d') + ';padding:8px 12px;border-radius:6px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">'
+            + '<div><i class="fa ' + (q.is_correct ? 'fa-check-circle' : 'fa-times-circle') + '" style="color:' + (q.is_correct ? '#16a34a' : '#dc2626') + ';font-size:14px;margin-right:5px;"></i><strong>Student Answer:</strong> <span style="background:#fff;border:1px solid ' + (q.is_correct ? '#86efac' : '#fca5a5') + ';padding:2px 8px;border-radius:5px;font-weight:700;margin-left:4px;">' + (hasMtfAnswer ? escapeCqHtml(mtfGiven) : '<em style="color:#94a3b8;">(No answer submitted)</em>') + '</span></div>'
+            + '<span style="background:' + (q.is_correct ? '#22c55e' : '#ef4444') + ';color:#fff;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:800;">' + (q.is_correct ? 'CORRECT' : 'WRONG') + '</span>'
+            + '</div>'
+            + '<div style="background:#f0fdf4;border:1px solid #86efac;color:#15803d;padding:8px 12px;border-radius:6px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">'
+            + '<div><i class="fa fa-check-circle" style="color:#16a34a;font-size:14px;margin-right:5px;"></i><strong>Correct / Expected Answer:</strong> <span style="background:#fff;border:1px solid #86efac;padding:2px 8px;border-radius:5px;font-weight:700;color:#15803d;margin-left:4px;">' + escapeCqHtml(mtfExpected) + '</span></div>'
+            + '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:800;"><i class="fa fa-check"></i> EXPECTED</span>'
+            + '</div>'
+            + '</div>';
+        }
+        // 5. MATCHING TYPE
+        else if(q.question_type === 'matching' && q.matching_pairs && q.matching_pairs.length > 0){
+          var pairs = q.matching_pairs || [];
+          var givenMap = {};
+          if(typeof q.given_answer === 'object' && q.given_answer !== null){
+            givenMap = q.given_answer;
+          } else if(typeof q.given_answer === 'string' && q.given_answer.trim()){
+            try { givenMap = JSON.parse(q.given_answer.trim()); } catch(e){}
+          }
+          var hasMatchingAnswers = Object.keys(givenMap).length > 0;
+
+          html += '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">';
+          pairs.forEach(function(p, pIdx){
+            var aId = p.col_a_id || ('a-' + (pIdx + 1));
+            var cleanAId = String(aId).replace(/^a\-/i, '');
+            var aText = p.col_a_text || ('Item ' + (pIdx + 1));
+            var targetBId = p.col_b_id || '';
+            var targetBText = p.col_b_text || ('Definition ' + (pIdx + 1));
+
+            // Find what student chose
+            var studentChosen = givenMap[aId] || givenMap[cleanAId] || givenMap[pIdx] || givenMap['pair_' + pIdx] || '';
+            var cleanChosen = String(studentChosen).replace(/^b\-/i, '').trim();
+            var cleanTargetB = String(targetBId).replace(/^b\-/i, '').trim();
+
+            var isPairCorrect = (targetBId && studentChosen && (targetBId === studentChosen || cleanTargetB.toLowerCase() === cleanChosen.toLowerCase()));
+            var hasPick = (studentChosen !== undefined && studentChosen !== null && String(studentChosen).trim() !== '');
+
+            // Find definition text student chose
+            var studentChosenText = cleanChosen;
+            if(hasPick){
+              var matchedPair = pairs.find(function(mp){ return (mp.col_b_id && mp.col_b_id === studentChosen) || (mp.col_b_text && mp.col_b_text.toLowerCase() === String(studentChosen).toLowerCase()); });
+              if(matchedPair && matchedPair.col_b_text){
+                studentChosenText = matchedPair.col_b_text;
+              }
+            }
+
+            var pairBg = isPairCorrect ? '#f0fdf4' : (hasPick ? '#fef2f2' : '#f8fafc');
+            var pairBorder = isPairCorrect ? '#86efac' : (hasPick ? '#fca5a5' : '#e2e8f0');
+
+            html += '<div style="background:' + pairBg + ';border:1px solid ' + pairBorder + ';padding:8px 12px;border-radius:8px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">'
+              + '<div><strong style="color:#0f172a;">' + (pIdx + 1) + '. ' + escapeCqHtml(aText) + '</strong></div>'
+              + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
+              + '<span style="font-size:11px;color:#64748b;">Student:</span>'
+              + '<span style="background:#fff;border:1px solid ' + pairBorder + ';padding:2px 8px;border-radius:5px;font-weight:700;color:' + (isPairCorrect ? '#15803d' : (hasPick ? '#991b1b' : '#64748b')) + ';">' + (hasPick ? escapeCqHtml(studentChosenText) : '(Blank)') + '</span>'
+              + (isPairCorrect ? '<i class="fa fa-check-circle" style="color:#16a34a;"></i>' : (hasPick ? '<i class="fa fa-times-circle" style="color:#dc2626;"></i>' : ''))
+              + (!isPairCorrect ? '<span style="font-size:11px;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:2px 8px;border-radius:5px;font-weight:700;margin-left:4px;">Expected: ' + escapeCqHtml(targetBText) + '</span>' : '')
+              + '</div>'
+              + '</div>';
+          });
+          html += '</div>';
+
+          if(!hasMatchingAnswers){
+            html += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not answer any matching pairs</div>';
+          }
+        }
+        // 6. ESSAY
+        else if(q.question_type === 'essay'){
           var earnedVal = (q.earned_points !== undefined) ? q.earned_points : 0;
           var relPct = (q.relevance_pct !== undefined) ? q.relevance_pct : 0;
           var topicName = q.topic || 'Module Topic';
@@ -3539,17 +3967,19 @@ function viewStudentAnswers(quizId, studentCode){
             + '</button>'
             + '</div>'
             + '</div>';
-        } else {
-          // Matching, Identification, Enumeration, Modified True/False, Multi-select list fallback
+        }
+        // 7. IDENTIFICATION / ENUMERATION / OTHER
+        else {
+          var hasAns = (q.given_answer !== undefined && q.given_answer !== null && String(q.given_answer).trim() !== '');
           if(q.is_correct === true){
             html += '<div style="background:#f0fdf4;border:1px solid #22c55e;color:#15803d;padding:8px 12px;border-radius:6px;font-size:12.5px;margin-top:4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">'
-              + '<div><i class="fa fa-check-circle" style="color:#16a34a;font-size:14px;margin-right:5px;"></i><strong style="color:#14532d;">Student Answer:</strong> <span style="background:#fff;border:1px solid #86efac;padding:2px 8px;border-radius:5px;color:#15803d;font-weight:700;margin-left:4px;">' + (formattedGiven ? escapeCqHtml(formattedGiven) : '(Blank)') + '</span></div>'
+              + '<div><i class="fa fa-check-circle" style="color:#16a34a;font-size:14px;margin-right:5px;"></i><strong style="color:#14532d;">Student Answer:</strong> <span style="background:#fff;border:1px solid #86efac;padding:2px 8px;border-radius:5px;color:#15803d;font-weight:700;margin-left:4px;">' + (hasAns ? escapeCqHtml(formattedGiven) : '<em style="color:#94a3b8;">(No answer submitted)</em>') + '</span></div>'
               + '<span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:800;"><i class="fa fa-check"></i> CORRECT</span>'
               + '</div>';
           } else {
             html += '<div style="display:flex;flex-direction:column;gap:5px;margin-top:4px;">'
               + '<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:8px 12px;border-radius:6px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">'
-              + '<div><i class="fa fa-times-circle" style="color:#dc2626;font-size:14px;margin-right:5px;"></i><strong style="color:#7f1d1d;">Student Answer:</strong> <span style="background:#fff;border:1px solid #fca5a5;padding:2px 8px;border-radius:5px;color:#991b1b;font-weight:700;margin-left:4px;">' + (formattedGiven ? escapeCqHtml(formattedGiven) : '<em style="color:#94a3b8;">(No answer provided)</em>') + '</span></div>'
+              + '<div><i class="fa fa-times-circle" style="color:#dc2626;font-size:14px;margin-right:5px;"></i><strong style="color:#7f1d1d;">Student Answer:</strong> <span style="background:#fff;border:1px solid #fca5a5;padding:2px 8px;border-radius:5px;color:#991b1b;font-weight:700;margin-left:4px;">' + (hasAns ? escapeCqHtml(formattedGiven) : '<em style="color:#94a3b8;">(No answer submitted)</em>') + '</span></div>'
               + '<span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:800;"><i class="fa fa-times"></i> WRONG</span>'
               + '</div>'
               + (correct ? ('<div style="background:#f0fdf4;border:1px solid #22c55e;color:#15803d;padding:8px 12px;border-radius:6px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">'
@@ -3646,52 +4076,261 @@ document.getElementById('btnSubmitAssign').addEventListener('click', function(){
   xhr.send(fd);
 });
 
-// ── Take Quiz ──────────────────────────────────────────────────────────────
+// ── Take Quiz & Anti-Cheat Engine (Students Only) ───────────────────────────
 var _quizId=null, _timerInterval=null, _quizAnswers={}, _quizTotal=0;
 var _tabSwitches=0, _fsExits=0, _proctoringActive=false;
+var _lastViolationTime=0;
+var _confirmModalOpen = false;
+var _isSubmitting = false;
+var _studentName = <?php echo json_encode(trim($user['first_name'] . ' ' . $user['last_name'])); ?>;
+var _studentCode = <?php echo json_encode(trim($user['user_code'])); ?>;
 
-// ── Proctoring ─────────────────────────────────────────────────────────────
-function _onVisibilityChange(){
-  if(!_proctoringActive) return;
-  if(document.hidden){
-    _tabSwitches++;
-    _showViolation('Warning: Tab switch or page reload detected! <span class="violation-count">'+_tabSwitches+' of 3 allowed violations</span>');
-    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
-    $.post(postUrl, { action: 'log_violation', quiz_id: _quizId }, function(res){
-      if(res && res.limit_reached){
-        alert('Maximum 3 violations reached! Your quiz is automatically being submitted.');
-        if(document.getElementById('btnSubmitQuiz')) document.getElementById('btnSubmitQuiz').click();
-      }
-    }, 'json');
-  }
+function clearClipboard(){
+  try {
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText('⚠️ CenLearn Anti-Cheat: Screen capture and copying are strictly disabled during quizzes.').catch(function(){});
+    }
+  } catch(e){}
 }
-function _onFsChange(){
-  if(!_proctoringActive) return;
-  if(!document.fullscreenElement && !document.webkitFullscreenElement){
-    _fsExits++;
-    _showViolation('Fullscreen exited! <span class="violation-count">'+_fsExits+'x</span> — returning to fullscreen...');
-    setTimeout(function(){
-      var el = document.documentElement;
-      if(el && _proctoringActive){
-        if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
-        else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      }
-    }, 800);
+
+function showBlurShield(reason, isAutoSubmitting){
+  if(_isSubmitting || _confirmModalOpen) return;
+  var shield = document.getElementById('quizBlurShield');
+  var reasonEl = document.getElementById('quizBlurShieldReason');
+  var countEl = document.getElementById('quizBlurShieldCountText');
+  var resumeBtn = document.getElementById('btnResumeQuiz');
+  if(!shield) return;
+
+  if(reason && reasonEl) reasonEl.innerHTML = escapeCqHtml(reason);
+  if(countEl) countEl.textContent = 'Violation ' + Math.min(_tabSwitches, 3) + ' of 3 recorded';
+
+  if(isAutoSubmitting){
+    if(resumeBtn){
+      resumeBtn.disabled = true;
+      resumeBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Violations limit reached! Submitting quiz...';
+    }
+  } else if(resumeBtn){
+    resumeBtn.disabled = false;
+    resumeBtn.innerHTML = '<i class="fa fa-arrow-circle-right"></i> Return to Quiz &amp; Resume Fullscreen';
   }
+
+  shield.style.display = 'flex';
 }
-function _showViolation(msg){
+
+function hideBlurShield(){
+  var shield = document.getElementById('quizBlurShield');
+  if(shield) shield.style.display = 'none';
+}
+
+function resumeQuizFromShield(){
+  if(_tabSwitches >= 3){
+    executeFinalSubmit();
+    return;
+  }
+  hideBlurShield();
+  var docEl = document.documentElement;
+  if(docEl.requestFullscreen) docEl.requestFullscreen().catch(function(){});
+  else if(docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+}
+
+function recordViolation(reason, type){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  var now = Date.now();
+  // Debounce rapid dual triggers (e.g., blur + visibilitychange within 1.2s)
+  if(now - _lastViolationTime < 1200){
+    showBlurShield(reason, _tabSwitches >= 3);
+    return;
+  }
+  _lastViolationTime = now;
+  _tabSwitches++;
+
   var bar = document.getElementById('quizViolationBar');
   var txt = document.getElementById('quizViolationMsg');
-  if(bar && txt){ txt.innerHTML = msg; bar.classList.add('show'); }
-}
-function startProctoring(initSwitches){
-  _tabSwitches = initSwitches || 0; _fsExits=0; _proctoringActive=true;
-  if (_tabSwitches > 0) {
-    _showViolation('Warning: ' + _tabSwitches + ' of 3 allowed violations (tab switches / page reloads) recorded!');
+  if(bar && txt){
+    txt.innerHTML = 'Warning: ' + _tabSwitches + ' of 3 allowed violations (' + escapeCqHtml(reason) + ') recorded!';
+    bar.classList.add('show');
   }
+
+  showBlurShield(reason, _tabSwitches >= 3);
+
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+  $.post(postUrl, {
+    action: 'log_violation',
+    quiz_id: _quizId,
+    type: type || 'tab_switch'
+  }, function(res){
+    if(res && res.limit_reached){
+      showBlurShield('Maximum 3 violations reached! Your quiz is automatically being submitted.', true);
+      setTimeout(function(){
+        executeFinalSubmit();
+      }, 900);
+    }
+  }, 'json');
+}
+
+function _onVisibilityChange(){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  if(document.hidden){
+    clearClipboard();
+    recordViolation('Tab switch, window minimization, or app switch detected', 'tab_switch');
+  }
+}
+
+function _onWindowBlur(){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  clearClipboard();
+  recordViolation('Window focus lost! Alt-Tabbing, application switching, or screen capture tools are strictly prohibited', 'blur');
+}
+
+function _onFsChange(){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  if(!document.fullscreenElement && !document.webkitFullscreenElement){
+    _fsExits++;
+    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    $.post(postUrl, { action: 'log_violation', quiz_id: _quizId, type: 'fullscreen_exit' });
+    var bar = document.getElementById('quizViolationBar');
+    var txt = document.getElementById('quizViolationMsg');
+    if(bar && txt){
+      txt.innerHTML = 'Warning: Fullscreen exited (' + _fsExits + 'x)! Please maintain fullscreen.';
+      bar.classList.add('show');
+    }
+    showBlurShield('Fullscreen was exited! Fullscreen mode is mandatory during the exam.', false);
+  }
+}
+
+function _onKeyDown(e){
+  if(!_proctoringActive) return;
+
+  // 1. DISABLE ESCAPE (ESC) KEY
+  if(e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape' || e.keyCode === 27){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    var bar = document.getElementById('quizViolationBar');
+    var txt = document.getElementById('quizViolationMsg');
+    if(bar && txt){
+      txt.innerHTML = '<i class="fa fa-ban"></i> The Escape (ESC) key is disabled during the exam.';
+      bar.classList.add('show');
+    }
+    return false;
+  }
+
+  // 2. DISABLE SCREENSHOT (PrintScreen / PrtScn)
+  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44){
+    e.preventDefault();
+    e.stopPropagation();
+    clearClipboard();
+    recordViolation('Screenshot attempt detected (PrintScreen key blocked)', 'screenshot');
+    return false;
+  }
+
+  // 3. DISABLE SNIPPING TOOL (Win + Shift + S) & SCREEN CAPTURE (Win + G)
+  if((e.key === 'S' || e.key === 's' || e.code === 'KeyS') && e.shiftKey && (e.metaKey || e.key === 'Meta')){
+    e.preventDefault();
+    e.stopPropagation();
+    clearClipboard();
+    recordViolation('Screen capture shortcut detected (Snipping Tool blocked)', 'screenshot');
+    return false;
+  }
+  if((e.key === 'G' || e.key === 'g' || e.code === 'KeyG') && (e.metaKey || e.key === 'Meta')){
+    e.preventDefault();
+    e.stopPropagation();
+    recordViolation('Screen capture shortcut blocked', 'screenshot');
+    return false;
+  }
+
+  // 4. DISABLE ALT+TAB & ALT KEY NAVIGATION COMBINATIONS
+  if(e.altKey){
+    if(e.key === 'Tab' || e.code === 'Tab' || e.key === 'Escape' || e.code === 'Escape' || e.key === 'F4' || e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+      e.preventDefault();
+      e.stopPropagation();
+      recordViolation('Alt+Tab or Alt navigation shortcut blocked', 'alt_tab');
+      return false;
+    }
+  }
+
+  // 5. DISABLE PRINT (Ctrl+P / Cmd+P) & SAVE (Ctrl+S / Cmd+S)
+  if((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 's' || e.key === 'S')){
+    e.preventDefault();
+    e.stopPropagation();
+    recordViolation('Print / Save shortcut blocked', 'screenshot');
+    return false;
+  }
+
+  // 6. DISABLE DEVELOPER TOOLS & VIEW SOURCE
+  if(e.key === 'F12' ||
+     ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) ||
+     ((e.ctrlKey || e.metaKey) && (e.key === 'u' || e.key === 'U'))){
+    e.preventDefault();
+    e.stopPropagation();
+    recordViolation('Developer tools / View source shortcut blocked', 'devtools');
+    return false;
+  }
+}
+
+function _onKeyUp(e){
+  if(!_proctoringActive) return;
+  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44){
+    clearClipboard();
+  }
+}
+
+function _onContextMenu(e){
+  if(!_proctoringActive) return;
+  e.preventDefault();
+  return false;
+}
+
+function _onCopy(e){
+  if(!_proctoringActive) return;
+  var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if(tag !== 'input' && tag !== 'textarea'){
+    e.preventDefault();
+    clearClipboard();
+    return false;
+  }
+}
+
+function _onDragStart(e){
+  if(!_proctoringActive) return;
+  e.preventDefault();
+  return false;
+}
+
+function populateWatermark(){
+  var layer = document.getElementById('quizWatermarkLayer');
+  if(!layer) return;
+  var text = (_studentName || 'STUDENT') + ' • ' + (_studentCode || '') + ' • CENLEARN EXAM';
+  var html = '';
+  for(var i = 0; i < 32; i++){
+    html += '<div style="transform:rotate(-24deg);font-size:13px;font-weight:800;color:#0f172a;padding:24px 18px;white-space:nowrap;letter-spacing:1px;">' + escapeCqHtml(text) + '</div>';
+  }
+  layer.innerHTML = html;
+}
+
+function startProctoring(initSwitches){
+  _tabSwitches = initSwitches || 0;
+  _fsExits = 0;
+  _proctoringActive = true;
+  _lastViolationTime = 0;
+
+  document.body.classList.add('proctoring-quiz');
+  var modal = document.getElementById('takeQuizModal');
+  if(modal) modal.classList.add('proctor-active');
+
+  hideBlurShield();
+
   document.addEventListener('visibilitychange', _onVisibilityChange);
+  window.addEventListener('blur', _onWindowBlur);
   document.addEventListener('fullscreenchange', _onFsChange);
   document.addEventListener('webkitfullscreenchange', _onFsChange);
+  window.addEventListener('keydown', _onKeyDown, true);
+  window.addEventListener('keyup', _onKeyUp, true);
+  window.addEventListener('contextmenu', _onContextMenu, true);
+  window.addEventListener('copy', _onCopy, true);
+  window.addEventListener('cut', _onCopy, true);
+  window.addEventListener('dragstart', _onDragStart, true);
+  
   var el = document.documentElement;
   if(el && el.requestFullscreen) {
     el.requestFullscreen().catch(function(){});
@@ -3702,11 +4341,26 @@ function startProctoring(initSwitches){
 var _timerInterval = null, _heartbeatInt = null;
 
 function stopProctoring(){
-  _proctoringActive=false;
+  _proctoringActive = false;
+
+  document.body.classList.remove('proctoring-quiz');
+  var modal = document.getElementById('takeQuizModal');
+  if(modal) modal.classList.remove('proctor-active');
+
+  hideBlurShield();
+
   if(_heartbeatInt) clearInterval(_heartbeatInt);
   document.removeEventListener('visibilitychange', _onVisibilityChange);
+  window.removeEventListener('blur', _onWindowBlur);
   document.removeEventListener('fullscreenchange', _onFsChange);
   document.removeEventListener('webkitfullscreenchange', _onFsChange);
+  window.removeEventListener('keydown', _onKeyDown, true);
+  window.removeEventListener('keyup', _onKeyUp, true);
+  window.removeEventListener('contextmenu', _onContextMenu, true);
+  window.removeEventListener('copy', _onCopy, true);
+  window.removeEventListener('cut', _onCopy, true);
+  window.removeEventListener('dragstart', _onDragStart, true);
+
   if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
   else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
   var bar = document.getElementById('quizViolationBar');
@@ -3719,11 +4373,6 @@ function closeQuizModalDirect(){
 
   var bar = document.getElementById('quizViolationBar');
   if(bar) bar.classList.remove('show');
-
-  if(document.fullscreenElement || document.webkitFullscreenElement){
-    if(document.exitFullscreen) document.exitFullscreen().catch(function(){});
-    else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
-  }
 
   stopProctoring();
   if(_timerInterval) { clearInterval(_timerInterval); _timerInterval = null; }
@@ -3899,7 +4548,9 @@ function takeQuiz(id){
       });
     }
 
+    html = '<div id="quizWatermarkLayer"></div>' + html;
     document.getElementById('takeQuizBody').innerHTML=html;
+    populateWatermark();
     document.getElementById('takeQuizFoot').style.display='flex';
     updateProgress();
     startProctoring(_tabSwitches);
@@ -3982,19 +4633,35 @@ function saveDraftAnswers(){
   }
 }
 
-var btnSubmitQuizEl = document.getElementById('btnSubmitQuiz');
-if(btnSubmitQuizEl){
-  btnSubmitQuizEl.addEventListener('click', function(){
-    if(!_quizId) return;
-    var unanswered = _quizTotal - Object.keys(_quizAnswers).filter(function(k){ return _quizAnswers[k]!==undefined&&_quizAnswers[k]!==''; }).length;
-    if(unanswered>0 && !confirm(unanswered+' question'+(unanswered!==1?'s':'')+' unanswered. Submit anyway?')) return;
-    if(_timerInterval) clearInterval(_timerInterval);
-    stopProctoring();
-    this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Submitting...';
-    var btn=this;
-    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
-    $.post(postUrl,{action:'submit',quiz_id:_quizId,answers:JSON.stringify(_quizAnswers),tab_switches:_tabSwitches,fullscreen_exits:_fsExits},function(r){
-    btn.disabled=false; btn.innerHTML='<i class="fa fa-check"></i> Submit Quiz';
+function cancelQuizSubmit(){
+  _confirmModalOpen = false;
+  var confirmModal = document.getElementById('quizConfirmSubmitModal');
+  if(confirmModal) confirmModal.style.display = 'none';
+}
+
+function executeFinalSubmit(){
+  if(_isSubmitting || !_quizId) return;
+  _isSubmitting = true;
+  _confirmModalOpen = false;
+  stopProctoring(); // Immediately detach all anti-cheat listeners & shield
+
+  var confirmModal = document.getElementById('quizConfirmSubmitModal');
+  if(confirmModal) confirmModal.style.display = 'none';
+
+  if(_timerInterval) clearInterval(_timerInterval);
+  var btn = document.getElementById('btnSubmitQuiz');
+  if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
+
+  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+  $.post(postUrl, {
+    action: 'submit',
+    quiz_id: _quizId,
+    answers: JSON.stringify(_quizAnswers),
+    tab_switches: _tabSwitches,
+    fullscreen_exits: _fsExits
+  }, function(r){
+    _isSubmitting = false;
+    if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
     if(r.success){
       var pct = r.total>0?Math.round(r.score/r.total*100):0;
       var grade, gclr, gbg;
@@ -4037,8 +4704,35 @@ if(btnSubmitQuizEl){
         '<div style="padding:10px 13px;border-radius:9px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:12px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;">'
         +'<i class="fa fa-exclamation-circle"></i> '+r.msg+'</div>');
     }
-  },'json');
-});
+  }, 'json');
+}
+
+var btnSubmitQuizEl = document.getElementById('btnSubmitQuiz');
+if(btnSubmitQuizEl){
+  btnSubmitQuizEl.addEventListener('click', function(){
+    if(!_quizId || _isSubmitting) return;
+    var unanswered = _quizTotal - Object.keys(_quizAnswers).filter(function(k){ return _quizAnswers[k]!==undefined&&_quizAnswers[k]!==''; }).length;
+
+    _confirmModalOpen = true;
+    var confirmModal = document.getElementById('quizConfirmSubmitModal');
+    var confirmText = document.getElementById('quizConfirmSubmitText');
+    if(confirmModal && confirmText){
+      if(unanswered > 0){
+        confirmText.innerHTML = '<span style="color:#ef4444;font-weight:700;"><i class="fa fa-exclamation-triangle"></i> You have ' + unanswered + ' unanswered question' + (unanswered !== 1 ? 's' : '') + ' out of ' + _quizTotal + '!</span><br><br>Are you sure you want to submit your quiz now? Once submitted, you cannot change your answers.';
+      } else {
+        confirmText.innerHTML = 'All <strong>' + _quizTotal + '</strong> questions answered! Are you ready to submit your exam?';
+      }
+      confirmModal.style.display = 'flex';
+      return;
+    }
+
+    _confirmModalOpen = true;
+    if(unanswered > 0 && !confirm(unanswered + ' question' + (unanswered !== 1 ? 's' : '') + ' unanswered. Submit anyway?')){
+      _confirmModalOpen = false;
+      return;
+    }
+    executeFinalSubmit();
+  });
 }
 <?php if(isset($_GET['take']) && intval($_GET['take']) > 0): ?>
 document.addEventListener('DOMContentLoaded', function(){
@@ -4153,13 +4847,26 @@ $(document).ready(function(){
       $('#classTopicsArea').html('<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
     }
 
-    // Render student weak topics & predictive recommendations with International Standard Tracking
+    // Render student weak topics & predictive recommendations with AI Learning Needs and Teacher Decision Support
     if(r.student_weak_topics && r.student_weak_topics.length) {
-      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:540px;"><thead><tr><th>Student</th><th>Weak Topic &amp; Context</th><th>Mastery &amp; Standard</th><th>Recommended Remedial Action</th></tr></thead><tbody>';
-      r.student_weak_topics.forEach(function(t){
-        var badge = t.risk_level === 'critical' ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🔴 Critical</span>' : (t.risk_level === 'warning' ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟡 Review</span>' : '<span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟢 Good</span>');
-        var color = t.risk_level === 'critical' ? '#ef4444' : (t.risk_level === 'warning' ? '#f97316' : '#10b981');
-        
+      window._studyRecsData = r.student_weak_topics;
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:760px;">' +
+                 '<thead><tr>' +
+                 '<th>Student</th>' +
+                 '<th>Weak Topic</th>' +
+                 '<th>Current Score</th>' +
+                 '<th>AI Priority</th>' +
+                 '<th>Learning Need</th>' +
+                 '<th>Study Schedule</th>' +
+                 '<th style="text-align:center;">Teacher Review Decision</th>' +
+                 '</tr></thead><tbody>';
+
+      r.student_weak_topics.forEach(function(t, idx){
+        var mastery = (t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score));
+        var color = mastery < 50 ? '#ef4444' : (mastery < 75 ? '#f59e0b' : '#10b981');
+        var priClr = t.ai_priority === 'High' ? '#ef4444' : (t.ai_priority === 'Medium' ? '#f59e0b' : '#10b981');
+        var priBg = t.ai_priority === 'High' ? '#fee2e2' : (t.ai_priority === 'Medium' ? '#fef3c7' : '#dcfce7');
+
         var modBadge = '';
         if(t.matched_modules && t.matched_modules.length > 0) {
           modBadge = '<div style="margin-top:3px;"><a href="module_view.php?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> Module: ' + t.matched_modules[0].title + '</a></div>';
@@ -4171,16 +4878,37 @@ $(document).ready(function(){
           quizBadge = '<div style="margin-top:2px;"><span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:600;"><i class="fa fa-question-circle"></i> ' + q.quiz_title + ' (' + q.earned + '/' + q.total + ' pts)</span></div>';
         }
 
-        var stdBadge = '';
-        if(t.standard_ref) {
-          stdBadge = '<div style="margin-top:3px;"><span style="background:#ede9fe;color:#5b21b6;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:700;" title="' + (t.standard_ref.standard_code || '') + '"><i class="fa fa-globe"></i> ' + (t.standard_ref.bloom_level ? t.standard_ref.bloom_level.split(':')[0] : "Bloom's Ref") + '</span></div>';
+        var tr = t.teacher_review || {};
+        var actionCol = '';
+
+        if(tr.has_reviewed) {
+          var statusBg = tr.teacher_action === 'approved' ? '#dcfce7' : (tr.teacher_action === 'modified' ? '#fef3c7' : '#fee2e2');
+          var statusClr = tr.teacher_action === 'approved' ? '#166534' : (tr.teacher_action === 'modified' ? '#92400e' : '#991b1b');
+          var statusIcon = tr.teacher_action === 'approved' ? 'fa-check-circle' : (tr.teacher_action === 'modified' ? 'fa-pencil-square' : 'fa-times-circle');
+          var statusLabel = tr.teacher_action === 'approved' ? 'Approved' : (tr.teacher_action === 'modified' ? 'Modified' : 'Rejected');
+
+          actionCol = '<div id="tr_cell_' + idx + '" style="text-align:center;">' +
+                      '<span style="background:' + statusBg + ';color:' + statusClr + ';padding:4px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">' +
+                      '<i class="fa ' + statusIcon + '"></i> ' + statusLabel + '</span>' +
+                      '<div style="font-size:10px;color:#64748b;margin-top:4px;">' + (tr.teacher_hours ? tr.teacher_hours + 'h/day, ' + tr.teacher_days + 'd/wk' : '') + '</div>' +
+                      '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" style="margin-top:4px;background:none;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:10.5px;font-weight:600;color:#475569;cursor:pointer;">Change</button>' +
+                      '</div>';
+        } else {
+          actionCol = '<div id="tr_cell_' + idx + '" style="display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-xs btn-success" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'approved\')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Approve recommendation as-is"><i class="fa fa-check"></i> Approve</button>' +
+                      '<button type="button" class="btn btn-xs btn-warning" onclick="openModifyStudyPlanModal(' + idx + ')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Modify hours, days, or priority"><i class="fa fa-pencil"></i> Modify</button>' +
+                      '<button type="button" class="btn btn-xs btn-danger" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'rejected\')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Reject recommendation"><i class="fa fa-times"></i> Reject</button>' +
+                      '</div>';
         }
 
-        html += '<tr>' +
-                '<td><strong>'+t.student_name+'</strong><div class="stu-id">'+t.student_code+'</div></td>' +
-                '<td><strong>'+t.topic+'</strong>' + modBadge + quizBadge + '</td>' +
-                '<td><span style="font-size:12.5px;font-weight:800;color:'+color+';">'+(t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score))+'%</span><br>' + badge + stdBadge + '</td>' +
-                '<td style="font-size:11px;color:#334155;line-height:1.4;">'+ (t.recommendation || 'Assign practice exercises') +'</td>' +
+        html += '<tr id="tr_row_' + idx + '">' +
+                '<td><strong>' + t.student_name + '</strong><div class="stu-id">' + t.student_code + '</div></td>' +
+                '<td><strong>' + t.topic + '</strong>' + modBadge + quizBadge + '</td>' +
+                '<td><span style="font-size:13px;font-weight:800;color:' + color + ';">' + mastery + '%</span></td>' +
+                '<td><span style="background:' + priBg + ';color:' + priClr + ';padding:3px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">' + t.ai_priority + '</span></td>' +
+                '<td><span style="font-size:11.5px;font-weight:600;color:#334155;">' + t.ai_learning_need + '</span></td>' +
+                '<td><div style="font-weight:700;font-size:11.5px;color:#0f172a;">' + t.ai_hours + ' hrs/day</div><div style="font-size:10px;color:#64748b;">' + t.ai_days + ' days/week</div></td>' +
+                '<td>' + actionCol + '</td>' +
                 '</tr>';
       });
       html += '</tbody></table></div>';
@@ -4191,6 +4919,150 @@ $(document).ready(function(){
 
   },'json');
 });
+
+// ── Teacher Study Recommendation Decision Modal & Actions ─────────────────
+function openModifyStudyPlanModal(idx) {
+  if(!window._studyRecsData || !window._studyRecsData[idx]) return;
+  var rec = window._studyRecsData[idx];
+  var tr = rec.teacher_review || {};
+
+  $('#msp_student_code').val(rec.student_code);
+  $('#msp_topic').val(rec.topic);
+  $('#msp_pred_priority').val(rec.ai_priority);
+  $('#msp_pred_learning_need').val(rec.ai_learning_need);
+  $('#msp_pred_hours').val(rec.ai_hours);
+  $('#msp_pred_days').val(rec.ai_days);
+
+  $('#msp_student_name_disp').text(rec.student_name);
+  $('#msp_student_code_disp').text(rec.student_code);
+  $('#msp_topic_disp').text(rec.topic);
+  var mastery = (rec.mastery_score !== undefined ? rec.mastery_score : (100 - rec.weakness_score));
+  $('#msp_score_disp').html('Score: <span style="color:'+(mastery<50?'#ef4444':(mastery<75?'#f59e0b':'#10b981'))+';font-weight:800;">'+mastery+'%</span>');
+
+  $('#msp_ai_priority_badge').text(rec.ai_priority);
+  $('#msp_ai_need_badge').text(rec.ai_learning_need);
+  $('#msp_ai_hours_disp').text(rec.ai_hours);
+  $('#msp_ai_days_disp').text(rec.ai_days);
+
+  // Set initial form controls from existing teacher review or AI defaults
+  $('#msp_teacher_priority').val(tr.teacher_priority || rec.ai_priority);
+  $('#msp_teacher_learning_need').val(tr.teacher_learning_need || rec.ai_learning_need);
+  $('#msp_teacher_hours').val(tr.teacher_hours || rec.ai_hours);
+  $('#msp_teacher_days').val(tr.teacher_days || rec.ai_days);
+  $('#msp_teacher_remarks').val(tr.teacher_remarks || '');
+
+  $('#msp_alert').hide().empty();
+  window._activeRecIdx = idx;
+  openModal('modifyStudyPlanModal');
+}
+
+function submitTeacherStudyPlanDecision(action) {
+  var idx = window._activeRecIdx;
+  var studentCode = $('#msp_student_code').val();
+  var topic = $('#msp_topic').val();
+  var predPri = $('#msp_pred_priority').val();
+  var predNeed = $('#msp_pred_learning_need').val();
+  var predHours = $('#msp_pred_hours').val();
+  var predDays = $('#msp_pred_days').val();
+
+  var teachPri = $('#msp_teacher_priority').val();
+  var teachNeed = $('#msp_teacher_learning_need').val();
+  var teachHours = $('#msp_teacher_hours').val();
+  var teachDays = $('#msp_teacher_days').val();
+  var remarks = $('#msp_teacher_remarks').val();
+
+  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+
+  $.post(handlerUrl, {
+    action: 'save_teacher_study_recommendation',
+    class_id: <?php echo (int)$class_id; ?>,
+    student_code: studentCode,
+    topic: topic,
+    predicted_priority: predPri,
+    predicted_learning_need: predNeed,
+    predicted_hours: predHours,
+    predicted_days: predDays,
+    teacher_priority: teachPri,
+    teacher_learning_need: teachNeed,
+    teacher_hours: teachHours,
+    teacher_days: teachDays,
+    teacher_action: action,
+    teacher_remarks: remarks
+  }, function(res) {
+    if(res.success) {
+      closeModal('modifyStudyPlanModal');
+      // Update local state and table cell
+      if(window._studyRecsData && window._studyRecsData[idx]) {
+        window._studyRecsData[idx].teacher_review = {
+          has_reviewed: true,
+          teacher_action: action,
+          teacher_priority: teachPri,
+          teacher_learning_need: teachNeed,
+          teacher_hours: teachHours,
+          teacher_days: teachDays,
+          teacher_remarks: remarks,
+          reviewed_at: res.reviewed_at || 'Just now'
+        };
+      }
+      updateStudyPlanCellUI(idx, action, teachHours, teachDays);
+    } else {
+      $('#msp_alert').show().html('<div style="background:#fee2e2;color:#991b1b;padding:8px 12px;border-radius:6px;font-size:12px;">' + (res.msg || 'Failed to save decision.') + '</div>');
+    }
+  }, 'json').fail(function() {
+    $('#msp_alert').show().html('<div style="background:#fee2e2;color:#991b1b;padding:8px 12px;border-radius:6px;font-size:12px;">Network error saving decision.</div>');
+  });
+}
+
+function quickTeacherStudyPlanDecision(idx, action) {
+  if(!window._studyRecsData || !window._studyRecsData[idx]) return;
+  var rec = window._studyRecsData[idx];
+  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+
+  $.post(handlerUrl, {
+    action: 'save_teacher_study_recommendation',
+    class_id: <?php echo (int)$class_id; ?>,
+    student_code: rec.student_code,
+    topic: rec.topic,
+    predicted_priority: rec.ai_priority,
+    predicted_learning_need: rec.ai_learning_need,
+    predicted_hours: rec.ai_hours,
+    predicted_days: rec.ai_days,
+    teacher_priority: rec.ai_priority,
+    teacher_learning_need: rec.ai_learning_need,
+    teacher_hours: rec.ai_hours,
+    teacher_days: rec.ai_days,
+    teacher_action: action,
+    teacher_remarks: action === 'approved' ? 'Approved AI study recommendation as-is.' : 'Recommendation rejected by teacher.'
+  }, function(res) {
+    if(res.success) {
+      rec.teacher_review = {
+        has_reviewed: true,
+        teacher_action: action,
+        teacher_priority: rec.ai_priority,
+        teacher_learning_need: rec.ai_learning_need,
+        teacher_hours: rec.ai_hours,
+        teacher_days: rec.ai_days,
+        teacher_remarks: res.teacher_remarks,
+        reviewed_at: res.reviewed_at || 'Just now'
+      };
+      updateStudyPlanCellUI(idx, action, rec.ai_hours, rec.ai_days);
+    }
+  }, 'json');
+}
+
+function updateStudyPlanCellUI(idx, action, hours, days) {
+  var statusBg = action === 'approved' ? '#dcfce7' : (action === 'modified' ? '#fef3c7' : '#fee2e2');
+  var statusClr = action === 'approved' ? '#166534' : (action === 'modified' ? '#92400e' : '#991b1b');
+  var statusIcon = action === 'approved' ? 'fa-check-circle' : (action === 'modified' ? 'fa-pencil-square' : 'fa-times-circle');
+  var statusLabel = action === 'approved' ? 'Approved' : (action === 'modified' ? 'Modified' : 'Rejected');
+
+  var newCellHtml = '<span style="background:' + statusBg + ';color:' + statusClr + ';padding:4px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">' +
+                    '<i class="fa ' + statusIcon + '"></i> ' + statusLabel + '</span>' +
+                    '<div style="font-size:10px;color:#64748b;margin-top:4px;">' + hours + 'h/day, ' + days + 'd/wk</div>' +
+                    '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" style="margin-top:4px;background:none;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:10.5px;font-weight:600;color:#475569;cursor:pointer;">Change</button>';
+
+  $('#tr_cell_' + idx).html(newCellHtml);
+}
 <?php endif; ?>
 function takeQuiz(quizId) {
   window.location.href = '../student/quizzes.php?take=' + quizId;

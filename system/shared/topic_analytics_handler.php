@@ -67,6 +67,23 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
         }
     }
 
+    // Fetch all existing teacher study recommendation reviews for this class
+    $trQuery = $conn->query("
+        SELECT id, student_code, topic, predicted_priority, teacher_priority,
+               predicted_learning_need, teacher_learning_need,
+               predicted_hours, teacher_hours, predicted_days, teacher_days,
+               teacher_action, teacher_remarks, reviewed_at
+        FROM teacher_study_recommendations
+        WHERE class_id = $class_id
+    ");
+    $teacherReviews = [];
+    if ($trQuery) {
+        while ($tr = $trQuery->fetch_assoc()) {
+            $k = strtolower(trim($tr['student_code'])) . '___' . strtolower(trim($tr['topic']));
+            $teacherReviews[$k] = $tr;
+        }
+    }
+
     // Get student-level weak topics with predictive recommendations
     $student_weak_topics = [];
     $stq = $conn->query("SELECT tp.student_code, u.first_name, u.last_name, tp.topic, 
@@ -130,14 +147,24 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
             ? cenlearn_international_standard_reference($tName, $mastery, intval($st['attempts']))
             : null;
 
+        // Calculate AI Priority & Learning Need
+        $aiPriority = ($mastery < 55.0 || $weakness > 45.0) ? 'High' : (($mastery < 75.0 || $weakness > 25.0) ? 'Medium' : 'Low');
+        $aiNeed = ($aiPriority === 'High') ? 'Remediation' : (($aiPriority === 'Medium') ? 'Needs reinforcement' : 'Needs enrichment');
+        $aiHours = ($aiPriority === 'High') ? 3.5 : (($aiPriority === 'Medium') ? 2.5 : 1.5);
+        $aiDays = ($aiPriority === 'High') ? 5 : (($aiPriority === 'Medium') ? 4 : 3);
+
         $recText = '';
         if($mastery < 40){
-            $recText = "Critical weakness ($mastery%). Bloom L1-L2 Recall Gap. Recommend urgent review of " . (!empty($matchedMods) ? "Module '{$matchedMods[0]['title']}'" : "topic material") . " and remedial 1-on-1 guidance.";
+            $recText = "Critical weakness ($mastery%). Immediate intervention required. Bloom L1-L2 Recall Gap. Recommend urgent review of " . (!empty($matchedMods) ? "Module '{$matchedMods[0]['title']}'" : "topic material") . " and remedial practice.";
         } elseif($mastery < 75){
-            $recText = "Needs practice ($mastery%). Bloom L2-L3 Application Gap. Recommend assigning follow-up quiz or reviewing " . (!empty($matchedMods) ? "'{$matchedMods[0]['title']}'" : "topic notes") . ".";
+            $recText = "Needs reinforcement ($mastery%). Bloom L2-L3 Application Gap. Recommend guided practice or reviewing " . (!empty($matchedMods) ? "'{$matchedMods[0]['title']}'" : "topic notes") . ".";
         } else {
-            $recText = "Proficient ($mastery%). Bloom L5-L6 Mastery Met. Keep up the good performance!";
+            $recText = "Proficient ($mastery%). Bloom L5-L6 Mastery Met. Suitable for maintenance and enrichment practice.";
         }
+
+        // Check if teacher decision exists
+        $trKey = strtolower(trim($st['student_code'])) . '___' . $tLower;
+        $tReview = $teacherReviews[$trKey] ?? null;
 
         $student_weak_topics[] = [
             'student_code' => $st['student_code'],
@@ -152,7 +179,32 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
             'quiz_context' => $quizCtx,
             'standard_ref' => $stdRef,
             'recommendation' => $recText,
-            'risk_level' => $mastery < 40 ? 'critical' : ($mastery < 75 ? 'warning' : 'good')
+            'risk_level' => $mastery < 40 ? 'critical' : ($mastery < 75 ? 'warning' : 'good'),
+            // AI Study Plan Fields
+            'ai_priority' => $aiPriority,
+            'ai_learning_need' => $aiNeed,
+            'ai_hours' => $aiHours,
+            'ai_days' => $aiDays,
+            // Teacher Decision State
+            'teacher_review' => $tReview ? [
+                'has_reviewed' => true,
+                'teacher_action' => $tReview['teacher_action'],
+                'teacher_priority' => $tReview['teacher_priority'] ?: $aiPriority,
+                'teacher_learning_need' => $tReview['teacher_learning_need'] ?: $aiNeed,
+                'teacher_hours' => floatval($tReview['teacher_hours'] ?: $aiHours),
+                'teacher_days' => intval($tReview['teacher_days'] ?: $aiDays),
+                'teacher_remarks' => $tReview['teacher_remarks'] ?? '',
+                'reviewed_at' => $tReview['reviewed_at'] ?? ''
+            ] : [
+                'has_reviewed' => false,
+                'teacher_action' => null,
+                'teacher_priority' => $aiPriority,
+                'teacher_learning_need' => $aiNeed,
+                'teacher_hours' => $aiHours,
+                'teacher_days' => $aiDays,
+                'teacher_remarks' => '',
+                'reviewed_at' => null
+            ]
         ];
     }
 
@@ -192,6 +244,91 @@ if($action === 'get_my_performance' && $role === 'STUDENT'){
     }
 
     echo json_encode(['success' => true, 'my_topics' => $my_topics]);
+    exit;
+}
+
+// ── Teacher: Save Study Recommendation Decision (Approve / Modify / Reject) ──
+if($action === 'save_teacher_study_recommendation' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+    $class_id = intval($_POST['class_id'] ?? 0);
+    $student_code = $conn->real_escape_string(trim($_POST['student_code'] ?? ''));
+    $topic = $conn->real_escape_string(trim($_POST['topic'] ?? ''));
+
+    if(!$class_id || !$student_code || !$topic){
+        echo json_encode(['success'=>false, 'msg'=>'Class ID, student code, and topic are required.']);
+        exit;
+    }
+
+    // Verify teacher owns class or is admin
+    $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role' IN ('ADMIN','SUPERADMIN'))");
+    if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized class access']); exit; }
+
+    $pred_pri = $conn->real_escape_string(trim($_POST['predicted_priority'] ?? 'Medium'));
+    $teach_pri = $conn->real_escape_string(trim($_POST['teacher_priority'] ?? $pred_pri));
+
+    $pred_need = $conn->real_escape_string(trim($_POST['predicted_learning_need'] ?? 'Needs reinforcement'));
+    $teach_need = $conn->real_escape_string(trim($_POST['teacher_learning_need'] ?? $pred_need));
+
+    $pred_hrs = floatval($_POST['predicted_hours'] ?? 2.5);
+    $teach_hrs = floatval($_POST['teacher_hours'] ?? $pred_hrs);
+
+    $pred_days = intval($_POST['predicted_days'] ?? 4);
+    $teach_days = intval($_POST['teacher_days'] ?? $pred_days);
+
+    $rawAction = strtolower(trim($_POST['teacher_action'] ?? 'approved'));
+    $action_val = in_array($rawAction, ['approved', 'modified', 'rejected']) ? $rawAction : 'approved';
+    $remarks = $conn->real_escape_string(trim($_POST['teacher_remarks'] ?? ''));
+
+    // Check if decision record already exists
+    $existingQ = $conn->query("SELECT id FROM teacher_study_recommendations WHERE class_id = $class_id AND student_code = '$student_code' AND topic = '$topic' LIMIT 1");
+
+    if($existingQ && $existingQ->num_rows > 0){
+        $recId = intval($existingQ->fetch_assoc()['id']);
+        $ok = $conn->query("UPDATE teacher_study_recommendations SET
+            predicted_priority = '$pred_pri',
+            teacher_priority = '$teach_pri',
+            predicted_learning_need = '$pred_need',
+            teacher_learning_need = '$teach_need',
+            predicted_hours = $pred_hrs,
+            teacher_hours = $teach_hrs,
+            predicted_days = $pred_days,
+            teacher_days = $teach_days,
+            teacher_action = '$action_val',
+            teacher_remarks = '$remarks',
+            reviewed_at = NOW()
+            WHERE id = $recId");
+    } else {
+        $ok = $conn->query("INSERT INTO teacher_study_recommendations (
+            class_id, student_code, topic,
+            predicted_priority, teacher_priority,
+            predicted_learning_need, teacher_learning_need,
+            predicted_hours, teacher_hours,
+            predicted_days, teacher_days,
+            teacher_action, teacher_remarks, created_at, reviewed_at
+        ) VALUES (
+            $class_id, '$student_code', '$topic',
+            '$pred_pri', '$teach_pri',
+            '$pred_need', '$teach_need',
+            $pred_hrs, $teach_hrs,
+            $pred_days, $teach_days,
+            '$action_val', '$remarks', NOW(), NOW()
+        )");
+    }
+
+    if($ok){
+        echo json_encode([
+            'success' => true,
+            'msg' => 'Study recommendation decision recorded.',
+            'teacher_action' => $action_val,
+            'teacher_priority' => $teach_pri,
+            'teacher_learning_need' => $teach_need,
+            'teacher_hours' => $teach_hrs,
+            'teacher_days' => $teach_days,
+            'teacher_remarks' => stripslashes($remarks),
+            'reviewed_at' => date('M d, Y g:i A')
+        ]);
+    } else {
+        echo json_encode(['success'=>false, 'msg'=>'Database error saving decision: ' . $conn->error]);
+    }
     exit;
 }
 

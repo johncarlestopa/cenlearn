@@ -46,6 +46,10 @@ if (!empty($currentPlanItems) || !empty($topic_recs['motivational_quote'])) {
 $studyPlanHistory = cenlearn_get_study_plan_history($conn, $uc);
 $historyCount     = count($studyPlanHistory);
 
+// Load active AI study plan & teacher-reviewed recommendation
+$firstClassQ = $conn->query("SELECT class_id FROM class_members WHERE user_code='$uc' LIMIT 1");
+$studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 1;
+$activeAiStudyPlan = cenlearn_get_ai_study_plan($conn, $studentClassId, $uc);
 
 $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
 if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
@@ -461,7 +465,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -486,9 +490,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
-        <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
-      </a>
     </div>
   </header>
 
@@ -636,6 +637,73 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         </div>
       </div>
 
+      <!-- ── MY PERSONALIZED STUDY PLAN (AI Learning Recommendation & Decision Support) ── -->
+      <?php if(!empty($activeAiStudyPlan)):
+        $asp = $activeAiStudyPlan;
+        $aspPri = strtoupper($asp['priority'] ?? 'MEDIUM');
+        $aspPriClr = $aspPri === 'HIGH' ? '#dc2626' : ($aspPri === 'MEDIUM' ? '#d97706' : '#16a34a');
+        $aspPriBg = $aspPri === 'HIGH' ? '#fef2f2' : ($aspPri === 'MEDIUM' ? '#fffbeb' : '#f0fdf4');
+        $aspPriBorder = $aspPri === 'HIGH' ? '#fecaca' : ($aspPri === 'MEDIUM' ? '#fde68a' : '#bbf7d0');
+        $tRev = $asp['teacher_review'] ?? [];
+        $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
+        $whyText = !empty($tRev['teacher_remarks'])
+          ? htmlspecialchars($tRev['teacher_remarks'])
+          : "Your recent performance indicates that this topic needs additional practice and structured review.";
+      ?>
+      <div style="border-radius:14px;border:1.5px solid <?php echo $aspPriBorder; ?>;background:<?php echo $aspPriBg; ?>;padding:18px 20px;margin-bottom:20px;box-shadow:0 4px 14px rgba(0,0,0,0.03);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:10.5px;font-weight:800;color:<?php echo $aspPriClr; ?>;letter-spacing:1px;text-transform:uppercase;">
+              <i class="fa fa-graduation-cap"></i> MY PERSONALIZED STUDY PLAN
+            </div>
+            <h3 style="margin:4px 0 0;font-size:18px;font-weight:800;color:#0f172a;">
+              Focus Topic: <?php echo htmlspecialchars($asp['focus_topic'] ?? 'General Subject Concepts'); ?>
+            </h3>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="background:#fff;color:<?php echo $aspPriClr; ?>;border:1.5px solid <?php echo $aspPriBorder; ?>;padding:3px 12px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.5px;">
+              Priority: <?php echo $aspPri; ?>
+            </span>
+            <?php if($isTeacherApproved): ?>
+            <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
+              <i class="fa fa-check-circle"></i> Teacher-Approved
+            </span>
+            <?php else: ?>
+            <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
+              <i class="fa fa-magic"></i> AI Baseline Recommendation
+            </span>
+            <?php endif; ?>
+          </div>
+        </div>
+
+        <div style="font-size:12.5px;color:#334155;line-height:1.5;margin-bottom:14px;">
+          <strong>Why:</strong> <?php echo $whyText; ?>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;margin-bottom:14px;">
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-clock-o"></i> Study Schedule</div>
+            <div style="font-size:14px;font-weight:800;color:#0f172a;margin-top:2px;"><?php echo htmlspecialchars($asp['schedule'] ?? '2.5 hours/day, 4 days/week'); ?></div>
+          </div>
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Expected Objective</div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:2px;"><?php echo htmlspecialchars($asp['objective'] ?? 'Improve mastery of the identified weak topic.'); ?></div>
+          </div>
+        </div>
+
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;">
+          <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
+            <i class="fa fa-list-ol" style="color:#6366f1;"></i> Activities Sequence: Review &rarr; Practice &rarr; Quiz &rarr; Review Mistakes
+          </div>
+          <ol style="margin:0;padding-left:20px;font-size:12px;color:#334155;line-height:1.6;">
+            <?php foreach(($asp['study_plan'] ?? []) as $step): ?>
+              <li><?php echo htmlspecialchars($step); ?></li>
+            <?php endforeach; ?>
+          </ol>
+        </div>
+      </div>
+      <?php endif; ?>
+
       <!-- ── AI Performance Coach & Diagnostic Feedback Banner ── -->
       <?php if(!empty($mq)): ?>
       <div style="background:<?php echo $mq['bg']; ?>;border:1px solid <?php echo $mq['border']; ?>;border-left:4px solid <?php echo $mq['color']; ?>;border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:flex-start;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
@@ -777,10 +845,17 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                     <i class="fa fa-upload"></i> Go to Assignments
                   </a>
                   <?php else: ?>
-                  <a href="quizzes.php<?php echo $quizId ? '?open_quiz='.$quizId : ''; ?>"
-                     style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-play-circle"></i> Retake Practice Quiz
-                  </a>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <a href="quizzes.php<?php echo $quizId ? '?review='.$quizId : ''; ?>"
+                       style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#0284c7;color:#fff;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;box-shadow:0 2px 4px rgba(2,132,199,0.25);"
+                       title="Review AI Educational Tutor feedback on this assessment">
+                      <i class="fa fa-lightbulb-o"></i> Review AI Feedback
+                    </a>
+                    <a href="quizzes.php<?php echo $quizId ? '?open_quiz='.$quizId : ''; ?>"
+                       style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
+                      <i class="fa fa-play-circle"></i> Retake Practice Quiz
+                    </a>
+                  </div>
                   <?php endif; ?>
                 </div>
               </div>
@@ -1054,8 +1129,9 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
       <!-- Recent Grades -->
       <div class="sd-card" style="grid-column:1/-1;">
-        <div class="sd-card-hdr">
+        <div class="sd-card-hdr" style="display:flex;align-items:center;justify-content:space-between;">
           <h4><i class="fa fa-bar-chart" style="color:#10b981;"></i> Recent Grades</h4>
+          <a href="grades.php" style="font-size:12px;font-weight:600;color:#1792bb;text-decoration:none;">Grades Dashboard &rarr;</a>
         </div>
         <?php if($recentGrades->num_rows === 0): ?>
         <div class="empty-msg"><i class="fa fa-inbox"></i>No grades yet.</div>
@@ -1081,8 +1157,9 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
       <!-- Published Term Grades Card -->
       <div class="sd-card" style="grid-column:1/-1; margin-top: 10px;">
-        <div class="sd-card-hdr" style="background: linear-gradient(135deg,#0c1a2e,#1792bb); color: #fff; padding: 14px 18px;">
+        <div class="sd-card-hdr" style="background: linear-gradient(135deg,#0c1a2e,#1792bb); color: #fff; padding: 14px 18px; display:flex; align-items:center; justify-content:space-between;">
           <h4 style="color:#fff; margin:0;"><i class="fa fa-graduation-cap" style="color:#fff;"></i> Officially Released Term Grades</h4>
+          <a href="grades.php" style="font-size:12px;font-weight:600;color:#38bdf8;text-decoration:none;"><i class="fa fa-bar-chart"></i> View Full Grades &rarr;</a>
         </div>
         <div style="padding: 16px;">
           <?php if($publishedGrades->num_rows === 0): ?>

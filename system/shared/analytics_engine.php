@@ -36,6 +36,9 @@ if (!defined('ML_API_TIMEOUT')) {
 if (!defined('ML_TOPIC_URL')) {
     define('ML_TOPIC_URL', getenv('ML_TOPIC_URL') ?: 'http://127.0.0.1:5001/topic_analytics');
 }
+if (!defined('ML_STUDY_PLAN_URL')) {
+    define('ML_STUDY_PLAN_URL', getenv('ML_STUDY_PLAN_URL') ?: 'http://127.0.0.1:5001/study_plan');
+}
 
 if (!function_exists('cenlearn_risk_score')):
 
@@ -1661,5 +1664,163 @@ function cenlearn_get_study_plan_history($conn, $student_code): array {
         }
     }
     return $list;
+}
+
+/**
+ * Educational Decision-Support: Query Python AI Study Plan Service
+ * With graceful database fallback and teacher review integration.
+ *
+ * @param mysqli $conn
+ * @param int $class_id
+ * @param string $student_code
+ * @return array
+ */
+function cenlearn_get_ai_study_plan($conn, $class_id, $student_code): array {
+    $cid = intval($class_id);
+    $uc  = $conn->real_escape_string(trim($student_code));
+
+    // 1. Check if teacher reviewed/approved study plan exists in teacher_study_recommendations
+    $teacherRev = null;
+    $trQ = $conn->query("
+        SELECT * FROM teacher_study_recommendations
+        WHERE class_id = $cid AND student_code = '$uc'
+        ORDER BY id DESC LIMIT 1
+    ");
+    if ($trQ && $trQ->num_rows > 0) {
+        $teacherRev = $trQ->fetch_assoc();
+    }
+
+    // 2. Query Python ML API
+    $apiPayload = json_encode(['student_class_id' => $cid, 'student_code' => $uc]);
+    $ctx = stream_context_create([
+        'http' => [
+            'method'        => 'POST',
+            'header'        => "Content-Type: application/json\r\nContent-Length: " . strlen($apiPayload) . "\r\n",
+            'content'       => $apiPayload,
+            'timeout'       => ML_API_TIMEOUT,
+            'ignore_errors' => true,
+        ]
+    ]);
+    $raw = @file_get_contents(ML_STUDY_PLAN_URL, false, $ctx);
+    if ($raw !== false) {
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded) && empty($decoded['error'])) {
+            // Apply teacher decision if present
+            if ($teacherRev && in_array($teacherRev['teacher_action'], ['approved', 'modified'])) {
+                $decoded['teacher_review']['status'] = $teacherRev['teacher_action'];
+                $decoded['teacher_review']['teacher_action'] = $teacherRev['teacher_action'];
+                $decoded['teacher_review']['teacher_priority'] = $teacherRev['teacher_priority'];
+                $decoded['teacher_review']['teacher_learning_need'] = $teacherRev['teacher_learning_need'];
+                $decoded['teacher_review']['teacher_hours'] = floatval($teacherRev['teacher_hours']);
+                $decoded['teacher_review']['teacher_days'] = intval($teacherRev['teacher_days']);
+                $decoded['teacher_review']['teacher_remarks'] = $teacherRev['teacher_remarks'];
+                $decoded['teacher_review']['reviewed_at'] = $teacherRev['reviewed_at'];
+
+                if (!empty($teacherRev['teacher_priority'])) $decoded['priority'] = $teacherRev['teacher_priority'];
+                if (!empty($teacherRev['teacher_learning_need'])) $decoded['learning_need'] = $teacherRev['teacher_learning_need'];
+                if (!empty($teacherRev['teacher_hours'])) $decoded['recommended_hours'] = floatval($teacherRev['teacher_hours']);
+                if (!empty($teacherRev['teacher_days'])) $decoded['recommended_days'] = intval($teacherRev['teacher_days']);
+                $decoded['schedule'] = "{$decoded['recommended_hours']} hours/day, {$decoded['recommended_days']} days/week";
+            }
+            return $decoded;
+        }
+    }
+
+    // 3. Graceful Database Fallback (if Python API is offline)
+    // Gather topic performance
+    $weak_topics = [];
+    $tpQ = $conn->query("
+        SELECT tp.topic, tp.total_points_earned, tp.total_points_available, tp.attempts,
+               COALESCE(ctd.avg_score_pct, 70.0) AS class_topic_avg
+        FROM topic_performance tp
+        LEFT JOIN class_topic_difficulty ctd ON tp.class_id = ctd.class_id AND tp.topic = ctd.topic
+        WHERE tp.class_id = $cid AND tp.student_code = '$uc' AND tp.total_points_available > 0
+    ");
+    if ($tpQ) {
+        while ($tp = $tpQ->fetch_assoc()) {
+            $score = round(($tp['total_points_earned'] / $tp['total_points_available']) * 100.0, 1);
+            $cAvg = floatval($tp['class_topic_avg']);
+            $pGap = round($cAvg - $score, 1);
+            $att = intval($tp['attempts']);
+
+            $scoreDeficit = max(0.0, 100.0 - $score);
+            $gapPenalty = max(0.0, $pGap) * 1.5;
+            $attFactor = ($score < 75.0) ? min(30.0, $att * 5.0) : 0.0;
+            $weakness = round((0.45 * $scoreDeficit) + (0.35 * $gapPenalty) + (0.20 * $attFactor), 1);
+
+            $pri = ($score < 60.0 || $pGap > 16.0) ? 'High' : (($score < 75.0 || $pGap > 4.0) ? 'Medium' : 'Low');
+            $need = ($pri === 'High') ? 'Remediation' : (($pri === 'Medium') ? 'Needs reinforcement' : 'Needs enrichment');
+
+            $weak_topics[] = [
+                'topic' => $tp['topic'],
+                'score_pct' => $score,
+                'attempts' => $att,
+                'class_avg_pct' => $cAvg,
+                'performance_gap' => $pGap,
+                'weakness_score' => $weakness,
+                'priority' => $pri,
+                'learning_need' => $need
+            ];
+        }
+    }
+
+    if (empty($weak_topics)) {
+        $weak_topics[] = [
+            'topic' => 'General Subject Concepts',
+            'score_pct' => 70.0,
+            'attempts' => 1,
+            'class_avg_pct' => 72.0,
+            'performance_gap' => 2.0,
+            'weakness_score' => 20.0,
+            'priority' => 'Medium',
+            'learning_need' => 'Needs reinforcement'
+        ];
+    }
+
+    usort($weak_topics, fn($a, $b) => $b['weakness_score'] <=> $a['weakness_score']);
+    $focus = $weak_topics[0];
+
+    $pri = $focus['priority'];
+    $need = $focus['learning_need'];
+    $hrs = ($pri === 'High') ? 3.5 : (($pri === 'Medium') ? 2.5 : 1.5);
+    $days = ($pri === 'High') ? 5 : (($pri === 'Medium') ? 4 : 3);
+
+    if ($teacherRev && in_array($teacherRev['teacher_action'], ['approved', 'modified'])) {
+        if (!empty($teacherRev['teacher_priority'])) $pri = $teacherRev['teacher_priority'];
+        if (!empty($teacherRev['teacher_learning_need'])) $need = $teacherRev['teacher_learning_need'];
+        if (!empty($teacherRev['teacher_hours'])) $hrs = floatval($teacherRev['teacher_hours']);
+        if (!empty($teacherRev['teacher_days'])) $days = intval($teacherRev['teacher_days']);
+    }
+
+    return [
+        'student_class_id' => $cid,
+        'weak_topics' => $weak_topics,
+        'priority' => $pri,
+        'learning_need' => $need,
+        'recommended_hours' => $hrs,
+        'recommended_days' => $days,
+        'study_plan' => [
+            "Review foundational concepts and definitions for {$focus['topic']}",
+            "Study worked examples and step-by-step problem walkthroughs for {$focus['topic']}",
+            "Complete guided practice exercises and self-assessment drills",
+            "Take a short practice quiz to assess mastery on {$focus['topic']}",
+            "Review incorrect answers, consult instructor feedback, and refine weak areas"
+        ],
+        'focus_topic' => $focus['topic'],
+        'current_score' => $focus['score_pct'],
+        'schedule' => "{$hrs} hours/day, {$days} days/week",
+        'objective' => 'Improve mastery of the identified weak topic.',
+        'training_mode' => 'PERFORMANCE_BASELINE',
+        'teacher_review' => [
+            'status' => $teacherRev ? $teacherRev['teacher_action'] : 'pending',
+            'teacher_action' => $teacherRev['teacher_action'] ?? null,
+            'teacher_priority' => $teacherRev['teacher_priority'] ?? null,
+            'teacher_learning_need' => $teacherRev['teacher_learning_need'] ?? null,
+            'teacher_hours' => isset($teacherRev['teacher_hours']) ? floatval($teacherRev['teacher_hours']) : null,
+            'teacher_days' => isset($teacherRev['teacher_days']) ? intval($teacherRev['teacher_days']) : null,
+            'teacher_remarks' => $teacherRev['teacher_remarks'] ?? null,
+            'reviewed_at' => $teacherRev['reviewed_at'] ?? null,
+        ]
+    ];
 }
 ?>

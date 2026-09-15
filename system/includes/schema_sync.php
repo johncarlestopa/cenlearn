@@ -8,7 +8,7 @@
  */
 
 if (!defined('CENLEARN_SCHEMA_VERSION')) {
-    define('CENLEARN_SCHEMA_VERSION', 18);
+    define('CENLEARN_SCHEMA_VERSION', 19);
 }
 
 if (!function_exists('cenlearn_sync_schema')) {
@@ -581,6 +581,30 @@ if (!function_exists('cenlearn_sync_schema')) {
                     KEY `column_id` (`column_id`),
                     KEY `class_id` (`class_id`),
                     KEY `student_code` (`student_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // Teacher Study Recommendations (Decision-Support AI Tracking)
+                "CREATE TABLE IF NOT EXISTS `teacher_study_recommendations` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `class_id` int(11) NOT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `topic` varchar(255) NOT NULL,
+                    `predicted_priority` varchar(20) DEFAULT NULL,
+                    `teacher_priority` varchar(20) DEFAULT NULL,
+                    `predicted_learning_need` varchar(100) DEFAULT NULL,
+                    `teacher_learning_need` varchar(100) DEFAULT NULL,
+                    `predicted_hours` decimal(4,1) DEFAULT NULL,
+                    `teacher_hours` decimal(4,1) DEFAULT NULL,
+                    `predicted_days` int(11) DEFAULT NULL,
+                    `teacher_days` int(11) DEFAULT NULL,
+                    `teacher_action` enum('approved','modified','rejected') NOT NULL DEFAULT 'approved',
+                    `teacher_remarks` text DEFAULT NULL,
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `reviewed_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_rec_class_stu` (`class_id`,`student_code`),
+                    KEY `idx_rec_topic` (`topic`),
+                    KEY `idx_rec_action` (`teacher_action`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             ];
 

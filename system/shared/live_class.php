@@ -1205,7 +1205,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
       <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/program.php"><i class="fa fa-university"></i> My Program</a></li>
+      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
     </ul>
   </nav>
   <div class="sidebar-footer">

@@ -285,6 +285,8 @@ if($action === 'student_answers'){
             foreach($opts as $oi => $ot){
                 $optsData[] = ['id' => 'opt-' . $oi, 'text' => $ot];
             }
+        } elseif(empty($opts) && !empty($optsData)){
+            $opts = array_column($optsData, 'text');
         }
 
         $correctOptionIds = json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [];
@@ -540,6 +542,9 @@ if($action === 'student_answers'){
             'options_data'      => $optsData,
             'correct_option_ids'=> $correctOptionIds,
             'matching_pairs'    => $mPairs,
+            'truth_value'       => $qr['truth_value'] ?? null,
+            'correct_replacement'=> $qr['correct_replacement'] ?? null,
+            'incorrect_phrase'  => $qr['incorrect_phrase'] ?? null,
             'correct_answer'    => $correct ?: ($type === 'essay' ? 'Teacher Grading / Rubric' : ''),
             'points'            => $pts,
             'given_answer'      => $rawGiven,

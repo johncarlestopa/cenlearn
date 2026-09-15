@@ -2002,21 +2002,52 @@ function submitCqQuiz() {
 var currentActiveQuizId = 0;
 
 // Global helper functions for resolving option choices & boolean answers
-function normalizeChoice(val, opts){
+function normalizeChoice(val, opts, optsData){
   if(val === undefined || val === null) return { index: -1, letter: '', text: '' };
   var str = String(val).trim();
   if(!str) return { index: -1, letter: '', text: '' };
   var strLower = str.toLowerCase();
 
-  // 1. If single letter A-Z
+  // 1. Check options_data for exact or case-insensitive ID match (e.g. "opt-mcq-001-04")
+  if(optsData && Array.isArray(optsData) && optsData.length){
+    for(var d = 0; d < optsData.length; d++){
+      var item = optsData[d];
+      if(!item) continue;
+      var dId = (typeof item === 'object' && item.id) ? String(item.id).trim() : '';
+      var dText = (typeof item === 'object' && item.text !== undefined) ? String(item.text).trim() : (typeof item === 'string' ? item.trim() : '');
+      if(dId && (dId === str || dId.toLowerCase() === strLower)){
+        var optTxt = (opts && opts[d] !== undefined) ? opts[d] : dText;
+        return { index: d, letter: String.fromCharCode(65 + d), text: optTxt };
+      }
+    }
+  }
+
+  // 2. Check if val matches positional format "opt-N" or "opt_N"
+  var optNumMatch = str.match(/^opt[\-_](\d+)$/i);
+  if(optNumMatch){
+    var pIdx = parseInt(optNumMatch[1], 10);
+    if(opts && opts[pIdx] !== undefined){
+      return { index: pIdx, letter: String.fromCharCode(65 + pIdx), text: opts[pIdx] };
+    }
+    if(optsData && optsData[pIdx] !== undefined){
+      var pText = (typeof optsData[pIdx] === 'object' && optsData[pIdx].text) ? optsData[pIdx].text : optsData[pIdx];
+      return { index: pIdx, letter: String.fromCharCode(65 + pIdx), text: pText };
+    }
+  }
+
+  // 3. If single letter A-Z
   if(str.length === 1 && /^[a-zA-Z]$/.test(str)){
     var idx = str.toUpperCase().charCodeAt(0) - 65;
     if(opts && opts[idx] !== undefined){
       return { index: idx, letter: str.toUpperCase(), text: opts[idx] };
     }
+    if(optsData && optsData[idx] !== undefined){
+      var oText = (typeof optsData[idx] === 'object' && optsData[idx].text) ? optsData[idx].text : optsData[idx];
+      return { index: idx, letter: str.toUpperCase(), text: oText };
+    }
   }
 
-  // 2. If starts with letter prefix like "C. Heart", "C) Heart", "C: Heart", "C - Heart"
+  // 4. If starts with letter prefix like "C. Heart", "C) Heart", "C: Heart", "C - Heart"
   var letterPrefixMatch = str.match(/^([a-zA-Z])[\.\)\:\-\s]+(.*)$/);
   if(letterPrefixMatch){
     var letChar = letterPrefixMatch[1].toUpperCase();
@@ -2024,9 +2055,13 @@ function normalizeChoice(val, opts){
     if(opts && opts[letIdx] !== undefined){
       return { index: letIdx, letter: letChar, text: opts[letIdx] };
     }
+    if(optsData && optsData[letIdx] !== undefined){
+      var lText = (typeof optsData[letIdx] === 'object' && optsData[letIdx].text) ? optsData[letIdx].text : optsData[letIdx];
+      return { index: letIdx, letter: letChar, text: lText };
+    }
   }
 
-  // 3. If number 0, 1, 2... or 1, 2, 3...
+  // 5. If number 0, 1, 2... or 1, 2, 3...
   if(/^\d+$/.test(str)){
     var num = parseInt(str, 10);
     if(opts && opts[num] !== undefined){
@@ -2037,7 +2072,7 @@ function normalizeChoice(val, opts){
     }
   }
 
-  // 4. Exact, trimmed, or stripped prefix match with option text
+  // 6. Exact, trimmed, or stripped prefix match with option text or options_data text
   var cleanVal = strLower.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
   if(opts && opts.length){
     for(var i = 0; i < opts.length; i++){
@@ -2045,6 +2080,16 @@ function normalizeChoice(val, opts){
       var cleanOpt = optStr.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
       if(optStr === strLower || cleanOpt === cleanVal || cleanOpt === strLower || optStr === cleanVal){
         return { index: i, letter: String.fromCharCode(65 + i), text: opts[i] };
+      }
+    }
+  }
+  if(optsData && Array.isArray(optsData) && optsData.length){
+    for(var j = 0; j < optsData.length; j++){
+      var dText2 = (typeof optsData[j] === 'object' && optsData[j].text !== undefined) ? String(optsData[j].text).trim().toLowerCase() : '';
+      var cleanDText = dText2.replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+      if(dText2 && (dText2 === strLower || cleanDText === cleanVal || cleanDText === strLower || dText2 === cleanVal)){
+        var optTxt2 = (opts && opts[j] !== undefined) ? opts[j] : (optsData[j].text || '');
+        return { index: j, letter: String.fromCharCode(65 + j), text: optTxt2 };
       }
     }
   }
@@ -2147,13 +2192,22 @@ function viewSubmissions(quizId) {
 
         var answerBlock = '';
         if(q.question_type === 'multiple_choice' && q.options && q.options.length){
-          var resC = normalizeChoice(corr, q.options);
+          var resC = normalizeChoice(corr, q.options, q.options_data);
+          var corrOptIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
+          var optDataList = q.options_data || [];
           answerBlock = '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">';
           q.options.forEach(function(opt, optIdx){
+            var realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? String(optDataList[optIdx].id).trim() : ('opt-' + optIdx);
             var letter = String.fromCharCode(65 + optIdx);
             var cleanOpt = String(opt).trim().toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '');
             var cleanCorr = corr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '');
-            var isCorrect = (resC.index === optIdx || (resC.index === -1 && (cleanCorr === cleanOpt || corr.toLowerCase() === String(opt).trim().toLowerCase())));
+            var isCorrect = (
+              resC.index === optIdx ||
+              (realOptId && corrOptIds.indexOf(realOptId) !== -1) ||
+              corrOptIds.indexOf('opt-' + optIdx) !== -1 ||
+              corrOptIds.indexOf(String(optIdx)) !== -1 ||
+              (resC.index === -1 && (cleanCorr === cleanOpt || corr.toLowerCase() === String(opt).trim().toLowerCase()))
+            );
 
             var optStyle = isCorrect
               ? 'background:#f0fdf4;border:2px solid #22c55e;color:#14532d;font-weight:700;'
@@ -2494,31 +2548,8 @@ function viewStudentAnswers(quizId, studentCode) {
       return s;
     }
 
-    function normChoice(val, opts){
-      if(!val) return { index: -1, letter: '', text: '' };
-      const str = String(val).trim();
-      if(!str) return { index: -1, letter: '', text: '' };
-      const strLower = str.toLowerCase();
-      if(str.length === 1 && /^[a-zA-Z]$/.test(str)){
-        const idx = str.toUpperCase().charCodeAt(0) - 65;
-        if(opts && opts[idx] !== undefined) return { index: idx, letter: str.toUpperCase(), text: opts[idx] };
-      }
-      if(/^\d+$/.test(str)){
-        const num = parseInt(str, 10);
-        if(opts && opts[num] !== undefined) return { index: num, letter: String.fromCharCode(65 + num), text: opts[num] };
-        if(opts && opts[num - 1] !== undefined) return { index: num - 1, letter: String.fromCharCode(65 + num - 1), text: opts[num - 1] };
-      }
-      if(opts && opts.length){
-        for(let i = 0; i < opts.length; i++){
-          const optStr = String(opts[i]).trim().toLowerCase();
-          if(optStr === strLower) return { index: i, letter: String.fromCharCode(65 + i), text: opts[i] };
-          const stripped = optStr.replace(/^[a-z][\.\)]\s*/i, '');
-          if(stripped === strLower || optStr === (String.fromCharCode(97 + i) + '. ' + strLower)){
-            return { index: i, letter: String.fromCharCode(65 + i), text: opts[i] };
-          }
-        }
-      }
-      return { index: -1, letter: '', text: str };
+    function normChoice(val, opts, optsData){
+      return normalizeChoice(val, opts, optsData);
     }
 
     function normBool(val){
@@ -2560,15 +2591,70 @@ function viewStudentAnswers(quizId, studentCode) {
         const topicTag = q.topic && q.topic !== 'General' ? `<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:600;"><i class="fa fa-tag"></i> ${escapeCqHtml(q.topic)}</span>` : '';
 
         let answerContent = '';
-        if(q.options && q.options.length > 0 && q.question_type === 'multiple_choice') {
-          const resG = normChoice(q.given_answer, q.options);
-          const resC = normChoice(correct, q.options);
+        if(q.question_type === 'multiple_choice' && ((q.options && q.options.length > 0) || (q.options_data && q.options_data.length > 0))) {
+          const optsList = (q.options && q.options.length) ? q.options : (q.options_data ? q.options_data.map(o => (typeof o === 'object' && o.text) ? o.text : String(o)) : []);
+          const optDataList = q.options_data || [];
+          const corrOptIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
+
+          // Unpack raw given answer
+          let rawG = q.given_answer;
+          if(Array.isArray(rawG)){
+            rawG = rawG.length > 0 ? rawG[0] : '';
+          } else if(rawG && typeof rawG === 'object'){
+            const oVals = Object.values(rawG);
+            rawG = oVals.length > 0 ? oVals[0] : '';
+          } else if(typeof rawG === 'string' && (rawG.trim().startsWith('[') || rawG.trim().startsWith('{'))){
+            try {
+              const p = JSON.parse(rawG.trim());
+              if(Array.isArray(p)) rawG = p.length > 0 ? p[0] : '';
+              else if(p && typeof p === 'object'){ const pv = Object.values(p); rawG = pv.length > 0 ? pv[0] : ''; }
+            } catch(e){}
+          }
+
+          const rawGStr = (rawG !== undefined && rawG !== null) ? String(rawG).trim() : '';
+          const hasStudentAnswer = (rawGStr !== '');
+          const resG = normalizeChoice(rawGStr, optsList, optDataList);
+          const resC = normalizeChoice(correct, optsList, optDataList);
+          const cleanRawG = rawGStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+          const cleanCorr = correct.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+
+          let anyStudentPickMatched = false;
 
           answerContent = '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">';
-          q.options.forEach((opt, optIdx) => {
+          optsList.forEach((opt, optIdx) => {
+            const realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? String(optDataList[optIdx].id).trim() : ('opt-' + optIdx);
             const letter = String.fromCharCode(65 + optIdx);
-            const isStudentPick = (resG.index === optIdx || (resG.index === -1 && String(q.given_answer).toLowerCase() === opt.toLowerCase()));
-            const isCorrectPick = (resC.index === optIdx || (resC.index === -1 && correct.toLowerCase() === opt.toLowerCase()));
+            const optStr = String(opt).trim();
+            const cleanOpt = optStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+
+            let isStudentPick = false;
+            if(hasStudentAnswer){
+              if(resG.index === optIdx){
+                isStudentPick = true;
+              } else if(realOptId && (rawGStr.toLowerCase() === realOptId.toLowerCase())){
+                isStudentPick = true;
+              } else if(cleanRawG && cleanOpt && (cleanRawG === cleanOpt)){
+                isStudentPick = true;
+              } else if(rawGStr.toLowerCase() === optStr.toLowerCase()){
+                isStudentPick = true;
+              } else if(rawGStr.toLowerCase() === ('opt-' + optIdx) || rawGStr.toLowerCase() === ('opt_' + optIdx) || rawGStr === String(optIdx)){
+                isStudentPick = true;
+              }
+            }
+            if(isStudentPick) anyStudentPickMatched = true;
+
+            let isCorrectPick = false;
+            if(resC.index === optIdx){
+              isCorrectPick = true;
+            } else if(realOptId && corrOptIds.indexOf(realOptId) !== -1){
+              isCorrectPick = true;
+            } else if(corrOptIds.indexOf('opt-' + optIdx) !== -1 || corrOptIds.indexOf('opt_' + optIdx) !== -1 || corrOptIds.indexOf(String(optIdx)) !== -1){
+              isCorrectPick = true;
+            } else if(cleanCorr && cleanOpt && (cleanCorr === cleanOpt)){
+              isCorrectPick = true;
+            } else if(correct.toLowerCase() === optStr.toLowerCase()){
+              isCorrectPick = true;
+            }
 
             let optStyle = 'background:#f8fafc;border:1px solid #e2e8f0;color:#334155;';
             let optTag = '';
@@ -2593,13 +2679,18 @@ function viewStudentAnswers(quizId, studentCode) {
             `;
           });
           answerContent += '</div>';
-        } else if((q.question_type === 'multi_select' || q.question_type === 'multiple_answers') && q.options && q.options.length > 0) {
+
+          if(!hasStudentAnswer){
+            answerContent += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not answer this question (No answer submitted)</div>';
+          } else if(!anyStudentPickMatched){
+            answerContent += `<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-info-circle"></i> <strong>Student Submitted Answer:</strong> <span>${escapeCqHtml(given || rawGStr)}</span></div>`;
+          }
+        } else if((q.question_type === 'multi_select' || q.question_type === 'multiple_answers') && ((q.options && q.options.length > 0) || (q.options_data && q.options_data.length > 0))) {
           // Extract selected option IDs — handles both array format AND object format {"a-1":"opt-id",...}
           var selArr = [];
           if(Array.isArray(q.given_answer)){
             selArr = q.given_answer;
           } else if(q.given_answer && typeof q.given_answer === 'object'){
-            // Object format: values are the selected option IDs
             selArr = Object.values(q.given_answer);
           } else if(typeof q.given_answer === 'string' && q.given_answer.trim()){
             try {
@@ -2609,27 +2700,48 @@ function viewStudentAnswers(quizId, studentCode) {
               else selArr = [q.given_answer];
             } catch(e){ selArr = [q.given_answer]; }
           }
-          var corrOptIds = q.correct_option_ids || [];
-          // Build map: optId -> index from options_data so we can match selArr to display rows
+          var selArrLower = selArr.map(s => String(s).trim().toLowerCase());
+          var hasSelections = selArr.length > 0;
+          var corrOptIds = Array.isArray(q.correct_option_ids) ? q.correct_option_ids : [];
           var optDataList = q.options_data || [];
+          var optsList = (q.options && q.options.length) ? q.options : optDataList.map(o => (typeof o === 'object' && o.text) ? o.text : String(o));
+
+          // If corrOptIds is empty, check comma-separated correct_answer (e.g. "A, C, D" or "Red, Blue")
+          var parsedCorrIds = corrOptIds.slice();
+          if(parsedCorrIds.length === 0 && correct){
+            var cParts = correct.split(',').map(s => s.trim());
+            cParts.forEach(cp => {
+              var nc = normalizeChoice(cp, optsList, optDataList);
+              if(nc.index >= 0){
+                var rId = (optDataList[nc.index] && optDataList[nc.index].id) ? optDataList[nc.index].id : ('opt-' + nc.index);
+                if(parsedCorrIds.indexOf(rId) === -1) parsedCorrIds.push(rId);
+              }
+            });
+          }
 
           answerContent = '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">';
-          q.options.forEach(function(opt, optIdx){
-            // Get the real option ID from options_data (e.g. "opt-msq-001-01")
+          optsList.forEach(function(opt, optIdx){
             var realOptId = (optDataList[optIdx] && optDataList[optIdx].id) ? optDataList[optIdx].id : ('opt-' + optIdx);
             var letter = String.fromCharCode(65 + optIdx);
-            // Check if student selected this option — check by real ID, text, or positional fallbacks
-            var isStudentPick = (
-              selArr.indexOf(realOptId) !== -1 ||
-              selArr.indexOf('opt-' + optIdx) !== -1 ||
-              selArr.indexOf(String(optIdx)) !== -1 ||
-              selArr.indexOf(opt) !== -1
+            var optStr = String(opt).trim();
+            var cleanOpt = optStr.toLowerCase().replace(/^[a-zA-Z0-9][\.\)\:\-\s]+/i, '').trim();
+
+            var isStudentPick = hasSelections && (
+              selArrLower.indexOf(String(realOptId).toLowerCase()) !== -1 ||
+              selArrLower.indexOf(('opt-' + optIdx).toLowerCase()) !== -1 ||
+              selArrLower.indexOf(('opt_' + optIdx).toLowerCase()) !== -1 ||
+              selArrLower.indexOf(String(optIdx)) !== -1 ||
+              selArrLower.indexOf(optStr.toLowerCase()) !== -1 ||
+              (cleanOpt && selArrLower.indexOf(cleanOpt) !== -1)
             );
-            // Check if this is a correct option — check by real ID first
+
             var isCorrectPick = (
-              corrOptIds.indexOf(realOptId) !== -1 ||
-              corrOptIds.indexOf('opt-' + optIdx) !== -1 ||
-              corrOptIds.indexOf(String(optIdx)) !== -1
+              parsedCorrIds.indexOf(realOptId) !== -1 ||
+              parsedCorrIds.indexOf('opt-' + optIdx) !== -1 ||
+              parsedCorrIds.indexOf('opt_' + optIdx) !== -1 ||
+              parsedCorrIds.indexOf(String(optIdx)) !== -1 ||
+              parsedCorrIds.indexOf(optStr) !== -1 ||
+              (cleanOpt && parsedCorrIds.indexOf(cleanOpt) !== -1)
             );
 
             var optStyle = 'background:#f8fafc;border:1px solid #e2e8f0;color:#334155;';
@@ -2655,10 +2767,18 @@ function viewStudentAnswers(quizId, studentCode) {
             `;
           });
           answerContent += '</div>';
+
+          if(!hasSelections){
+            answerContent += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not select any options (No answer submitted)</div>';
+          }
         } else if(q.question_type === 'true_false') {
           const tfOpts = ['True', 'False'];
           const normG = normBool(q.given_answer);
-          const normC = normBool(correct);
+          let normC = normBool(correct);
+          if(!normC && q.truth_value !== undefined && q.truth_value !== null){
+            normC = (q.truth_value === 1 || q.truth_value === '1') ? 'true' : 'false';
+          }
+          const hasTfAnswer = (normG === 'true' || normG === 'false');
 
           answerContent = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">';
           tfOpts.forEach(opt => {
@@ -2685,6 +2805,10 @@ function viewStudentAnswers(quizId, studentCode) {
             `;
           });
           answerContent += '</div>';
+
+          if(!hasTfAnswer){
+            answerContent += '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="fa fa-exclamation-circle"></i> Student did not answer this question (No answer submitted)</div>';
+          }
         } else if(q.question_type === 'essay') {
           const aiScore = q.ai_score !== undefined ? q.ai_score : (q.earned_points || 0);
           const aiFb = q.ai_feedback || q.feedback || 'Evaluated against module learning concepts and rubric.';
@@ -2808,6 +2932,56 @@ function viewStudentAnswers(quizId, studentCode) {
           }
         }
 
+        let aiEduBox = '';
+        const sf = q.structured_feedback;
+        let well = sf ? sf.what_you_did_well : '';
+        let improve = sf ? sf.what_to_improve : '';
+        let tip = sf ? sf.learning_tip : '';
+        let again = sf ? sf.try_again : '';
+        let quote = sf ? sf.motivation : '';
+
+        if(!well && q.ai_feedback){
+          const fbText = String(q.ai_feedback);
+          const wellM = fbText.match(/🌟\s*What You Did Well\s*[\r\n]+([\s\S]*?)(?=💡|\n\n|$)/i);
+          const impM  = fbText.match(/💡\s*What to Improve\s*[\r\n]+([\s\S]*?)(?=📚|\n\n|$)/i);
+          const tipM  = fbText.match(/📚\s*Learning Tip\s*[\r\n]+([\s\S]*?)(?=✍️|\n\n|$)/i);
+          const agM   = fbText.match(/✍️\s*Try Again\s*[\r\n]+([\s\S]*?)(?=💬|\n\n|$)/i);
+          const qM    = fbText.match(/💬\s*Motivation\s*[\r\n]+([\s\S]*?)$/i);
+          if(wellM) well = wellM[1].trim();
+          if(impM)  improve = impM[1].trim();
+          if(tipM)  tip = tipM[1].trim();
+          if(agM)   again = agM[1].trim();
+          if(qM)    quote = qM[1].replace(/["“”]/g, '').trim();
+        }
+
+        if(well || improve || tip || again || quote) {
+          aiEduBox += `
+            <div style="margin-top:10px;background:#fcfdfd;border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <strong style="color:#0369a1;font-size:12px;display:flex;align-items:center;gap:6px;"><i class="fa fa-graduation-cap" style="color:#0284c7;"></i> AI Educational Feedback Provided to Student</strong>
+                <span style="font-size:11px;color:#64748b;">(Pedagogical Tutor Guidance)</span>
+              </div>
+              ${well ? `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:12px;color:#166534;"><strong style="color:#15803d;display:flex;align-items:center;gap:4px;margin-bottom:2px;"><i class="fa fa-star" style="color:#eab308;"></i> 🌟 What You Did Well:</strong>${escapeCqHtml(well)}</div>` : ''}
+              ${improve ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:12px;color:#92400e;"><strong style="color:#b45309;display:flex;align-items:center;gap:4px;margin-bottom:2px;"><i class="fa fa-lightbulb-o" style="color:#f59e0b;"></i> 💡 What to Improve:</strong>${escapeCqHtml(improve)}</div>` : ''}
+              ${tip ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:12px;color:#1e40af;"><strong style="color:#2563eb;display:flex;align-items:center;gap:4px;margin-bottom:2px;"><i class="fa fa-book" style="color:#3b82f6;"></i> 📚 Learning Tip:</strong>${escapeCqHtml(tip)}</div>` : ''}
+              ${again ? `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:12px;color:#3730a3;"><strong style="color:#4f46e5;display:flex;align-items:center;gap:4px;margin-bottom:2px;"><i class="fa fa-pencil" style="color:#6366f1;"></i> ✍️ Try Again Strategy:</strong>${escapeCqHtml(again)}</div>` : ''}
+              ${quote ? `<div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:6px;padding:8px 12px;font-size:12px;color:#6b21a8;"><strong style="color:#7e22ce;display:flex;align-items:center;gap:4px;margin-bottom:2px;"><i class="fa fa-commenting-o" style="color:#a855f7;"></i> 💬 Motivation:</strong><em>&ldquo;${escapeCqHtml(quote)}&rdquo;</em></div>` : ''}
+            </div>
+          `;
+        }
+
+        if(q.grammar_feedback && q.grammar_feedback.has_grammar_issues) {
+          const gf = q.grammar_feedback;
+          aiEduBox += `
+            <div style="margin-top:8px;background:#fdf4ff;border:1px solid #f0abfc;border-radius:8px;padding:10px 14px;font-size:12px;color:#701a75;">
+              <strong style="color:#86198f;display:flex;align-items:center;gap:4px;margin-bottom:4px;"><i class="fa fa-font"></i> 📝 Writing &amp; Clarity Feedback (Ideas evaluated separately):</strong>
+              <div style="margin-bottom:2px;"><strong>Student Idea:</strong> ${escapeCqHtml(gf.student_idea)}</div>
+              <div style="margin-bottom:2px;"><strong>Writing Issue:</strong> ${escapeCqHtml(gf.needs_improvement)}</div>
+              <div style="color:#15803d;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #e9d5ff;margin-top:4px;"><strong>Suggested Revision:</strong> ${escapeCqHtml(gf.how_to_improve)}</div>
+            </div>
+          `;
+        }
+
         qHtml += `
           <div style="background:#fff;border:1.5px solid ${cardBorder};border-left:${cardLeft};border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -2822,10 +2996,12 @@ function viewStudentAnswers(quizId, studentCode) {
               ${escapeCqHtml(q.question_text)}
             </div>
             ${answerContent}
+            ${aiEduBox}
           </div>
         `;
       });
     }
+
 
     $('#saQuestionsList').html(qHtml);
   }, 'json');

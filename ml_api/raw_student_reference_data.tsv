@@ -1,0 +1,1201 @@
+Student_ID	Grade_Level	Strand_or_Level	Region	Math_Score	Science_Score	English_Score	Filipino_Score	Araling_Panlipunan_Score	Attendance_Rate	Assignment_Average	Quiz_Average	Current_Study_Hours_Per_Day	Weak_Subject	Weak_Score	Learning_Need	Priority_Level	Recommended_Study_Hours_Per_Day	Recommended_Study_Days_Per_Week	Recommended_Plan
+PHL_STU_0001	9	JHS	NCR	74	73	85	83	73	84.9	85.5	83.4	1.8	Science	73	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0002	12	GAS	Region I	53	83	78	93	72	90.4	65.1	81.0	0.7	Math	53	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0003	11	TVL	CAR	78	92	67	85	74	86.7	77.5	64.0	1.9	English	67	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0004	10	JHS	Region VI	76	76	66	74	86	100.0	77.5	70.1	2.5	English	66	Needs remediation	High	3.6	5	Intensive English Review
+PHL_STU_0005	7	JHS	Region XII	69	74	74	97	80	88.0	97.9	67.1	0.5	Math	69	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0006	7	JHS	Region VIII	71	75	77	75	90	94.1	88.6	74.3	2.7	Math	71	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0007	7	JHS	CARAGA	78	88	99	81	85	94.4	67.1	78.5	1.8	Math	78	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0008	12	HUMSS	BARMM	72	90	88	91	97	84.0	86.2	68.7	2.2	Math	72	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0009	10	JHS	Region III	84	80	88	68	75	90.4	68.5	87.7	1.9	Filipino	68	Needs remediation	High	3.9	5	Intensive Filipino Review
+PHL_STU_0010	11	HUMSS	Region IX	71	97	77	95	86	98.2	67.3	88.6	1.4	Math	71	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0011	7	JHS	Region VIII	80	80	82	74	78	85.8	86.1	90.3	2.1	Filipino	74	Needs reinforcement	Medium	3.0	4	Focused Filipino Review
+PHL_STU_0012	12	TVL	Region XII	90	92	100	79	88	96.0	88.7	50.8	1.7	Filipino	79	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0013	11	GAS	Region I	78	76	72	85	85	89.0	86.1	97.5	1.8	English	72	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0014	8	JHS	NCR	82	100	86	83	77	98.0	98.9	79.7	1.3	Araling Panlipunan	77	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0015	8	JHS	CARAGA	81	94	95	89	83	100.0	85.3	78.5	2.7	Math	81	Needs enrichment	Low	1.9	3	Maintenance Math Review
+PHL_STU_0016	8	JHS	CAR	78	79	90	70	85	79.0	83.5	77.0	3.4	Filipino	70	Needs reinforcement	Medium	2.0	4	Focused Filipino Review
+PHL_STU_0017	8	JHS	CAR	77	93	96	89	80	83.0	71.1	64.8	1.3	Math	77	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0018	10	JHS	Region I	72	92	84	89	89	88.4	89.7	81.6	2.1	Math	72	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0019	9	JHS	Region V	80	94	87	91	77	99.8	67.1	94.1	1.1	Araling Panlipunan	77	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0020	8	JHS	Region XII	75	58	83	70	99	94.2	100.0	79.5	2.6	Science	58	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0021	10	JHS	MIMAROPA	93	86	86	71	91	83.5	89.8	66.8	2.4	Filipino	71	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0022	7	JHS	Region IV-A	86	85	75	80	86	95.1	100.0	62.7	1.6	English	75	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0023	8	JHS	Region VI	63	84	88	72	100	85.5	85.5	75.1	2.1	Math	63	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0024	9	JHS	NCR	64	82	84	69	82	96.2	90.3	70.6	3.1	Math	64	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0025	9	JHS	Region V	77	82	83	80	88	94.2	79.5	85.0	0.6	Math	77	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0026	11	ABM	Region I	74	92	96	85	86	85.5	81.6	91.7	0.9	Math	74	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0027	8	JHS	Region II	76	85	80	100	90	90.6	72.5	82.7	2.8	Math	76	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0028	10	JHS	Region XII	85	82	92	87	94	98.3	69.0	77.1	2.3	Science	82	Needs enrichment	Low	1.6	3	Maintenance Science Review
+PHL_STU_0029	10	JHS	Region IV-A	81	90	92	97	88	79.6	83.7	76.7	2.1	Math	81	Needs enrichment	Low	1.8	3	Maintenance Math Review
+PHL_STU_0030	7	JHS	Region XII	81	84	89	83	91	92.8	81.6	78.7	3.1	Math	81	Needs enrichment	Low	1.5	3	Maintenance Math Review
+PHL_STU_0031	10	JHS	Region I	92	85	74	87	80	84.4	72.3	66.4	2.9	English	74	Needs reinforcement	Medium	3.1	4	Focused English Review
+PHL_STU_0032	8	JHS	Region XI	64	97	85	82	83	90.9	73.9	84.0	3.9	Math	64	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0033	7	JHS	Region XI	79	76	98	100	95	93.7	82.3	67.2	3.1	Science	76	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0034	12	GAS	Region II	72	66	67	78	88	100.0	72.2	89.2	2.7	Science	66	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0035	12	ABM	Region IX	92	81	80	79	86	90.8	85.2	74.4	2.1	Filipino	79	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0036	11	STEM	BARMM	56	82	91	89	79	99.8	72.4	86.3	2.1	Math	56	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0037	8	JHS	MIMAROPA	56	86	81	85	91	86.0	84.3	63.3	2.2	Math	56	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0038	7	JHS	Region VI	81	81	88	80	79	88.0	71.6	86.2	2.4	Araling Panlipunan	79	Needs reinforcement	Medium	3.0	4	Focused Araling Panlipunan Review
+PHL_STU_0039	11	ABM	Region I	89	87	93	91	76	94.5	71.7	91.6	1.0	Araling Panlipunan	76	Needs reinforcement	Medium	2.1	4	Focused Araling Panlipunan Review
+PHL_STU_0040	9	JHS	Region X	86	100	84	83	85	92.2	60.7	65.2	2.5	Filipino	83	Needs enrichment	Low	1.1	3	Maintenance Filipino Review
+PHL_STU_0041	7	JHS	Region XII	70	87	86	83	67	89.0	80.6	76.9	2.0	Araling Panlipunan	67	Needs remediation	High	3.4	5	Intensive Araling Panlipunan Review
+PHL_STU_0042	9	JHS	NCR	93	89	83	85	88	88.9	95.1	81.3	2.6	English	83	Needs enrichment	Low	1.1	3	Maintenance English Review
+PHL_STU_0043	7	JHS	Region IV-A	66	79	84	69	87	99.0	94.6	81.8	1.6	Math	66	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0044	12	TVL	CAR	91	68	99	70	82	89.3	84.9	74.6	1.5	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0045	8	JHS	Region XI	67	59	81	92	82	84.9	64.0	72.8	2.4	Science	59	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0046	10	JHS	Region IV-A	74	75	79	78	83	85.9	89.6	80.5	2.7	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0047	8	JHS	Region XI	84	57	90	82	78	95.0	84.0	81.5	1.6	Science	57	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0048	10	JHS	Region II	63	85	75	96	85	100.0	78.3	71.7	3.5	Math	63	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0049	10	JHS	Region V	93	77	77	82	82	87.9	92.9	69.7	3.5	Science	77	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0050	8	JHS	Region I	74	68	77	81	85	100.0	87.5	90.1	0.6	Science	68	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0051	12	ABM	Region XI	79	81	80	90	83	90.9	99.7	79.1	1.4	Math	79	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0052	11	GAS	BARMM	90	73	80	78	82	89.3	69.3	55.3	2.3	Science	73	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0053	12	STEM	Region V	70	84	88	93	86	85.5	70.1	90.2	2.6	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0054	12	STEM	Region XI	89	86	79	90	89	89.8	71.6	72.0	4.3	English	79	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0055	10	JHS	Region IV-A	94	74	88	98	80	86.5	79.4	78.7	2.3	Science	74	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0056	12	TVL	CARAGA	71	78	89	77	87	86.0	96.3	81.7	2.1	Math	71	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0057	7	JHS	Region XI	92	82	77	94	88	81.1	76.4	63.2	1.1	English	77	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0058	8	JHS	Region I	60	67	89	87	75	100.0	76.6	75.1	0.6	Math	60	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0059	7	JHS	Region VII	82	82	89	72	91	97.4	85.8	91.2	2.1	Filipino	72	Needs reinforcement	Medium	3.2	4	Focused Filipino Review
+PHL_STU_0060	8	JHS	Region VI	66	67	68	62	98	92.6	89.6	88.9	4.3	Filipino	62	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0061	9	JHS	Region X	87	85	84	77	83	90.1	61.9	75.1	2.0	Filipino	77	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0062	8	JHS	MIMAROPA	87	76	78	85	83	91.0	91.4	85.2	1.4	Science	76	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0063	11	TVL	Region XI	99	67	92	86	83	86.3	76.1	86.5	2.7	Science	67	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0064	9	JHS	Region VI	92	75	78	83	88	84.2	81.1	86.0	0.5	Science	75	Needs reinforcement	Medium	3.0	4	Focused Science Review
+PHL_STU_0065	8	JHS	Region XII	76	75	71	83	88	95.3	94.8	66.5	2.3	English	71	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_0066	10	JHS	Region XI	67	90	82	82	73	89.4	80.1	94.4	3.0	Math	67	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0067	7	JHS	Region IV-A	84	82	75	91	78	93.0	68.2	73.4	1.3	English	75	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0068	11	STEM	Region II	77	71	89	72	88	81.0	68.7	79.1	3.6	Science	71	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0069	7	JHS	Region V	94	95	76	85	83	89.1	81.7	74.5	2.9	English	76	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0070	12	GAS	BARMM	56	86	82	76	76	84.1	79.0	80.3	3.6	Math	56	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0071	11	GAS	Region VI	100	77	94	76	95	93.9	82.5	69.4	0.8	Filipino	76	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0072	8	JHS	NCR	83	66	91	92	78	97.0	78.4	75.7	2.0	Science	66	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0073	7	JHS	Region XI	70	76	86	75	84	99.8	93.2	79.8	3.1	Math	70	Needs reinforcement	Medium	3.5	4	Focused Math Review
+PHL_STU_0074	11	STEM	Region VIII	85	78	81	82	83	87.2	82.2	90.2	0.7	Science	78	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0075	11	GAS	Region I	91	83	85	99	76	84.2	66.1	89.0	3.1	Araling Panlipunan	76	Needs reinforcement	Medium	1.8	4	Focused Araling Panlipunan Review
+PHL_STU_0076	11	TVL	Region VI	79	85	88	90	85	88.5	89.3	89.5	2.0	Math	79	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0077	11	TVL	Region XI	60	87	74	79	87	86.8	99.2	86.7	3.1	Math	60	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0078	7	JHS	Region VI	75	65	89	80	81	93.6	83.4	96.5	2.4	Science	65	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0079	9	JHS	Region II	88	82	73	73	82	82.6	84.1	75.1	3.6	English	73	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0080	7	JHS	Region II	83	79	87	93	88	80.5	75.0	76.4	0.9	Science	79	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0081	12	STEM	Region V	76	100	73	91	70	88.9	79.8	76.0	2.5	Araling Panlipunan	70	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_0082	10	JHS	CAR	91	81	98	88	78	95.4	86.5	77.4	0.7	Araling Panlipunan	78	Needs reinforcement	Medium	2.1	4	Focused Araling Panlipunan Review
+PHL_STU_0083	8	JHS	Region VI	85	74	88	89	85	84.8	92.2	63.6	2.6	Science	74	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0084	7	JHS	Region XI	86	81	70	77	80	96.1	86.0	80.6	2.5	English	70	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0085	8	JHS	Region VI	74	80	82	71	80	93.2	98.4	83.0	1.9	Filipino	71	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0086	8	JHS	CARAGA	73	62	78	87	90	100.0	82.9	75.4	1.4	Science	62	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0087	11	STEM	BARMM	61	84	77	90	80	86.2	71.9	60.4	1.9	Math	61	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0088	10	JHS	CARAGA	75	77	83	96	98	81.4	72.2	78.2	2.3	Math	75	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0089	12	GAS	Region IX	87	80	75	81	72	94.6	93.1	65.1	2.5	Araling Panlipunan	72	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0090	9	JHS	Region I	76	72	88	80	69	92.7	91.1	82.3	4.1	Araling Panlipunan	69	Needs remediation	High	3.8	5	Intensive Araling Panlipunan Review
+PHL_STU_0091	7	JHS	Region VIII	82	70	88	81	90	92.2	67.2	79.2	3.1	Science	70	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0092	11	ABM	Region XI	89	88	85	88	77	84.7	80.1	80.2	1.6	Araling Panlipunan	77	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0093	11	STEM	Region III	82	90	82	81	77	95.7	80.4	67.4	2.8	Araling Panlipunan	77	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0094	10	JHS	CARAGA	83	84	87	83	91	87.2	75.2	90.6	3.1	Math	83	Needs enrichment	Low	1.1	3	Maintenance Math Review
+PHL_STU_0095	11	GAS	Region III	64	64	88	90	81	92.2	69.3	79.7	1.5	Math	64	Needs remediation	High	4.2	5	Intensive Math Review
+PHL_STU_0096	9	JHS	Region I	75	84	86	78	90	88.2	75.0	68.9	2.9	Math	75	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0097	10	JHS	Region IX	95	64	72	94	80	93.1	73.4	83.8	0.7	Science	64	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0098	9	JHS	NCR	79	74	76	88	87	83.8	69.5	79.0	1.5	Science	74	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0099	7	JHS	Region VI	97	88	80	68	80	94.0	89.5	96.4	0.8	Filipino	68	Needs remediation	High	3.9	5	Intensive Filipino Review
+PHL_STU_0100	7	JHS	Region VI	71	86	70	79	78	94.9	84.5	72.5	2.0	English	70	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0101	7	JHS	Region II	80	84	84	67	96	91.7	77.8	65.5	1.7	Filipino	67	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0102	10	JHS	Region I	74	92	93	81	92	100.0	63.4	80.9	1.8	Math	74	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0103	8	JHS	BARMM	84	85	92	79	79	92.2	79.3	88.1	3.0	Filipino	79	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0104	9	JHS	CAR	87	62	88	90	83	96.5	86.7	100.0	2.3	Science	62	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0105	12	STEM	NCR	84	77	88	76	94	91.6	75.4	100.0	3.0	Filipino	76	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0106	8	JHS	Region V	88	80	100	86	77	96.0	71.7	62.5	3.8	Araling Panlipunan	77	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0107	9	JHS	Region X	78	79	89	88	77	81.8	80.9	76.6	4.3	Araling Panlipunan	77	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_0108	11	TVL	Region XII	76	74	89	85	87	91.2	85.0	65.6	2.1	Science	74	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0109	8	JHS	Region V	60	71	70	92	100	84.2	64.0	75.5	2.7	Math	60	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0110	7	JHS	Region IX	84	100	93	100	84	91.8	94.2	100.0	2.0	Math	84	Needs enrichment	Low	1.3	3	Maintenance Math Review
+PHL_STU_0111	8	JHS	Region IX	80	77	85	84	91	93.3	70.8	69.8	3.2	Science	77	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0112	7	JHS	Region XI	77	100	81	86	77	95.8	78.2	77.8	3.0	Math	77	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0113	12	HUMSS	Region XII	76	70	79	76	87	93.9	92.6	72.2	1.5	Science	70	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0114	11	HUMSS	Region XII	78	86	78	75	81	89.0	83.1	68.0	1.7	Filipino	75	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0115	10	JHS	Region VI	76	82	92	91	97	86.5	91.9	95.9	3.6	Math	76	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0116	12	HUMSS	Region V	73	72	82	90	95	76.9	96.0	62.6	1.7	Science	72	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0117	11	HUMSS	Region IV-A	80	76	78	75	100	91.4	68.9	77.2	2.1	Filipino	75	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0118	8	JHS	Region II	83	80	76	73	79	97.8	90.1	78.9	2.9	Filipino	73	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0119	12	GAS	MIMAROPA	70	72	83	78	84	91.7	93.9	77.7	2.0	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0120	10	JHS	Region II	74	78	79	82	87	90.5	78.6	74.8	3.7	Math	74	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0121	11	ABM	Region IX	76	59	77	80	79	91.9	79.3	94.1	3.2	Science	59	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0122	12	TVL	Region X	78	86	71	84	85	88.7	64.8	56.9	1.3	English	71	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_0123	8	JHS	Region I	77	91	90	90	90	92.2	89.0	82.4	1.6	Math	77	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0124	7	JHS	Region IX	85	84	81	87	80	88.6	59.2	82.8	2.8	Araling Panlipunan	80	Needs enrichment	Low	1.8	3	Maintenance Araling Panlipunan Review
+PHL_STU_0125	8	JHS	CAR	61	100	73	87	79	85.6	90.7	80.9	2.1	Math	61	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0126	9	JHS	CAR	63	86	80	63	79	90.5	69.2	69.7	0.5	Math	63	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0127	11	STEM	Region VI	80	90	86	70	75	90.4	94.5	90.1	1.2	Filipino	70	Needs reinforcement	Medium	3.0	4	Focused Filipino Review
+PHL_STU_0128	12	HUMSS	NCR	72	91	82	77	90	100.0	85.6	89.5	2.4	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0129	7	JHS	Region V	87	55	84	78	79	86.2	91.1	69.3	3.1	Science	55	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0130	10	JHS	Region IV-A	90	84	82	90	78	90.0	74.7	66.0	3.1	Araling Panlipunan	78	Needs reinforcement	Medium	2.8	4	Focused Araling Panlipunan Review
+PHL_STU_0131	9	JHS	Region IV-A	80	68	72	76	88	89.5	70.0	64.1	4.2	Science	68	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_0132	8	JHS	BARMM	67	69	90	88	84	88.3	66.1	80.3	1.5	Math	67	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0133	7	JHS	Region IX	89	71	68	77	80	94.1	91.8	78.5	1.6	English	68	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_0134	8	JHS	Region IV-A	80	77	86	73	90	100.0	88.0	74.4	2.2	Filipino	73	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0135	12	GAS	Region V	63	86	87	74	80	89.1	88.3	98.8	0.5	Math	63	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0136	8	JHS	Region VII	64	84	80	100	69	94.1	84.6	73.4	2.2	Math	64	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0137	10	JHS	NCR	93	80	85	77	93	79.5	86.9	79.9	2.0	Filipino	77	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0138	11	HUMSS	Region X	92	87	80	89	78	88.6	79.4	76.1	3.0	Araling Panlipunan	78	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0139	9	JHS	BARMM	53	87	85	71	79	100.0	85.3	97.6	3.2	Math	53	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0140	12	STEM	Region I	64	84	90	94	79	90.7	74.3	58.1	2.6	Math	64	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0141	12	GAS	Region V	89	64	76	86	84	94.0	78.9	74.9	2.2	Science	64	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0142	8	JHS	Region XI	78	73	87	85	82	87.3	100.0	84.1	2.6	Science	73	Needs reinforcement	Medium	3.4	4	Focused Science Review
+PHL_STU_0143	9	JHS	Region I	85	80	96	86	91	92.5	82.4	75.8	1.4	Science	80	Needs enrichment	Low	2.1	3	Maintenance Science Review
+PHL_STU_0144	8	JHS	CARAGA	77	87	84	87	96	100.0	64.3	65.0	2.1	Math	77	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0145	8	JHS	Region X	85	68	78	89	79	84.0	78.3	79.8	2.2	Science	68	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0146	7	JHS	BARMM	78	80	100	78	77	100.0	72.5	61.8	2.1	Araling Panlipunan	77	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0147	10	JHS	Region X	74	66	83	78	80	81.7	83.4	84.7	2.0	Science	66	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_0148	9	JHS	Region IV-A	89	89	84	83	87	88.1	74.0	73.9	1.6	Filipino	83	Needs enrichment	Low	2.1	3	Maintenance Filipino Review
+PHL_STU_0149	7	JHS	BARMM	80	82	84	88	83	86.0	80.1	72.2	1.2	Math	80	Needs enrichment	Low	1.5	3	Maintenance Math Review
+PHL_STU_0150	8	JHS	Region XI	85	68	86	82	80	89.4	75.3	88.5	2.0	Science	68	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0151	12	HUMSS	BARMM	80	68	79	89	75	85.9	83.8	68.0	2.8	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0152	8	JHS	Region V	73	83	84	88	69	85.5	76.4	62.6	0.5	Araling Panlipunan	69	Needs remediation	High	3.6	5	Intensive Araling Panlipunan Review
+PHL_STU_0153	7	JHS	Region VIII	94	92	90	81	77	83.9	85.2	68.9	1.7	Araling Panlipunan	77	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0154	9	JHS	NCR	82	70	79	69	93	94.9	99.5	98.5	4.3	Filipino	69	Needs remediation	High	3.9	5	Intensive Filipino Review
+PHL_STU_0155	12	TVL	MIMAROPA	74	87	79	79	87	89.6	71.6	68.0	2.0	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0156	8	JHS	BARMM	91	75	80	97	83	88.0	88.5	81.7	2.4	Science	75	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0157	10	JHS	Region VII	65	87	73	86	89	92.7	59.9	86.4	4.0	Math	65	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0158	11	GAS	Region VIII	100	86	77	78	75	82.0	79.9	68.6	2.5	Araling Panlipunan	75	Needs reinforcement	Medium	2.0	4	Focused Araling Panlipunan Review
+PHL_STU_0159	8	JHS	Region VI	76	81	76	85	84	92.8	84.1	68.6	2.5	Math	76	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0160	11	HUMSS	Region VI	65	63	82	88	71	90.4	75.3	79.8	1.3	Science	63	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0161	9	JHS	Region III	97	86	89	78	86	90.6	65.9	80.3	2.5	Filipino	78	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0162	10	JHS	BARMM	73	85	94	93	86	94.1	81.7	91.5	2.2	Math	73	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0163	10	JHS	Region VI	80	84	82	87	86	100.0	95.8	70.3	3.1	Math	80	Needs enrichment	Low	1.5	3	Maintenance Math Review
+PHL_STU_0164	10	JHS	BARMM	85	82	86	74	92	92.9	80.7	74.2	3.5	Filipino	74	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0165	7	JHS	MIMAROPA	90	72	84	90	89	89.8	87.0	100.0	2.2	Science	72	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0166	11	GAS	Region VI	81	90	65	80	76	83.9	92.1	60.1	2.6	English	65	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0167	8	JHS	MIMAROPA	72	88	73	82	92	76.7	100.0	58.0	0.5	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0168	8	JHS	Region X	80	70	88	75	83	91.8	72.5	64.2	0.5	Science	70	Needs reinforcement	Medium	2.0	4	Focused Science Review
+PHL_STU_0169	7	JHS	Region VIII	74	92	89	88	70	83.4	73.5	89.0	3.3	Araling Panlipunan	70	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0170	10	JHS	Region XI	80	81	89	82	83	75.8	79.4	73.6	0.5	Math	80	Needs enrichment	Low	1.9	3	Maintenance Math Review
+PHL_STU_0171	10	JHS	Region VIII	94	81	81	88	89	88.9	87.5	73.6	2.5	Science	81	Needs enrichment	Low	1.5	3	Maintenance Science Review
+PHL_STU_0172	7	JHS	Region X	86	78	66	79	77	92.4	61.1	68.3	2.0	English	66	Needs remediation	High	4.2	5	Intensive English Review
+PHL_STU_0173	10	JHS	Region XI	80	79	74	78	93	95.5	87.9	87.2	3.4	English	74	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0174	8	JHS	Region X	85	92	75	77	78	97.4	83.3	64.3	2.2	English	75	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0175	10	JHS	NCR	86	89	87	86	81	96.3	77.2	72.2	4.0	Araling Panlipunan	81	Needs enrichment	Low	1.2	3	Maintenance Araling Panlipunan Review
+PHL_STU_0176	8	JHS	Region V	67	89	79	78	79	96.4	85.8	68.7	2.0	Math	67	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0177	11	TVL	Region IX	78	82	96	81	72	82.2	90.0	51.3	3.3	Araling Panlipunan	72	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0178	9	JHS	Region IX	100	88	94	79	77	90.1	91.3	73.2	0.7	Araling Panlipunan	77	Needs reinforcement	Medium	3.2	4	Focused Araling Panlipunan Review
+PHL_STU_0179	12	TVL	Region V	90	72	95	87	79	94.5	82.1	77.4	0.5	Science	72	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0180	7	JHS	Region V	73	85	75	69	83	91.3	84.9	70.2	2.2	Filipino	69	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_0181	9	JHS	Region X	72	79	86	85	63	90.1	84.6	75.3	0.8	Araling Panlipunan	63	Needs remediation	High	3.5	5	Intensive Araling Panlipunan Review
+PHL_STU_0182	7	JHS	Region IX	72	61	78	97	89	91.2	93.1	75.6	2.1	Science	61	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0183	12	GAS	CARAGA	87	66	85	93	89	92.5	85.4	76.7	1.8	Science	66	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0184	12	GAS	NCR	94	74	76	78	92	90.5	87.8	67.5	2.8	Science	74	Needs reinforcement	Medium	1.9	4	Focused Science Review
+PHL_STU_0185	8	JHS	Region X	84	84	92	87	74	85.9	90.0	66.9	1.1	Araling Panlipunan	74	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0186	10	JHS	MIMAROPA	80	74	76	85	82	80.8	99.6	78.5	2.6	Science	74	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0187	11	ABM	Region III	74	75	66	95	91	89.8	76.7	63.2	3.1	English	66	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0188	10	JHS	Region V	81	87	98	63	91	91.3	96.6	75.9	2.0	Filipino	63	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_0189	10	JHS	Region XI	70	75	86	92	94	91.3	100.0	94.4	2.7	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0190	8	JHS	Region X	59	92	73	81	85	96.7	77.3	77.6	1.2	Math	59	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0191	7	JHS	Region XII	94	90	81	77	84	97.8	80.0	59.7	1.8	Filipino	77	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0192	12	HUMSS	BARMM	68	80	77	77	73	90.4	78.1	79.8	0.9	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0193	12	GAS	Region XII	75	87	82	73	91	90.4	87.9	86.2	4.5	Filipino	73	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0194	10	JHS	CAR	85	86	88	78	81	94.4	65.2	70.0	3.4	Filipino	78	Needs reinforcement	Medium	2.1	4	Focused Filipino Review
+PHL_STU_0195	8	JHS	Region II	92	78	87	74	84	93.6	77.5	75.0	3.9	Filipino	74	Needs reinforcement	Medium	2.8	4	Focused Filipino Review
+PHL_STU_0196	9	JHS	NCR	81	88	84	84	84	88.3	79.5	69.2	3.4	Math	81	Needs enrichment	Low	1.6	3	Maintenance Math Review
+PHL_STU_0197	11	HUMSS	Region II	66	89	82	88	67	95.0	78.8	73.4	1.5	Math	66	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0198	12	ABM	Region III	75	71	91	81	78	90.1	78.7	71.3	0.7	Science	71	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0199	12	ABM	Region XII	71	81	67	95	87	90.2	77.6	82.4	1.8	English	67	Needs remediation	High	3.1	5	Intensive English Review
+PHL_STU_0200	11	HUMSS	Region V	78	81	76	79	84	93.6	89.0	94.6	2.7	English	76	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0201	10	JHS	BARMM	90	88	74	81	87	89.2	86.8	78.6	1.9	English	74	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0202	7	JHS	NCR	53	76	90	79	89	91.6	97.3	62.6	0.5	Math	53	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0203	7	JHS	Region IX	74	75	76	88	78	92.8	89.0	100.0	2.9	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0204	12	TVL	Region XII	73	82	72	89	80	95.9	72.1	83.8	0.6	English	72	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0205	10	JHS	Region VI	65	91	86	87	83	95.5	80.5	85.9	1.8	Math	65	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0206	7	JHS	MIMAROPA	84	69	75	82	89	92.6	79.5	77.4	3.9	Science	69	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0207	7	JHS	CAR	64	71	79	72	82	75.3	84.3	80.3	2.2	Math	64	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0208	10	JHS	Region VI	65	75	100	80	72	92.5	91.8	74.6	3.3	Math	65	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0209	7	JHS	Region VII	87	77	88	95	83	93.4	83.7	87.0	2.5	Science	77	Needs reinforcement	Medium	2.0	4	Focused Science Review
+PHL_STU_0210	7	JHS	CAR	93	64	80	91	89	94.6	83.7	73.2	1.2	Science	64	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0211	10	JHS	Region VIII	77	93	81	85	93	85.3	82.1	82.9	2.9	Math	77	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0212	11	GAS	Region X	66	79	89	80	86	78.3	89.3	87.7	2.1	Math	66	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0213	10	JHS	Region VII	71	77	87	83	74	95.8	76.9	90.5	0.7	Math	71	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0214	8	JHS	Region XI	88	95	83	80	81	83.7	68.9	88.3	0.5	Filipino	80	Needs enrichment	Low	1.3	3	Maintenance Filipino Review
+PHL_STU_0215	11	TVL	Region VI	79	86	83	93	87	98.3	87.8	67.8	2.6	Math	79	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0216	8	JHS	MIMAROPA	77	75	70	76	90	87.5	85.4	93.7	4.3	English	70	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0217	8	JHS	Region I	81	81	68	90	88	84.8	93.9	84.6	1.1	English	68	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_0218	11	GAS	Region IV-A	78	80	81	79	82	93.1	60.1	81.1	1.2	Math	78	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0219	10	JHS	CAR	93	93	77	94	90	94.7	81.1	82.2	2.6	English	77	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0220	12	STEM	Region IV-A	71	78	87	86	80	94.3	83.0	76.4	0.9	Math	71	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0221	10	JHS	Region I	69	67	84	77	85	94.0	68.4	73.3	4.6	Science	67	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0222	10	JHS	CARAGA	64	63	76	81	89	86.8	81.2	74.3	1.3	Science	63	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0223	7	JHS	Region V	73	93	83	89	88	81.8	92.7	90.9	1.7	Math	73	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_0224	9	JHS	CAR	67	73	79	79	88	88.7	100.0	78.8	1.4	Math	67	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0225	8	JHS	BARMM	80	86	99	83	88	84.1	90.8	80.8	3.1	Math	80	Needs enrichment	Low	1.6	3	Maintenance Math Review
+PHL_STU_0226	8	JHS	Region VI	78	81	85	79	77	93.6	79.1	78.6	4.4	Araling Panlipunan	77	Needs reinforcement	Medium	3.0	4	Focused Araling Panlipunan Review
+PHL_STU_0227	12	GAS	Region IX	67	76	70	97	84	96.2	93.4	71.3	1.5	Math	67	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0228	9	JHS	Region I	84	78	97	98	78	92.0	90.2	56.5	3.1	Science	78	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0229	12	ABM	Region VIII	93	94	77	95	82	91.0	77.6	85.7	0.9	English	77	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_0230	10	JHS	NCR	82	67	74	82	76	89.1	76.8	84.6	3.2	Science	67	Needs remediation	High	3.0	5	Intensive Science Review
+PHL_STU_0231	11	TVL	Region X	53	77	99	80	86	96.9	80.5	77.9	4.0	Math	53	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0232	9	JHS	Region XII	98	88	85	77	70	80.0	72.5	67.1	3.7	Araling Panlipunan	70	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_0233	10	JHS	Region III	85	68	88	95	88	83.8	79.2	96.2	2.3	Science	68	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0234	9	JHS	BARMM	98	92	88	90	84	100.0	86.4	74.6	1.2	Araling Panlipunan	84	Needs enrichment	Low	1.8	3	Maintenance Araling Panlipunan Review
+PHL_STU_0235	8	JHS	Region IV-A	89	88	80	91	97	83.5	91.3	80.5	2.2	English	80	Needs enrichment	Low	1.4	3	Maintenance English Review
+PHL_STU_0236	11	ABM	Region VIII	91	82	77	81	83	94.2	78.6	71.0	1.9	English	77	Needs reinforcement	Medium	1.8	4	Focused English Review
+PHL_STU_0237	8	JHS	Region II	80	75	79	69	83	95.4	94.5	64.5	1.8	Filipino	69	Needs remediation	High	3.7	5	Intensive Filipino Review
+PHL_STU_0238	7	JHS	Region I	75	67	95	71	89	79.4	87.9	83.9	2.4	Science	67	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0239	10	JHS	Region X	82	86	84	83	83	80.6	88.3	63.0	2.1	Math	82	Needs enrichment	Low	1.4	3	Maintenance Math Review
+PHL_STU_0240	8	JHS	Region VI	71	100	93	79	86	98.6	73.7	80.3	2.9	Math	71	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0241	12	HUMSS	Region IV-A	82	81	81	78	91	85.2	98.3	80.3	2.9	Filipino	78	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0242	12	GAS	Region IX	52	64	76	86	82	85.3	87.0	66.8	2.1	Math	52	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0243	12	STEM	CAR	78	84	70	91	92	87.9	79.0	65.0	2.6	English	70	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0244	9	JHS	Region I	91	88	87	77	72	85.2	77.4	70.3	3.5	Araling Panlipunan	72	Needs reinforcement	Medium	1.9	4	Focused Araling Panlipunan Review
+PHL_STU_0245	7	JHS	Region I	79	72	96	73	95	94.2	79.2	71.7	1.7	Science	72	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0246	12	GAS	Region IX	95	74	75	78	71	83.9	72.8	62.7	2.2	Araling Panlipunan	71	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0247	9	JHS	Region XII	75	73	86	75	93	79.2	90.9	66.7	1.2	Science	73	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0248	12	GAS	Region VI	88	75	71	88	71	97.9	73.8	78.8	2.7	English	71	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0249	12	STEM	Region V	69	78	78	83	98	84.2	84.6	97.9	2.4	Math	69	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0250	12	STEM	Region VIII	88	72	84	98	85	86.5	78.0	88.1	2.7	Science	72	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0251	8	JHS	CARAGA	80	69	68	89	77	96.0	88.0	79.6	1.2	English	68	Needs remediation	High	4.1	5	Intensive English Review
+PHL_STU_0252	9	JHS	Region II	76	82	82	98	97	91.4	89.3	89.3	3.0	Math	76	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0253	12	STEM	NCR	52	78	75	72	76	97.7	76.2	89.6	2.3	Math	52	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0254	8	JHS	MIMAROPA	75	76	87	57	82	96.1	81.7	75.0	3.2	Filipino	57	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0255	7	JHS	CAR	80	81	81	85	100	88.3	69.0	80.6	1.8	Math	80	Needs enrichment	Low	1.8	3	Maintenance Math Review
+PHL_STU_0256	10	JHS	Region III	86	66	90	84	87	97.1	97.3	87.8	2.9	Science	66	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0257	12	GAS	MIMAROPA	94	82	80	82	70	92.0	91.6	89.1	2.6	Araling Panlipunan	70	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0258	11	TVL	Region II	98	76	71	84	82	87.4	69.4	89.2	3.7	English	71	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0259	10	JHS	Region III	90	82	70	74	81	92.7	74.2	67.7	2.1	English	70	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0260	7	JHS	NCR	72	84	67	88	85	83.1	80.8	89.8	1.6	English	67	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0261	10	JHS	NCR	75	90	87	89	84	96.0	82.3	96.6	1.7	Math	75	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0262	12	GAS	Region XII	85	81	100	73	88	95.2	75.8	92.9	1.1	Filipino	73	Needs reinforcement	Medium	2.8	4	Focused Filipino Review
+PHL_STU_0263	7	JHS	Region VII	83	90	85	80	73	91.7	71.7	67.1	1.7	Araling Panlipunan	73	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_0264	10	JHS	Region I	94	77	95	81	80	79.5	85.6	64.6	0.5	Science	77	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0265	12	TVL	Region VIII	100	78	91	78	86	97.9	97.7	82.7	3.6	Science	78	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0266	11	GAS	Region XII	100	79	78	74	79	93.6	82.5	92.7	4.1	Filipino	74	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0267	11	HUMSS	Region VIII	93	87	92	83	92	90.9	79.4	80.3	2.1	Filipino	83	Needs enrichment	Low	1.4	3	Maintenance Filipino Review
+PHL_STU_0268	11	HUMSS	BARMM	83	86	78	85	79	89.9	78.4	75.7	2.6	English	78	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0269	9	JHS	BARMM	91	81	78	78	85	87.8	72.1	77.1	2.4	English	78	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0270	8	JHS	Region IV-A	95	69	80	74	83	88.9	76.0	88.2	0.9	Science	69	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0271	11	GAS	Region III	77	86	81	86	77	95.6	92.2	74.8	3.2	Math	77	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0272	11	HUMSS	Region V	73	72	87	77	84	87.9	63.4	82.8	3.4	Science	72	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0273	12	TVL	CAR	70	72	77	81	75	89.4	82.6	76.7	1.2	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0274	12	STEM	CARAGA	69	70	89	80	81	90.2	82.3	69.1	2.5	Math	69	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0275	10	JHS	Region IX	64	79	89	93	84	90.4	83.1	68.3	1.9	Math	64	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0276	9	JHS	Region IV-A	80	91	85	77	74	87.3	88.5	83.3	3.4	Araling Panlipunan	74	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0277	11	TVL	NCR	68	71	98	97	88	90.0	82.6	50.9	2.1	Math	68	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0278	10	JHS	Region II	70	95	92	89	86	93.1	77.9	82.8	2.1	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0279	11	TVL	BARMM	85	88	91	98	88	85.6	76.1	76.3	4.0	Math	85	Needs enrichment	Low	1.6	3	Maintenance Math Review
+PHL_STU_0280	11	STEM	Region X	80	67	83	88	84	90.0	93.7	87.5	0.9	Science	67	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0281	12	STEM	Region III	82	77	85	81	76	100.0	91.4	84.0	2.4	Araling Panlipunan	76	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_0282	8	JHS	Region I	92	71	86	76	84	90.6	100.0	78.4	2.3	Science	71	Needs reinforcement	Medium	3.3	4	Focused Science Review
+PHL_STU_0283	9	JHS	Region VIII	87	86	82	80	88	85.4	79.5	67.3	1.6	Filipino	80	Needs enrichment	Low	1.3	3	Maintenance Filipino Review
+PHL_STU_0284	7	JHS	Region X	93	71	79	95	76	84.7	76.3	67.9	4.2	Science	71	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0285	10	JHS	Region II	79	65	63	83	76	83.4	86.1	71.6	2.5	English	63	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0286	7	JHS	Region XI	94	77	88	88	82	100.0	85.9	86.7	2.9	Science	77	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_0287	9	JHS	Region VIII	82	91	90	85	81	97.0	87.7	95.7	3.0	Araling Panlipunan	81	Needs enrichment	Low	1.2	3	Maintenance Araling Panlipunan Review
+PHL_STU_0288	10	JHS	Region VII	80	78	73	85	84	83.3	89.6	81.3	1.9	English	73	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0289	8	JHS	Region IV-A	93	84	87	85	82	92.3	87.6	72.1	3.4	Araling Panlipunan	82	Needs enrichment	Low	1.5	3	Maintenance Araling Panlipunan Review
+PHL_STU_0290	10	JHS	Region XII	69	84	77	87	85	98.3	91.7	73.1	3.2	Math	69	Needs remediation	High	4.1	5	Intensive Math Review
+PHL_STU_0291	7	JHS	Region VII	98	66	79	76	93	90.8	92.9	73.6	2.1	Science	66	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0292	7	JHS	Region III	75	72	92	81	88	88.1	93.0	88.4	3.1	Science	72	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0293	11	TVL	Region III	66	80	74	85	84	100.0	61.6	73.4	3.4	Math	66	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0294	9	JHS	Region VII	85	75	74	84	76	79.6	84.1	77.6	3.0	English	74	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0295	7	JHS	Region III	74	95	96	79	79	100.0	73.7	91.4	1.4	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0296	10	JHS	Region I	98	69	81	86	90	91.4	91.5	72.3	2.1	Science	69	Needs remediation	High	2.9	5	Intensive Science Review
+PHL_STU_0297	11	GAS	Region IV-A	74	72	92	77	81	98.7	61.5	83.6	2.7	Science	72	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0298	8	JHS	Region II	81	83	69	73	77	83.8	95.2	87.0	2.5	English	69	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0299	10	JHS	Region VI	64	74	70	85	99	86.6	74.2	78.6	1.5	Math	64	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0300	7	JHS	BARMM	86	54	75	73	95	84.5	72.2	97.5	1.9	Science	54	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_0301	7	JHS	Region X	70	97	78	85	83	90.4	85.2	94.7	2.6	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0302	10	JHS	Region XII	85	70	71	67	76	92.8	78.6	80.6	0.7	Filipino	67	Needs remediation	High	2.8	5	Intensive Filipino Review
+PHL_STU_0303	10	JHS	BARMM	74	85	85	77	89	97.4	98.0	70.0	2.2	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0304	10	JHS	Region X	58	69	85	80	81	80.7	94.3	70.4	2.9	Math	58	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0305	11	TVL	CARAGA	79	72	75	70	90	91.9	77.4	80.1	2.5	Filipino	70	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0306	12	STEM	Region II	79	65	75	80	81	96.4	91.4	67.1	1.3	Science	65	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0307	10	JHS	Region III	87	73	77	92	96	97.5	77.1	80.7	1.5	Science	73	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0308	8	JHS	Region III	94	74	73	73	80	88.4	77.0	94.9	3.7	English	73	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0309	11	HUMSS	Region VI	97	79	59	80	100	88.4	88.4	78.6	1.3	English	59	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0310	8	JHS	BARMM	87	77	81	97	85	90.4	95.1	77.8	3.4	Science	77	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0311	9	JHS	Region X	81	67	79	75	94	92.1	78.0	86.5	1.6	Science	67	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0312	7	JHS	CAR	64	75	79	94	80	98.8	78.7	83.2	3.3	Math	64	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0313	7	JHS	Region X	80	93	74	81	75	83.7	84.7	66.5	2.7	English	74	Needs reinforcement	Medium	2.0	4	Focused English Review
+PHL_STU_0314	12	HUMSS	Region I	80	92	88	84	68	86.3	74.0	73.4	1.9	Araling Panlipunan	68	Needs remediation	High	3.9	5	Intensive Araling Panlipunan Review
+PHL_STU_0315	11	HUMSS	Region VII	76	84	100	93	93	83.0	96.1	96.9	0.5	Math	76	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0316	11	STEM	CAR	84	86	75	79	84	93.6	73.9	81.3	2.6	English	75	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0317	9	JHS	Region X	89	99	93	88	75	97.6	76.3	67.9	2.4	Araling Panlipunan	75	Needs reinforcement	Medium	2.8	4	Focused Araling Panlipunan Review
+PHL_STU_0318	8	JHS	BARMM	70	85	85	90	93	82.5	97.9	76.1	2.6	Math	70	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0319	7	JHS	Region XI	70	86	82	78	92	91.5	83.9	60.2	2.7	Math	70	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0320	8	JHS	Region IX	77	66	79	77	94	97.2	99.5	59.4	0.9	Science	66	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0321	10	JHS	Region IX	72	70	81	81	75	95.7	80.0	87.8	2.6	Science	70	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0322	11	GAS	Region VIII	62	80	91	81	93	95.6	100.0	78.0	2.9	Math	62	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0323	10	JHS	MIMAROPA	68	73	73	74	87	83.9	87.5	83.2	2.9	Math	68	Needs remediation	High	2.6	5	Intensive Math Review
+PHL_STU_0324	8	JHS	Region II	66	71	80	78	94	95.6	75.2	89.6	0.9	Math	66	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0325	12	ABM	NCR	90	72	92	55	88	89.9	75.1	81.4	3.4	Filipino	55	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0326	11	TVL	Region I	95	67	90	80	85	97.4	68.9	85.3	2.6	Science	67	Needs remediation	High	2.7	5	Intensive Science Review
+PHL_STU_0327	10	JHS	Region X	67	73	73	90	93	93.7	69.9	80.6	2.8	Math	67	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0328	10	JHS	Region XII	83	83	81	70	90	86.1	76.1	90.9	1.3	Filipino	70	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0329	9	JHS	CAR	87	96	88	79	92	92.7	73.1	95.7	3.0	Filipino	79	Needs reinforcement	Medium	2.1	4	Focused Filipino Review
+PHL_STU_0330	8	JHS	Region VIII	63	87	87	100	81	95.9	58.8	80.0	0.5	Math	63	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0331	9	JHS	Region II	80	86	90	83	83	88.0	89.6	79.6	1.4	Math	80	Needs enrichment	Low	1.0	3	Maintenance Math Review
+PHL_STU_0332	11	HUMSS	BARMM	100	65	85	94	72	91.8	89.0	81.2	3.5	Science	65	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0333	7	JHS	Region I	85	81	86	75	80	83.0	84.8	76.9	2.9	Filipino	75	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0334	7	JHS	Region V	76	79	85	87	90	94.3	71.8	74.0	2.5	Math	76	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0335	7	JHS	Region III	72	83	95	74	88	90.7	96.8	88.5	3.1	Math	72	Needs reinforcement	Medium	1.7	4	Focused Math Review
+PHL_STU_0336	7	JHS	MIMAROPA	58	77	79	86	77	96.5	80.4	74.0	3.2	Math	58	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0337	12	TVL	Region V	83	95	82	90	93	94.1	74.5	73.4	3.0	English	82	Needs enrichment	Low	1.7	3	Maintenance English Review
+PHL_STU_0338	11	STEM	Region III	97	80	74	88	100	88.6	84.1	87.0	2.0	English	74	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0339	9	JHS	BARMM	70	81	72	80	78	85.9	83.6	87.8	1.3	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0340	7	JHS	Region III	59	62	85	85	83	84.5	59.5	100.0	1.5	Math	59	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0341	9	JHS	Region II	71	79	76	85	80	88.0	81.7	90.2	3.6	Math	71	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0342	9	JHS	CAR	87	90	82	88	83	96.3	83.1	86.3	0.9	English	82	Needs enrichment	Low	1.9	3	Maintenance English Review
+PHL_STU_0343	8	JHS	Region VIII	74	85	95	82	86	80.5	78.6	87.7	2.7	Math	74	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0344	9	JHS	Region X	70	61	94	90	79	84.8	70.1	76.5	2.7	Science	61	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0345	9	JHS	Region XII	78	76	100	94	82	96.2	70.4	83.6	3.7	Science	76	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0346	10	JHS	Region IX	80	96	95	80	85	99.0	86.6	84.1	2.7	Math	80	Needs enrichment	Low	1.5	3	Maintenance Math Review
+PHL_STU_0347	10	JHS	Region VIII	64	79	100	83	87	85.1	88.9	72.6	1.8	Math	64	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0348	7	JHS	MIMAROPA	76	83	85	76	94	84.7	78.0	77.5	1.8	Math	76	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0349	9	JHS	Region III	73	95	75	86	84	99.4	85.4	87.5	2.2	Math	73	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0350	10	JHS	BARMM	72	79	74	86	80	90.3	77.9	77.8	3.3	Math	72	Needs reinforcement	Medium	3.2	4	Focused Math Review
+PHL_STU_0351	9	JHS	Region VI	68	87	93	83	89	85.6	74.3	84.1	3.0	Math	68	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0352	12	ABM	Region XI	87	84	82	84	87	97.3	83.9	87.0	1.1	English	82	Needs enrichment	Low	1.6	3	Maintenance English Review
+PHL_STU_0353	10	JHS	Region IX	72	86	83	98	83	94.0	71.7	86.5	2.5	Math	72	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0354	7	JHS	Region IV-A	58	83	78	60	87	95.4	99.0	95.3	3.0	Math	58	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0355	7	JHS	BARMM	81	75	79	79	81	85.9	69.1	72.2	2.0	Science	75	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0356	10	JHS	CARAGA	85	76	85	80	80	93.2	84.6	94.4	0.5	Science	76	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0357	7	JHS	Region IX	70	72	74	95	71	98.5	83.4	82.7	2.0	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0358	10	JHS	Region IX	72	65	84	87	82	94.8	82.6	86.3	0.7	Science	65	Needs remediation	High	4.1	5	Intensive Science Review
+PHL_STU_0359	12	GAS	Region IV-A	72	91	94	87	72	96.5	95.4	85.0	0.6	Math	72	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0360	10	JHS	Region II	75	80	65	93	80	99.4	57.8	84.5	3.3	English	65	Needs remediation	High	2.8	5	Intensive English Review
+PHL_STU_0361	9	JHS	Region IV-A	89	91	70	82	88	93.6	85.7	71.6	4.7	English	70	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0362	10	JHS	Region VIII	77	94	87	88	73	87.6	79.5	86.0	3.6	Araling Panlipunan	73	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0363	9	JHS	NCR	86	80	93	79	83	96.3	87.3	63.6	0.5	Filipino	79	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0364	10	JHS	Region XII	68	68	78	75	84	84.4	82.5	99.0	2.0	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0365	12	STEM	Region VIII	74	78	66	97	82	89.7	81.3	81.8	1.6	English	66	Needs remediation	High	3.8	5	Intensive English Review
+PHL_STU_0366	9	JHS	BARMM	88	74	93	86	81	94.5	71.1	89.6	0.7	Science	74	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0367	12	STEM	Region XI	70	62	76	88	86	71.7	75.9	84.8	2.7	Science	62	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0368	12	STEM	Region XII	88	75	79	74	87	92.5	100.0	78.4	2.0	Filipino	74	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0369	8	JHS	Region XII	72	79	85	87	84	92.8	87.3	72.6	1.0	Math	72	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0370	7	JHS	Region II	75	74	77	97	81	84.2	91.5	70.7	0.5	Science	74	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0371	7	JHS	MIMAROPA	95	73	75	81	90	93.0	78.8	85.8	1.6	Science	73	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0372	7	JHS	Region X	74	69	75	73	75	92.1	74.3	85.3	2.2	Science	69	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0373	7	JHS	Region I	79	82	97	84	89	91.2	89.0	83.6	2.1	Math	79	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0374	11	HUMSS	CARAGA	84	97	91	75	87	98.1	64.9	76.8	3.3	Filipino	75	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0375	7	JHS	Region VI	80	92	87	71	85	96.3	76.1	82.1	2.5	Filipino	71	Needs reinforcement	Medium	3.1	4	Focused Filipino Review
+PHL_STU_0376	8	JHS	Region V	81	86	65	77	84	94.8	78.8	73.8	1.9	English	65	Needs remediation	High	3.0	5	Intensive English Review
+PHL_STU_0377	12	ABM	Region X	77	86	87	79	71	84.9	90.5	71.2	1.4	Araling Panlipunan	71	Needs reinforcement	Medium	3.2	4	Focused Araling Panlipunan Review
+PHL_STU_0378	7	JHS	BARMM	65	79	86	75	94	90.9	85.7	75.2	0.5	Math	65	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0379	11	HUMSS	BARMM	81	64	72	94	90	98.1	77.7	75.7	1.1	Science	64	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0380	8	JHS	BARMM	71	77	84	98	77	89.7	85.3	92.6	3.6	Math	71	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0381	7	JHS	NCR	86	71	90	88	89	100.0	79.3	64.3	3.1	Science	71	Needs reinforcement	Medium	2.0	4	Focused Science Review
+PHL_STU_0382	11	TVL	Region V	92	81	87	86	85	95.0	91.6	77.7	2.5	Science	81	Needs enrichment	Low	1.0	3	Maintenance Science Review
+PHL_STU_0383	10	JHS	Region IV-A	60	91	77	82	80	100.0	84.1	84.3	1.7	Math	60	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0384	12	HUMSS	Region I	92	98	82	76	92	84.6	97.6	97.9	3.4	Filipino	76	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0385	11	STEM	Region III	74	81	88	96	81	90.1	79.5	71.9	1.2	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0386	11	GAS	Region X	77	65	82	82	93	90.6	93.0	66.8	1.2	Science	65	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0387	8	JHS	Region XII	69	81	92	79	88	94.6	82.8	85.2	2.1	Math	69	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0388	8	JHS	Region XI	80	81	85	91	91	86.6	75.7	79.6	0.5	Math	80	Needs enrichment	Low	2.0	3	Maintenance Math Review
+PHL_STU_0389	11	TVL	CARAGA	79	86	88	82	88	81.4	100.0	75.8	1.2	Math	79	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0390	11	GAS	Region VIII	89	80	89	91	88	93.3	93.8	82.4	2.0	Science	80	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_0391	12	GAS	Region I	71	81	73	80	86	88.8	84.1	86.6	1.7	Math	71	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0392	9	JHS	Region VII	95	74	82	91	79	88.2	88.9	85.4	1.2	Science	74	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0393	9	JHS	Region VII	85	77	79	91	84	86.8	72.3	81.0	4.2	Science	77	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0394	11	GAS	CARAGA	79	85	90	94	90	91.7	72.6	91.2	3.6	Math	79	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0395	9	JHS	Region IX	76	62	86	77	89	84.5	92.0	80.0	3.9	Science	62	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_0396	12	ABM	CAR	75	77	80	82	88	89.8	82.0	78.4	2.1	Math	75	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0397	12	TVL	Region VI	76	86	72	99	69	86.0	80.6	85.1	1.7	Araling Panlipunan	69	Needs remediation	High	3.2	5	Intensive Araling Panlipunan Review
+PHL_STU_0398	9	JHS	Region I	80	95	69	81	83	87.3	79.4	65.4	3.8	English	69	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0399	11	ABM	Region XII	76	76	84	89	82	93.1	83.4	84.2	2.3	Math	76	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0400	11	TVL	Region I	72	91	76	100	76	94.9	79.7	75.0	1.1	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0401	7	JHS	Region V	80	95	87	68	90	89.2	63.7	64.7	1.2	Filipino	68	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_0402	12	STEM	BARMM	70	77	69	81	70	96.8	94.7	82.3	1.9	English	69	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0403	9	JHS	Region V	81	75	95	83	90	85.2	81.0	73.4	2.2	Science	75	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0404	11	ABM	MIMAROPA	76	78	87	69	93	81.9	98.5	61.9	2.3	Filipino	69	Needs remediation	High	3.7	5	Intensive Filipino Review
+PHL_STU_0405	8	JHS	MIMAROPA	85	79	83	79	83	83.0	66.1	69.3	2.0	Science	79	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0406	12	GAS	Region I	88	90	95	75	83	84.5	66.1	94.9	4.5	Filipino	75	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0407	9	JHS	NCR	88	73	90	90	91	83.1	79.5	72.4	0.8	Science	73	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0408	7	JHS	Region II	81	94	78	69	79	100.0	90.8	81.2	2.9	Filipino	69	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_0409	12	ABM	Region III	82	73	83	98	89	81.7	71.0	67.2	1.7	Science	73	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_0410	7	JHS	NCR	75	69	66	89	78	96.6	70.7	99.0	2.2	English	66	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0411	8	JHS	Region XII	85	85	91	75	75	90.8	85.3	78.7	3.1	Filipino	75	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0412	12	GAS	Region III	86	91	80	91	86	92.3	79.2	71.2	0.5	English	80	Needs enrichment	Low	1.5	3	Maintenance English Review
+PHL_STU_0413	12	TVL	Region X	62	82	66	88	84	85.6	86.9	86.9	1.3	Math	62	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0414	10	JHS	Region V	82	84	73	83	72	93.0	79.3	98.5	2.1	Araling Panlipunan	72	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0415	10	JHS	Region V	92	98	89	77	94	85.5	85.5	73.9	3.7	Filipino	77	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0416	9	JHS	Region III	74	91	95	87	81	96.5	94.3	71.0	3.7	Math	74	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0417	8	JHS	Region VI	72	80	82	84	88	97.0	71.0	100.0	3.5	Math	72	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0418	8	JHS	NCR	74	76	74	77	95	90.2	92.7	76.8	0.5	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0419	10	JHS	Region II	63	90	71	72	86	90.6	66.7	75.6	1.2	Math	63	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0420	11	GAS	Region I	79	87	93	76	93	93.6	87.5	56.6	1.2	Filipino	76	Needs reinforcement	Medium	3.1	4	Focused Filipino Review
+PHL_STU_0421	11	HUMSS	CAR	78	84	86	79	78	93.3	94.8	77.7	2.1	Math	78	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0422	11	HUMSS	Region V	80	77	79	92	94	97.1	77.3	64.4	0.5	Science	77	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0423	7	JHS	Region VI	82	79	77	90	78	97.0	87.8	72.4	3.3	English	77	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0424	9	JHS	CAR	70	79	87	79	80	90.8	77.6	57.9	0.5	Math	70	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0425	7	JHS	Region XI	81	77	87	80	74	88.1	87.3	90.4	3.2	Araling Panlipunan	74	Needs reinforcement	Medium	1.8	4	Focused Araling Panlipunan Review
+PHL_STU_0426	10	JHS	Region XI	82	75	75	91	86	95.9	61.7	63.3	3.1	Science	75	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0427	9	JHS	Region II	73	82	73	85	88	90.1	83.5	58.6	1.1	Math	73	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0428	12	ABM	Region IV-A	82	74	73	85	89	91.7	85.6	68.9	3.5	English	73	Needs reinforcement	Medium	1.9	4	Focused English Review
+PHL_STU_0429	9	JHS	Region VIII	79	82	78	77	74	94.2	94.1	90.5	1.9	Araling Panlipunan	74	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0430	7	JHS	Region I	72	61	76	82	87	96.9	90.3	73.6	1.6	Science	61	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0431	7	JHS	Region V	81	75	95	83	87	92.6	80.5	74.9	1.8	Science	75	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0432	11	STEM	Region I	75	90	78	82	88	87.5	84.4	82.8	1.9	Math	75	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0433	10	JHS	Region XI	85	72	72	89	79	100.0	69.0	76.5	2.0	Science	72	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0434	7	JHS	Region X	76	85	72	89	66	100.0	96.8	90.4	2.0	Araling Panlipunan	66	Needs remediation	High	3.1	5	Intensive Araling Panlipunan Review
+PHL_STU_0435	7	JHS	Region X	65	73	81	76	89	84.9	88.2	75.6	1.3	Math	65	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0436	11	GAS	CAR	81	87	67	79	83	85.5	65.3	75.8	1.5	English	67	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0437	7	JHS	Region X	80	77	82	78	86	86.3	84.2	100.0	1.6	Science	77	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0438	11	GAS	Region IV-A	67	77	71	94	83	96.1	84.9	78.6	3.9	Math	67	Needs remediation	High	2.9	5	Intensive Math Review
+PHL_STU_0439	11	STEM	CARAGA	86	80	91	100	86	100.0	75.0	80.3	1.6	Science	80	Needs enrichment	Low	1.6	3	Maintenance Science Review
+PHL_STU_0440	7	JHS	CAR	85	68	83	79	89	88.0	82.9	75.9	1.6	Science	68	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0441	7	JHS	Region V	69	89	99	82	71	92.0	74.1	53.7	3.7	Math	69	Needs remediation	High	3.0	5	Intensive Math Review
+PHL_STU_0442	12	HUMSS	BARMM	71	92	80	90	92	86.5	69.4	86.7	1.9	Math	71	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0443	9	JHS	CAR	77	77	57	77	83	100.0	76.5	94.6	1.3	English	57	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0444	9	JHS	Region VII	70	85	94	90	95	95.9	83.5	90.6	1.1	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0445	11	TVL	CARAGA	84	87	86	83	81	86.1	90.4	72.4	0.8	Araling Panlipunan	81	Needs enrichment	Low	1.8	3	Maintenance Araling Panlipunan Review
+PHL_STU_0446	12	GAS	Region IV-A	79	79	87	69	79	78.4	82.6	76.3	2.7	Filipino	69	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0447	12	STEM	CAR	67	70	74	73	83	97.2	90.4	81.5	0.5	Math	67	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0448	11	HUMSS	CAR	70	94	82	80	87	87.6	87.8	81.1	3.5	Math	70	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0449	9	JHS	Region X	90	76	83	93	82	96.1	72.7	84.8	2.1	Science	76	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0450	7	JHS	Region XII	93	75	80	76	88	92.8	87.8	80.0	1.8	Science	75	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0451	11	HUMSS	CAR	83	95	68	79	81	80.0	88.0	74.4	2.0	English	68	Needs remediation	High	2.8	5	Intensive English Review
+PHL_STU_0452	10	JHS	MIMAROPA	76	85	100	85	84	86.2	97.7	79.4	2.7	Math	76	Needs reinforcement	Medium	1.7	4	Focused Math Review
+PHL_STU_0453	9	JHS	Region I	74	82	89	70	100	88.9	85.7	88.0	1.7	Filipino	70	Needs reinforcement	Medium	2.8	4	Focused Filipino Review
+PHL_STU_0454	12	HUMSS	Region V	83	71	85	85	87	86.9	70.9	100.0	2.0	Science	71	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0455	7	JHS	Region XI	79	87	93	71	87	91.7	77.0	73.0	3.3	Filipino	71	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0456	9	JHS	MIMAROPA	62	100	87	88	74	93.4	65.3	80.3	2.5	Math	62	Needs remediation	High	4.1	5	Intensive Math Review
+PHL_STU_0457	7	JHS	MIMAROPA	88	88	77	77	93	100.0	86.6	74.4	1.0	English	77	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0458	9	JHS	NCR	91	84	92	75	91	93.8	96.9	81.1	1.5	Filipino	75	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0459	7	JHS	BARMM	85	86	89	85	79	99.9	60.5	87.8	0.5	Araling Panlipunan	79	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0460	7	JHS	Region VI	67	77	77	89	91	88.1	97.3	75.9	2.8	Math	67	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0461	7	JHS	Region X	72	77	88	86	86	98.0	86.5	57.5	2.9	Math	72	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0462	10	JHS	BARMM	59	77	80	85	84	88.7	72.3	88.3	1.3	Math	59	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0463	11	GAS	Region VII	94	75	84	85	93	85.5	84.3	79.3	4.5	Science	75	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0464	10	JHS	Region VII	74	77	87	86	80	85.2	72.6	74.6	4.6	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0465	12	STEM	Region II	100	77	93	87	79	75.1	86.0	72.3	2.2	Science	77	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0466	9	JHS	Region V	98	78	77	80	85	96.1	82.6	81.1	1.4	English	77	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_0467	8	JHS	Region XI	69	78	85	88	88	83.3	85.0	71.0	2.5	Math	69	Needs remediation	High	2.8	5	Intensive Math Review
+PHL_STU_0468	12	GAS	Region XI	71	82	98	77	91	99.4	73.7	72.2	1.4	Math	71	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0469	8	JHS	Region XII	83	81	81	92	83	90.0	75.0	65.5	3.2	Science	81	Needs enrichment	Low	1.2	3	Maintenance Science Review
+PHL_STU_0470	12	STEM	Region II	60	82	84	89	78	81.7	86.5	71.2	2.4	Math	60	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0471	7	JHS	Region X	74	94	98	100	100	84.3	77.5	84.3	2.4	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0472	12	TVL	Region V	73	81	87	87	76	92.1	83.3	64.2	4.0	Math	73	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0473	7	JHS	Region IX	97	100	70	90	84	79.7	86.1	89.5	1.6	English	70	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0474	12	ABM	Region XI	80	83	76	71	89	94.5	80.0	66.2	1.6	Filipino	71	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0475	10	JHS	CAR	75	76	88	91	92	81.9	92.4	79.5	3.1	Math	75	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0476	12	HUMSS	CAR	72	92	85	92	80	86.6	80.3	82.8	1.8	Math	72	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0477	7	JHS	Region VIII	87	79	83	95	71	92.2	80.1	86.2	3.8	Araling Panlipunan	71	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0478	10	JHS	Region VI	73	58	99	84	80	93.8	76.3	86.2	3.2	Science	58	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0479	12	STEM	Region IX	77	80	77	80	90	95.8	91.4	77.2	1.8	Math	77	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0480	10	JHS	BARMM	72	78	81	74	88	83.2	75.6	76.3	0.5	Math	72	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0481	10	JHS	Region XII	63	94	66	75	89	89.1	93.3	84.0	0.7	Math	63	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0482	11	GAS	BARMM	68	72	91	83	89	97.6	83.5	80.8	1.7	Math	68	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0483	9	JHS	Region IV-A	73	77	76	69	93	89.2	100.0	74.5	2.6	Filipino	69	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0484	10	JHS	BARMM	75	91	90	77	79	92.8	76.1	81.7	3.3	Math	75	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0485	10	JHS	Region V	76	84	90	84	76	92.0	93.5	76.3	2.0	Math	76	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_0486	12	TVL	Region VI	77	78	100	84	87	98.8	86.6	72.0	1.3	Math	77	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0487	7	JHS	Region IV-A	73	73	87	75	77	88.2	77.4	74.2	2.1	Math	73	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0488	8	JHS	Region III	91	83	79	73	75	82.7	86.7	82.9	2.2	Filipino	73	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0489	12	STEM	Region IX	87	80	86	74	93	85.2	86.3	68.7	3.5	Filipino	74	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0490	12	HUMSS	Region VIII	77	73	76	81	86	92.1	79.0	89.1	3.4	Science	73	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0491	9	JHS	NCR	81	74	85	100	84	81.6	85.9	72.4	1.2	Science	74	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0492	10	JHS	Region VIII	74	73	80	91	84	87.7	92.5	55.4	2.7	Science	73	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0493	8	JHS	Region VI	50	71	81	85	83	91.5	86.6	83.5	1.3	Math	50	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_0494	8	JHS	CAR	78	88	75	87	93	86.4	78.2	51.0	1.4	English	75	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0495	9	JHS	Region IX	81	87	84	91	73	93.0	77.7	67.9	3.2	Araling Panlipunan	73	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_0496	9	JHS	Region II	62	88	89	88	73	95.3	81.2	100.0	2.0	Math	62	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0497	10	JHS	Region II	83	80	69	81	77	93.7	92.0	88.6	2.8	English	69	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0498	7	JHS	Region XII	75	78	76	76	86	81.7	75.2	87.8	2.7	Math	75	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0499	12	ABM	Region X	81	78	83	82	97	91.5	85.5	66.8	2.1	Science	78	Needs reinforcement	Medium	3.0	4	Focused Science Review
+PHL_STU_0500	12	GAS	BARMM	75	89	63	91	90	91.9	67.9	76.1	2.5	English	63	Needs remediation	High	4.0	5	Intensive English Review
+PHL_STU_0501	11	ABM	Region IV-A	91	64	96	81	88	88.7	87.4	90.4	2.4	Science	64	Needs remediation	High	2.9	5	Intensive Science Review
+PHL_STU_0502	10	JHS	CARAGA	80	75	76	74	83	92.9	88.8	84.4	1.0	Filipino	74	Needs reinforcement	Medium	3.3	4	Focused Filipino Review
+PHL_STU_0503	8	JHS	Region IX	88	72	74	69	75	92.7	100.0	89.4	2.7	Filipino	69	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0504	11	HUMSS	Region III	89	92	80	82	88	90.5	90.3	95.8	1.5	English	80	Needs enrichment	Low	1.7	3	Maintenance English Review
+PHL_STU_0505	11	TVL	BARMM	67	76	83	75	98	85.0	78.4	84.6	1.1	Math	67	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0506	7	JHS	NCR	71	65	76	80	82	90.8	68.2	65.7	3.1	Science	65	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0507	12	TVL	Region VII	83	82	90	95	80	100.0	86.6	84.0	1.6	Araling Panlipunan	80	Needs enrichment	Low	1.1	3	Maintenance Araling Panlipunan Review
+PHL_STU_0508	11	STEM	Region XII	74	77	85	83	82	88.6	79.1	75.6	3.3	Math	74	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0509	12	GAS	Region VIII	76	75	75	77	88	97.3	85.0	65.1	3.3	Science	75	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0510	11	ABM	Region X	91	74	78	85	85	91.2	75.5	86.9	1.7	Science	74	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0511	10	JHS	Region III	75	74	70	98	90	86.2	80.4	90.0	3.3	English	70	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0512	9	JHS	NCR	68	86	72	82	84	89.2	66.7	77.1	1.8	Math	68	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0513	12	ABM	Region IX	70	82	85	64	82	90.9	72.6	81.2	2.1	Filipino	64	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0514	12	STEM	Region VIII	100	78	75	88	86	94.9	71.3	57.3	2.7	English	75	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0515	7	JHS	BARMM	76	70	96	86	80	100.0	89.9	89.2	4.2	Science	70	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0516	7	JHS	Region II	64	78	83	84	96	91.3	74.6	85.9	3.1	Math	64	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0517	9	JHS	Region XII	60	82	71	81	90	83.6	94.4	80.5	2.1	Math	60	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0518	11	GAS	Region VI	72	83	73	77	76	81.1	74.6	65.5	2.3	Math	72	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0519	12	HUMSS	Region IX	76	81	90	95	79	88.5	100.0	61.6	0.6	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0520	7	JHS	Region III	87	72	81	68	88	84.2	64.5	98.3	3.2	Filipino	68	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_0521	10	JHS	Region VII	87	58	90	81	85	94.3	85.8	68.0	3.1	Science	58	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0522	9	JHS	BARMM	78	96	79	80	86	94.4	82.3	79.3	2.5	Math	78	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0523	12	ABM	Region III	73	68	78	90	83	90.1	71.1	68.3	2.9	Science	68	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0524	12	TVL	CARAGA	81	62	91	93	87	94.9	77.0	55.1	0.5	Science	62	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0525	11	HUMSS	MIMAROPA	61	81	75	81	83	91.4	79.6	82.5	1.1	Math	61	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0526	9	JHS	Region VI	98	65	86	85	88	100.0	84.2	84.0	4.0	Science	65	Needs remediation	High	2.7	5	Intensive Science Review
+PHL_STU_0527	9	JHS	Region I	85	73	80	85	89	94.8	73.6	61.3	1.9	Science	73	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0528	8	JHS	Region XII	87	85	89	91	95	96.4	85.8	89.1	3.0	Science	85	Needs enrichment	Low	1.5	3	Maintenance Science Review
+PHL_STU_0529	7	JHS	CARAGA	67	96	97	91	80	82.3	83.1	72.7	1.5	Math	67	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0530	12	ABM	Region XI	91	83	79	79	84	84.0	89.0	67.2	1.8	English	79	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0531	11	HUMSS	Region I	73	76	78	87	75	93.9	74.2	66.5	4.1	Math	73	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0532	12	GAS	Region IX	68	80	87	86	97	81.7	78.3	86.7	2.0	Math	68	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0533	12	HUMSS	Region VI	78	64	73	82	70	87.3	95.0	58.8	2.7	Science	64	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0534	10	JHS	MIMAROPA	77	76	95	86	96	98.1	73.8	65.6	2.3	Science	76	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0535	11	ABM	Region VI	67	76	94	83	85	87.1	69.5	82.3	2.4	Math	67	Needs remediation	High	4.2	5	Intensive Math Review
+PHL_STU_0536	12	HUMSS	Region X	69	81	74	84	87	83.7	76.3	81.0	2.4	Math	69	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0537	12	GAS	Region III	68	97	69	72	83	95.0	66.0	67.8	0.5	Math	68	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0538	8	JHS	Region X	68	63	73	76	84	100.0	97.1	90.9	2.7	Science	63	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_0539	9	JHS	Region II	74	76	73	90	88	86.1	79.5	66.9	1.7	English	73	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0540	7	JHS	CAR	64	63	88	73	73	98.3	79.5	75.9	4.0	Science	63	Needs remediation	High	4.1	5	Intensive Science Review
+PHL_STU_0541	12	TVL	CARAGA	71	75	94	87	79	85.4	88.7	74.6	1.4	Math	71	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0542	10	JHS	Region VI	88	72	88	82	78	90.3	75.5	74.6	1.7	Science	72	Needs reinforcement	Medium	1.9	4	Focused Science Review
+PHL_STU_0543	8	JHS	Region VI	86	67	80	91	87	90.6	80.1	76.0	4.6	Science	67	Needs remediation	High	4.0	5	Intensive Science Review
+PHL_STU_0544	10	JHS	Region IV-A	68	88	85	88	84	86.3	75.2	75.7	2.9	Math	68	Needs remediation	High	4.3	5	Intensive Math Review
+PHL_STU_0545	10	JHS	Region VIII	88	82	75	79	88	96.3	66.2	75.6	1.2	English	75	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0546	9	JHS	NCR	58	87	91	81	85	81.8	82.5	76.2	2.4	Math	58	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0547	7	JHS	Region II	100	75	85	67	91	92.2	91.2	88.9	1.0	Filipino	67	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_0548	10	JHS	Region X	91	79	88	82	79	97.4	82.7	75.7	2.5	Science	79	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0549	10	JHS	Region X	72	94	76	73	84	95.8	90.3	84.9	1.4	Math	72	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0550	11	GAS	Region X	82	80	81	81	92	93.9	72.1	79.5	4.1	Science	80	Needs enrichment	Low	1.6	3	Maintenance Science Review
+PHL_STU_0551	10	JHS	CAR	64	87	88	78	90	100.0	75.2	81.7	2.6	Math	64	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0552	12	TVL	Region VI	79	74	94	76	74	89.7	70.4	85.8	2.7	Science	74	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0553	10	JHS	Region V	76	86	77	93	77	81.9	85.3	66.6	3.1	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0554	10	JHS	MIMAROPA	70	75	88	73	83	91.8	79.1	84.3	3.3	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0555	12	TVL	Region II	73	63	76	75	82	90.2	78.8	75.9	1.5	Science	63	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0556	9	JHS	Region I	72	80	99	77	84	78.3	88.0	68.4	2.3	Math	72	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0557	7	JHS	Region IV-A	67	76	79	79	90	84.2	77.7	85.8	1.8	Math	67	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0558	7	JHS	Region IX	69	65	87	76	86	83.5	91.7	73.7	4.3	Science	65	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0559	11	STEM	Region IX	64	82	83	80	86	86.1	84.1	81.8	0.5	Math	64	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0560	10	JHS	Region V	87	72	100	85	89	88.9	78.7	50.9	1.6	Science	72	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0561	11	GAS	NCR	69	100	84	88	92	89.1	68.0	85.3	2.1	Math	69	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0562	8	JHS	Region II	66	67	78	88	63	86.3	88.0	100.0	2.3	Araling Panlipunan	63	Needs remediation	High	3.7	5	Intensive Araling Panlipunan Review
+PHL_STU_0563	7	JHS	Region VIII	86	69	87	68	81	83.5	84.5	77.9	2.3	Filipino	68	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0564	7	JHS	Region I	82	88	87	86	78	93.3	85.0	75.4	2.2	Araling Panlipunan	78	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0565	9	JHS	Region X	86	79	81	87	87	91.7	85.3	73.4	2.0	Science	79	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0566	10	JHS	BARMM	87	88	73	78	81	91.9	77.2	83.6	2.4	English	73	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0567	9	JHS	Region VII	97	83	78	96	85	100.0	80.6	75.0	2.7	English	78	Needs reinforcement	Medium	3.3	4	Focused English Review
+PHL_STU_0568	9	JHS	Region IX	76	75	89	92	90	92.0	77.9	84.5	4.0	Science	75	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0569	12	GAS	Region XII	63	68	68	82	80	88.8	93.3	95.2	4.0	Math	63	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0570	9	JHS	Region VII	81	90	80	78	87	90.4	79.5	86.4	2.5	Filipino	78	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0571	10	JHS	Region XI	71	68	90	96	95	91.6	76.4	76.3	1.7	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0572	11	TVL	Region X	68	85	81	83	90	94.7	93.9	66.8	1.8	Math	68	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0573	9	JHS	Region III	79	88	99	84	73	90.7	92.9	73.9	0.9	Araling Panlipunan	73	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_0574	10	JHS	Region IV-A	87	79	68	84	82	79.3	84.1	76.4	3.2	English	68	Needs remediation	High	3.2	5	Intensive English Review
+PHL_STU_0575	12	TVL	CAR	70	77	74	100	86	88.4	80.8	64.8	2.2	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0576	12	HUMSS	BARMM	91	71	63	81	88	91.0	78.6	88.9	2.6	English	63	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0577	7	JHS	Region II	68	84	98	83	82	98.8	81.6	83.7	2.5	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0578	12	STEM	Region XI	76	53	74	76	80	86.3	74.1	67.5	1.5	Science	53	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0579	9	JHS	Region VII	82	86	66	80	84	81.2	86.4	60.2	1.4	English	66	Needs remediation	High	3.6	5	Intensive English Review
+PHL_STU_0580	8	JHS	Region I	74	81	77	75	76	91.4	96.9	85.2	1.7	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0581	9	JHS	Region I	60	78	71	77	92	96.2	87.1	61.6	2.7	Math	60	Needs remediation	High	4.1	5	Intensive Math Review
+PHL_STU_0582	12	ABM	Region XII	87	82	77	69	97	88.6	72.1	78.8	2.1	Filipino	69	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0583	9	JHS	Region IV-A	72	68	82	90	87	100.0	86.1	73.9	0.5	Science	68	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0584	8	JHS	BARMM	85	58	88	84	82	100.0	83.8	86.0	1.2	Science	58	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_0585	10	JHS	Region IX	65	84	81	85	91	90.6	86.0	86.1	1.9	Math	65	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0586	8	JHS	Region VIII	67	92	82	83	89	92.1	74.6	69.8	2.2	Math	67	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0587	7	JHS	Region II	87	64	77	84	82	99.2	82.0	86.9	2.7	Science	64	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0588	7	JHS	Region IV-A	81	71	70	96	84	90.5	89.9	75.1	2.2	English	70	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0589	7	JHS	NCR	74	87	67	77	80	86.2	72.4	78.2	1.8	English	67	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_0590	7	JHS	CARAGA	82	83	79	85	85	96.3	78.0	78.4	1.8	English	79	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0591	7	JHS	Region XII	68	100	83	85	86	93.8	79.4	100.0	2.4	Math	68	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0592	10	JHS	BARMM	79	90	78	92	79	86.2	91.0	76.8	2.6	English	78	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0593	8	JHS	Region V	79	88	68	87	76	92.7	92.3	61.3	1.9	English	68	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0594	9	JHS	Region IX	74	73	84	87	75	90.0	64.8	70.9	1.1	Science	73	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0595	12	HUMSS	Region VII	70	85	95	73	87	88.7	91.0	85.4	2.1	Math	70	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0596	9	JHS	Region XII	79	93	81	77	84	86.3	92.6	75.2	1.6	Filipino	77	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0597	10	JHS	Region VI	77	79	77	74	83	91.7	92.0	78.1	2.5	Filipino	74	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0598	8	JHS	CAR	73	79	82	63	87	89.4	77.2	73.7	3.7	Filipino	63	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_0599	8	JHS	Region III	68	81	73	86	78	92.7	79.9	50.0	0.8	Math	68	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0600	7	JHS	Region IV-A	78	74	73	81	77	95.9	67.9	70.2	3.4	English	73	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0601	7	JHS	MIMAROPA	73	82	86	86	86	92.4	63.1	77.2	2.7	Math	73	Needs reinforcement	Medium	3.2	4	Focused Math Review
+PHL_STU_0602	8	JHS	NCR	68	82	90	83	72	92.5	78.7	60.3	3.3	Math	68	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0603	8	JHS	MIMAROPA	78	93	81	85	82	87.8	82.7	66.2	1.8	Math	78	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0604	7	JHS	Region IX	94	78	66	94	100	98.0	83.6	74.6	0.8	English	66	Needs remediation	High	2.9	5	Intensive English Review
+PHL_STU_0605	7	JHS	CARAGA	74	86	85	83	75	85.9	89.4	74.7	2.4	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0606	9	JHS	CARAGA	93	79	99	88	81	81.3	100.0	81.9	3.6	Science	79	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0607	8	JHS	Region VIII	99	86	80	81	69	84.6	78.4	75.2	1.1	Araling Panlipunan	69	Needs remediation	High	3.4	5	Intensive Araling Panlipunan Review
+PHL_STU_0608	9	JHS	Region II	68	78	81	90	82	97.2	72.5	81.6	1.3	Math	68	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0609	9	JHS	Region X	78	85	75	73	98	93.8	86.9	71.0	2.8	Filipino	73	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0610	11	GAS	MIMAROPA	99	87	86	68	87	98.9	84.0	80.1	1.7	Filipino	68	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0611	7	JHS	Region II	77	70	77	100	80	83.1	76.8	92.7	3.9	Science	70	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0612	11	HUMSS	Region XII	78	90	90	98	99	100.0	90.2	80.9	2.9	Math	78	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0613	10	JHS	Region VI	61	79	77	67	72	89.3	74.7	75.6	1.5	Math	61	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0614	7	JHS	Region VIII	73	76	85	83	87	80.4	80.8	68.6	1.6	Math	73	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0615	12	STEM	Region V	84	74	82	84	84	100.0	81.4	78.9	1.7	Science	74	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0616	12	TVL	NCR	100	83	94	89	82	83.1	73.5	75.8	2.2	Araling Panlipunan	82	Needs enrichment	Low	1.3	3	Maintenance Araling Panlipunan Review
+PHL_STU_0617	7	JHS	Region V	76	80	85	97	90	88.6	66.6	83.6	2.5	Math	76	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0618	8	JHS	Region X	61	83	93	75	76	89.8	84.0	59.8	2.4	Math	61	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0619	11	STEM	Region II	64	84	83	75	86	93.7	94.3	76.1	1.1	Math	64	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0620	11	TVL	Region V	78	85	81	83	85	86.3	90.6	82.2	3.1	Math	78	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0621	8	JHS	Region I	90	100	82	75	78	97.2	91.3	79.3	1.9	Filipino	75	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0622	8	JHS	Region VI	84	80	76	61	98	95.5	74.8	74.7	1.3	Filipino	61	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0623	9	JHS	CAR	83	73	86	81	83	91.1	83.9	74.5	1.7	Science	73	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0624	9	JHS	CAR	91	62	76	90	83	98.9	69.2	67.0	3.2	Science	62	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0625	10	JHS	Region X	71	69	83	83	77	90.6	83.5	81.8	2.4	Science	69	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0626	9	JHS	Region XII	78	91	89	88	83	89.3	94.5	82.2	2.5	Math	78	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0627	9	JHS	Region IX	73	86	95	87	100	100.0	94.8	63.9	1.0	Math	73	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0628	11	HUMSS	Region II	75	68	83	75	82	92.8	100.0	85.6	2.3	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0629	7	JHS	Region V	68	100	89	84	88	85.1	90.9	71.5	3.2	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0630	8	JHS	Region VI	75	83	88	71	91	85.9	86.3	74.2	0.5	Filipino	71	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0631	11	GAS	Region III	78	84	79	79	83	91.1	89.9	96.5	1.8	Math	78	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0632	12	STEM	Region VIII	74	100	99	83	81	76.6	88.1	94.0	2.8	Math	74	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0633	10	JHS	Region XII	76	96	77	83	87	87.2	74.7	63.5	2.4	Math	76	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0634	10	JHS	Region VI	82	87	83	73	82	90.4	68.4	65.2	1.2	Filipino	73	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0635	7	JHS	BARMM	90	87	94	74	82	90.0	89.9	67.5	2.6	Filipino	74	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0636	9	JHS	Region IX	91	88	93	85	91	83.5	100.0	93.9	1.0	Filipino	85	Needs enrichment	Low	1.5	3	Maintenance Filipino Review
+PHL_STU_0637	10	JHS	MIMAROPA	86	78	82	90	84	88.3	90.3	71.9	1.3	Science	78	Needs reinforcement	Medium	2.0	4	Focused Science Review
+PHL_STU_0638	8	JHS	Region VII	65	83	90	81	92	98.1	65.0	63.3	1.4	Math	65	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0639	8	JHS	Region VII	74	85	80	81	83	96.8	77.3	90.3	3.7	Math	74	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0640	9	JHS	Region X	75	79	78	90	75	91.6	80.2	83.9	0.5	Math	75	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0641	7	JHS	Region VIII	71	71	72	77	60	90.6	65.3	100.0	0.6	Araling Panlipunan	60	Needs remediation	High	3.5	5	Intensive Araling Panlipunan Review
+PHL_STU_0642	8	JHS	Region X	81	78	88	97	71	90.0	69.6	83.9	2.5	Araling Panlipunan	71	Needs reinforcement	Medium	3.1	4	Focused Araling Panlipunan Review
+PHL_STU_0643	8	JHS	Region V	62	71	89	72	72	92.4	81.7	77.7	2.3	Math	62	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0644	8	JHS	Region V	95	81	77	91	86	91.6	84.4	80.5	1.7	English	77	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0645	7	JHS	Region II	90	64	84	87	77	92.9	73.1	73.5	2.2	Science	64	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0646	12	GAS	Region XII	83	83	100	100	70	94.0	69.2	91.1	1.1	Araling Panlipunan	70	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0647	10	JHS	Region VIII	77	65	91	74	83	83.7	92.7	91.6	2.3	Science	65	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0648	10	JHS	Region VIII	90	76	75	64	76	89.1	78.6	62.2	2.4	Filipino	64	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0649	11	TVL	NCR	85	85	90	93	87	92.2	79.8	87.4	3.4	Math	85	Needs enrichment	Low	1.1	3	Maintenance Math Review
+PHL_STU_0650	9	JHS	BARMM	89	87	75	71	87	85.2	77.1	67.3	4.1	Filipino	71	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0651	7	JHS	Region XII	77	86	59	88	88	87.0	75.1	100.0	1.9	English	59	Needs remediation	High	3.1	5	Intensive English Review
+PHL_STU_0652	10	JHS	Region IV-A	96	83	82	92	66	89.7	93.7	93.2	0.9	Araling Panlipunan	66	Needs remediation	High	3.5	5	Intensive Araling Panlipunan Review
+PHL_STU_0653	10	JHS	Region XII	90	70	95	86	84	90.0	74.1	66.6	2.6	Science	70	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0654	11	HUMSS	Region VI	83	89	93	85	83	92.3	83.6	80.4	2.1	Math	83	Needs enrichment	Low	1.5	3	Maintenance Math Review
+PHL_STU_0655	9	JHS	Region XI	91	70	85	86	75	85.9	82.1	87.9	2.0	Science	70	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0656	7	JHS	BARMM	74	90	78	90	69	96.8	64.5	71.8	0.6	Araling Panlipunan	69	Needs remediation	High	3.4	5	Intensive Araling Panlipunan Review
+PHL_STU_0657	8	JHS	Region III	66	86	86	88	83	89.9	84.2	64.3	2.3	Math	66	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_0658	9	JHS	Region VI	81	92	80	73	91	91.9	68.1	79.0	2.6	Filipino	73	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0659	10	JHS	Region VIII	77	80	78	98	66	88.8	87.7	76.4	3.2	Araling Panlipunan	66	Needs remediation	High	3.3	5	Intensive Araling Panlipunan Review
+PHL_STU_0660	10	JHS	NCR	76	73	90	83	78	92.4	71.3	68.9	1.7	Science	73	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0661	9	JHS	Region IV-A	90	68	78	87	85	100.0	86.7	90.4	1.4	Science	68	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0662	12	TVL	CAR	80	69	91	89	92	88.7	78.1	65.1	1.7	Science	69	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0663	10	JHS	Region XII	81	65	77	92	82	87.7	75.9	76.9	3.1	Science	65	Needs remediation	High	3.0	5	Intensive Science Review
+PHL_STU_0664	8	JHS	Region XI	75	88	98	91	98	86.0	83.9	79.8	3.6	Math	75	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0665	7	JHS	Region III	87	90	69	84	71	90.6	68.8	81.1	3.3	English	69	Needs remediation	High	3.6	5	Intensive English Review
+PHL_STU_0666	7	JHS	Region IV-A	85	85	74	84	70	90.6	81.4	89.3	2.8	Araling Panlipunan	70	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0667	8	JHS	Region IV-A	87	80	81	86	91	91.3	89.0	75.6	2.2	Science	80	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_0668	7	JHS	Region XI	73	99	66	92	68	93.8	91.4	52.0	2.3	English	66	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0669	8	JHS	Region VII	91	79	61	74	87	93.1	77.8	74.1	2.5	English	61	Needs remediation	High	3.6	5	Intensive English Review
+PHL_STU_0670	8	JHS	Region XI	96	82	66	88	82	90.9	79.2	85.3	1.9	English	66	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0671	8	JHS	Region X	86	80	80	76	78	100.0	68.6	76.6	3.1	Filipino	76	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0672	12	GAS	Region I	70	77	80	98	81	95.1	75.2	76.6	0.5	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0673	7	JHS	Region IV-A	70	86	85	86	75	84.5	68.0	83.3	0.7	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0674	10	JHS	Region V	74	74	80	80	82	81.7	86.0	84.6	0.5	Math	74	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_0675	9	JHS	Region IX	72	74	84	86	84	86.8	89.6	60.1	1.4	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0676	12	GAS	Region X	77	86	78	83	81	91.9	77.9	77.8	3.5	Math	77	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0677	7	JHS	Region VIII	84	76	88	82	80	86.3	72.5	76.0	1.0	Science	76	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0678	9	JHS	Region IX	81	81	87	69	86	87.2	84.8	78.8	1.0	Filipino	69	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0679	12	TVL	NCR	80	77	79	75	96	91.2	74.2	58.3	1.4	Filipino	75	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0680	12	GAS	BARMM	76	80	86	82	82	88.9	88.0	91.2	3.3	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0681	11	TVL	CARAGA	77	74	80	69	90	78.7	99.4	78.1	3.6	Filipino	69	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_0682	8	JHS	Region VIII	86	74	70	78	77	97.5	74.0	82.2	3.2	English	70	Needs reinforcement	Medium	2.9	4	Focused English Review
+PHL_STU_0683	8	JHS	Region X	58	73	89	79	75	96.1	75.3	95.7	3.3	Math	58	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0684	10	JHS	Region VIII	78	88	75	77	87	83.3	68.9	82.3	3.9	English	75	Needs reinforcement	Medium	1.9	4	Focused English Review
+PHL_STU_0685	12	TVL	Region IX	81	82	89	89	82	91.3	83.3	62.6	0.5	Math	81	Needs enrichment	Low	1.7	3	Maintenance Math Review
+PHL_STU_0686	10	JHS	Region IV-A	86	88	85	76	92	84.3	82.7	77.1	1.0	Filipino	76	Needs reinforcement	Medium	3.0	4	Focused Filipino Review
+PHL_STU_0687	10	JHS	Region VI	68	89	81	84	93	87.3	79.6	84.7	1.5	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0688	8	JHS	CARAGA	67	76	67	80	90	93.9	82.1	78.6	2.3	Math	67	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0689	11	ABM	Region II	84	88	94	82	90	95.9	72.6	95.1	2.3	Filipino	82	Needs enrichment	Low	1.7	3	Maintenance Filipino Review
+PHL_STU_0690	8	JHS	Region I	59	80	79	96	60	95.7	67.0	69.4	2.3	Math	59	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0691	8	JHS	CARAGA	91	79	87	84	87	92.5	75.2	90.5	3.0	Science	79	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0692	9	JHS	Region IX	80	91	81	86	90	98.7	64.8	86.4	0.5	Math	80	Needs enrichment	Low	1.8	3	Maintenance Math Review
+PHL_STU_0693	9	JHS	Region VIII	94	85	80	77	75	87.3	74.0	78.9	2.1	Araling Panlipunan	75	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0694	8	JHS	Region III	67	77	84	88	84	88.7	84.8	81.3	2.5	Math	67	Needs remediation	High	3.0	5	Intensive Math Review
+PHL_STU_0695	7	JHS	Region IV-A	74	84	82	88	77	75.4	82.5	68.2	1.9	Math	74	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0696	10	JHS	Region IV-A	54	69	80	87	91	90.4	66.0	74.9	2.4	Math	54	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0697	8	JHS	Region II	70	82	82	73	77	94.5	91.4	83.8	3.2	Math	70	Needs reinforcement	Medium	1.7	4	Focused Math Review
+PHL_STU_0698	10	JHS	Region IX	76	67	85	78	78	92.7	80.2	76.5	2.3	Science	67	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0699	7	JHS	CAR	58	71	86	94	81	87.3	70.3	78.6	4.3	Math	58	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0700	9	JHS	BARMM	74	85	82	77	100	96.1	78.7	87.9	3.2	Math	74	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0701	10	JHS	Region VIII	58	56	87	96	91	90.6	76.8	58.9	2.5	Science	56	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0702	7	JHS	Region VIII	75	96	79	79	95	95.6	74.2	81.7	2.7	Math	75	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0703	8	JHS	CARAGA	89	88	100	84	71	93.9	89.3	95.8	2.9	Araling Panlipunan	71	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0704	7	JHS	CAR	78	63	94	82	75	99.5	72.0	74.2	3.9	Science	63	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0705	7	JHS	CAR	95	100	88	76	93	93.0	83.7	65.6	3.4	Filipino	76	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_0706	12	GAS	Region V	86	100	66	76	72	94.7	69.9	74.1	2.7	English	66	Needs remediation	High	4.0	5	Intensive English Review
+PHL_STU_0707	8	JHS	Region X	91	78	87	77	79	90.5	81.7	62.8	1.5	Filipino	77	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0708	11	ABM	Region VII	70	72	79	84	98	88.0	84.4	80.3	2.6	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0709	8	JHS	Region V	70	95	74	90	77	93.9	84.4	77.3	2.8	Math	70	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0710	11	GAS	Region II	81	77	79	84	71	100.0	82.7	81.2	3.0	Araling Panlipunan	71	Needs reinforcement	Medium	2.2	4	Focused Araling Panlipunan Review
+PHL_STU_0711	11	ABM	Region XII	62	81	75	83	84	87.3	79.8	76.7	1.5	Math	62	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0712	10	JHS	NCR	83	91	86	93	72	89.5	72.4	80.0	2.9	Araling Panlipunan	72	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_0713	9	JHS	Region VIII	75	79	95	83	93	91.2	72.5	82.5	3.0	Math	75	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0714	9	JHS	MIMAROPA	91	78	89	79	78	95.1	84.7	66.0	1.0	Science	78	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0715	9	JHS	BARMM	85	69	100	75	76	93.1	70.6	81.5	1.0	Science	69	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0716	12	GAS	Region IX	89	74	70	93	84	96.5	68.6	92.5	3.3	English	70	Needs reinforcement	Medium	2.0	4	Focused English Review
+PHL_STU_0717	11	HUMSS	Region VI	70	78	78	80	81	100.0	94.9	68.4	1.3	Math	70	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0718	12	GAS	Region III	88	69	74	78	86	87.2	79.7	81.1	3.7	Science	69	Needs remediation	High	2.9	5	Intensive Science Review
+PHL_STU_0719	7	JHS	Region VII	92	70	92	78	88	94.7	87.7	90.9	1.9	Science	70	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_0720	11	HUMSS	Region II	78	80	80	93	82	92.9	89.9	66.4	2.6	Math	78	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0721	12	ABM	Region III	71	63	84	78	76	91.1	82.5	86.0	2.5	Science	63	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0722	8	JHS	Region VII	71	72	87	91	89	94.6	78.6	75.8	1.5	Math	71	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0723	7	JHS	Region VIII	90	98	70	81	79	89.4	78.8	88.1	3.6	English	70	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0724	11	GAS	Region VII	100	77	77	73	78	92.9	96.5	69.8	1.9	Filipino	73	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0725	10	JHS	Region V	68	76	90	80	85	83.2	77.0	77.9	2.3	Math	68	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0726	12	HUMSS	CAR	67	77	78	83	70	87.8	83.6	62.8	0.5	Math	67	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0727	7	JHS	Region V	87	77	68	82	87	97.3	88.1	82.4	0.9	English	68	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0728	11	HUMSS	CARAGA	70	85	75	82	85	97.1	84.3	82.5	3.3	Math	70	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0729	8	JHS	Region III	88	85	80	80	92	92.6	91.8	83.4	2.2	English	80	Needs enrichment	Low	1.4	3	Maintenance English Review
+PHL_STU_0730	7	JHS	Region I	83	76	83	77	80	88.3	78.5	82.9	1.6	Science	76	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0731	7	JHS	Region IX	78	78	81	83	93	96.0	88.1	77.1	1.6	Math	78	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0732	11	STEM	Region X	82	92	77	87	88	98.4	65.8	63.2	2.7	English	77	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_0733	10	JHS	Region X	82	66	90	71	84	88.5	94.1	87.9	3.5	Science	66	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_0734	10	JHS	Region VII	76	79	81	93	97	82.3	92.1	77.6	1.6	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0735	9	JHS	Region II	60	81	84	53	85	93.7	79.3	81.9	3.3	Filipino	53	Needs remediation	High	3.6	5	Intensive Filipino Review
+PHL_STU_0736	12	HUMSS	Region VI	80	73	78	84	80	96.5	85.9	76.1	2.0	Science	73	Needs reinforcement	Medium	2.0	4	Focused Science Review
+PHL_STU_0737	9	JHS	CAR	94	79	94	87	85	94.5	90.0	97.6	2.7	Science	79	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0738	11	TVL	NCR	62	72	79	78	80	100.0	72.7	72.3	0.5	Math	62	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0739	9	JHS	MIMAROPA	68	86	83	66	87	100.0	80.7	71.9	0.6	Filipino	66	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_0740	9	JHS	BARMM	82	68	90	82	93	89.2	70.2	62.4	3.0	Science	68	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0741	9	JHS	Region I	78	90	84	84	84	92.2	92.2	79.1	2.5	Math	78	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0742	8	JHS	Region I	82	79	84	74	85	88.0	89.4	96.6	2.6	Filipino	74	Needs reinforcement	Medium	3.0	4	Focused Filipino Review
+PHL_STU_0743	11	GAS	Region I	71	76	66	76	90	84.9	79.5	79.3	1.1	English	66	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0744	9	JHS	BARMM	90	71	87	91	92	85.2	78.4	80.3	1.8	Science	71	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0745	8	JHS	MIMAROPA	78	89	82	84	81	95.3	80.7	87.7	0.5	Math	78	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0746	12	ABM	Region XI	85	74	86	71	85	92.8	73.9	79.6	1.4	Filipino	71	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0747	9	JHS	BARMM	81	69	83	87	90	96.3	80.4	90.0	2.2	Science	69	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0748	10	JHS	Region X	80	89	78	76	86	100.0	72.7	91.5	2.5	Filipino	76	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0749	12	STEM	Region II	84	72	89	77	71	94.0	90.1	72.1	1.5	Araling Panlipunan	71	Needs reinforcement	Medium	3.1	4	Focused Araling Panlipunan Review
+PHL_STU_0750	10	JHS	NCR	80	79	84	85	91	86.3	92.2	63.7	2.8	Science	79	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0751	7	JHS	NCR	66	87	72	84	88	97.2	90.5	84.9	2.2	Math	66	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0752	12	TVL	Region X	89	81	92	80	88	86.2	71.3	81.2	2.0	Filipino	80	Needs enrichment	Low	1.7	3	Maintenance Filipino Review
+PHL_STU_0753	10	JHS	Region VII	86	96	71	79	76	100.0	80.1	67.5	2.3	English	71	Needs reinforcement	Medium	3.1	4	Focused English Review
+PHL_STU_0754	8	JHS	Region VIII	57	72	89	81	85	79.2	87.3	71.2	4.3	Math	57	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0755	7	JHS	Region VI	71	78	94	77	90	87.7	88.9	71.2	2.0	Math	71	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0756	11	STEM	Region VI	88	79	73	92	78	94.7	65.5	79.5	3.2	English	73	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0757	10	JHS	Region III	60	86	81	70	80	98.1	88.7	88.0	2.7	Math	60	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0758	10	JHS	NCR	87	92	80	81	90	86.9	70.8	88.5	2.0	English	80	Needs enrichment	Low	1.6	3	Maintenance English Review
+PHL_STU_0759	12	STEM	BARMM	77	81	81	71	79	85.9	80.6	85.9	0.6	Filipino	71	Needs reinforcement	Medium	2.1	4	Focused Filipino Review
+PHL_STU_0760	11	ABM	CAR	91	79	97	90	83	91.9	93.3	75.1	1.6	Science	79	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_0761	7	JHS	Region X	78	67	73	81	77	100.0	92.1	100.0	2.3	Science	67	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0762	8	JHS	Region VI	71	81	80	75	97	81.8	93.9	78.3	2.1	Math	71	Needs reinforcement	Medium	3.0	4	Focused Math Review
+PHL_STU_0763	8	JHS	Region II	81	74	94	88	88	89.1	72.4	74.1	3.5	Science	74	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_0764	11	ABM	Region III	78	86	79	65	82	92.6	74.6	64.3	1.5	Filipino	65	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0765	7	JHS	Region VIII	70	76	75	85	81	86.2	76.9	74.5	2.1	Math	70	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0766	10	JHS	Region I	100	78	84	92	75	86.2	80.7	82.4	2.7	Araling Panlipunan	75	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_0767	11	GAS	Region IX	68	67	88	84	83	89.6	84.0	62.1	1.9	Science	67	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0768	12	TVL	Region X	56	64	79	79	89	92.8	93.5	68.5	3.2	Math	56	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0769	9	JHS	MIMAROPA	94	97	86	73	78	89.8	73.6	73.3	1.1	Filipino	73	Needs reinforcement	Medium	2.9	4	Focused Filipino Review
+PHL_STU_0770	11	GAS	Region XII	72	81	71	92	85	99.8	76.3	70.2	0.7	English	71	Needs reinforcement	Medium	1.9	4	Focused English Review
+PHL_STU_0771	7	JHS	MIMAROPA	75	84	71	90	81	94.6	94.8	69.4	1.9	English	71	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0772	12	GAS	Region V	74	72	78	78	94	93.3	71.6	89.2	2.1	Science	72	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0773	7	JHS	Region III	72	88	87	78	80	97.2	88.5	61.5	2.4	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0774	9	JHS	Region XI	70	86	88	92	89	93.4	81.2	79.8	2.3	Math	70	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0775	11	GAS	Region II	68	73	73	87	94	88.3	85.5	83.2	1.8	Math	68	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0776	7	JHS	Region VII	79	70	88	69	81	89.4	74.7	73.2	0.7	Filipino	69	Needs remediation	High	3.0	5	Intensive Filipino Review
+PHL_STU_0777	8	JHS	Region XII	74	73	83	81	80	84.2	88.4	75.7	2.1	Science	73	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0778	11	HUMSS	Region X	85	80	75	81	90	100.0	76.1	77.6	1.2	English	75	Needs reinforcement	Medium	2.0	4	Focused English Review
+PHL_STU_0779	11	TVL	Region V	83	82	71	85	72	96.6	69.2	84.3	2.3	English	71	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0780	10	JHS	Region VI	69	80	84	83	87	75.6	86.3	93.3	1.1	Math	69	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0781	11	HUMSS	CARAGA	79	92	92	79	73	99.0	59.5	65.2	2.6	Araling Panlipunan	73	Needs reinforcement	Medium	2.8	4	Focused Araling Panlipunan Review
+PHL_STU_0782	10	JHS	CARAGA	74	74	82	84	93	82.2	76.9	68.8	3.9	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0783	8	JHS	MIMAROPA	68	70	75	79	82	94.1	84.6	69.3	1.5	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0784	9	JHS	Region XI	85	80	67	100	83	77.8	88.8	77.9	0.9	English	67	Needs remediation	High	3.6	5	Intensive English Review
+PHL_STU_0785	8	JHS	Region XI	77	65	94	84	79	88.4	93.0	74.0	3.3	Science	65	Needs remediation	High	4.1	5	Intensive Science Review
+PHL_STU_0786	12	HUMSS	Region II	74	86	90	83	73	99.0	98.0	84.7	4.0	Araling Panlipunan	73	Needs reinforcement	Medium	2.8	4	Focused Araling Panlipunan Review
+PHL_STU_0787	10	JHS	Region XII	69	81	84	98	93	99.4	95.2	71.4	1.0	Math	69	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_0788	9	JHS	Region I	68	77	94	72	83	92.8	83.7	69.1	2.1	Math	68	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0789	9	JHS	Region III	98	76	84	82	100	95.7	92.1	70.4	2.7	Science	76	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0790	12	GAS	NCR	81	88	78	75	78	82.5	83.6	79.2	1.9	Filipino	75	Needs reinforcement	Medium	1.8	4	Focused Filipino Review
+PHL_STU_0791	7	JHS	Region I	67	88	86	88	79	94.2	88.2	87.6	0.5	Math	67	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0792	10	JHS	Region XII	81	78	75	79	78	96.1	76.6	77.6	0.8	English	75	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0793	9	JHS	Region V	89	85	74	88	83	100.0	86.2	72.4	0.9	English	74	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0794	10	JHS	Region II	80	88	88	87	95	87.3	77.7	67.7	1.2	Math	80	Needs enrichment	Low	1.3	3	Maintenance Math Review
+PHL_STU_0795	7	JHS	CAR	92	83	89	89	91	91.1	80.4	92.6	2.3	Science	83	Needs enrichment	Low	1.7	3	Maintenance Science Review
+PHL_STU_0796	12	HUMSS	Region VII	63	78	72	87	73	91.5	86.2	60.4	3.3	Math	63	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0797	12	HUMSS	Region II	58	83	72	81	92	95.2	100.0	76.1	0.8	Math	58	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0798	10	JHS	Region I	81	71	78	72	89	96.3	85.6	85.4	1.4	Science	71	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0799	11	GAS	CAR	81	81	76	91	87	97.4	81.9	76.0	1.1	English	76	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0800	12	GAS	BARMM	50	78	86	94	79	96.9	74.5	72.3	2.5	Math	50	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0801	11	ABM	Region X	72	76	82	75	80	82.1	90.1	83.4	1.4	Math	72	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0802	7	JHS	Region III	68	64	91	89	85	75.3	79.0	67.1	1.2	Science	64	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0803	10	JHS	Region VI	64	71	85	74	80	87.9	85.4	60.6	0.6	Math	64	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0804	10	JHS	Region IV-A	68	76	77	85	93	90.8	88.3	81.5	3.6	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0805	9	JHS	Region III	84	88	67	86	80	87.3	93.4	68.0	4.4	English	67	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0806	11	HUMSS	Region VII	68	83	83	80	70	88.2	89.6	79.3	2.3	Math	68	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0807	12	ABM	Region V	68	88	68	84	75	89.0	71.0	76.8	3.7	Math	68	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0808	12	HUMSS	MIMAROPA	62	91	77	90	75	94.5	66.5	80.6	1.6	Math	62	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0809	9	JHS	MIMAROPA	91	83	76	82	82	84.8	88.3	75.7	2.2	English	76	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0810	7	JHS	Region IV-A	82	81	78	78	86	90.5	82.8	83.5	2.9	English	78	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_0811	12	STEM	Region I	53	71	71	73	84	90.6	85.5	71.0	1.4	Math	53	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0812	11	STEM	Region XII	68	98	76	80	87	94.3	97.5	85.8	2.0	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0813	7	JHS	Region II	83	67	91	74	82	98.0	76.5	65.8	1.9	Science	67	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0814	12	GAS	Region IX	91	81	91	80	82	100.0	93.6	89.7	2.6	Filipino	80	Needs enrichment	Low	1.7	3	Maintenance Filipino Review
+PHL_STU_0815	12	HUMSS	Region IV-A	86	87	94	79	96	86.5	76.5	98.5	2.3	Filipino	79	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0816	10	JHS	Region II	74	88	82	89	92	79.0	96.1	79.1	1.5	Math	74	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_0817	10	JHS	Region XII	59	70	84	84	87	89.5	88.8	93.7	1.9	Math	59	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0818	9	JHS	Region VI	87	76	91	100	90	81.5	68.4	96.3	3.3	Science	76	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0819	7	JHS	Region III	75	73	70	67	71	100.0	78.2	74.8	2.7	Filipino	67	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0820	8	JHS	Region X	79	62	88	86	78	85.8	99.2	78.5	2.7	Science	62	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0821	11	GAS	Region III	76	81	92	79	81	94.4	98.1	69.9	4.5	Math	76	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_0822	7	JHS	CARAGA	64	74	75	75	78	96.6	87.4	70.5	1.1	Math	64	Needs remediation	High	2.7	5	Intensive Math Review
+PHL_STU_0823	8	JHS	Region XI	82	94	93	83	73	93.0	85.2	80.3	2.9	Araling Panlipunan	73	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_0824	9	JHS	CARAGA	80	86	98	82	87	100.0	84.2	61.6	2.3	Math	80	Needs enrichment	Low	1.8	3	Maintenance Math Review
+PHL_STU_0825	10	JHS	Region XII	74	80	88	92	94	89.8	85.9	86.3	2.5	Math	74	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0826	12	HUMSS	Region II	83	76	87	84	84	86.0	80.7	79.7	2.4	Science	76	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0827	9	JHS	MIMAROPA	64	81	73	77	89	85.7	92.9	84.8	1.5	Math	64	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0828	9	JHS	CARAGA	75	78	91	86	84	95.5	87.2	76.2	1.2	Math	75	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0829	11	STEM	Region V	78	81	74	81	81	89.9	73.3	84.7	2.2	English	74	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0830	9	JHS	BARMM	61	97	85	74	90	85.7	87.9	80.5	1.4	Math	61	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0831	8	JHS	CARAGA	77	70	86	81	74	93.6	83.5	83.1	1.8	Science	70	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0832	9	JHS	Region VII	85	78	56	85	71	95.3	79.2	87.0	3.0	English	56	Needs remediation	High	3.8	5	Intensive English Review
+PHL_STU_0833	7	JHS	Region VII	75	86	85	84	74	92.6	99.1	65.4	1.0	Araling Panlipunan	74	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0834	8	JHS	CAR	78	76	100	86	90	96.4	82.9	71.0	2.0	Science	76	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_0835	9	JHS	Region VI	84	94	65	79	85	91.5	64.4	100.0	3.3	English	65	Needs remediation	High	3.5	5	Intensive English Review
+PHL_STU_0836	9	JHS	BARMM	74	86	82	86	87	87.4	79.8	80.1	1.7	Math	74	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0837	12	STEM	Region VIII	75	74	66	84	96	95.9	90.9	60.8	3.7	English	66	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_0838	9	JHS	Region VII	66	82	75	84	76	85.7	73.7	60.9	0.6	Math	66	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0839	10	JHS	BARMM	78	74	67	83	92	84.2	90.6	77.3	4.0	English	67	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_0840	10	JHS	Region II	75	73	83	100	81	97.9	73.0	72.8	2.2	Science	73	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0841	7	JHS	CARAGA	83	79	88	92	80	88.9	94.0	69.9	0.9	Science	79	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0842	10	JHS	Region XII	84	91	85	85	85	100.0	76.8	95.9	3.0	Math	84	Needs enrichment	Low	1.7	3	Maintenance Math Review
+PHL_STU_0843	8	JHS	Region III	86	87	75	77	86	96.1	78.8	74.3	2.6	English	75	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0844	12	TVL	Region IV-A	73	80	77	81	83	88.5	78.2	86.2	3.6	Math	73	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0845	7	JHS	BARMM	56	87	84	96	88	93.9	87.4	80.5	0.7	Math	56	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0846	9	JHS	NCR	85	82	75	78	85	100.0	98.6	75.1	1.1	English	75	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0847	7	JHS	Region II	82	69	71	82	83	95.5	82.1	66.6	3.0	Science	69	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_0848	12	ABM	BARMM	72	79	80	81	81	94.5	81.9	85.7	4.7	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0849	9	JHS	Region VI	84	79	74	86	86	87.4	76.8	54.6	2.8	English	74	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0850	10	JHS	CAR	64	87	85	80	75	100.0	67.4	86.7	2.9	Math	64	Needs remediation	High	4.1	5	Intensive Math Review
+PHL_STU_0851	7	JHS	Region V	88	75	92	84	76	98.9	77.7	79.5	1.4	Science	75	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_0852	11	TVL	Region XII	75	72	100	80	81	87.5	70.7	84.2	2.0	Science	72	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0853	8	JHS	MIMAROPA	70	80	85	94	88	100.0	65.0	78.1	1.6	Math	70	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_0854	12	STEM	Region IV-A	72	74	87	78	99	92.0	81.3	65.7	2.7	Math	72	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0855	8	JHS	NCR	76	77	77	91	83	86.0	77.1	82.0	3.1	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0856	8	JHS	Region XII	78	79	78	78	72	87.4	94.4	86.5	2.4	Araling Panlipunan	72	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_0857	7	JHS	MIMAROPA	78	77	92	76	78	96.3	74.3	73.2	3.0	Filipino	76	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0858	9	JHS	BARMM	74	89	80	77	89	86.0	88.0	84.6	2.2	Math	74	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0859	10	JHS	CAR	80	93	83	69	77	84.4	87.9	81.0	3.5	Filipino	69	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0860	7	JHS	Region VI	78	88	92	87	75	88.4	94.0	82.5	1.3	Araling Panlipunan	75	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_0861	11	HUMSS	Region VI	72	64	80	74	89	89.3	80.3	69.4	3.6	Science	64	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0862	9	JHS	Region X	70	74	94	80	87	87.0	93.9	90.8	1.5	Math	70	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0863	10	JHS	Region IV-A	84	78	87	89	74	88.3	87.0	81.0	2.2	Araling Panlipunan	74	Needs reinforcement	Medium	2.1	4	Focused Araling Panlipunan Review
+PHL_STU_0864	9	JHS	Region IV-A	83	63	86	89	78	96.5	92.3	86.3	1.0	Science	63	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0865	9	JHS	Region I	79	72	77	72	93	92.5	100.0	74.1	2.7	Science	72	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0866	10	JHS	BARMM	87	78	86	85	90	87.9	80.9	87.8	2.3	Science	78	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0867	7	JHS	BARMM	58	76	79	92	76	88.4	83.5	73.8	2.9	Math	58	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0868	8	JHS	Region IX	72	80	86	78	70	90.2	78.7	69.1	0.5	Araling Panlipunan	70	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_0869	12	ABM	CARAGA	66	68	81	87	86	90.6	95.9	95.7	2.3	Math	66	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0870	12	HUMSS	Region XII	100	76	90	74	82	90.6	100.0	54.3	2.6	Filipino	74	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_0871	9	JHS	Region X	85	81	82	86	85	96.3	88.6	100.0	1.2	Science	81	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_0872	8	JHS	NCR	77	80	98	84	88	92.2	67.5	85.0	2.7	Math	77	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_0873	10	JHS	BARMM	86	84	80	88	77	92.4	74.1	74.9	0.5	Araling Panlipunan	77	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0874	9	JHS	Region I	89	83	78	88	81	99.6	92.4	81.3	2.1	English	78	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_0875	7	JHS	Region XII	89	76	85	72	78	100.0	71.7	85.0	3.6	Filipino	72	Needs reinforcement	Medium	2.0	4	Focused Filipino Review
+PHL_STU_0876	7	JHS	Region II	87	81	91	84	78	83.6	76.6	74.7	2.1	Araling Panlipunan	78	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_0877	11	ABM	Region II	75	73	91	95	88	81.5	76.3	98.4	1.5	Science	73	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_0878	10	JHS	BARMM	73	78	83	66	85	88.9	81.3	92.8	2.1	Filipino	66	Needs remediation	High	3.8	5	Intensive Filipino Review
+PHL_STU_0879	7	JHS	Region VIII	68	70	85	91	73	95.7	84.3	100.0	2.3	Math	68	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0880	8	JHS	Region I	83	90	85	96	89	93.3	65.0	65.8	3.1	Math	83	Needs enrichment	Low	1.6	3	Maintenance Math Review
+PHL_STU_0881	8	JHS	Region V	76	78	73	71	82	97.3	68.3	80.2	2.3	Filipino	71	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_0882	10	JHS	Region XI	74	90	90	78	89	88.6	68.5	64.1	3.0	Math	74	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0883	7	JHS	NCR	73	83	72	87	77	79.3	69.5	67.1	2.3	English	72	Needs reinforcement	Medium	2.9	4	Focused English Review
+PHL_STU_0884	7	JHS	Region XI	93	72	73	76	78	82.8	82.1	74.7	1.5	Science	72	Needs reinforcement	Medium	3.0	4	Focused Science Review
+PHL_STU_0885	11	HUMSS	CAR	88	82	82	94	86	94.4	83.8	74.9	0.8	Science	82	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_0886	8	JHS	Region II	96	87	79	91	76	97.4	91.1	81.7	2.6	Araling Panlipunan	76	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0887	10	JHS	Region IV-A	83	79	88	72	82	79.6	87.0	76.9	0.5	Filipino	72	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_0888	8	JHS	NCR	79	81	86	77	76	99.5	76.8	86.0	0.5	Araling Panlipunan	76	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0889	7	JHS	BARMM	78	75	83	89	81	93.8	84.1	81.2	0.8	Science	75	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0890	8	JHS	Region V	68	80	73	89	84	90.6	91.5	94.5	2.9	Math	68	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0891	11	TVL	NCR	65	82	82	100	84	87.2	80.0	86.3	0.7	Math	65	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0892	12	STEM	Region III	83	75	82	76	81	100.0	79.2	66.2	2.7	Science	75	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0893	11	GAS	CARAGA	69	70	84	95	86	96.4	73.5	76.5	1.2	Math	69	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0894	9	JHS	Region IV-A	80	92	79	76	85	93.9	74.8	77.2	2.1	Filipino	76	Needs reinforcement	Medium	1.7	4	Focused Filipino Review
+PHL_STU_0895	10	JHS	Region V	89	85	86	87	83	86.6	88.2	82.4	2.1	Araling Panlipunan	83	Needs enrichment	Low	1.5	3	Maintenance Araling Panlipunan Review
+PHL_STU_0896	8	JHS	Region X	71	75	79	90	80	100.0	82.0	88.8	2.0	Math	71	Needs reinforcement	Medium	3.2	4	Focused Math Review
+PHL_STU_0897	8	JHS	CARAGA	98	82	85	59	91	91.2	99.6	80.8	1.6	Filipino	59	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_0898	12	HUMSS	Region I	68	67	88	90	87	92.8	75.9	83.8	0.6	Science	67	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0899	7	JHS	Region IX	88	62	78	94	77	91.4	88.9	66.7	2.2	Science	62	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_0900	7	JHS	CARAGA	82	90	76	92	89	86.4	85.5	73.4	2.8	English	76	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0901	8	JHS	Region VIII	90	82	86	99	90	92.9	81.2	58.9	2.9	Science	82	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_0902	7	JHS	Region VII	67	80	71	91	83	95.2	78.1	82.4	2.3	Math	67	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0903	8	JHS	Region II	100	82	91	79	84	88.4	87.4	86.4	2.5	Filipino	79	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0904	10	JHS	Region IX	76	100	82	93	70	92.4	86.9	64.8	1.4	Araling Panlipunan	70	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_0905	9	JHS	CAR	85	88	81	78	78	91.4	83.8	79.6	2.6	Filipino	78	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0906	12	TVL	Region III	92	71	86	84	90	96.5	85.8	77.0	2.6	Science	71	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0907	11	TVL	Region V	72	65	86	90	79	89.2	82.3	94.9	1.9	Science	65	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0908	9	JHS	MIMAROPA	86	89	82	87	83	92.4	67.2	69.1	2.2	English	82	Needs enrichment	Low	1.9	3	Maintenance English Review
+PHL_STU_0909	8	JHS	Region XI	70	88	89	94	78	93.6	82.8	87.2	2.2	Math	70	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0910	9	JHS	Region I	92	85	77	100	86	89.1	79.6	89.4	2.7	English	77	Needs reinforcement	Medium	2.9	4	Focused English Review
+PHL_STU_0911	10	JHS	CARAGA	70	73	88	74	87	86.0	99.5	76.1	0.7	Math	70	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_0912	8	JHS	CARAGA	78	83	73	80	87	87.0	87.7	80.9	0.6	English	73	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0913	10	JHS	Region V	81	73	86	86	76	93.5	83.8	88.8	0.7	Science	73	Needs reinforcement	Medium	3.0	4	Focused Science Review
+PHL_STU_0914	9	JHS	NCR	86	86	79	79	85	89.6	86.2	67.0	1.8	English	79	Needs reinforcement	Medium	2.0	4	Focused English Review
+PHL_STU_0915	10	JHS	BARMM	98	89	72	82	95	89.5	72.8	73.7	2.7	English	72	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_0916	9	JHS	Region IX	73	75	84	89	89	94.6	76.5	79.9	0.5	Math	73	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0917	8	JHS	Region VIII	89	90	82	88	85	97.1	79.0	98.6	2.3	English	82	Needs enrichment	Low	1.5	3	Maintenance English Review
+PHL_STU_0918	12	ABM	Region III	98	81	70	85	70	98.2	85.5	74.0	3.4	English	70	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0919	11	TVL	Region IX	80	84	65	84	82	87.3	78.1	75.3	2.5	English	65	Needs remediation	High	3.1	5	Intensive English Review
+PHL_STU_0920	7	JHS	BARMM	72	68	81	81	96	96.5	77.5	93.5	0.5	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0921	12	GAS	Region IV-A	61	82	95	94	93	100.0	72.4	84.6	2.7	Math	61	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0922	9	JHS	NCR	97	74	85	96	87	91.8	82.2	99.8	2.4	Science	74	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_0923	12	HUMSS	Region III	76	84	77	91	79	90.6	83.5	88.9	1.9	Math	76	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0924	11	HUMSS	Region XI	68	93	91	74	84	89.3	85.9	76.5	2.4	Math	68	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0925	9	JHS	Region III	64	83	89	81	89	84.6	75.7	75.1	0.8	Math	64	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0926	7	JHS	NCR	68	72	92	85	91	96.1	85.3	69.8	2.3	Math	68	Needs remediation	High	4.3	5	Intensive Math Review
+PHL_STU_0927	8	JHS	CARAGA	87	86	87	75	86	90.6	72.6	64.9	2.7	Filipino	75	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_0928	10	JHS	Region VI	89	84	89	84	90	90.1	80.0	81.4	1.5	Science	84	Needs enrichment	Low	1.1	3	Maintenance Science Review
+PHL_STU_0929	10	JHS	Region III	85	99	88	83	84	95.1	84.7	84.3	1.7	Filipino	83	Needs enrichment	Low	1.3	3	Maintenance Filipino Review
+PHL_STU_0930	8	JHS	CAR	79	82	78	92	83	95.7	79.7	85.5	1.6	English	78	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0931	7	JHS	Region XII	66	75	69	79	81	87.4	67.9	76.8	1.7	Math	66	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0932	11	GAS	MIMAROPA	71	87	78	92	87	87.5	69.0	97.3	1.4	Math	71	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0933	12	HUMSS	Region II	67	79	91	75	91	87.3	84.0	64.4	1.4	Math	67	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0934	10	JHS	NCR	84	81	79	76	89	100.0	87.2	63.3	2.7	Filipino	76	Needs reinforcement	Medium	2.8	4	Focused Filipino Review
+PHL_STU_0935	8	JHS	Region X	67	72	81	80	75	99.9	85.1	69.8	0.5	Math	67	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_0936	8	JHS	MIMAROPA	71	79	73	83	76	95.2	87.4	78.1	2.4	Math	71	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0937	7	JHS	Region XII	76	80	78	64	92	88.7	79.5	67.0	2.7	Filipino	64	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_0938	12	GAS	Region XI	61	79	82	87	85	89.5	88.6	91.5	0.8	Math	61	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_0939	7	JHS	Region VII	78	75	86	97	86	93.2	85.0	70.6	2.1	Science	75	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0940	10	JHS	Region VI	77	83	78	88	85	100.0	76.2	68.8	1.3	Math	77	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_0941	8	JHS	Region V	90	72	78	81	96	92.7	86.6	88.6	3.3	Science	72	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0942	10	JHS	Region VII	70	70	89	74	81	94.1	84.7	80.1	2.0	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_0943	10	JHS	BARMM	65	86	85	68	92	75.7	97.1	85.8	3.7	Math	65	Needs remediation	High	2.8	5	Intensive Math Review
+PHL_STU_0944	11	ABM	CAR	74	86	86	70	86	92.5	94.4	77.5	3.5	Filipino	70	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_0945	8	JHS	Region IV-A	67	68	94	82	73	82.6	81.2	80.7	2.5	Math	67	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0946	7	JHS	Region III	78	64	78	100	78	88.1	78.2	63.7	4.3	Science	64	Needs remediation	High	3.0	5	Intensive Science Review
+PHL_STU_0947	7	JHS	Region VI	59	71	82	61	80	91.3	96.0	76.5	0.6	Math	59	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_0948	12	STEM	Region III	72	79	86	89	92	89.2	87.0	67.5	3.6	Math	72	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0949	12	GAS	Region VI	69	90	75	78	93	87.2	80.4	97.5	1.9	Math	69	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0950	10	JHS	BARMM	84	79	84	80	86	87.2	64.1	90.9	2.1	Science	79	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_0951	10	JHS	BARMM	70	73	82	75	80	89.7	75.2	71.5	1.7	Math	70	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_0952	10	JHS	Region IX	61	81	100	72	78	89.5	74.6	75.9	0.7	Math	61	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0953	8	JHS	MIMAROPA	76	79	83	84	92	91.1	80.7	76.4	2.8	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_0954	12	GAS	Region I	81	68	91	85	75	90.7	87.6	99.5	1.0	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0955	9	JHS	Region VII	75	68	89	88	83	98.7	88.9	82.0	1.6	Science	68	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0956	9	JHS	CAR	72	68	73	70	100	78.7	95.5	73.7	1.7	Science	68	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_0957	10	JHS	Region I	71	100	70	90	80	92.5	90.4	79.5	3.2	English	70	Needs reinforcement	Medium	1.9	4	Focused English Review
+PHL_STU_0958	7	JHS	CARAGA	79	88	84	90	75	91.4	70.3	62.6	2.1	Araling Panlipunan	75	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_0959	7	JHS	CAR	69	75	92	86	72	90.2	91.3	77.3	0.5	Math	69	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0960	11	TVL	Region VII	75	90	84	80	100	86.8	97.6	67.2	1.3	Math	75	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_0961	7	JHS	Region IV-A	86	75	83	85	86	90.1	97.2	59.5	0.6	Science	75	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0962	10	JHS	Region VIII	65	90	80	82	78	81.2	71.1	97.9	2.7	Math	65	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0963	8	JHS	MIMAROPA	78	81	71	91	83	92.2	80.3	77.7	1.0	English	71	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_0964	9	JHS	Region XII	60	74	74	80	79	93.3	90.6	70.3	1.6	Math	60	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0965	8	JHS	Region IV-A	80	86	69	84	71	86.8	71.6	61.0	4.0	English	69	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_0966	9	JHS	Region VI	68	81	73	69	90	100.0	66.5	75.8	2.8	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0967	11	TVL	Region IX	88	84	78	85	84	90.3	84.8	76.5	1.0	English	78	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0968	8	JHS	Region I	63	82	88	77	89	91.3	75.9	85.7	3.0	Math	63	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0969	10	JHS	Region XII	82	82	78	87	84	99.0	67.3	68.5	1.5	English	78	Needs reinforcement	Medium	2.9	4	Focused English Review
+PHL_STU_0970	9	JHS	CAR	90	87	84	89	85	100.0	93.1	72.7	3.0	English	84	Needs enrichment	Low	1.4	3	Maintenance English Review
+PHL_STU_0971	10	JHS	CAR	68	100	83	78	68	84.3	83.5	68.8	1.8	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0972	12	ABM	Region I	69	91	86	83	90	87.5	77.3	75.8	1.2	Math	69	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_0973	11	TVL	Region IV-A	69	82	74	84	76	90.4	73.3	58.1	1.1	Math	69	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_0974	8	JHS	Region XII	73	77	90	86	78	86.5	83.6	70.0	2.5	Math	73	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0975	7	JHS	Region VII	83	78	71	89	80	96.1	86.6	84.3	3.1	English	71	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_0976	8	JHS	Region VI	72	69	78	88	70	85.9	84.9	65.7	2.6	Science	69	Needs remediation	High	2.7	5	Intensive Science Review
+PHL_STU_0977	10	JHS	NCR	67	86	82	80	80	98.6	68.3	88.0	1.8	Math	67	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_0978	7	JHS	CARAGA	58	71	88	96	79	94.7	86.3	86.7	0.5	Math	58	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_0979	9	JHS	Region IV-A	94	77	93	89	81	98.0	88.3	87.6	1.6	Science	77	Needs reinforcement	Medium	2.6	4	Focused Science Review
+PHL_STU_0980	10	JHS	Region VI	95	86	88	94	72	85.9	78.9	78.0	0.9	Araling Panlipunan	72	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_0981	8	JHS	Region II	84	78	93	86	90	88.7	91.4	77.1	3.6	Science	78	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_0982	11	TVL	CAR	70	76	75	86	87	96.4	74.3	81.2	1.8	Math	70	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_0983	7	JHS	Region II	85	69	92	82	78	95.3	93.6	91.2	2.5	Science	69	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_0984	7	JHS	NCR	87	91	90	79	80	89.3	83.2	90.3	1.9	Filipino	79	Needs reinforcement	Medium	2.0	4	Focused Filipino Review
+PHL_STU_0985	11	STEM	Region VII	75	73	63	91	90	90.1	77.5	61.4	2.6	English	63	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_0986	9	JHS	Region XII	78	75	80	85	82	88.4	79.1	69.3	2.9	Science	75	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_0987	11	HUMSS	CARAGA	90	64	87	82	75	90.0	91.0	67.5	4.5	Science	64	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_0988	9	JHS	Region II	62	80	78	75	83	85.2	84.1	85.3	1.7	Math	62	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_0989	8	JHS	CAR	88	77	73	95	76	84.2	87.8	71.2	3.2	English	73	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_0990	11	HUMSS	Region X	75	82	99	84	79	97.0	91.7	76.0	2.5	Math	75	Needs reinforcement	Medium	3.2	4	Focused Math Review
+PHL_STU_0991	11	GAS	NCR	67	69	83	73	84	89.8	77.3	95.1	1.6	Math	67	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_0992	11	HUMSS	BARMM	68	87	83	84	91	97.9	83.1	89.2	1.7	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_0993	8	JHS	Region X	69	63	72	81	98	94.6	80.0	91.8	2.7	Science	63	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_0994	10	JHS	Region II	66	79	77	81	94	92.9	91.2	70.8	1.9	Math	66	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_0995	9	JHS	MIMAROPA	96	81	75	88	83	86.7	78.6	50.3	2.3	English	75	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_0996	7	JHS	BARMM	83	81	91	81	100	83.7	82.4	74.0	2.9	Science	81	Needs enrichment	Low	1.3	3	Maintenance Science Review
+PHL_STU_0997	12	STEM	Region VI	89	81	86	81	88	88.3	100.0	63.6	4.7	Science	81	Needs enrichment	Low	1.3	3	Maintenance Science Review
+PHL_STU_0998	7	JHS	Region II	84	87	77	94	77	100.0	93.6	58.6	2.2	English	77	Needs reinforcement	Medium	3.0	4	Focused English Review
+PHL_STU_0999	12	GAS	NCR	79	92	86	69	85	96.3	72.7	89.3	1.1	Filipino	69	Needs remediation	High	3.7	5	Intensive Filipino Review
+PHL_STU_1000	9	JHS	Region VII	79	79	80	83	79	87.7	90.1	69.1	2.6	Math	79	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_1001	8	JHS	Region II	74	71	84	90	75	88.3	88.2	69.9	1.7	Science	71	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_1002	10	JHS	Region VI	75	85	84	88	76	85.4	72.1	74.3	4.1	Math	75	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_1003	12	STEM	Region X	64	77	85	91	83	81.7	81.0	94.5	1.7	Math	64	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_1004	11	GAS	Region XI	89	91	84	99	89	91.6	73.5	76.4	2.2	English	84	Needs enrichment	Low	1.5	3	Maintenance English Review
+PHL_STU_1005	11	TVL	Region VII	60	75	85	97	91	100.0	60.5	87.5	2.8	Math	60	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1006	10	JHS	Region IV-A	67	72	92	74	75	100.0	80.7	74.8	2.7	Math	67	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_1007	11	HUMSS	CARAGA	98	81	87	70	82	94.6	77.4	62.2	3.6	Filipino	70	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_1008	12	GAS	Region IV-A	79	64	79	86	87	87.4	72.1	66.1	2.9	Science	64	Needs remediation	High	3.6	5	Intensive Science Review
+PHL_STU_1009	8	JHS	BARMM	80	76	81	72	85	82.3	81.9	78.0	4.5	Filipino	72	Needs reinforcement	Medium	2.5	4	Focused Filipino Review
+PHL_STU_1010	9	JHS	Region VII	84	77	92	68	89	97.3	62.9	79.1	2.6	Filipino	68	Needs remediation	High	3.3	5	Intensive Filipino Review
+PHL_STU_1011	8	JHS	Region I	63	82	83	86	81	93.7	82.4	83.4	3.5	Math	63	Needs remediation	High	3.7	5	Intensive Math Review
+PHL_STU_1012	12	HUMSS	Region XII	64	71	79	88	93	89.1	82.1	83.4	1.7	Math	64	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_1013	12	STEM	Region XII	74	72	77	97	84	88.1	88.1	87.0	4.2	Science	72	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_1014	7	JHS	Region II	69	90	84	89	89	94.6	67.6	70.3	1.9	Math	69	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_1015	11	GAS	Region VI	77	80	75	98	81	86.0	100.0	96.3	3.7	English	75	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_1016	12	STEM	BARMM	83	88	92	86	84	92.4	97.8	97.2	3.1	Math	83	Needs enrichment	Low	1.8	3	Maintenance Math Review
+PHL_STU_1017	8	JHS	Region VIII	92	75	74	74	73	83.7	75.0	72.8	2.3	Araling Panlipunan	73	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_1018	10	JHS	Region VI	86	80	94	90	78	100.0	95.1	70.1	3.7	Araling Panlipunan	78	Needs reinforcement	Medium	2.5	4	Focused Araling Panlipunan Review
+PHL_STU_1019	12	ABM	Region VII	68	82	80	94	83	86.9	89.7	60.2	2.2	Math	68	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_1020	7	JHS	Region X	74	96	73	86	85	94.9	78.0	79.7	3.6	English	73	Needs reinforcement	Medium	3.3	4	Focused English Review
+PHL_STU_1021	11	HUMSS	Region V	72	78	84	95	100	83.8	76.5	82.5	2.6	Math	72	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_1022	8	JHS	MIMAROPA	68	79	74	82	81	90.0	77.2	72.2	1.8	Math	68	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_1023	12	ABM	BARMM	66	90	82	87	74	96.3	100.0	80.8	2.5	Math	66	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_1024	12	STEM	Region XII	95	77	77	82	96	97.6	94.2	64.1	2.2	Science	77	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_1025	12	TVL	Region XII	78	83	90	100	92	95.6	80.2	87.7	1.8	Math	78	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_1026	9	JHS	NCR	76	89	83	90	76	90.2	81.0	72.7	2.4	Math	76	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_1027	12	HUMSS	Region XI	83	75	72	74	87	87.0	89.6	80.9	2.6	English	72	Needs reinforcement	Medium	3.2	4	Focused English Review
+PHL_STU_1028	12	STEM	Region III	83	83	77	98	90	84.5	89.2	80.1	0.5	English	77	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_1029	8	JHS	Region VIII	89	96	88	77	85	100.0	73.4	58.4	2.7	Filipino	77	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_1030	11	HUMSS	CARAGA	71	88	92	83	86	91.6	84.7	86.3	2.9	Math	71	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_1031	7	JHS	CAR	82	83	82	87	80	92.7	77.0	70.2	3.7	Araling Panlipunan	80	Needs enrichment	Low	1.5	3	Maintenance Araling Panlipunan Review
+PHL_STU_1032	10	JHS	Region V	69	78	74	87	88	98.0	83.4	80.0	1.0	Math	69	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_1033	8	JHS	Region VIII	76	75	90	87	81	94.5	81.6	63.9	1.2	Science	75	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_1034	7	JHS	Region I	79	71	88	74	65	90.2	91.2	73.2	2.4	Araling Panlipunan	65	Needs remediation	High	3.9	5	Intensive Araling Panlipunan Review
+PHL_STU_1035	7	JHS	NCR	80	94	92	87	85	95.5	79.6	81.6	1.5	Math	80	Needs enrichment	Low	1.7	3	Maintenance Math Review
+PHL_STU_1036	11	GAS	Region VIII	79	92	84	92	72	87.3	83.1	67.2	1.0	Araling Panlipunan	72	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_1037	8	JHS	CARAGA	86	74	78	92	91	81.7	65.1	67.8	1.8	Science	74	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_1038	11	TVL	CARAGA	72	83	86	73	76	99.5	84.9	79.3	1.8	Math	72	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1039	7	JHS	Region VII	80	81	85	78	67	87.8	75.0	76.3	1.2	Araling Panlipunan	67	Needs remediation	High	3.1	5	Intensive Araling Panlipunan Review
+PHL_STU_1040	8	JHS	Region IV-A	70	91	77	75	72	89.2	68.3	81.5	1.2	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1041	10	JHS	Region II	100	83	84	86	84	89.7	92.2	74.3	2.1	Science	83	Needs enrichment	Low	2.1	3	Maintenance Science Review
+PHL_STU_1042	11	TVL	Region X	69	80	80	71	85	87.4	81.6	84.4	0.8	Math	69	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_1043	8	JHS	Region XI	71	75	88	74	74	97.6	63.3	72.3	0.7	Math	71	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1044	10	JHS	Region I	87	83	86	78	76	93.2	74.9	84.0	2.3	Araling Panlipunan	76	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_1045	12	TVL	Region VII	74	77	74	69	84	89.2	82.0	68.9	3.7	Filipino	69	Needs remediation	High	3.2	5	Intensive Filipino Review
+PHL_STU_1046	10	JHS	Region IV-A	87	82	73	83	91	83.3	82.3	71.9	2.9	English	73	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_1047	8	JHS	NCR	80	79	81	66	76	92.8	77.5	85.3	3.4	Filipino	66	Needs remediation	High	2.9	5	Intensive Filipino Review
+PHL_STU_1048	7	JHS	Region XI	74	77	82	87	87	76.3	51.7	72.9	0.5	Math	74	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_1049	12	STEM	Region V	70	71	88	80	72	92.4	77.0	66.3	0.8	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_1050	7	JHS	Region XI	70	85	86	78	86	99.1	91.6	95.3	2.2	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1051	12	GAS	Region VII	74	80	94	79	89	91.4	94.6	77.6	3.0	Math	74	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_1052	10	JHS	BARMM	76	96	78	83	88	98.2	76.5	82.7	2.8	Math	76	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_1053	12	TVL	Region VI	70	71	78	88	91	83.6	99.0	55.4	0.9	Math	70	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_1054	11	STEM	Region IV-A	77	86	74	94	90	100.0	67.4	91.3	3.3	English	74	Needs reinforcement	Medium	2.4	4	Focused English Review
+PHL_STU_1055	12	STEM	Region VIII	67	79	88	91	97	97.6	74.7	100.0	2.1	Math	67	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_1056	9	JHS	MIMAROPA	86	99	82	100	85	93.9	90.0	90.4	3.0	English	82	Needs enrichment	Low	1.3	3	Maintenance English Review
+PHL_STU_1057	11	TVL	BARMM	87	85	67	88	97	87.4	88.6	91.8	1.6	English	67	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_1058	9	JHS	NCR	71	83	84	84	77	86.4	81.9	73.9	0.7	Math	71	Needs reinforcement	Medium	2.5	4	Focused Math Review
+PHL_STU_1059	9	JHS	Region III	70	79	84	79	83	90.6	71.9	80.5	3.0	Math	70	Needs reinforcement	Medium	2.1	4	Focused Math Review
+PHL_STU_1060	10	JHS	Region VI	80	74	81	80	83	98.2	71.9	82.9	2.7	Science	74	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_1061	12	STEM	CAR	91	83	84	87	77	83.1	75.5	71.0	1.0	Araling Panlipunan	77	Needs reinforcement	Medium	2.7	4	Focused Araling Panlipunan Review
+PHL_STU_1062	12	STEM	Region VIII	93	68	72	75	67	91.1	72.3	76.8	1.5	Araling Panlipunan	67	Needs remediation	High	3.7	5	Intensive Araling Panlipunan Review
+PHL_STU_1063	11	TVL	Region IV-A	64	68	95	85	90	95.4	83.2	68.0	2.9	Math	64	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_1064	9	JHS	Region V	88	89	85	83	77	96.6	81.2	74.0	2.4	Araling Panlipunan	77	Needs reinforcement	Medium	2.4	4	Focused Araling Panlipunan Review
+PHL_STU_1065	9	JHS	Region II	77	64	68	77	81	95.4	71.5	86.4	2.7	Science	64	Needs remediation	High	3.4	5	Intensive Science Review
+PHL_STU_1066	11	GAS	Region VIII	78	77	82	75	95	82.5	78.8	60.3	1.7	Filipino	75	Needs reinforcement	Medium	2.1	4	Focused Filipino Review
+PHL_STU_1067	8	JHS	Region III	83	71	85	100	88	97.8	58.2	87.5	3.6	Science	71	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_1068	7	JHS	Region XII	73	76	73	72	96	91.4	85.1	62.2	2.1	Filipino	72	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_1069	9	JHS	CAR	89	82	86	82	85	84.5	88.5	78.5	0.5	Science	82	Needs enrichment	Low	1.7	3	Maintenance Science Review
+PHL_STU_1070	8	JHS	Region VIII	92	89	95	93	88	90.9	73.8	79.4	2.3	Araling Panlipunan	88	Needs enrichment	Low	1.6	3	Maintenance Araling Panlipunan Review
+PHL_STU_1071	8	JHS	Region X	93	91	77	87	82	79.2	74.9	83.7	2.8	English	77	Needs reinforcement	Medium	1.7	4	Focused English Review
+PHL_STU_1072	8	JHS	Region II	60	72	85	79	78	94.5	84.3	76.2	2.5	Math	60	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_1073	7	JHS	MIMAROPA	76	76	84	73	88	90.2	83.0	67.6	1.8	Filipino	73	Needs reinforcement	Medium	2.6	4	Focused Filipino Review
+PHL_STU_1074	7	JHS	Region VIII	59	100	90	84	81	83.4	89.0	79.8	0.5	Math	59	Needs remediation	High	4.0	5	Intensive Math Review
+PHL_STU_1075	12	HUMSS	Region II	70	78	81	62	89	89.3	75.0	99.7	1.6	Filipino	62	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_1076	9	JHS	Region XII	54	72	73	84	80	86.8	76.1	77.9	1.6	Math	54	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1077	9	JHS	NCR	83	74	89	83	83	87.1	80.0	69.2	1.5	Science	74	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_1078	10	JHS	Region I	80	78	74	92	83	77.4	72.4	73.3	2.8	English	74	Needs reinforcement	Medium	2.1	4	Focused English Review
+PHL_STU_1079	8	JHS	Region XI	74	76	96	74	92	81.0	79.8	79.5	1.9	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_1080	12	HUMSS	Region IV-A	70	78	86	80	81	89.6	72.6	75.3	3.6	Math	70	Needs reinforcement	Medium	2.0	4	Focused Math Review
+PHL_STU_1081	11	HUMSS	NCR	81	80	77	86	92	88.6	85.8	73.9	2.0	English	77	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_1082	7	JHS	Region IV-A	68	80	91	85	78	96.8	73.6	91.3	3.4	Math	68	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1083	9	JHS	Region IV-A	67	71	82	72	86	87.2	84.3	83.2	2.4	Math	67	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1084	12	TVL	CARAGA	66	83	80	78	79	87.8	95.1	76.8	2.5	Math	66	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_1085	12	GAS	Region III	76	81	77	94	92	88.1	85.9	76.9	1.5	Math	76	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1086	9	JHS	BARMM	72	84	67	85	78	89.8	83.6	79.7	0.8	English	67	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_1087	10	JHS	Region VII	74	65	87	70	79	91.5	69.7	83.6	2.1	Science	65	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_1088	7	JHS	MIMAROPA	83	81	69	90	75	88.6	94.5	90.8	3.9	English	69	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_1089	12	ABM	Region I	88	62	76	70	85	94.4	92.0	73.9	1.7	Science	62	Needs remediation	High	3.2	5	Intensive Science Review
+PHL_STU_1090	8	JHS	Region X	93	78	85	81	88	100.0	80.6	68.1	1.6	Science	78	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_1091	12	STEM	Region XII	79	86	78	88	87	86.0	78.5	72.4	2.0	English	78	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_1092	10	JHS	Region I	81	89	83	93	83	93.4	74.7	69.2	4.0	Math	81	Needs enrichment	Low	1.2	3	Maintenance Math Review
+PHL_STU_1093	10	JHS	Region II	80	83	72	64	79	91.2	98.1	62.7	3.0	Filipino	64	Needs remediation	High	3.4	5	Intensive Filipino Review
+PHL_STU_1094	10	JHS	Region III	61	86	79	89	82	97.3	89.1	92.1	3.4	Math	61	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_1095	8	JHS	NCR	74	77	83	90	82	92.2	75.2	86.5	0.5	Math	74	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_1096	8	JHS	Region II	74	75	74	79	86	86.6	91.9	55.2	1.4	Math	74	Needs reinforcement	Medium	2.9	4	Focused Math Review
+PHL_STU_1097	8	JHS	Region IX	73	100	95	84	85	84.0	94.1	80.2	1.4	Math	73	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_1098	8	JHS	Region VII	78	87	77	59	96	94.7	81.8	74.2	3.3	Filipino	59	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_1099	11	GAS	Region X	76	69	93	61	84	84.5	78.9	73.0	2.9	Filipino	61	Needs remediation	High	3.5	5	Intensive Filipino Review
+PHL_STU_1100	9	JHS	Region XI	68	64	81	92	87	98.1	73.1	53.1	3.3	Science	64	Needs remediation	High	2.9	5	Intensive Science Review
+PHL_STU_1101	7	JHS	Region III	76	76	69	79	85	94.3	88.4	77.7	0.5	English	69	Needs remediation	High	3.7	5	Intensive English Review
+PHL_STU_1102	12	STEM	Region II	72	91	73	80	82	91.5	78.2	78.8	3.3	Math	72	Needs reinforcement	Medium	3.1	4	Focused Math Review
+PHL_STU_1103	12	HUMSS	Region XI	52	80	83	85	86	83.1	77.8	66.2	2.9	Math	52	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1104	12	GAS	Region VII	64	60	90	80	81	95.1	81.9	94.2	1.3	Science	60	Needs remediation	High	3.9	5	Intensive Science Review
+PHL_STU_1105	12	HUMSS	BARMM	79	78	96	79	84	100.0	74.6	85.9	2.0	Science	78	Needs reinforcement	Medium	2.1	4	Focused Science Review
+PHL_STU_1106	8	JHS	Region VII	89	80	83	86	92	88.4	95.8	67.3	1.3	Science	80	Needs enrichment	Low	1.3	3	Maintenance Science Review
+PHL_STU_1107	9	JHS	MIMAROPA	54	58	73	71	81	86.5	90.7	88.2	2.1	Math	54	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1108	11	STEM	CARAGA	69	80	84	92	87	90.4	82.7	73.3	2.6	Math	69	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_1109	11	ABM	NCR	82	71	75	81	67	93.8	74.3	88.6	3.6	Araling Panlipunan	67	Needs remediation	High	3.5	5	Intensive Araling Panlipunan Review
+PHL_STU_1110	7	JHS	BARMM	87	63	85	75	83	87.8	74.8	63.6	1.3	Science	63	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_1111	11	STEM	Region VI	74	94	74	74	81	96.4	74.4	79.7	1.7	Math	74	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_1112	8	JHS	Region IV-A	71	70	65	83	85	100.0	70.9	65.8	1.1	English	65	Needs remediation	High	3.8	5	Intensive English Review
+PHL_STU_1113	8	JHS	Region X	90	74	93	81	82	93.0	84.9	69.6	3.0	Science	74	Needs reinforcement	Medium	1.9	4	Focused Science Review
+PHL_STU_1114	10	JHS	Region I	86	74	80	71	85	89.1	76.2	58.7	0.6	Filipino	71	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_1115	10	JHS	MIMAROPA	87	80	82	78	81	93.6	75.7	65.7	2.4	Filipino	78	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_1116	10	JHS	Region VI	73	96	90	77	87	98.1	74.7	65.6	1.0	Math	73	Needs reinforcement	Medium	2.2	4	Focused Math Review
+PHL_STU_1117	7	JHS	Region III	89	69	97	93	72	92.0	91.0	64.3	2.2	Science	69	Needs remediation	High	3.3	5	Intensive Science Review
+PHL_STU_1118	12	HUMSS	Region VII	59	77	88	84	85	93.9	75.2	79.9	3.4	Math	59	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_1119	8	JHS	BARMM	89	81	83	96	77	95.2	93.4	60.3	1.7	Araling Panlipunan	77	Needs reinforcement	Medium	2.9	4	Focused Araling Panlipunan Review
+PHL_STU_1120	7	JHS	Region IX	77	72	86	77	92	85.7	79.4	81.0	2.4	Science	72	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_1121	12	TVL	CARAGA	79	77	80	81	77	93.8	70.8	88.1	1.3	Science	77	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_1122	12	ABM	Region I	69	85	82	86	91	82.9	86.2	69.1	2.1	Math	69	Needs remediation	High	3.3	5	Intensive Math Review
+PHL_STU_1123	12	ABM	Region VI	60	73	83	88	84	87.0	90.0	77.2	0.6	Math	60	Needs remediation	High	3.1	5	Intensive Math Review
+PHL_STU_1124	11	GAS	Region XII	79	77	76	89	71	97.9	74.3	74.6	2.9	Araling Panlipunan	71	Needs reinforcement	Medium	2.3	4	Focused Araling Panlipunan Review
+PHL_STU_1125	10	JHS	Region III	84	76	82	76	78	96.2	82.6	73.9	1.8	Science	76	Needs reinforcement	Medium	2.3	4	Focused Science Review
+PHL_STU_1126	10	JHS	Region X	85	79	85	76	90	89.4	84.9	52.4	2.0	Filipino	76	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_1127	7	JHS	Region XI	84	82	86	80	90	100.0	82.9	66.7	2.3	Filipino	80	Needs enrichment	Low	1.7	3	Maintenance Filipino Review
+PHL_STU_1128	9	JHS	Region XII	82	85	85	95	75	83.1	77.9	92.6	0.5	Araling Panlipunan	75	Needs reinforcement	Medium	2.6	4	Focused Araling Panlipunan Review
+PHL_STU_1129	9	JHS	CARAGA	69	97	71	75	95	89.8	89.9	81.2	1.5	Math	69	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_1130	8	JHS	Region X	86	56	92	79	84	92.7	79.7	75.6	2.3	Science	56	Needs remediation	High	3.5	5	Intensive Science Review
+PHL_STU_1131	11	TVL	BARMM	68	78	91	89	90	74.2	76.5	57.8	2.0	Math	68	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_1132	9	JHS	Region V	89	68	81	88	76	90.1	66.1	83.9	4.4	Science	68	Needs remediation	High	3.1	5	Intensive Science Review
+PHL_STU_1133	7	JHS	CAR	77	77	86	87	81	84.3	66.2	68.9	3.5	Math	77	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_1134	8	JHS	Region III	77	88	80	84	87	84.4	83.9	65.6	2.3	Math	77	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_1135	11	GAS	Region IV-A	87	91	88	74	82	89.4	81.3	66.6	1.2	Filipino	74	Needs reinforcement	Medium	2.3	4	Focused Filipino Review
+PHL_STU_1136	7	JHS	Region IX	88	91	75	77	64	80.0	90.0	83.1	1.7	Araling Panlipunan	64	Needs remediation	High	4.0	5	Intensive Araling Panlipunan Review
+PHL_STU_1137	12	GAS	NCR	86	91	93	92	83	86.2	92.2	77.3	2.9	Araling Panlipunan	83	Needs enrichment	Low	1.6	3	Maintenance Araling Panlipunan Review
+PHL_STU_1138	9	JHS	BARMM	70	78	88	89	70	80.2	79.8	86.6	2.3	Math	70	Needs reinforcement	Medium	2.4	4	Focused Math Review
+PHL_STU_1139	9	JHS	Region VIII	86	93	88	72	77	91.7	90.5	89.3	3.5	Filipino	72	Needs reinforcement	Medium	2.8	4	Focused Filipino Review
+PHL_STU_1140	10	JHS	Region VII	70	94	81	90	74	91.6	76.9	70.6	2.3	Math	70	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_1141	11	ABM	Region XI	86	81	71	93	92	88.9	80.7	77.6	2.3	English	71	Needs reinforcement	Medium	2.7	4	Focused English Review
+PHL_STU_1142	9	JHS	Region VII	64	91	89	83	94	97.0	80.4	75.0	3.8	Math	64	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_1143	10	JHS	Region XII	77	80	71	86	86	89.2	96.2	64.4	1.1	English	71	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_1144	10	JHS	Region II	70	93	89	91	82	90.9	70.5	65.8	3.9	Math	70	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1145	8	JHS	CAR	87	79	76	77	84	85.6	82.5	76.4	3.0	English	76	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_1146	12	GAS	Region VI	89	75	69	100	92	77.2	75.7	77.4	5.4	English	69	Needs remediation	High	4.1	5	Intensive English Review
+PHL_STU_1147	11	STEM	Region VII	80	70	82	93	70	90.1	79.3	77.5	1.5	Science	70	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_1148	10	JHS	Region VIII	80	78	91	87	76	89.3	78.9	77.5	3.8	Araling Panlipunan	76	Needs reinforcement	Medium	1.9	4	Focused Araling Panlipunan Review
+PHL_STU_1149	12	GAS	Region XI	85	81	74	83	91	100.0	82.6	69.8	2.3	English	74	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_1150	12	ABM	MIMAROPA	89	71	95	87	92	95.0	94.1	99.2	2.0	Science	71	Needs reinforcement	Medium	2.9	4	Focused Science Review
+PHL_STU_1151	11	TVL	Region XII	78	78	87	71	88	88.5	99.1	80.3	2.5	Filipino	71	Needs reinforcement	Medium	2.4	4	Focused Filipino Review
+PHL_STU_1152	11	GAS	Region XII	73	75	83	100	77	91.8	87.9	72.2	2.3	Math	73	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_1153	11	ABM	Region V	84	70	79	92	91	96.4	73.2	82.0	1.4	Science	70	Needs reinforcement	Medium	2.5	4	Focused Science Review
+PHL_STU_1154	11	STEM	Region VIII	59	89	79	95	94	94.1	80.4	69.5	2.1	Math	59	Needs remediation	High	4.1	5	Intensive Math Review
+PHL_STU_1155	10	JHS	Region VI	87	91	85	83	89	100.0	84.3	78.3	2.5	Filipino	83	Needs enrichment	Low	1.6	3	Maintenance Filipino Review
+PHL_STU_1156	11	ABM	Region XII	71	89	89	80	67	86.3	78.3	82.0	1.8	Araling Panlipunan	67	Needs remediation	High	3.7	5	Intensive Araling Panlipunan Review
+PHL_STU_1157	7	JHS	NCR	76	79	77	78	85	96.9	79.5	83.5	2.7	Math	76	Needs reinforcement	Medium	2.7	4	Focused Math Review
+PHL_STU_1158	12	TVL	NCR	87	80	76	90	88	88.5	81.4	65.4	1.9	English	76	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_1159	12	TVL	Region I	74	70	80	79	80	92.2	88.9	100.0	2.7	Science	70	Needs reinforcement	Medium	3.1	4	Focused Science Review
+PHL_STU_1160	7	JHS	Region VII	84	84	93	82	85	87.7	86.8	89.8	2.5	Filipino	82	Needs enrichment	Low	1.8	3	Maintenance Filipino Review
+PHL_STU_1161	11	TVL	Region V	89	82	72	87	80	90.1	76.5	98.3	2.7	English	72	Needs reinforcement	Medium	2.5	4	Focused English Review
+PHL_STU_1162	7	JHS	Region XII	79	100	91	78	78	92.3	87.3	75.4	0.9	Filipino	78	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_1163	8	JHS	Region VII	81	90	82	91	95	94.6	97.5	80.5	3.3	Math	81	Needs enrichment	Low	1.6	3	Maintenance Math Review
+PHL_STU_1164	11	GAS	NCR	77	83	69	83	86	91.4	68.4	78.4	1.3	English	69	Needs remediation	High	3.4	5	Intensive English Review
+PHL_STU_1165	7	JHS	CAR	79	80	78	71	76	76.1	78.1	72.5	2.0	Filipino	71	Needs reinforcement	Medium	2.7	4	Focused Filipino Review
+PHL_STU_1166	11	ABM	Region X	67	89	87	78	74	90.5	77.4	85.6	1.6	Math	67	Needs remediation	High	3.2	5	Intensive Math Review
+PHL_STU_1167	11	ABM	NCR	75	72	96	93	78	99.8	82.7	69.2	2.3	Science	72	Needs reinforcement	Medium	2.4	4	Focused Science Review
+PHL_STU_1168	9	JHS	CAR	65	90	71	76	78	90.5	65.6	85.0	2.1	Math	65	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1169	7	JHS	CARAGA	69	70	59	90	85	100.0	94.2	73.0	2.9	English	59	Needs remediation	High	3.2	5	Intensive English Review
+PHL_STU_1170	8	JHS	Region XII	58	75	72	84	87	90.3	82.4	82.0	2.2	Math	58	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1171	10	JHS	Region X	81	63	91	82	87	81.6	84.7	92.6	1.8	Science	63	Needs remediation	High	3.7	5	Intensive Science Review
+PHL_STU_1172	12	GAS	CARAGA	95	86	68	100	79	88.4	83.6	76.7	0.5	English	68	Needs remediation	High	4.1	5	Intensive English Review
+PHL_STU_1173	10	JHS	BARMM	73	82	94	73	90	87.6	77.4	85.8	3.1	Math	73	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1174	8	JHS	MIMAROPA	88	75	92	77	93	89.6	88.3	72.9	2.7	Science	75	Needs reinforcement	Medium	2.8	4	Focused Science Review
+PHL_STU_1175	10	JHS	BARMM	89	72	84	83	82	83.9	82.0	66.2	3.1	Science	72	Needs reinforcement	Medium	1.9	4	Focused Science Review
+PHL_STU_1176	10	JHS	MIMAROPA	66	92	77	100	77	90.9	63.2	94.6	2.0	Math	66	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1177	11	TVL	Region X	68	79	82	83	85	89.0	81.0	85.5	2.6	Math	68	Needs remediation	High	3.5	5	Intensive Math Review
+PHL_STU_1178	7	JHS	Region III	88	73	87	85	99	98.7	79.5	76.7	1.5	Science	73	Needs reinforcement	Medium	2.7	4	Focused Science Review
+PHL_STU_1179	11	TVL	BARMM	77	97	86	80	77	83.7	88.3	85.0	1.5	Math	77	Needs reinforcement	Medium	2.3	4	Focused Math Review
+PHL_STU_1180	10	JHS	Region I	65	74	96	86	80	92.5	100.0	67.8	1.9	Math	65	Needs remediation	High	3.6	5	Intensive Math Review
+PHL_STU_1181	12	TVL	MIMAROPA	72	90	80	81	84	93.5	85.4	82.4	3.1	Math	72	Needs reinforcement	Medium	2.8	4	Focused Math Review
+PHL_STU_1182	9	JHS	BARMM	82	70	72	89	88	95.6	100.0	80.2	1.9	Science	70	Needs reinforcement	Medium	2.2	4	Focused Science Review
+PHL_STU_1183	10	JHS	MIMAROPA	70	77	70	89	70	88.8	75.8	84.5	2.1	Math	70	Needs reinforcement	Medium	1.9	4	Focused Math Review
+PHL_STU_1184	12	HUMSS	NCR	50	85	69	81	93	92.3	76.4	94.4	2.4	Math	50	Needs remediation	High	3.8	5	Intensive Math Review
+PHL_STU_1185	7	JHS	BARMM	75	79	84	74	93	93.1	79.8	92.5	2.2	Filipino	74	Needs reinforcement	Medium	2.2	4	Focused Filipino Review
+PHL_STU_1186	12	GAS	BARMM	76	82	80	84	81	81.1	85.8	64.1	3.2	Math	76	Needs reinforcement	Medium	2.6	4	Focused Math Review
+PHL_STU_1187	11	GAS	Region VIII	78	75	82	94	100	89.0	76.2	58.0	1.5	Science	75	Needs reinforcement	Medium	3.1	4	Focused Science Review
+PHL_STU_1188	7	JHS	Region I	91	66	78	76	93	90.8	67.5	80.5	2.3	Science	66	Needs remediation	High	3.8	5	Intensive Science Review
+PHL_STU_1189	8	JHS	Region XII	79	93	73	86	92	91.5	82.2	79.7	2.7	English	73	Needs reinforcement	Medium	2.2	4	Focused English Review
+PHL_STU_1190	11	HUMSS	Region VIII	80	76	87	73	92	91.4	71.7	66.6	0.6	Filipino	73	Needs reinforcement	Medium	2.1	4	Focused Filipino Review
+PHL_STU_1191	7	JHS	CARAGA	89	83	62	75	92	93.6	92.0	68.4	2.5	English	62	Needs remediation	High	3.3	5	Intensive English Review
+PHL_STU_1192	10	JHS	Region VI	78	86	76	93	84	100.0	87.8	70.3	3.5	English	76	Needs reinforcement	Medium	2.6	4	Focused English Review
+PHL_STU_1193	9	JHS	NCR	99	83	88	89	83	87.4	75.2	91.4	1.8	Science	83	Needs enrichment	Low	1.4	3	Maintenance Science Review
+PHL_STU_1194	10	JHS	CARAGA	65	74	75	86	77	93.3	86.1	73.3	1.1	Math	65	Needs remediation	High	3.9	5	Intensive Math Review
+PHL_STU_1195	7	JHS	Region VI	69	90	85	64	80	98.8	77.1	63.0	2.7	Filipino	64	Needs remediation	High	3.7	5	Intensive Filipino Review
+PHL_STU_1196	12	ABM	Region IX	84	85	76	79	82	80.2	81.5	77.4	2.4	English	76	Needs reinforcement	Medium	2.3	4	Focused English Review
+PHL_STU_1197	12	GAS	Region VI	91	82	78	88	84	92.6	81.6	78.0	3.7	English	78	Needs reinforcement	Medium	2.8	4	Focused English Review
+PHL_STU_1198	12	GAS	MIMAROPA	76	82	87	71	95	80.9	79.0	67.7	2.6	Filipino	71	Needs reinforcement	Medium	3.0	4	Focused Filipino Review
+PHL_STU_1199	11	HUMSS	Region XI	68	95	72	80	69	100.0	89.5	83.9	1.3	Math	68	Needs remediation	High	3.4	5	Intensive Math Review
+PHL_STU_1200	7	JHS	CAR	96	73	88	89	93	94.1	71.9	89.4	1.2	Science	73	Needs reinforcement	Medium	2.6	4	Focused Science Review

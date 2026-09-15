@@ -37,8 +37,9 @@ import os
 import base64
 import numpy as np
 import joblib
+import mysql.connector
 from flask import Flask, request, jsonify
-from config import API_HOST, API_PORT
+from config import API_HOST, API_PORT, DB_CONFIG
 
 try:
     import cv2
@@ -51,6 +52,7 @@ except Exception:
 app = Flask(__name__)
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "model", "risk_model.pkl")
+STUDY_PLAN_MODEL_PATH = os.path.join(os.path.dirname(__file__), "model", "study_plan_model.pkl")
 
 LABEL_MAP = {
     0: {"level": "on_track",  "label": "On Track",        "score_mid": 15},
@@ -67,25 +69,42 @@ FEATURE_NAMES = [
     "late_rate",
 ]
 
-# Load model once at startup
+# Load models at startup
 _model_bundle = None
+_study_plan_bundle = None
 
 def load_model():
-    global _model_bundle
+    global _model_bundle, _study_plan_bundle
+    # 1. Existing Academic Risk Model
     if os.path.exists(MODEL_PATH):
-        _model_bundle = joblib.load(MODEL_PATH)
-        print(f"Model loaded from {MODEL_PATH}")
+        try:
+            _model_bundle = joblib.load(MODEL_PATH)
+            print(f"Academic risk model loaded from {MODEL_PATH}")
+        except Exception as e:
+            print(f"ERROR loading risk model from {MODEL_PATH}: {e}")
     else:
-        print(f"WARNING: No model found at {MODEL_PATH}. Run train.py first.")
+        print(f"WARNING: No risk model found at {MODEL_PATH}. Run train.py first.")
 
-# Automatically load model on startup / WSGI import
+    # 2. Student Study Plan Recommendation AI Model
+    if os.path.exists(STUDY_PLAN_MODEL_PATH):
+        try:
+            _study_plan_bundle = joblib.load(STUDY_PLAN_MODEL_PATH)
+            print(f"Study plan AI model loaded from {STUDY_PLAN_MODEL_PATH}")
+        except Exception as e:
+            print(f"ERROR loading study plan model from {STUDY_PLAN_MODEL_PATH}: {e}")
+    else:
+        print(f"WARNING: No study plan model found at {STUDY_PLAN_MODEL_PATH}. Run train_study_plan.py first.")
+
+# Automatically load models on startup / WSGI import
 load_model()
 
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({
-        "status":       "ok",
-        "model_loaded": _model_bundle is not None,
+        "status":                  "ok",
+        "model_loaded":            _model_bundle is not None,
+        "study_plan_model_loaded": _study_plan_bundle is not None,
+        "training_mode":           _study_plan_bundle.get("training_mode") if _study_plan_bundle else "none",
     })
 
 @app.route("/predict", methods=["POST"])
@@ -200,7 +219,7 @@ def predict_batch():
 
 @app.route("/retrain", methods=["POST"])
 def retrain():
-    """Trigger retraining without restarting the server."""
+    """Trigger risk model retraining without restarting the server."""
     import subprocess, sys
     try:
         result = subprocess.run(
@@ -214,6 +233,380 @@ def retrain():
             return jsonify({"status": "error", "output": result.stderr}), 500
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route("/retrain_study_plan", methods=["POST"])
+def retrain_study_plan():
+    """Safely trigger study plan AI retraining and reload champion models."""
+    import subprocess, sys
+    try:
+        result = subprocess.run(
+            [sys.executable, os.path.join(os.path.dirname(__file__), "train_study_plan.py")],
+            capture_output=True, text=True, timeout=180
+        )
+        if result.returncode == 0:
+            load_model()   # reload freshly trained study plan model
+            return jsonify({
+                "status": "retrained",
+                "training_mode": _study_plan_bundle.get("training_mode") if _study_plan_bundle else "PERFORMANCE_BASELINE",
+                "output": result.stdout
+            })
+        else:
+            return jsonify({"status": "error", "output": result.stderr or result.stdout}), 500
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+def _query_student_lms_metrics(class_id, student_code):
+    """
+    Retrieve student's real LMS metrics from MySQL without data leakage.
+    Gathers topic performance, class benchmarks, quiz averages, assignment averages,
+    missed assignments, and attendance rate.
+    """
+    metrics = {
+        "student_topics": [],
+        "quiz_avg_pct": 75.0,
+        "assign_avg_pct": 78.0,
+        "missed_assignments": 0,
+        "attendance_rate": 88.0,
+        "late_rate": 0.0,
+        "teacher_review": None,
+    }
+
+    try:
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cur = conn.cursor(dictionary=True)
+
+        # 1. Topic performance for student in this class
+        cur.execute("""
+            SELECT tp.topic, tp.total_points_earned, tp.total_points_available,
+                   tp.attempts, tp.score_pct,
+                   COALESCE(ctd.avg_score_pct, 70.0) AS class_topic_avg,
+                   COALESCE(ctd.students_attempted, 5) AS class_topic_attempts
+            FROM topic_performance tp
+            LEFT JOIN class_topic_difficulty ctd
+                ON tp.class_id = ctd.class_id AND tp.topic = ctd.topic
+            WHERE tp.class_id = %s AND tp.student_code = %s
+        """, (class_id, student_code))
+        tp_rows = cur.fetchall()
+
+        for r in tp_rows:
+            avail = float(r.get("total_points_available") or 1)
+            earned = float(r.get("total_points_earned") or 0)
+            score = round((earned / avail) * 100.0, 1) if avail > 0 else float(r.get("score_pct") or 70.0)
+            c_avg = float(r.get("class_topic_avg") or 70.0)
+            c_att = int(r.get("class_topic_attempts") or 5)
+            att = int(r.get("attempts") or 1)
+            gap = round(c_avg - score, 1)
+
+            metrics["student_topics"].append({
+                "topic": r["topic"],
+                "score_pct": score,
+                "attempts": att,
+                "class_topic_avg": c_avg,
+                "class_topic_attempts": c_att,
+                "performance_gap": gap,
+            })
+
+        # 2. Quiz Average in this class
+        cur.execute("""
+            SELECT AVG(qs.score / NULLIF(qs.total_points, 0)) * 100.0 AS q_avg
+            FROM quiz_submissions qs
+            JOIN quizzes q ON qs.quiz_id = q.id
+            WHERE q.class_id = %s AND qs.student_code = %s AND qs.total_points > 0
+        """, (class_id, student_code))
+        q_row = cur.fetchone()
+        if q_row and q_row["q_avg"] is not None:
+            metrics["quiz_avg_pct"] = round(float(q_row["q_avg"]), 1)
+
+        # 3. Assignment Average & Late Submissions in this class
+        cur.execute("""
+            SELECT AVG(s.grade / NULLIF(a.points, 0)) * 100.0 AS a_avg,
+                   SUM(CASE WHEN a.due_date IS NOT NULL AND s.submitted_at > a.due_date THEN 1 ELSE 0 END) AS late_cnt,
+                   COUNT(s.id) AS total_subs
+            FROM assignment_submissions s
+            JOIN assignments a ON s.assignment_id = a.id
+            WHERE a.class_id = %s AND s.student_code = %s AND s.grade IS NOT NULL AND a.points > 0
+        """, (class_id, student_code))
+        a_row = cur.fetchone()
+        if a_row and a_row["a_avg"] is not None:
+            metrics["assign_avg_pct"] = round(float(a_row["a_avg"]), 1)
+            t_subs = max(1, int(a_row["total_subs"] or 1))
+            metrics["late_rate"] = round((float(a_row["late_cnt"] or 0) / t_subs) * 100.0, 1)
+
+        # 4. Missed Assignments
+        cur.execute("""
+            SELECT COUNT(a.id) AS missed
+            FROM assignments a
+            WHERE a.class_id = %s
+              AND (a.due_date IS NULL OR a.due_date < NOW())
+              AND NOT EXISTS (
+                  SELECT 1 FROM assignment_submissions s
+                  WHERE s.assignment_id = a.id AND s.student_code = %s
+              )
+        """, (class_id, student_code))
+        m_row = cur.fetchone()
+        if m_row and m_row["missed"] is not None:
+            metrics["missed_assignments"] = int(m_row["missed"])
+
+        # 5. Attendance Rate
+        cur.execute("""
+            SELECT SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) / NULLIF(COUNT(id), 0) * 100.0 AS att_rate
+            FROM class_attendance_records
+            WHERE class_id = %s AND student_code = %s
+        """, (class_id, student_code))
+        att_row = cur.fetchone()
+        if att_row and att_row["att_rate"] is not None:
+            metrics["attendance_rate"] = round(float(att_row["att_rate"]), 1)
+
+        # 6. Check existing teacher review decision in teacher_study_recommendations
+        cur.execute("""
+            SELECT id, topic, predicted_priority, teacher_priority,
+                   predicted_learning_need, teacher_learning_need,
+                   predicted_hours, teacher_hours,
+                   predicted_days, teacher_days,
+                   teacher_action, teacher_remarks, reviewed_at
+            FROM teacher_study_recommendations
+            WHERE class_id = %s AND student_code = %s
+            ORDER BY id DESC LIMIT 1
+        """, (class_id, student_code))
+        tr_row = cur.fetchone()
+        if tr_row:
+            metrics["teacher_review"] = tr_row
+
+        cur.close()
+        conn.close()
+    except Exception as e:
+        print(f"LMS metrics query exception: {e}")
+
+    return metrics
+
+
+@app.route("/study_plan", methods=["POST"])
+def study_plan():
+    """
+    POST /study_plan
+    Personalized Study Plan & Student Learning Capacity AI Recommendation.
+    Combines real LMS data, multi-signal weakness detection, and supervised ML prediction.
+    """
+    if _study_plan_bundle is None:
+        load_model()
+        if _study_plan_bundle is None:
+            return jsonify({
+                "error": "Study plan model not loaded. Run train_study_plan.py first.",
+                "model_active": False
+            }), 503
+
+    data = request.get_json(force=True, silent=True) or {}
+    class_id = int(data.get("student_class_id", data.get("class_id", 0)))
+    student_code = str(data.get("student_code", "")).strip()
+
+    if not class_id or not student_code:
+        return jsonify({
+            "error": "Missing required fields: student_class_id and student_code.",
+            "success": False
+        }), 400
+
+    # 1. Fetch real student LMS performance metrics
+    metrics = _query_student_lms_metrics(class_id, student_code)
+
+    # Allow caller to override or supply direct topic data (e.g. testing or client-side batching)
+    if "student_topics" in data and isinstance(data["student_topics"], list) and data["student_topics"]:
+        metrics["student_topics"] = data["student_topics"]
+    if "quiz_avg_pct" in data:
+        metrics["quiz_avg_pct"] = float(data["quiz_avg_pct"])
+    if "assign_avg_pct" in data:
+        metrics["assign_avg_pct"] = float(data["assign_avg_pct"])
+    if "attendance_rate" in data:
+        metrics["attendance_rate"] = float(data["attendance_rate"])
+
+    # Fallback topic if no quizzes/assessments have been taken yet
+    if not metrics["student_topics"]:
+        metrics["student_topics"].append({
+            "topic": "General Subject Concepts",
+            "score_pct": 70.0,
+            "attempts": 1,
+            "class_topic_avg": 72.0,
+            "class_topic_attempts": 5,
+            "performance_gap": 2.0,
+        })
+
+    # 2. Multi-Signal Weak Topic Detection
+    # Signals: score, class average, attempts, quiz average, assignment average, performance gap
+    weak_topics = []
+    for st in metrics["student_topics"]:
+        s_score = float(st.get("score_pct", 70.0))
+        c_avg = float(st.get("class_topic_avg", 72.0))
+        att = int(st.get("attempts", 1))
+        p_gap = float(st.get("performance_gap", c_avg - s_score))
+
+        # Multi-signal weakness formula (prioritizes large performance gaps + low mastery)
+        # Score deficit (0-100)
+        score_deficit = max(0.0, 100.0 - s_score)
+        # Peer gap component
+        gap_penalty = max(0.0, p_gap) * 1.5
+        # Attempt fatigue penalty (low score despite multiple attempts indicates higher need)
+        attempt_factor = min(30.0, att * 5.0) if s_score < 75.0 else 0.0
+
+        weakness_score = round((0.45 * score_deficit) + (0.35 * gap_penalty) + (0.20 * attempt_factor), 1)
+
+        # Baseline priority calculation for the topic
+        if s_score < 60.0 or p_gap > 16.0:
+            top_pri = "High"
+            top_need = "Remediation"
+        elif s_score < 75.0 or p_gap > 4.0:
+            top_pri = "Medium"
+            top_need = "Needs reinforcement"
+        else:
+            top_pri = "Low"
+            top_need = "Needs enrichment"
+
+        weak_topics.append({
+            "topic": st.get("topic", "Topic"),
+            "score_pct": s_score,
+            "attempts": att,
+            "class_avg_pct": c_avg,
+            "performance_gap": p_gap,
+            "weakness_score": weakness_score,
+            "priority": top_pri,
+            "learning_need": top_need,
+        })
+
+    # Sort weak topics: largest multi-signal weakness first
+    weak_topics.sort(key=lambda x: x["weakness_score"], reverse=True)
+    focus_topic_obj = weak_topics[0]
+    focus_topic = focus_topic_obj["topic"]
+    current_score = focus_topic_obj["score_pct"]
+
+    # 3. Construct Feature Vector for ML Model
+    q_avg = float(metrics["quiz_avg_pct"])
+    a_avg = float(metrics["assign_avg_pct"])
+    missed = int(metrics["missed_assignments"])
+    att_rate = float(metrics["attendance_rate"])
+    late_rate = float(metrics["late_rate"])
+
+    c_topic_avg = float(focus_topic_obj["class_avg_pct"])
+    c_attempts = int(focus_topic_obj.get("class_topic_attempts", 5))
+    f_attempts = int(focus_topic_obj["attempts"])
+    perf_gap = float(focus_topic_obj["performance_gap"])
+    diff_gap = round(75.0 - c_topic_avg, 2)
+    recent_perf = current_score
+    imp_rate = round((current_score - (q_avg + a_avg) / 2.0) * 0.15, 2)
+    consistency = round(max(0.0, 100.0 - abs(perf_gap) * 1.5), 1)
+    engagement = round(float(np.clip(
+        (0.40 * att_rate) + (0.30 * q_avg) + (0.30 * a_avg) - (missed * 3.5),
+        0.0, 100.0
+    )), 1)
+
+    feature_vector = np.array([[
+        current_score,
+        f_attempts,
+        c_topic_avg,
+        c_attempts,
+        q_avg,
+        a_avg,
+        missed,
+        att_rate,
+        late_rate,
+        perf_gap,
+        diff_gap,
+        recent_perf,
+        imp_rate,
+        consistency,
+        engagement,
+    ]], dtype=float)
+
+    # 4. Predict via Champion ML Model Bundle
+    pri_clf = _study_plan_bundle["priority_classifier"]
+    need_clf = _study_plan_bundle["learning_need_classifier"]
+    hrs_reg = _study_plan_bundle["hours_regressor"]
+    days_reg = _study_plan_bundle["days_regressor"]
+
+    inv_pri = {0: "Low", 1: "Medium", 2: "High"}
+    inv_need = {0: "Needs enrichment", 1: "Needs reinforcement", 2: "Remediation"}
+
+    try:
+        pred_p_idx = int(pri_clf.predict(feature_vector)[0])
+        pred_priority = inv_pri.get(pred_p_idx, "Medium")
+    except Exception:
+        pred_priority = focus_topic_obj["priority"]
+
+    try:
+        pred_n_idx = int(need_clf.predict(feature_vector)[0])
+        pred_need = inv_need.get(pred_n_idx, "Needs reinforcement")
+    except Exception:
+        pred_need = focus_topic_obj["learning_need"]
+
+    try:
+        pred_hours = round(float(np.clip(hrs_reg.predict(feature_vector)[0], 0.5, 5.0)), 1)
+    except Exception:
+        pred_hours = 3.5 if pred_priority == "High" else (2.5 if pred_priority == "Medium" else 1.5)
+
+    try:
+        pred_days = int(np.clip(round(float(days_reg.predict(feature_vector)[0])), 2, 6))
+    except Exception:
+        pred_days = 5 if pred_priority == "High" else (4 if pred_priority == "Medium" else 3)
+
+    # 5. Formulate Structured Study Activities
+    study_plan_steps = [
+        f"Review foundational concepts and definitions for {focus_topic}",
+        f"Study worked examples and step-by-step problem walkthroughs for {focus_topic}",
+        f"Complete guided practice exercises and self-assessment drills",
+        f"Take a short practice quiz to assess mastery on {focus_topic}",
+        f"Review incorrect answers, consult instructor feedback, and refine weak areas",
+    ]
+
+    # 6. Apply Teacher-Reviewed Label if existing
+    teacher_rev = metrics.get("teacher_review")
+    final_priority = pred_priority
+    final_need = pred_need
+    final_hours = pred_hours
+    final_days = pred_days
+    review_status = "pending"
+    teacher_action = None
+    teacher_remarks = None
+
+    if teacher_rev:
+        review_status = teacher_rev.get("teacher_action", "approved")
+        teacher_action = teacher_rev.get("teacher_action")
+        teacher_remarks = teacher_rev.get("teacher_remarks")
+
+        if teacher_action in ["approved", "modified"]:
+            # If teacher modified values, adopt the teacher's decisions
+            final_priority = teacher_rev.get("teacher_priority") or pred_priority
+            final_need = teacher_rev.get("teacher_learning_need") or pred_need
+            final_hours = float(teacher_rev.get("teacher_hours") or pred_hours)
+            final_days = int(teacher_rev.get("teacher_days") or pred_days)
+
+    schedule_str = f"{final_hours} hours/day, {final_days} days/week"
+
+    # 7. Clean Output JSON (Strictly No Personal Information)
+    response = {
+        "student_class_id": class_id,
+        "weak_topics": weak_topics,
+        "priority": final_priority,
+        "learning_need": final_need,
+        "recommended_hours": final_hours,
+        "recommended_days": final_days,
+        "study_plan": study_plan_steps,
+        "focus_topic": focus_topic,
+        "current_score": current_score,
+        "schedule": schedule_str,
+        "objective": "Improve mastery of the identified weak topic.",
+        "training_mode": _study_plan_bundle.get("training_mode", "PERFORMANCE_BASELINE"),
+        "teacher_review": {
+            "status": review_status,
+            "teacher_action": teacher_action,
+            "teacher_priority": teacher_rev.get("teacher_priority") if teacher_rev else None,
+            "teacher_learning_need": teacher_rev.get("teacher_learning_need") if teacher_rev else None,
+            "teacher_hours": float(teacher_rev.get("teacher_hours")) if (teacher_rev and teacher_rev.get("teacher_hours")) else None,
+            "teacher_days": int(teacher_rev.get("teacher_days")) if (teacher_rev and teacher_rev.get("teacher_days")) else None,
+            "teacher_remarks": teacher_remarks,
+            "reviewed_at": str(teacher_rev.get("reviewed_at")) if (teacher_rev and teacher_rev.get("reviewed_at")) else None,
+        }
+    }
+
+    return jsonify(response)
 
 
 @app.route("/topic_analytics", methods=["POST"])
@@ -970,12 +1363,257 @@ def generate_quiz():
     })
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# AI EDUCATIONAL FEEDBACK ASSISTANT & SEMANTIC EVALUATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _select_motivational_quote(context_type, topic="the lesson"):
+    """
+    Returns a short, positive, age-appropriate quote directly related to
+    the student's mistake, topic, or learning situation (Rule 5).
+    """
+    quotes = {
+        "problem_solving": "Mistakes are not failures; they are clues that show you what to learn next.",
+        "writing": "Every strong writer begins by learning how to turn their ideas into clearer words.",
+        "incomplete": "Understanding grows one step at a time—keep building on what you already know.",
+        "misconception": "Mistakes are not failures; they are clues that show you what to learn next.",
+        "incorrect": "Mistakes are not failures; they are clues that show you what to learn next.",
+        "unrelated": "Every strong learner starts by taking time to understand the question deeply. You've got this!",
+        "empty": "You don't have to be great to start, but you have to start to be great.",
+        "no_module": "Curiosity is the engine of achievement—seeking out knowledge is where real mastery begins.",
+        "foundational": "Every expert was once a beginner who refused to give up.",
+        "mastery": "Success is the sum of small efforts repeated day in and day out. Keep up the excellent work!",
+        "general": "Every step forward in your learning journey adds to your strength and understanding."
+    }
+    return quotes.get(context_type, quotes["general"])
+
+
+def _analyze_writing_and_grammar(student_answer, question_text=""):
+    """
+    Evaluates grammar, sentence structure, and clarity separately from ideas (Rule 3 & 7).
+    Prioritizes major errors affecting meaning without overwhelming the student.
+    """
+    import re
+    text = str(student_answer or "").strip()
+    if not text or len(text) < 10:
+        return {
+            "has_grammar_issues": False,
+            "student_idea": "No substantial written response provided.",
+            "needs_improvement": "Provide a complete written sentence to evaluate organization and clarity.",
+            "how_to_improve": "Start with a complete sentence expressing your main concept.",
+            "quote": _select_motivational_quote("writing")
+        }
+
+    sentences = [s.strip() for s in re.split(r'[.!?]+', text) if s.strip()]
+    words = text.split()
+    issues = []
+    
+    # 1. Check capitalization of first word and lowercase 'i'
+    if re.search(r'\b(i)\b', text):
+        issues.append("Capitalize the pronoun 'I' when referring to yourself.")
+    if sentences and sentences[0] and sentences[0][0].islower():
+        issues.append("Begin sentences with a capital letter.")
+
+    # 2. Check for run-on sentences (> 40 words without sentence break)
+    for sent in sentences:
+        if len(sent.split()) > 38:
+            issues.append("Consider breaking longer run-on sentences into two clearer, focused sentences.")
+            break
+
+    # 3. Check for repeated words (e.g. 'the the', 'is is')
+    dup_match = re.search(r'\b([a-zA-Z]{2,})\s+\1\b', text, re.IGNORECASE)
+    if dup_match:
+        issues.append(f"Remove duplicated word '{dup_match.group(1)}'.")
+
+    # 4. Common agreement errors
+    common_agreements = [
+        (r'\bthey is\b', "they are"),
+        (r'\bwe was\b', "we were"),
+        (r'\bhe have\b', "he has"),
+        (r'\bshe have\b', "she has"),
+        (r'\bit are\b', "it is")
+    ]
+    for pattern, corr in common_agreements:
+        if re.search(pattern, text, re.IGNORECASE):
+            issues.append(f"Check subject-verb agreement (e.g., use '{corr}').")
+            break
+
+    # Extract student's idea
+    first_sent = sentences[0] if sentences else text[:80]
+    student_idea = f"You are explaining that {first_sent[:120]}."
+
+    if issues:
+        needs_improvement = " ".join(issues[:2])
+        # Generate a cleaner polished version preserving idea
+        cleaned_first = first_sent
+        cleaned_first = re.sub(r'\b(i)\b', 'I', cleaned_first)
+        cleaned_first = re.sub(r'\b([a-zA-Z]{2,})\s+\1\b', r'\1', cleaned_first, flags=re.IGNORECASE)
+        if cleaned_first:
+            cleaned_first = cleaned_first[0].upper() + cleaned_first[1:]
+        how_to_improve = f'Try expressing your thought like this: "{cleaned_first}."'
+        return {
+            "has_grammar_issues": True,
+            "student_idea": student_idea,
+            "needs_improvement": needs_improvement,
+            "how_to_improve": how_to_improve,
+            "quote": _select_motivational_quote("writing")
+        }
+    else:
+        return {
+            "has_grammar_issues": False,
+            "student_idea": student_idea,
+            "needs_improvement": "Your sentence structure and vocabulary are clear and well-organized.",
+            "how_to_improve": "Continue applying this clear, structured expression in your academic writing.",
+            "quote": "Clear writing reflects clear thinking—great job organizing your thoughts!"
+        }
+
+
+def _generate_structured_feedback(
+    module_text="",
+    question_text="",
+    question_type="essay",
+    topic="General",
+    student_answer="",
+    correct_answer="",
+    is_correct=False,
+    earned_points=0.0,
+    max_points=1.0,
+    detected_concepts=None,
+    missing_concepts=None
+):
+    """
+    Constructs the 5-part AI Educational Feedback Assistant response (Rule 9).
+    Connects module, question, student answer, and learning objective.
+    """
+    import re
+    ans_str = str(student_answer or "").strip()
+    corr_str = str(correct_answer or "").strip()
+    topic_str = topic.strip() if topic else "General"
+    has_module = bool(module_text and len(module_text.strip()) > 20)
+
+    detected = detected_concepts or []
+    missing = missing_concepts or []
+    pts_pct = (earned_points / max_points) if max_points > 0 else (1.0 if is_correct else 0.0)
+
+    # Performance categorization (Rule 6)
+    if not ans_str or ans_str.lower() in ["(no response)", "none", "null", "undefined"]:
+        perf = "empty"
+    elif pts_pct >= 0.85:
+        perf = "correct"
+    elif pts_pct >= 0.40:
+        perf = "partial"
+    else:
+        # Check if completely unrelated
+        q_tokens = set(_clean_tokens(question_text))
+        a_tokens = set(_clean_tokens(ans_str))
+        overlap = len(q_tokens.intersection(a_tokens))
+        perf = "unrelated" if (len(a_tokens) >= 4 and overlap == 0) else "incorrect"
+
+    # 🌟 1. What You Did Well
+    if perf == "correct":
+        if detected:
+            top_c = detected[0].get("concept", str(detected[0])) if isinstance(detected[0], dict) else str(detected[0])
+            what_well = f"Great work! You accurately identified and explained {top_c}."
+        else:
+            what_well = f"Excellent job! Your response demonstrates a strong and accurate grasp of {topic_str}."
+    elif perf == "partial":
+        if detected:
+            top_c = detected[0].get("concept", str(detected[0])) if isinstance(detected[0], dict) else str(detected[0])
+            what_well = f"You're on the right track! You demonstrated a good understanding of {top_c}."
+        else:
+            what_well = f"You have a good starting foundation and attempted key elements of {topic_str}."
+    elif perf == "incorrect":
+        what_well = f"You made a thoughtful attempt to engage with this {topic_str} question."
+    elif perf == "unrelated":
+        what_well = "Thank you for submitting your response and sharing your thoughts."
+    else: # empty
+        what_well = "Every journey begins with a first step. Getting started is what counts."
+
+    # 💡 2. What to Improve
+    if perf == "correct":
+        what_improve = f"To further strengthen your mastery, consider how {topic_str} connects to broader real-world applications."
+    elif perf == "partial":
+        if missing:
+            top_m = missing[0].get("concept", str(missing[0])) if isinstance(missing[0], dict) else str(missing[0])
+            what_improve = f"Your answer is on the right path, but it needs more elaboration on: {top_m}."
+        else:
+            what_improve = f"Deepen your explanation with more specific supporting details or terms from the lesson."
+    elif perf == "incorrect":
+        if not has_module:
+            what_improve = f"Your teacher has not uploaded a learning module for this class yet. Ask your teacher to upload a module so you can review the specific concepts for this question."
+        elif corr_str and question_type in ["multiple_choice", "multi_select", "true_false", "modified_true_false", "identification"]:
+            what_improve = f"Your answer did not match the expected core concept. Look closely at how the question frames {topic_str}."
+        else:
+            what_improve = f"Your explanation differs from the principle taught in {topic_str}. Let's revisit the core definition."
+    elif perf == "unrelated":
+        clean_q = re.sub(r'[\r\n]+', ' ', question_text).strip()
+        what_improve = f"Your answer addresses a different topic. The question asks you to focus on: \"{clean_q[:90]}...\""
+    else: # empty
+        what_improve = "No answer was recorded for this question yet. Even an initial attempt provides valuable feedback on where to focus next."
+
+    # 📚 3. Learning Tip
+    if not has_module:
+        learning_tip = f"In {topic_str}, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept."
+    elif module_text:
+        # Extract 1-2 relevant sentences from module text matching topic or question
+        sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', module_text) if len(s.strip()) > 20]
+        match_sent = ""
+        q_words = set(_clean_tokens(question_text + " " + topic_str))
+        for sent in sentences[:30]:
+            s_words = set(_clean_tokens(sent))
+            if len(q_words.intersection(s_words)) >= 2:
+                match_sent = sent
+                break
+        if match_sent:
+            learning_tip = f"Key Module Principle: \"{match_sent[:180]}\""
+        else:
+            learning_tip = f"Core Principle: In {topic_str}, focus on how definitions, purpose, and key components interrelate."
+    else:
+        learning_tip = f"Review the fundamental rules and definitions for {topic_str} before attempting the next assessment."
+
+    # ✍️ 4. Try Again
+    if perf == "correct":
+        try_again = f"Challenge yourself: Can you think of another practical scenario where this {topic_str} principle applies?"
+    elif perf == "partial":
+        try_again = f"You're getting closer! Review this section in your notes, incorporate the missing details, and try again."
+    elif perf == "incorrect":
+        try_again = f"Review the key term in {topic_str}. Try re-reading the question and eliminating answers that don't fit the definition."
+    elif perf == "unrelated":
+        try_again = f"Re-read the question carefully and guide your answer specifically toward {topic_str}."
+    else: # empty
+        try_again = f"Take a look at the question again. Even sharing one key idea or definition will earn you valuable progress!"
+
+    # 💬 5. Motivation
+    quote_key = "mastery" if perf == "correct" else ("incomplete" if perf == "partial" else ("unrelated" if perf == "unrelated" else ("empty" if perf == "empty" else "misconception")))
+    if not has_module:
+        quote_key = "no_module"
+    motivation = _select_motivational_quote(quote_key, topic_str)
+
+    structured = {
+        "what_you_did_well": what_well,
+        "what_to_improve": what_improve,
+        "learning_tip": learning_tip,
+        "try_again": try_again,
+        "motivation": motivation
+    }
+
+    formatted_text = (
+        f"🌟 What You Did Well\n{what_well}\n\n"
+        f"💡 What to Improve\n{what_improve}\n\n"
+        f"📚 Learning Tip\n{learning_tip}\n\n"
+        f"✍️ Try Again\n{try_again}\n\n"
+        f"💬 Motivation\n\"{motivation}\""
+    )
+
+    return structured, formatted_text, has_module
+
+
 @app.route("/grade_essay", methods=["POST"])
 def grade_essay():
     """
     Semantic Essay Grading against module text and required concepts.
     Accepts paraphrasing, synonyms, and variations without requiring verbatim copying.
-    Provides AI suggested score, rubric breakdown, and constructive feedback.
+    Provides AI suggested score, rubric breakdown, 5-part educational feedback, and grammar analysis.
     """
     data = request.get_json(force=True, silent=True) or {}
     module_text = data.get("module_text", "")
@@ -983,16 +1621,34 @@ def grade_essay():
     essay_question = data.get("essay_question", "")
     required_concepts = data.get("required_concepts", [])
     rubric = data.get("rubric", [])
+    topic = data.get("topic", "Essay Topic")
     max_score = float(data.get("maximum_score", 10))
     if max_score <= 0:
         max_score = 10.0
 
+    grammar_analysis = _analyze_writing_and_grammar(student_answer, essay_question)
+
     if not student_answer or len(student_answer) < 8:
+        structured_fb, formatted_fb, has_mod = _generate_structured_feedback(
+            module_text=module_text,
+            question_text=essay_question,
+            question_type="essay",
+            topic=topic,
+            student_answer=student_answer,
+            is_correct=False,
+            earned_points=0.0,
+            max_points=max_score,
+            detected_concepts=[],
+            missing_concepts=required_concepts
+        )
         return jsonify({
             "success": True,
             "suggested_score": 0.0,
             "max_score": max_score,
-            "feedback": "No answer provided or answer is too short to demonstrate understanding.",
+            "percentage": 0.0,
+            "feedback": formatted_fb,
+            "structured_feedback": structured_fb,
+            "grammar_feedback": grammar_analysis,
             "rubric_scores": {r.get("name", "Criterion"): 0.0 for r in rubric} if rubric else {},
             "detected_concepts": [],
             "missing_concepts": [c.get("concept", str(c)) for c in required_concepts],
@@ -1009,11 +1665,10 @@ def grade_essay():
     concept_max_total = 0.0
 
     if not required_concepts:
-        # Generate default concepts from question & module tokens
         q_tokens = _clean_tokens(essay_question)
         required_concepts = [
             {"concept": f"Explanation of {q_tokens[0] if q_tokens else 'main theme'}", "points": max_score * 0.5},
-            {"concept": f"Application and contextual significance", "points": max_score * 0.3},
+            {"concept": "Application and contextual significance", "points": max_score * 0.3},
             {"concept": "Clarity of expression and terminology", "points": max_score * 0.2}
         ]
 
@@ -1029,19 +1684,20 @@ def grade_essay():
             intersection = ans_tokens.intersection(c_tokens)
             overlap = len(intersection) / len(c_tokens)
 
-        # Synonym / Paraphrasing boost: check partial substring or stem matches
+        # Synonym / Paraphrasing boost: partial substring or stem matches
         for ct in c_tokens:
-            if any(ct in at or at in ct for at in ans_tokens):
-                overlap = min(1.0, overlap + 0.25)
+            if any(ct in at or at in ct or (len(ct) >= 5 and len(at) >= 5 and ct[:5] == at[:5]) for at in ans_tokens):
+                overlap = min(1.0, overlap + 0.35)
 
-        if overlap >= 0.45 or (word_count >= 30 and overlap >= 0.25):
+
+        if overlap >= 0.40 or (word_count >= 25 and overlap >= 0.20):
             earned = round(c_pts * min(1.0, overlap * 1.3), 1)
             detected_concepts.append({"concept": c_text, "earned": earned, "max": c_pts})
             concept_score_total += earned
         else:
             missing_concepts.append(c_text)
 
-    # Calculate overall understanding ratio
+    # Calculate conceptual understanding score (ideas are evaluated fairly even if grammar is weak - Rule 3)
     understanding_ratio = concept_score_total / max(1.0, concept_max_total) if concept_max_total > 0 else (min(1.0, word_count / 40.0))
     suggested_score = round(understanding_ratio * max_score, 1)
 
@@ -1053,33 +1709,84 @@ def grade_essay():
             c_max = float(crit.get("points", max_score / len(rubric)))
             rubric_scores[c_name] = round(c_max * understanding_ratio, 1)
 
-    # Generate constructive feedback
-    feedback_parts = []
-    if detected_concepts:
-        top_demo = detected_concepts[0]["concept"]
-        feedback_parts.append(f"Demonstrated good conceptual understanding of {top_demo}.")
-    if missing_concepts:
-        top_miss = missing_concepts[0]
-        feedback_parts.append(f"To improve, provide a more complete explanation regarding: {top_miss}.")
-    else:
-        feedback_parts.append("Comprehensive answer addressing all required concepts effectively.")
-
-    feedback = " ".join(feedback_parts)
+    # Generate 5-part educational feedback
+    structured_fb, formatted_fb, has_mod = _generate_structured_feedback(
+        module_text=module_text,
+        question_text=essay_question,
+        question_type="essay",
+        topic=topic,
+        student_answer=student_answer,
+        is_correct=(suggested_score >= (max_score * 0.6)),
+        earned_points=suggested_score,
+        max_points=max_score,
+        detected_concepts=detected_concepts,
+        missing_concepts=missing_concepts
+    )
 
     return jsonify({
         "success": True,
         "suggested_score": suggested_score,
         "max_score": max_score,
         "percentage": round((suggested_score / max_score) * 100, 1),
-        "feedback": feedback,
+        "feedback": formatted_fb,
+        "structured_feedback": structured_fb,
+        "grammar_feedback": grammar_analysis,
         "rubric_scores": rubric_scores,
         "detected_concepts": detected_concepts,
         "missing_concepts": missing_concepts,
-        "confidence": 0.88
+        "module_available": has_mod,
+        "confidence": 0.90
+    })
+
+
+@app.route("/educational_feedback", methods=["POST"])
+def educational_feedback():
+    """
+    AI-Powered Educational Feedback Assistant for all 8 question types (Rule 1-10).
+    Provides structured 5-part feedback, contextual motivational quotes, and separate grammar coaching.
+    """
+    data = request.get_json(force=True, silent=True) or {}
+    module_text = data.get("module_text", "")
+    question_text = data.get("question_text", "")
+    question_type = data.get("question_type", "multiple_choice").lower()
+    topic = data.get("topic", "General")
+    student_answer = data.get("student_answer", "")
+    correct_answer = data.get("correct_answer", "")
+    is_correct = bool(data.get("is_correct", False))
+    earned_points = float(data.get("earned_points", 0.0))
+    max_points = float(data.get("max_points", 1.0))
+    detected_concepts = data.get("detected_concepts", [])
+    missing_concepts = data.get("missing_concepts", [])
+
+    grammar_analysis = None
+    if question_type == "essay" or isinstance(student_answer, str) and len(student_answer.split()) >= 6:
+        grammar_analysis = _analyze_writing_and_grammar(student_answer, question_text)
+
+    structured_fb, formatted_fb, has_mod = _generate_structured_feedback(
+        module_text=module_text,
+        question_text=question_text,
+        question_type=question_type,
+        topic=topic,
+        student_answer=student_answer,
+        correct_answer=correct_answer,
+        is_correct=is_correct,
+        earned_points=earned_points,
+        max_points=max_points,
+        detected_concepts=detected_concepts,
+        missing_concepts=missing_concepts
+    )
+
+    return jsonify({
+        "success": True,
+        "structured_feedback": structured_fb,
+        "feedback": formatted_fb,
+        "grammar_feedback": grammar_analysis,
+        "module_available": has_mod
     })
 
 
 if __name__ == "__main__":
     load_model()
     app.run(host=API_HOST, port=API_PORT, debug=False)
+
 

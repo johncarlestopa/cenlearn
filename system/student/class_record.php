@@ -119,6 +119,23 @@ if ($midVal !== null && $finVal !== null) {
 $pubQ = $conn->query("SELECT * FROM published_grades WHERE class_id=$class_id AND term='$term' AND student_code='$uc'");
 $publishedGrade = $pubQ->num_rows > 0 ? $pubQ->fetch_assoc() : null;
 
+$allPubQ = $conn->query("SELECT * FROM published_grades WHERE class_id=$class_id AND student_code='$uc'");
+$pubMidterm = null;
+$pubFinal = null;
+if ($allPubQ) {
+    while($pr = $allPubQ->fetch_assoc()) {
+        if ($pr['term'] === 'midterm') $pubMidterm = $pr;
+        if ($pr['term'] === 'final') $pubFinal = $pr;
+    }
+}
+
+$officialOverallGrade = null;
+if ($pubMidterm !== null && $pubFinal !== null) {
+    $officialOverallGrade = round((floatval($pubMidterm['grade']) * $midPct) + (floatval($pubFinal['grade']) * $finPct), 2);
+} elseif ($pubFinal !== null) {
+    $officialOverallGrade = floatval($pubFinal['grade']);
+}
+
 // Helper transmutation
 function transmuteGrade($grade) {
     if($grade === null) return '—';
@@ -280,7 +297,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -326,16 +343,31 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <!-- KPIs Metric Cards -->
     <div class="kpi-row">
       <div class="kpi-card">
-        <strong style="color:#0f5f80;"><?php echo $myGrade['final'] !== null ? $myGrade['final'].'%' : '—'; ?></strong>
-        <span>Running Term Grade</span>
+        <?php if($publishedGrade): ?>
+          <strong style="color:#0f5f80;"><?php echo number_format($publishedGrade['grade'], 2); ?>%</strong>
+          <span>Official <?php echo ucfirst($term); ?> Grade</span>
+        <?php else: ?>
+          <strong style="color:#f59e0b; font-size:16px;"><i class="fa fa-clock-o"></i> Pending</strong>
+          <span>Term Grade (Awaiting Release)</span>
+        <?php endif; ?>
       </div>
       <div class="kpi-card">
-        <strong style="color:#92400e;"><?php echo $myOverallGrade !== null ? $myOverallGrade.'%' : '—'; ?></strong>
-        <span>Overall Final Grade (40% Mid + 60% Final)</span>
+        <?php if($officialOverallGrade !== null): ?>
+          <strong style="color:#92400e;"><?php echo number_format($officialOverallGrade, 2); ?>%</strong>
+          <span>Overall Final Grade</span>
+        <?php else: ?>
+          <strong style="color:#f59e0b; font-size:16px;"><i class="fa fa-clock-o"></i> Pending</strong>
+          <span>Overall Grade (Awaiting Release)</span>
+        <?php endif; ?>
       </div>
       <div class="kpi-card">
-        <strong style="color:#5b21b6;"><?php echo transmuteGrade($myOverallGrade); ?></strong>
-        <span>Transmuted Grade</span>
+        <?php if($publishedGrade): ?>
+          <strong style="color:#5b21b6;"><?php echo htmlspecialchars($publishedGrade['transmuted']); ?></strong>
+          <span>Transmuted Grade</span>
+        <?php else: ?>
+          <strong style="color:#f59e0b; font-size:16px;"><i class="fa fa-clock-o"></i> Pending</strong>
+          <span>Transmuted Grade</span>
+        <?php endif; ?>
       </div>
       <div class="kpi-card">
         <strong style="color:#10b981;"><?php echo $attPct !== null ? $attPct.'%' : '—'; ?></strong>
@@ -358,6 +390,15 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <div class="row">
         <div class="col-md-7">
           <div class="record-card">
+            <?php if(!$publishedGrade): ?>
+            <div style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:10px; padding:14px 18px; margin-bottom:18px; display:flex; align-items:center; gap:12px;">
+              <i class="fa fa-clock-o fa-2x" style="color:#f59e0b; flex-shrink:0;"></i>
+              <div>
+                <strong style="color:#92400e; font-size:13px; display:block;">Grades Pending Teacher Submission</strong>
+                <span style="color:#b45309; font-size:12px;">Your instructor has not officially submitted or released grades for <strong><?php echo ucfirst($term); ?></strong> yet. Final evaluations and transmuted scores will appear here once sent by your teacher.</span>
+              </div>
+            </div>
+            <?php endif; ?>
             <h4 class="record-card-title"><i class="fa fa-pie-chart" style="color:#1792bb;"></i> Weighted Grade Component Breakdown</h4>
             <div class="table-responsive">
               <table class="custom-table">
@@ -397,8 +438,12 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                     <td><strong><?php echo $label; ?></strong></td>
                     <td><?php echo $weight; ?>%</td>
                     <td><?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?></td>
-                    <td style="font-weight:700; color:<?php echo $trans>=75?'#166534':'#0f172a'; ?>;"><?php echo $trans !== null ? number_format($trans, 2) : '—'; ?></td>
-                    <td style="font-weight:700; color:#1792bb;"><?php echo $contrib !== null ? number_format($contrib, 2).'%' : '—'; ?></td>
+                    <td style="font-weight:700; color:<?php echo $publishedGrade ? ($trans>=75?'#166534':'#0f172a') : '#94a3b8'; ?>;">
+                      <?php echo $publishedGrade ? ($trans !== null ? number_format($trans, 2) : '—') : '<span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>'; ?>
+                    </td>
+                    <td style="font-weight:700; color:<?php echo $publishedGrade ? '#1792bb' : '#94a3b8'; ?>;">
+                      <?php echo $publishedGrade ? ($contrib !== null ? number_format($contrib, 2).'%' : '—') : '<span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>'; ?>
+                    </td>
                   </tr>
                   <?php endforeach; ?>
                 </tbody>
@@ -426,7 +471,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               <div style="text-align:center; padding:32px 16px;">
                 <i class="fa fa-clock-o fa-3x" style="color:#f59e0b; margin-bottom:12px; display:block; opacity:0.8;"></i>
                 <strong style="font-size:15px; display:block; color:#f59e0b; margin-bottom:4px;">Pending Teacher Release</strong>
-                <p style="font-size:12px; color:#94a3b8; margin:0; line-height:1.4;">Your teacher has not officially submitted this term's grades yet. TheRunning Grade calculated on the left is a real-time estimation.</p>
+                <p style="font-size:12px; color:#94a3b8; margin:0; line-height:1.4;">Your teacher has not officially submitted this term's grades yet. All grades and transmuted evaluations will appear here once your teacher sends them.</p>
               </div>
             <?php endif; ?>
           </div>

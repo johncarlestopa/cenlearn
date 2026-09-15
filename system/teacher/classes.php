@@ -4,10 +4,36 @@ include '../includes/conn.php';
 
 $tc = $conn->real_escape_string($user['user_code']);
 
-// Active classes (High-Speed Single Pass JOIN)
+if (!function_exists('cenlearn_get_exact_subject_code')) {
+    function cenlearn_get_exact_subject_code($c) {
+        $rawSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['subject'] ?? '')));
+        $className = trim((string)($c['class_name'] ?? ''));
+        $catSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['cat_subject'] ?? '')));
+        $catCode   = trim((string)($c['cat_class_code'] ?? ''));
+
+        // 1. If subject column contains a distinct subject code (not matching class title)
+        if (!empty($rawSubj) && strcasecmp($rawSubj, $className) !== 0) {
+            return $rawSubj;
+        }
+        // 2. If master catalog subject exists and is not the class title
+        if (!empty($catSubj) && strcasecmp($catSubj, $className) !== 0) {
+            return $catSubj;
+        }
+        // 3. If master catalog has an official subject code (e.g. CAP02, ADV03, GEC109)
+        if (!empty($catCode)) {
+            return $catCode;
+        }
+        // 4. Fallback: strip section suffix (e.g. CAP02-A -> CAP02)
+        $base = preg_replace('/-[A-Za-z0-9]+$/', '', (string)($c['class_code'] ?? ''));
+        return !empty($base) ? $base : ($c['class_code'] ?? '');
+    }
+}
+
+// Active classes (High-Speed Single Pass JOIN with Master Subject Catalog)
 $classes = $conn->query("
     SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
-           c.class_code AS display_code
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
     FROM classes c 
     LEFT JOIN (
         SELECT cm.class_id, COUNT(DISTINCT cm.user_code) AS student_count 
@@ -16,7 +42,16 @@ $classes = $conn->query("
         WHERE u.user_group = 'STUDENT'
         GROUP BY cm.class_id
     ) cm ON cm.class_id = c.id
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
     WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+    GROUP BY c.id
     ORDER BY c.id DESC
 ");
 $totalClasses = $classes ? $classes->num_rows : 0;
@@ -27,7 +62,8 @@ $totalStudents = (int)($conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FR
 // Archived classes
 $archived = $conn->query("
     SELECT c.*, COALESCE(cm.student_count, 0) AS student_count,
-           c.class_code AS display_code
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
     FROM classes c 
     LEFT JOIN (
         SELECT cm.class_id, COUNT(DISTINCT cm.user_code) AS student_count 
@@ -36,7 +72,16 @@ $archived = $conn->query("
         WHERE u.user_group = 'STUDENT'
         GROUP BY cm.class_id
     ) cm ON cm.class_id = c.id
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
     WHERE c.teacher_code='$tc' AND c.is_archived=1 AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+    GROUP BY c.id
     ORDER BY c.id DESC
 ");
 $archivedRows = [];
@@ -648,8 +693,9 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       <div id="classesGrid">
         <?php foreach($classRows as $i => $c):
           $sc = max(0,(int)$c['student_count']);
+          $exactSubjCode = cenlearn_get_exact_subject_code($c);
         ?>
-        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'])); ?>">
+        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['program_code']??'').' '.($c['section']??''))); ?>">
           <div class="crc-left">
             <div class="crc-icon">
               <i class="fa fa-book"></i>
@@ -662,9 +708,9 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
                 <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
                 <span class="dot">&bull;</span>
                 <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
-                <?php if(!empty($c['display_code'])): ?>
-                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars($c['display_code']); ?>'); alert('Subject code copied: <?php echo htmlspecialchars($c['display_code']); ?>');" title="Click to copy subject code">
-                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($c['display_code']); ?>
+                <?php if(!empty($exactSubjCode)): ?>
+                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
                 </span>
                 <?php endif; ?>
                 <?php if($sc > 0): ?>
@@ -701,13 +747,14 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
           <i class="fa fa-history" style="color:#92400e;"></i> Archived Classes
         </h4>
-        <span style="font-size:13px; color:#64748b; font-weight:500;"><?php echo count($archivedRows); ?> archived</span>
+        <span style="font-size:13px; color:#64748b; font-weight:500;" id="visibleArchiveCount"><?php echo count($archivedRows); ?> archived</span>
       </div>
       <div id="archiveGrid">
         <?php foreach($archivedRows as $i => $c):
           $sc = max(0,(int)$c['student_count']);
+          $exactSubjCode = cenlearn_get_exact_subject_code($c);
         ?>
-        <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.($c['school_year']??''))); ?>" style="opacity:0.88;">
+        <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['school_year']??'').' '.($c['program_code']??'').' '.($c['section']??''))); ?>" style="opacity:0.88;">
           <div class="crc-left">
             <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b);">
               <i class="fa fa-archive"></i>
@@ -720,6 +767,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
                 <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
                 <span class="dot">&bull;</span>
                 <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                <?php if(!empty($exactSubjCode)): ?>
+                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                </span>
+                <?php endif; ?>
                 <?php if(!empty($c['school_year'])): ?>
                 <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:4px;">
                   S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
@@ -1017,19 +1069,31 @@ function switchTab(tabId, btn){
 }
 
 function filterCards(){
-  var q=document.getElementById('classSearch').value.toLowerCase();
-  var cards=document.querySelectorAll('#classesGrid .class-row-card');
-  var visible=0;
-  cards.forEach(function(c){var match=c.dataset.name.includes(q);c.style.display=match?'flex':'none';if(match)visible++;});
-  var el=document.getElementById('visibleCount');
-  if(el) el.textContent=visible+' class'+(visible!==1?'es':'');
+  var q = (document.getElementById('classSearch').value || '').toLowerCase().trim();
+  var cards = document.querySelectorAll('#classesGrid .class-row-card');
+  var visible = 0;
+  cards.forEach(function(c){
+    var match = !q || (c.dataset.name && c.dataset.name.includes(q));
+    c.style.display = match ? 'flex' : 'none';
+    if(match) visible++;
+  });
+  var el = document.getElementById('visibleCount');
+  if(el) el.textContent = visible + ' class' + (visible !== 1 ? 'es' : '');
+
+  filterArchive();
 }
 
 function filterArchive(){
-  var q=document.getElementById('classSearch').value.toLowerCase();
-  document.querySelectorAll('#archiveGrid .class-row-card').forEach(function(c){
-    c.style.display=c.dataset.name.includes(q)?'flex':'none';
+  var q = (document.getElementById('classSearch').value || '').toLowerCase().trim();
+  var aCards = document.querySelectorAll('#archiveGrid .class-row-card');
+  var aVisible = 0;
+  aCards.forEach(function(c){
+    var match = !q || (c.dataset.name && c.dataset.name.includes(q));
+    c.style.display = match ? 'flex' : 'none';
+    if(match) aVisible++;
   });
+  var aEl = document.getElementById('visibleArchiveCount');
+  if(aEl) aEl.textContent = aVisible + ' archived';
 }
 
 // ── Archive modal ──────────────────────────────────────────────────────────

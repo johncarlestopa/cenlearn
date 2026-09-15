@@ -15,12 +15,46 @@ $user['year_level']   = $user['year_level']   ?? '';
 $user['section']      = $user['section']       ?? '';
 $isGraduated = !empty($user['graduated_at']) || strtoupper($user['user_group'] ?? '') === 'ALUMNI';
 
+if (!function_exists('cenlearn_get_exact_subject_code')) {
+    function cenlearn_get_exact_subject_code($c) {
+        $rawSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['subject'] ?? '')));
+        $className = trim((string)($c['class_name'] ?? ''));
+        $catSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['cat_subject'] ?? '')));
+        $catCode   = trim((string)($c['cat_class_code'] ?? ''));
+
+        // 1. If subject column contains a distinct subject code (not matching class title)
+        if (!empty($rawSubj) && strcasecmp($rawSubj, $className) !== 0) {
+            return $rawSubj;
+        }
+        // 2. If master catalog subject exists and is not the class title
+        if (!empty($catSubj) && strcasecmp($catSubj, $className) !== 0) {
+            return $catSubj;
+        }
+        // 3. If master catalog has an official subject code (e.g. CAP02, ADV03, GEC109)
+        if (!empty($catCode)) {
+            return $catCode;
+        }
+        // 4. Fallback: strip section suffix (e.g. CAP02-A -> CAP02)
+        $base = preg_replace('/-[A-Za-z0-9]+$/', '', (string)($c['class_code'] ?? ''));
+        return !empty($base) ? $base : ($c['class_code'] ?? '');
+    }
+}
+
 // Active classes — show all enrolled classes where student is a member
 $my_classes = $conn->query("
     SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
-           c.class_code AS display_code
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
     FROM class_members cm JOIN classes c ON cm.class_id=c.id
     LEFT JOIN users u ON c.teacher_code=u.user_code
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
@@ -31,9 +65,19 @@ $classCount = $my_classes ? $my_classes->num_rows : 0;
 
 // Archived enrolled classes (history)
 $archived_classes = $conn->query("
-    SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last
+    SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
     FROM class_members cm JOIN classes c ON cm.class_id=c.id
     LEFT JOIN users u ON c.teacher_code=u.user_code
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND c.is_archived=1
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
@@ -468,7 +512,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
       <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="program.php"><i class="fa fa-university"></i> My Program</a></li>
+      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades Dashboard</a></li>
     </ul>
   </nav>
   <div class="s-footer">
@@ -496,9 +540,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <button type="button" class="btn btn-sm" onclick="$('#joinClassModal').modal('show')" style="border-radius:8px;font-weight:700;font-size:12px;padding:7px 14px;background:#10b981;color:#fff;border:none;box-shadow:0 2px 8px rgba(16,185,129,0.3);display:inline-flex;align-items:center;gap:6px;">
         <i class="fa fa-plus-circle"></i> Join Class
       </button>
-      <a href="program.php" class="btn-primary-sm" style="background:#fff;color:#1792bb;border:1.5px solid #1792bb;position:relative;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" title="My Program">
-        <i class="fa fa-university" style="font-size:14px;color:#1792bb;"></i>
-      </a>
     </div>
   </header>
 
@@ -581,13 +622,14 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         <?php
         while($c = $my_classes->fetch_assoc()):
           $teacherName = trim($c['teacher_first'].' '.$c['teacher_last']);
+          $exactSubjCode = cenlearn_get_exact_subject_code($c);
         ?>
-        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName)); ?>">
+        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.$teacherName)); ?>">
           <div class="crc-left">
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
               <div class="crc-meta">
-                <span class="code-badge-green"><i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($c['display_code'] ?: $c['class_code']); ?></span>
+                <span class="code-badge-green"><i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?></span>
                 <span class="dot">&bull;</span>
                 <span><i class="fa fa-user" style="color:#3b82f6; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName); ?></span>
                 <span class="dot">&bull;</span>

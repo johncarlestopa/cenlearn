@@ -37,20 +37,297 @@ function callQuizMlApi($endpoint, $payload, $timeout = 10) {
     return null;
 }
 
+// ── Helper: AI-Powered Educational Feedback Assistant (10 Core Guidelines) ───
+
+function cenlearn_select_motivational_quote($context_type, $topic = '') {
+    $quotes = [
+        'problem_solving' => "Mistakes are not failures; they are clues that show you what to learn next.",
+        'writing'         => "Every strong writer begins by learning how to turn their ideas into clearer words.",
+        'incomplete'      => "Understanding grows one step at a time—keep building on what you already know.",
+        'misconception'   => "Mistakes are not failures; they are clues that show you what to learn next.",
+        'incorrect'       => "Mistakes are not failures; they are clues that show you what to learn next.",
+        'unrelated'       => "Every strong learner starts by taking time to understand the question deeply. You've got this!",
+        'empty'           => "You don't have to be great to start, but you have to start to be great.",
+        'no_module'       => "Curiosity is the engine of achievement—seeking out knowledge is where real mastery begins.",
+        'foundational'    => "Every expert was once a beginner who refused to give up.",
+        'mastery'         => "Success is the sum of small efforts repeated day in and day out. Keep up the excellent work!",
+        'general'         => "Every step forward in your learning journey adds to your strength and understanding."
+    ];
+    return $quotes[$context_type] ?? $quotes['general'];
+}
+
+function cenlearn_analyze_writing_and_grammar($studentAnswer, $questionText = '') {
+    $text = trim((string)$studentAnswer);
+    if (strlen($text) < 10) {
+        return [
+            'has_grammar_issues' => false,
+            'student_idea'       => 'No substantial written response provided.',
+            'needs_improvement'  => 'Provide a complete written sentence to evaluate organization and clarity.',
+            'how_to_improve'     => 'Start with a complete sentence expressing your main concept.',
+            'quote'              => cenlearn_select_motivational_quote('writing')
+        ];
+    }
+
+    $sentences = preg_split('/[.!?]+/u', $text, -1, PREG_SPLIT_NO_EMPTY);
+    $issues = [];
+
+    if (preg_match('/\b(i)\b/', $text)) {
+        $issues[] = "Capitalize the pronoun 'I' when referring to yourself.";
+    }
+    if (!empty($sentences) && isset($sentences[0][0]) && ctype_lower($sentences[0][0])) {
+        $issues[] = "Begin sentences with a capital letter.";
+    }
+    foreach ($sentences as $s) {
+        $wc = count(preg_split('/\s+/u', trim($s), -1, PREG_SPLIT_NO_EMPTY));
+        if ($wc > 38) {
+            $issues[] = "Consider breaking longer run-on sentences into two clearer, focused sentences.";
+            break;
+        }
+    }
+    if (preg_match('/\b([a-zA-Z]{2,})\s+\1\b/i', $text, $dupM)) {
+        $issues[] = "Remove duplicated word '{$dupM[1]}'.";
+    }
+    $commonAgreements = [
+        ['/\bthey is\b/i', 'they are'],
+        ['/\bwe was\b/i', 'we were'],
+        ['/\bhe have\b/i', 'he has'],
+        ['/\bshe have\b/i', 'she has'],
+        ['/\bit are\b/i', 'it is']
+    ];
+    foreach ($commonAgreements as $ca) {
+        if (preg_match($ca[0], $text)) {
+            $issues[] = "Check subject-verb agreement (e.g., use '{$ca[1]}').";
+            break;
+        }
+    }
+
+    $firstSent = !empty($sentences) ? trim($sentences[0]) : mb_substr($text, 0, 80);
+    $studentIdea = "You are explaining that " . mb_substr($firstSent, 0, 120) . ".";
+
+    if (!empty($issues)) {
+        $cleaned = preg_replace('/\b(i)\b/', 'I', $firstSent);
+        $cleaned = preg_replace('/\b([a-zA-Z]{2,})\s+\1\b/i', '$1', $cleaned);
+        $cleaned = ucfirst(trim($cleaned));
+        $howToImprove = 'Try expressing your thought like this: "' . $cleaned . '."';
+        return [
+            'has_grammar_issues' => true,
+            'student_idea'       => $studentIdea,
+            'needs_improvement'  => implode(' ', array_slice($issues, 0, 2)),
+            'how_to_improve'     => $howToImprove,
+            'quote'              => cenlearn_select_motivational_quote('writing')
+        ];
+    }
+
+    return [
+        'has_grammar_issues' => false,
+        'student_idea'       => $studentIdea,
+        'needs_improvement'  => 'Your sentence structure and vocabulary are clear and well-organized.',
+        'how_to_improve'     => 'Continue applying this clear, structured expression in your academic writing.',
+        'quote'              => 'Clear writing reflects clear thinking—great job organizing your thoughts!'
+    ];
+}
+
+function cenlearn_generate_educational_feedback($question, $studentAnswer, $isCorrect, $earnedPoints, $maxPoints, $moduleText = '', $detectedConcepts = [], $missingConcepts = []) {
+    $qText  = trim((string)($question['question_text'] ?? ''));
+    $qType  = strtolower(trim($question['question_type'] ?? 'multiple_choice'));
+    $topic  = trim((string)($question['topic'] ?: 'General'));
+    $corr   = trim((string)($question['correct_answer'] ?? ''));
+    $pts    = floatval($maxPoints > 0 ? $maxPoints : ($question['points'] ?? 1.0));
+    $earned = floatval($earnedPoints);
+    $hasMod = (strlen(trim((string)$moduleText)) > 20);
+
+    $ansStr = '';
+    if (is_array($studentAnswer)) {
+        $ansStr = implode(', ', array_map('strval', $studentAnswer));
+    } elseif (is_string($studentAnswer)) {
+        $ansStr = trim($studentAnswer);
+    }
+
+    // Try Python ML API first
+    $pyPayload = [
+        'module_text'       => $moduleText,
+        'question_text'     => $qText,
+        'question_type'     => $qType,
+        'topic'             => $topic,
+        'student_answer'    => $ansStr,
+        'correct_answer'    => $corr,
+        'is_correct'        => (bool)$isCorrect,
+        'earned_points'     => $earned,
+        'max_points'        => $pts,
+        'detected_concepts' => $detectedConcepts,
+        'missing_concepts'  => $missingConcepts
+    ];
+    $mlRes = callQuizMlApi('/educational_feedback', $pyPayload, 3);
+    if ($mlRes && !empty($mlRes['success']) && !empty($mlRes['structured_feedback'])) {
+        return [
+            'structured_feedback' => $mlRes['structured_feedback'],
+            'formatted_feedback'  => $mlRes['feedback'] ?? '',
+            'grammar_feedback'    => $mlRes['grammar_feedback'] ?? null,
+            'module_available'    => (bool)($mlRes['module_available'] ?? $hasMod)
+        ];
+    }
+
+    // High-Precision PHP Rule-Based Educational Generator (Rule 1-10)
+    $ptsPct = $pts > 0 ? ($earned / $pts) : ($isCorrect ? 1.0 : 0.0);
+    $perf = 'incorrect';
+    if ($ansStr === '' || in_array(strtolower($ansStr), ['(no response)', 'none', 'null', 'undefined'], true)) {
+        $perf = 'empty';
+    } elseif ($ptsPct >= 0.85) {
+        $perf = 'correct';
+    } elseif ($ptsPct >= 0.40) {
+        $perf = 'partial';
+    } else {
+        $qWords = preg_split('/\s+/u', strtolower(preg_replace('/[^a-zA-Z0-9\s]/u', ' ', $qText)), -1, PREG_SPLIT_NO_EMPTY);
+        $aWords = preg_split('/\s+/u', strtolower(preg_replace('/[^a-zA-Z0-9\s]/u', ' ', $ansStr)), -1, PREG_SPLIT_NO_EMPTY);
+        $overlapCount = count(array_intersect($qWords, $aWords));
+        if (count($aWords) >= 5 && $overlapCount === 0) {
+            $perf = 'unrelated';
+        }
+    }
+
+    // 🌟 1. What You Did Well
+    if ($perf === 'correct') {
+        if (!empty($detectedConcepts)) {
+            $topC = is_array($detectedConcepts[0]) ? ($detectedConcepts[0]['concept'] ?? '') : (string)$detectedConcepts[0];
+            $whatWell = "Great work! You accurately understood and explained " . htmlspecialchars($topC) . ".";
+        } else {
+            $whatWell = "Excellent job! Your response demonstrates a strong and accurate grasp of {$topic}.";
+        }
+    } elseif ($perf === 'partial') {
+        if (!empty($detectedConcepts)) {
+            $topC = is_array($detectedConcepts[0]) ? ($detectedConcepts[0]['concept'] ?? '') : (string)$detectedConcepts[0];
+            $whatWell = "You're on the right track! You demonstrated a good understanding of " . htmlspecialchars($topC) . ".";
+        } else {
+            $whatWell = "You have a good starting foundation and attempted key elements of {$topic}.";
+        }
+    } elseif ($perf === 'incorrect') {
+        $whatWell = "You made a thoughtful attempt to engage with this {$topic} question.";
+    } elseif ($perf === 'unrelated') {
+        $whatWell = "Thank you for submitting your response and sharing your thoughts.";
+    } else {
+        $whatWell = "Every journey begins with a first step. Getting started is what counts.";
+    }
+
+    // 💡 2. What to Improve
+    if ($perf === 'correct') {
+        $whatImprove = "To further strengthen your mastery, consider how {$topic} connects to broader real-world applications.";
+    } elseif ($perf === 'partial') {
+        if (!empty($missingConcepts)) {
+            $topM = is_array($missingConcepts[0]) ? ($missingConcepts[0]['concept'] ?? '') : (string)$missingConcepts[0];
+            $whatImprove = "Your answer is on the right path, but it needs more elaboration on: " . htmlspecialchars($topM) . ".";
+        } else {
+            $whatImprove = "Deepen your explanation with more specific supporting details or terms from the lesson.";
+        }
+    } elseif ($perf === 'incorrect') {
+        if (!$hasMod) {
+            $whatImprove = "Your teacher has not uploaded a learning module for this class yet. Ask your teacher to upload a module so you can review the specific concepts for this question.";
+        } elseif ($corr && in_array($qType, ['multiple_choice', 'multi_select', 'true_false', 'modified_true_false', 'identification'])) {
+            $whatImprove = "Your answer did not match the expected core concept. Look closely at how the question frames {$topic}.";
+        } else {
+            $whatImprove = "Your explanation differs from the principle taught in {$topic}. Let's revisit the core definition.";
+        }
+    } elseif ($perf === 'unrelated') {
+        $cleanQ = trim(preg_replace('/[\r\n]+/', ' ', $qText));
+        $whatImprove = "Your answer addresses a different topic. The question asks you to focus on: \"" . htmlspecialchars(mb_substr($cleanQ, 0, 90)) . "...\"";
+    } else {
+        $whatImprove = "No answer was recorded for this question yet. Even an initial attempt provides valuable feedback on where to focus next.";
+    }
+
+    // 📚 3. Learning Tip
+    if (!$hasMod) {
+        $learningTip = "In {$topic}, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.";
+    } elseif ($moduleText) {
+        $sentences = preg_split('/(?<=[.!?])\s+/u', trim($moduleText), -1, PREG_SPLIT_NO_EMPTY);
+        $matchSent = "";
+        $qClean = strtolower(preg_replace('/[^a-zA-Z0-9\s]/u', ' ', $qText . ' ' . $topic));
+        $qW = array_flip(preg_split('/\s+/u', $qClean, -1, PREG_SPLIT_NO_EMPTY));
+        foreach (array_slice($sentences, 0, 25) as $s) {
+            $sClean = strtolower(preg_replace('/[^a-zA-Z0-9\s]/u', ' ', $s));
+            $sW = preg_split('/\s+/u', $sClean, -1, PREG_SPLIT_NO_EMPTY);
+            $common = 0;
+            foreach ($sW as $w) { if (isset($qW[$w]) && strlen($w) >= 4) $common++; }
+            if ($common >= 2) { $matchSent = trim($s); break; }
+        }
+        if ($matchSent) {
+            $learningTip = "Key Module Principle: \"" . htmlspecialchars(mb_substr($matchSent, 0, 180)) . "\"";
+        } else {
+            $learningTip = "Core Principle: In {$topic}, focus on how definitions, purpose, and key components interrelate.";
+        }
+    } else {
+        $learningTip = "Review the fundamental rules and definitions for {$topic} before attempting the next assessment.";
+    }
+
+    // ✍️ 4. Try Again
+    if ($perf === 'correct') {
+        $tryAgain = "Challenge yourself: Can you think of another practical scenario where this {$topic} principle applies?";
+    } elseif ($perf === 'partial') {
+        $tryAgain = "You're getting closer! Review this section in your notes, incorporate the missing details, and try again.";
+    } elseif ($perf === 'incorrect') {
+        $tryAgain = "Review the key term in {$topic}. Try re-reading the question and eliminating answers that don't fit the definition.";
+    } elseif ($perf === 'unrelated') {
+        $tryAgain = "Re-read the question carefully and guide your answer specifically toward {$topic}.";
+    } else {
+        $tryAgain = "Take a look at the question again. Even sharing one key idea or definition will earn you valuable progress!";
+    }
+
+    // 💬 5. Motivation
+    $quoteKey = ($perf === 'correct') ? 'mastery' : (($perf === 'partial') ? 'incomplete' : (($perf === 'unrelated') ? 'unrelated' : (($perf === 'empty') ? 'empty' : 'misconception')));
+    if (!$hasMod) $quoteKey = 'no_module';
+    $motivation = cenlearn_select_motivational_quote($quoteKey, $topic);
+
+    // Grammar coaching if essay or written answer
+    $grammarFb = null;
+    if ($qType === 'essay' || count(preg_split('/\s+/u', $ansStr, -1, PREG_SPLIT_NO_EMPTY)) >= 6) {
+        $grammarFb = cenlearn_analyze_writing_and_grammar($ansStr, $qText);
+    }
+
+    $structured = [
+        'what_you_did_well' => $whatWell,
+        'what_to_improve'   => $whatImprove,
+        'learning_tip'      => $learningTip,
+        'try_again'         => $tryAgain,
+        'motivation'        => $motivation
+    ];
+
+    $formatted = "🌟 What You Did Well\n{$whatWell}\n\n"
+               . "💡 What to Improve\n{$whatImprove}\n\n"
+               . "📚 Learning Tip\n{$learningTip}\n\n"
+               . "✍️ Try Again\n{$tryAgain}\n\n"
+               . "💬 Motivation\n\"{$motivation}\"";
+
+    return [
+        'structured_feedback' => $structured,
+        'formatted_feedback'  => $formatted,
+        'grammar_feedback'    => $grammarFb,
+        'module_available'    => $hasMod
+    ];
+}
+
 // ── Helper: Semantic Essay Evaluator (Module & Concept Grounded) ─────────────
-function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $requiredConcepts = [], $rubric = [], $maxPts = 10) {
+function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $requiredConcepts = [], $rubric = [], $maxPts = 10, $topic = 'Essay Topic') {
     $ans = trim((string)$studentAns);
     $maxPts = floatval($maxPts > 0 ? $maxPts : 10);
+    $qPseudo = [
+        'question_text' => $questionText,
+        'question_type' => 'essay',
+        'topic'         => $topic,
+        'points'        => $maxPts
+    ];
+
     if (strlen($ans) < 6) {
+        $fbData = cenlearn_generate_educational_feedback($qPseudo, $ans, false, 0.0, $maxPts, $moduleText, [], $requiredConcepts);
         return [
-            'score'             => 0.0,
-            'max_score'         => $maxPts,
-            'pct'               => 0.0,
-            'feedback'          => 'No answer provided or answer is too short.',
-            'rubric_scores'     => [],
-            'detected_concepts' => [],
-            'missing_concepts'  => is_array($requiredConcepts) ? array_map(function($c){ return is_array($c) ? ($c['concept'] ?? '') : (string)$c; }, $requiredConcepts) : [],
-            'confidence'        => 1.0
+            'score'               => 0.0,
+            'max_score'           => $maxPts,
+            'pct'                 => 0.0,
+            'feedback'            => $fbData['formatted_feedback'],
+            'structured_feedback' => $fbData['structured_feedback'],
+            'grammar_feedback'    => $fbData['grammar_feedback'],
+            'module_available'    => $fbData['module_available'],
+            'rubric_scores'       => [],
+            'detected_concepts'   => [],
+            'missing_concepts'    => is_array($requiredConcepts) ? array_map(function($c){ return is_array($c) ? ($c['concept'] ?? '') : (string)$c; }, $requiredConcepts) : [],
+            'confidence'          => 1.0
         ];
     }
 
@@ -59,6 +336,7 @@ function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $require
         'module_text'       => $moduleText,
         'student_answer'    => $ans,
         'essay_question'    => $questionText,
+        'topic'             => $topic,
         'required_concepts' => $requiredConcepts,
         'rubric'            => $rubric,
         'maximum_score'     => $maxPts
@@ -66,14 +344,17 @@ function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $require
     $mlRes = callQuizMlApi('/grade_essay', $mlPayload, 6);
     if ($mlRes && !empty($mlRes['success'])) {
         return [
-            'score'             => floatval($mlRes['suggested_score'] ?? 0),
-            'max_score'         => floatval($mlRes['max_score'] ?? $maxPts),
-            'pct'               => floatval($mlRes['percentage'] ?? 0),
-            'feedback'          => $mlRes['feedback'] ?? '',
-            'rubric_scores'     => $mlRes['rubric_scores'] ?? [],
-            'detected_concepts' => $mlRes['detected_concepts'] ?? [],
-            'missing_concepts'  => $mlRes['missing_concepts'] ?? [],
-            'confidence'        => floatval($mlRes['confidence'] ?? 0.85)
+            'score'               => floatval($mlRes['suggested_score'] ?? 0),
+            'max_score'           => floatval($mlRes['max_score'] ?? $maxPts),
+            'pct'                 => floatval($mlRes['percentage'] ?? 0),
+            'feedback'            => $mlRes['feedback'] ?? '',
+            'structured_feedback' => $mlRes['structured_feedback'] ?? null,
+            'grammar_feedback'    => $mlRes['grammar_feedback'] ?? null,
+            'module_available'    => (bool)($mlRes['module_available'] ?? (strlen($moduleText) > 20)),
+            'rubric_scores'       => $mlRes['rubric_scores'] ?? [],
+            'detected_concepts'   => $mlRes['detected_concepts'] ?? [],
+            'missing_concepts'    => $mlRes['missing_concepts'] ?? [],
+            'confidence'          => floatval($mlRes['confidence'] ?? 0.85)
         ];
     }
 
@@ -122,7 +403,10 @@ function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $require
             $matchedCount = 0;
             foreach ($cTokens as $ct) {
                 foreach ($ansTokens as $at) {
-                    if ($ct === $at || strpos($at, $ct) !== false || strpos($ct, $at) !== false) {
+                    if ($ct === $at || strpos($at, $ct) !== false || strpos($ct, $at) !== false
+                        || (strlen($ct) >= 5 && strlen($at) >= 5 && substr($ct, 0, 5) === substr($at, 0, 5))
+                        || (strlen($ct) >= 4 && strlen($at) >= 4 && levenshtein($ct, $at) <= 2)
+                    ) {
                         $matchedCount++;
                         break;
                     }
@@ -130,6 +414,7 @@ function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $require
             }
             $overlap = $matchedCount / count($cTokens);
         }
+
 
         if ($overlap >= 0.40 || ($wordCount >= 25 && $overlap >= 0.20)) {
             $earned = round($cPts * min(1.0, $overlap * 1.25), 1);
@@ -152,27 +437,23 @@ function evaluateEssaySemantic($studentAns, $moduleText, $questionText, $require
         }
     }
 
-    $feedbackParts = [];
-    if (!empty($detected)) {
-        $feedbackParts[] = "Accurately demonstrated understanding of " . htmlspecialchars($detected[0]['concept']) . ".";
-    }
-    if (!empty($missing)) {
-        $feedbackParts[] = "To improve, elaborate further on: " . htmlspecialchars($missing[0]) . ".";
-    } else {
-        $feedbackParts[] = "Comprehensive response covering key module concepts thoroughly.";
-    }
+    $fbData = cenlearn_generate_educational_feedback($qPseudo, $ans, ($earnedScore >= ($maxPts * 0.6)), $earnedScore, $maxPts, $moduleText, $detected, $missing);
 
     return [
-        'score'             => $earnedScore,
-        'max_score'         => $maxPts,
-        'pct'               => round(($earnedScore / $maxPts) * 100, 1),
-        'feedback'          => implode(' ', $feedbackParts),
-        'rubric_scores'     => $rubricScores,
-        'detected_concepts' => $detected,
-        'missing_concepts'  => $missing,
-        'confidence'        => 0.82
+        'score'               => $earnedScore,
+        'max_score'           => $maxPts,
+        'pct'                 => round(($earnedScore / $maxPts) * 100, 1),
+        'feedback'            => $fbData['formatted_feedback'],
+        'structured_feedback' => $fbData['structured_feedback'],
+        'grammar_feedback'    => $fbData['grammar_feedback'],
+        'module_available'    => $fbData['module_available'],
+        'rubric_scores'       => $rubricScores,
+        'detected_concepts'   => $detected,
+        'missing_concepts'    => $missing,
+        'confidence'          => 0.88
     ];
 }
+
 
 // ── Helper: Deterministic PRNG Shuffle ───────────────────────────────────────
 function deterministicArrayShuffle(&$items, $seed) {
@@ -408,35 +689,58 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $isCorrect = ($correctPairs === count($matchingPairs) && count($matchingPairs) > 0);
     }
     // 8. Essay (Semantic AI Grading & Teacher Override)
-    elseif ($type === 'essay') {
+    $structuredFb = null;
+    $grammarFb    = null;
+    $modAvail     = (strlen(trim((string)$modText)) > 20);
+
+    if ($type === 'essay') {
+        $reqConcepts = json_decode($q['required_concepts'] ?? '[]', true) ?: [];
+        $rubric = json_decode($q['rubric_json'] ?? '[]', true) ?: [];
+        $topicStr = $q['topic'] ?: 'General';
+        $eval = evaluateEssaySemantic($rawGiven, $modText, $q['question_text'], $reqConcepts, $rubric, $pts, $topicStr);
+
         if ($teacherSc !== null) {
             $earnedPts = $teacherSc;
             $isCorrect = ($earnedPts >= ($pts * 0.6));
+            $aiScore   = $eval['score'];
         } elseif (isset($aiSuggestedScores[$qId])) {
             $earnedPts = floatval($aiSuggestedScores[$qId]);
             $isCorrect = ($earnedPts >= ($pts * 0.6));
+            $aiScore   = $earnedPts;
         } else {
-            $reqConcepts = json_decode($q['required_concepts'] ?? '[]', true) ?: [];
-            $rubric = json_decode($q['rubric_json'] ?? '[]', true) ?: [];
-            $eval = evaluateEssaySemantic($rawGiven, $modText, $q['question_text'], $reqConcepts, $rubric, $pts);
             $earnedPts = $eval['score'];
             $aiScore   = $earnedPts;
-            $aiFb      = $eval['feedback'];
-            $rubricSc  = $eval['rubric_scores'];
             $isCorrect = ($earnedPts >= ($pts * 0.6));
         }
+
+        $aiFb         = $eval['feedback'];
+        $structuredFb = $eval['structured_feedback'] ?? null;
+        $grammarFb    = $eval['grammar_feedback'] ?? null;
+        $rubricSc     = $eval['rubric_scores'] ?? $rubricSc;
+        $modAvail     = $eval['module_available'] ?? $modAvail;
+    } else {
+        $aiScore = $earnedPts;
+        $fbData = cenlearn_generate_educational_feedback($q, $rawGiven, $isCorrect, $earnedPts, $pts, $modText);
+        $aiFb         = $fbData['formatted_feedback'];
+        $structuredFb = $fbData['structured_feedback'];
+        $grammarFb    = $fbData['grammar_feedback'];
+        $modAvail     = $fbData['module_available'];
     }
 
     return [
-        'is_correct'    => $isCorrect,
-        'earned_points' => $earnedPts,
-        'max_points'    => $pts,
-        'ai_score'      => $aiScore,
-        'ai_feedback'   => $aiFb,
-        'rubric_scores' => $rubricSc,
-        'teacher_score' => $teacherSc
+        'is_correct'          => $isCorrect,
+        'earned_points'       => $earnedPts,
+        'max_points'          => $pts,
+        'ai_score'            => $aiScore,
+        'ai_feedback'         => $aiFb,
+        'structured_feedback' => $structuredFb,
+        'grammar_feedback'    => $grammarFb,
+        'module_available'    => $modAvail,
+        'rubric_scores'       => $rubricSc,
+        'teacher_score'       => $teacherSc
     ];
 }
+
 
 // ── Teacher: Create Quiz ────────────────────────────────────────────────────
 if ($action === 'create' && $role === 'TEACHER') {
@@ -1290,14 +1594,23 @@ if ($action === 'heartbeat' || $action === 'save_draft') {
     exit;
 }
 
-// ── Student: Log Tab Violation ──────────────────────────────────────────────
+// ── Student: Log Tab & Anti-Cheat Violation ─────────────────────────────────
 if ($action === 'log_violation') {
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
-    $conn->query("UPDATE quiz_attempts SET tab_switches = tab_switches + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
-    $chk = $conn->query("SELECT tab_switches FROM quiz_attempts WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress' ORDER BY id DESC LIMIT 1");
-    $sw = 0;
-    if ($chk && $chk->num_rows > 0) $sw = intval($chk->fetch_assoc()['tab_switches']);
-    echo json_encode(['success' => true, 'tab_switches' => $sw, 'limit_reached' => ($sw >= 3)]);
+    $type = trim($_POST['type'] ?? 'tab_switch');
+    if ($type === 'fullscreen_exit') {
+        $conn->query("UPDATE quiz_attempts SET fullscreen_exits = fullscreen_exits + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    } else {
+        $conn->query("UPDATE quiz_attempts SET tab_switches = tab_switches + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    }
+    $chk = $conn->query("SELECT tab_switches, fullscreen_exits FROM quiz_attempts WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress' ORDER BY id DESC LIMIT 1");
+    $sw = 0; $fs = 0;
+    if ($chk && $chk->num_rows > 0) {
+        $row = $chk->fetch_assoc();
+        $sw = intval($row['tab_switches'] ?? 0);
+        $fs = intval($row['fullscreen_exits'] ?? 0);
+    }
+    echo json_encode(['success' => true, 'tab_switches' => $sw, 'fullscreen_exits' => $fs, 'limit_reached' => ($sw >= 3)]);
     exit;
 }
 
@@ -1348,16 +1661,17 @@ if ($action === 'submit') {
         $qEarned = floatval($eval['earned_points']);
         $totalEarned += $qEarned;
 
-        if ($type === 'essay') {
-            $aiSuggestedScores[$qId] = $eval['ai_score'];
-            $rubricScoresMap[$qId]   = $eval['rubric_scores'];
-            $essayFeedbacksMap[$qId] = $eval['ai_feedback'];
+        $aiSuggestedScores[$qId] = $eval['ai_score'];
+        $essayFeedbacksMap[$qId] = $eval['ai_feedback'];
+        if (!empty($eval['rubric_scores'])) {
+            $rubricScoresMap[$qId] = $eval['rubric_scores'];
         }
 
         if (!isset($topicScores[$topic])) $topicScores[$topic] = ['earned' => 0.0, 'available' => 0.0];
         $topicScores[$topic]['earned'] += $qEarned;
         $topicScores[$topic]['available'] += $pts;
     }
+
 
     $finalScore = round($totalEarned, 2);
     $ansJson = $conn->real_escape_string(json_encode($answers));
@@ -1555,9 +1869,42 @@ if ($action === 'get_student_answers') {
     $quiz_id      = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $student_code = $conn->real_escape_string(trim($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
 
+    // If student is requesting, strictly bind to their own user code
+    if ($role === 'STUDENT') {
+        $student_code = $uc;
+    }
+
     if (!$quiz_id || !$student_code) {
         echo json_encode(['success' => false, 'msg' => 'Quiz ID and Student Code required']);
         exit;
+    }
+
+    // Fetch quiz, class, and module metadata
+    $qzQ = $conn->query("
+        SELECT q.*, c.class_name, c.subject
+        FROM quizzes q
+        LEFT JOIN classes c ON q.class_id = c.id
+        WHERE q.id = $quiz_id
+        LIMIT 1
+    ");
+    if (!$qzQ || $qzQ->num_rows === 0) {
+        echo json_encode(['success' => false, 'msg' => 'Quiz not found']);
+        exit;
+    }
+    $quizRow = $qzQ->fetch_assoc();
+    $quizTitle = $quizRow['title'] ?? 'Quiz';
+    $className = $quizRow['class_name'] ?? 'Class';
+    $subjectName = $quizRow['subject'] ?? 'Subject';
+
+    $modText = '';
+    $modTitle = '';
+    if (!empty($quizRow['module_id'])) {
+        $maQ = $conn->query("SELECT extracted_text, title FROM class_material_analysis WHERE module_id=" . intval($quizRow['module_id']) . " LIMIT 1");
+        if ($maQ && $maQ->num_rows > 0) {
+            $maRow = $maQ->fetch_assoc();
+            $modText = $maRow['extracted_text'] ?? '';
+            $modTitle = $maRow['title'] ?? '';
+        }
     }
 
     $subQ = $conn->query("
@@ -1568,7 +1915,7 @@ if ($action === 'get_student_answers') {
         LIMIT 1
     ");
     if (!$subQ || $subQ->num_rows === 0) {
-        echo json_encode(['success' => false, 'msg' => 'No submission found']);
+        echo json_encode(['success' => false, 'msg' => 'No submission found for this student']);
         exit;
     }
     $sub = $subQ->fetch_assoc();
@@ -1598,46 +1945,63 @@ if ($action === 'get_student_answers') {
             }
         }
 
-        $isCorrect = false;
-        $eval = evaluateQuestionAuthoritative($qr, $given, '', $aiScores, $teacherOverrides, $rubricScoresMap, $essayFeedbacksMap);
+        $eval = evaluateQuestionAuthoritative($qr, $given, $modText, $aiScores, $teacherOverrides, $rubricScoresMap, $essayFeedbacksMap);
         $isCorrect = $eval['is_correct'];
         $earnedPts = floatval($eval['earned_points']);
 
+        $savedFb = $essayFeedbacksMap[$qId] ?? null;
+        $activeStructured = $eval['structured_feedback'] ?? null;
+        $activeGrammar    = $eval['grammar_feedback'] ?? null;
+
         $reviewQuestions[] = [
-            'id'                => $qId,
-            'question_uid'      => $qr['question_uid'] ?: sprintf("Q-%03d", $qId),
-            'question_text'     => $qr['question_text'],
-            'topic'             => $qr['topic'] ?: 'General',
-            'question_type'     => $type,
-            'points'            => $pts,
-            'earned_points'     => $earnedPts,
-            'is_correct'        => $isCorrect,
-            'correct_answer'    => $qr['correct_answer'] ?? '',
-            'options'           => array_column($opts, 'text') ?: (json_decode($qr['options'] ?? '[]', true) ?: []),
-            'options_data'      => $opts,
-            'correct_option_ids'=> json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [],
-            'matching_pairs'    => $mPairs,
-            'truth_value'       => $qr['truth_value'],
-            'incorrect_phrase'  => $qr['incorrect_phrase'],
-            'correct_replacement'=> $qr['correct_replacement'],
-            'rubric'            => json_decode($qr['rubric_json'] ?? '[]', true) ?: [],
-            'required_concepts' => json_decode($qr['required_concepts'] ?? '[]', true) ?: [],
-            'given_answer'      => $given,
-            'ai_score'          => floatval($eval['ai_score']),
-            'ai_feedback'       => $eval['ai_feedback'] ?: ($essayFeedbacksMap[$qId] ?? ''),
-            'rubric_scores'     => !empty($eval['rubric_scores']) ? $eval['rubric_scores'] : ($rubricScoresMap[$qId] ?? []),
-            'teacher_score'     => $eval['teacher_score'],
-            'teacher_feedback'  => $teacherFeedbacks[$qId] ?? ''
+            'id'                  => $qId,
+            'question_uid'        => $qr['question_uid'] ?: sprintf("Q-%03d", $qId),
+            'question_text'       => $qr['question_text'],
+            'topic'               => $qr['topic'] ?: 'General',
+            'question_type'       => $type,
+            'points'              => $pts,
+            'earned_points'       => $earnedPts,
+            'is_correct'          => $isCorrect,
+            'correct_answer'      => $qr['correct_answer'] ?? '',
+            'options'             => array_column($opts, 'text') ?: (json_decode($qr['options'] ?? '[]', true) ?: []),
+            'options_data'        => $opts,
+            'correct_option_ids'  => json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [],
+            'matching_pairs'      => $mPairs,
+            'truth_value'         => $qr['truth_value'],
+            'incorrect_phrase'    => $qr['incorrect_phrase'],
+            'correct_replacement' => $qr['correct_replacement'],
+            'rubric'              => json_decode($qr['rubric_json'] ?? '[]', true) ?: [],
+            'required_concepts'   => json_decode($qr['required_concepts'] ?? '[]', true) ?: [],
+            'given_answer'        => $given,
+            'ai_score'            => floatval($eval['ai_score']),
+            'ai_feedback'         => $eval['ai_feedback'] ?: (is_string($savedFb) ? $savedFb : ''),
+            'structured_feedback' => $activeStructured,
+            'grammar_feedback'    => $activeGrammar,
+            'module_available'    => (bool)($eval['module_available'] ?? (strlen($modText) > 20)),
+            'module_title'        => $modTitle,
+            'rubric_scores'       => !empty($eval['rubric_scores']) ? $eval['rubric_scores'] : ($rubricScoresMap[$qId] ?? []),
+            'teacher_score'       => $eval['teacher_score'],
+            'teacher_feedback'    => $teacherFeedbacks[$qId] ?? ''
         ];
     }
+
+    $subTotal = floatval($sub['total_points']);
+    $subScore = floatval($sub['score']);
+    $subPct = $subTotal > 0 ? round(($subScore / $subTotal) * 100, 1) : 0;
 
     echo json_encode([
         'success'          => true,
         'quiz_id'          => $quiz_id,
+        'quiz_title'       => $quizTitle,
+        'class_name'       => $className,
+        'subject'          => $subjectName,
+        'module_available' => (strlen(trim($modText)) > 20),
+        'module_title'     => $modTitle,
         'student_code'     => $student_code,
         'student_name'     => trim(($sub['first_name'] ?? '') . ' ' . ($sub['last_name'] ?? '')),
-        'score'            => floatval($sub['score']),
-        'total_points'     => intval($sub['total_points']),
+        'score'            => $subScore,
+        'total_points'     => $subTotal,
+        'percentage'       => $subPct,
         'submitted_at'     => $sub['submitted_at'] ? date('M d, Y g:i A', strtotime($sub['submitted_at'])) : '—',
         'tab_switches'     => intval($sub['tab_switches'] ?? 0),
         'fullscreen_exits' => intval($sub['fullscreen_exits'] ?? 0),
@@ -1645,6 +2009,7 @@ if ($action === 'get_student_answers') {
     ]);
     exit;
 }
+
 
 // ── Teacher: Reset / Allow Retake ───────────────────────────────────────────
 if (($action === 'allow_retake' || $action === 'reset_student_quiz') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
