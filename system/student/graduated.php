@@ -337,7 +337,7 @@ $q = $quotes[array_rand($quotes)];
 
 </div>
 
-<div class="page-footer">CenLearn &mdash; Powered by TechnoPal</div>
+<div class="page-footer">CenLearn</div>
 
 </body>
 </html>

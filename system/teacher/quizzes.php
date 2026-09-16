@@ -1101,6 +1101,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 let questionCounter = 0;
 let pendingToggleId = null;

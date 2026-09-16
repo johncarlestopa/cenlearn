@@ -43,8 +43,8 @@ class GradingEngine {
         if ($rawScore === null || $totalItems <= 0) {
             return null;
         }
-        $raw = max(0, floatval($rawScore));
         $total = floatval($totalItems);
+        $raw = max(0, min($total, floatval($rawScore)));
 
         $base = is_numeric($baseGrade) ? floatval($baseGrade) : 50.0;
         if ($base < 0 || $base > 100) {
@@ -53,6 +53,8 @@ class GradingEngine {
 
         $scale = 100.0 - $base;
         $transmuted = ($raw / $total) * $scale + $base;
+        if ($transmuted > 100) $transmuted = 100.0;
+        if ($transmuted < 0) $transmuted = 0.0;
         return round($transmuted, 2);
     }
 
@@ -155,7 +157,8 @@ class GradingEngine {
 
                     $sc = $scores[$colId][$studentCode] ?? null;
                     if ($sc !== null && $sc !== '') {
-                        $compRaw += floatval($sc);
+                        $cleanSc = max(0, min($colMax, floatval($sc)));
+                        $compRaw += $cleanSc;
                         $compHas = true;
                         $hasAnyScore = true;
                     }
@@ -195,7 +198,8 @@ class GradingEngine {
 
                 $sc = $scores[$colId][$studentCode] ?? null;
                 if ($sc !== null && $sc !== '') {
-                    $depRaw += floatval($sc);
+                    $cleanSc = max(0, min($colMax, floatval($sc)));
+                    $depRaw += $cleanSc;
                     $depHas = true;
                     $hasAnyScore = true;
                 }
@@ -234,7 +238,8 @@ class GradingEngine {
 
                 $sc = $scores[$colId][$studentCode] ?? null;
                 if ($sc !== null && $sc !== '') {
-                    $attRaw += floatval($sc);
+                    $cleanSc = max(0, min($colMax, floatval($sc)));
+                    $attRaw += $cleanSc;
                     $attHas = true;
                     $hasAnyScore = true;
                 }
@@ -253,7 +258,55 @@ class GradingEngine {
             }
         }
 
-        // 4. Calculate Final Grade = Sum of all weighted contributions
+        // 4. Process Extra / Custom Components if any
+        if (!empty($w['extra_weights'])) {
+            $extras = is_array($w['extra_weights']) ? $w['extra_weights'] : json_decode($w['extra_weights'], true);
+            if (is_array($extras)) {
+                foreach ($extras as $ext) {
+                    $cName = trim($ext['name'] ?? '');
+                    if ($cName === '') continue;
+                    $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                    $cWeight = floatval($ext['pct'] ?? 0);
+                    if ($cWeight <= 0) continue;
+
+                    $cCols = $colsByComp[$cKey] ?? ($colsByComp[$cName] ?? []);
+                    if (empty($cCols)) {
+                        $rawScores[$cKey]  = null;
+                        $totalItems[$cKey] = 0;
+                        $transmuted[$cKey] = null;
+                        $weighted[$cKey]   = 0.00;
+                    } else {
+                        $cRaw = 0;
+                        $cMax = 0;
+                        $cHas = false;
+                        foreach ($cCols as $col) {
+                            $colId = $col['id'];
+                            $colMax = floatval($col['max_score'] ?? 100);
+                            $cMax += $colMax;
+
+                            $sc = $scores[$colId][$studentCode] ?? null;
+                            if ($sc !== null && $sc !== '') {
+                                $cleanSc = max(0, min($colMax, floatval($sc)));
+                                $cRaw += $cleanSc;
+                                $cHas = true;
+                                $hasAnyScore = true;
+                            }
+                        }
+                        $rawScores[$cKey]  = $cRaw;
+                        $totalItems[$cKey] = $cMax;
+                        if ($cHas && $cMax > 0) {
+                            $transmuted[$cKey] = self::calculateTransmutedGrade($cRaw, $cMax, $w['base_grade'] ?? 50);
+                            $weighted[$cKey]   = self::calculateWeightedContribution($transmuted[$cKey], $cWeight);
+                        } else {
+                            $transmuted[$cKey] = null;
+                            $weighted[$cKey]   = 0.00;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Calculate Final Grade = Sum of all weighted contributions
         $finalGrade = null;
         if ($hasAnyScore) {
             $finalGrade = round(array_sum($weighted), 2);

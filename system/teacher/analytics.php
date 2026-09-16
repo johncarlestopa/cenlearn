@@ -594,11 +594,12 @@ $displayName = $user['display_name'] ?? 'Teacher';
     <?php endif; ?>
 
   </div>
-  <footer class="an-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="an-footer">CenLearn</footer>
 </div>
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 <?php if($total > 0): ?>
 (function(){

@@ -658,7 +658,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <div class="sb-av"><?php echo $initials; ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span><?php echo htmlspecialchars($user['program_code'] ?: 'Student'); ?></span>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
@@ -810,7 +810,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     <?php endif; ?>
 
   </div>
-  <footer class="t-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="t-footer">CenLearn</footer>
 </div>
 
 <!-- ═══════════ TAKE QUIZ MODAL (FULLSCREEN) ═══════════ -->

@@ -87,6 +87,8 @@ if($action === 'update_max_score'){
     $max_score = floatval($_POST['max_score'] ?? 100);
     if($max_score <= 0) $max_score = 100;
     $conn->query("UPDATE class_record_columns SET max_score=$max_score WHERE id=$col_id AND class_id=$class_id");
+    // Strictly clamp any existing student scores exceeding the new max_score
+    $conn->query("UPDATE class_record_scores SET score=$max_score WHERE column_id=$col_id AND score > $max_score");
     echo json_encode(['success'=>true, 'max_score'=>$max_score]);
     exit;
 }
@@ -110,15 +112,26 @@ if($action === 'delete_column'){
 if($action === 'save_score'){
     $col_id  = intval($_POST['col_id'] ?? 0);
     $stu     = $conn->real_escape_string($_POST['student_code'] ?? '');
-    $score   = ($_POST['score'] ?? '') === '' ? 'NULL' : floatval($_POST['score'] ?? 0);
+    $rawScore = $_POST['score'] ?? '';
     $statusParam = strtolower(trim($_POST['status'] ?? ''));
+
+    // Fetch column details and max_score to prevent over-grading
+    $colRow = $conn->query("SELECT max_score, attendance_session_id, session_id, is_f2f FROM class_record_columns WHERE id=$col_id AND class_id=$class_id LIMIT 1")->fetch_assoc();
+    $colMax = floatval($colRow['max_score'] ?? 100);
+    if($colMax <= 0) $colMax = 100;
+
+    if($rawScore === '' || $rawScore === null){
+        $score = 'NULL';
+    } else {
+        $numScore = floatval($rawScore);
+        if($numScore < 0) $numScore = 0.00;
+        if($numScore > $colMax) $numScore = $colMax; // Strictly clamp to column max score
+        $score = $numScore;
+    }
 
     // Bug 2 fix: class_id was missing — caused silent INSERT failure since column is NOT NULL
     $conn->query("INSERT INTO class_record_scores (column_id,class_id,student_code,score) VALUES ($col_id,$class_id,'$stu',$score)
                   ON DUPLICATE KEY UPDATE score=$score");
-
-    // If this column is linked to attendance session, sync status to class_attendance_records
-    $colRow = $conn->query("SELECT attendance_session_id, session_id, is_f2f FROM class_record_columns WHERE id=$col_id LIMIT 1")->fetch_assoc();
     $asid = intval($colRow['attendance_session_id'] ?? ($colRow['is_f2f'] ? $colRow['session_id'] : 0));
     $liveSid = intval(!empty($colRow['is_f2f']) ? 0 : ($colRow['session_id'] ?? 0));
     if($asid > 0 && $score !== 'NULL'){
@@ -199,18 +212,19 @@ if($action === 'save_score'){
     elseif ($midVal !== null) $overall = $midVal;
     elseif ($finVal !== null) $overall = $finVal;
 
+    $effectiveGrade = ($term === 'midterm') ? $gradeResult['final'] : $overall;
     $transmutedScale = '—';
-    if($overall !== null) {
-        $rVal = round(floatval($overall));
+    if($effectiveGrade !== null) {
+        $rVal = round(floatval($effectiveGrade));
         if($rVal >= 98) $transmutedScale = '1.00'; elseif($rVal >= 95) $transmutedScale = '1.25'; elseif($rVal >= 92) $transmutedScale = '1.50';
         elseif($rVal >= 89) $transmutedScale = '1.75'; elseif($rVal >= 86) $transmutedScale = '2.00'; elseif($rVal >= 83) $transmutedScale = '2.25';
         elseif($rVal >= 80) $transmutedScale = '2.50'; elseif($rVal >= 77) $transmutedScale = '2.75'; elseif($rVal >= 75) $transmutedScale = '3.00';
         else $transmutedScale = '5.00';
     }
 
-    $remarks = ($overall !== null) ? ($overall >= 75 ? 'Passed' : 'Failed') : '—';
-    $remarksColor = ($overall !== null && $overall >= 75) ? '#166534' : '#991b1b';
-    $remarksBg = ($overall !== null && $overall >= 75) ? '#dcfce7' : '#fee2e2';
+    $remarks = ($effectiveGrade !== null) ? ($effectiveGrade >= 75 ? 'Passed' : 'Failed') : '—';
+    $remarksColor = ($effectiveGrade !== null && $effectiveGrade >= 75) ? '#166534' : '#991b1b';
+    $remarksBg = ($effectiveGrade !== null && $effectiveGrade >= 75) ? '#dcfce7' : '#fee2e2';
 
     // Return transmuted component grades for real-time display
     $compAverages = [];
@@ -260,10 +274,23 @@ if($action === 'save_weights'){
     exit;
 }
 
+// ── Hide / Unpublish Grades ───────────────────────────────────────────────
+if($action === 'hide_grades' || $action === 'unpublish_grades'){
+    $term = $conn->real_escape_string($_POST['term'] ?? 'midterm');
+    if($term === 'general'){
+        $conn->query("DELETE FROM published_grades WHERE class_id=$class_id");
+    } else {
+        if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+        $conn->query("DELETE FROM published_grades WHERE class_id=$class_id AND term='$term'");
+    }
+    echo json_encode(['success'=>true, 'msg'=>'Grades successfully hidden from students.']);
+    exit;
+}
+
 // ── Publish Grades ────────────────────────────────────────────────────────
 if($action === 'publish_grades'){
     $term = $conn->real_escape_string($_POST['term'] ?? 'midterm');
-    if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+    if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
 
     // Fetch weights
     $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
@@ -322,48 +349,56 @@ if($action === 'publish_grades'){
         GROUP BY cm.user_code
     ");
 
-    function _transmute($grade) {
-        if($grade === null) return '—';
-        $r = round(floatval($grade));
-        if($r >= 98) return '1.00'; if($r >= 95) return '1.25'; if($r >= 92) return '1.50';
-        if($r >= 89) return '1.75'; if($r >= 86) return '2.00'; if($r >= 83) return '2.25';
-        if($r >= 80) return '2.50'; if($r >= 77) return '2.75'; if($r >= 75) return '3.00';
-        return '5.00';
+    if (!function_exists('_transmute')) {
+        function _transmute($grade) {
+            if($grade === null) return '—';
+            $r = round(floatval($grade));
+            if($r >= 98) return '1.00'; if($r >= 95) return '1.25'; if($r >= 92) return '1.50';
+            if($r >= 89) return '1.75'; if($r >= 86) return '2.00'; if($r >= 83) return '2.25';
+            if($r >= 80) return '2.50'; if($r >= 77) return '2.75'; if($r >= 75) return '3.00';
+            return '5.00';
+        }
     }
 
-    function _computeGrade($studentCode, $colsByComp, $scores, $weights) {
-        $res = GradingEngine::computeStudentGrade($studentCode, $colsByComp, $scores, $weights);
-        return $res['final'];
+    if (!function_exists('_computeGrade')) {
+        function _computeGrade($studentCode, $colsByComp, $scores, $weights) {
+            $res = GradingEngine::computeStudentGrade($studentCode, $colsByComp, $scores, $weights);
+            return $res['final'];
+        }
     }
 
     $midPct = floatval($weights['midterm_weight'] ?? 40) / 100;
     $finPct = floatval($weights['final_weight'] ?? 60) / 100;
+
+    $termsToPublish = ($term === 'general') ? ['midterm', 'final'] : [$term];
 
     while($s = $students->fetch_assoc()){
         $sc = $s['user_code'];
         $midVal = _computeGrade($sc, $midtermColsByComp, $scores, $weights);
         $finVal = _computeGrade($sc, $finalColsByComp, $scores, $weights);
 
-        if($term === 'midterm') {
-            $gradeVal = $midVal;
-        } else {
-            if ($midVal !== null && $finVal !== null) {
-                $gradeVal = round(($midVal * $midPct) + ($finVal * $finPct), 2);
-            } elseif ($midVal !== null) {
+        foreach($termsToPublish as $pubT) {
+            if($pubT === 'midterm') {
                 $gradeVal = $midVal;
-            } elseif ($finVal !== null) {
-                $gradeVal = $finVal;
             } else {
-                $gradeVal = null;
+                if ($midVal !== null && $finVal !== null) {
+                    $gradeVal = round(($midVal * $midPct) + ($finVal * $finPct), 2);
+                } elseif ($midVal !== null) {
+                    $gradeVal = $midVal;
+                } elseif ($finVal !== null) {
+                    $gradeVal = $finVal;
+                } else {
+                    $gradeVal = null;
+                }
             }
-        }
 
-        if($gradeVal !== null){
-            $trans = _transmute($gradeVal);
-            $rem   = round(floatval($gradeVal)) >= 75 ? 'Passed' : 'Failed';
-            $conn->query("INSERT INTO published_grades (class_id,term,student_code,grade,transmuted,remarks,published_at)
-                          VALUES ($class_id,'$term','$sc',$gradeVal,'$trans','$rem',NOW())
-                          ON DUPLICATE KEY UPDATE grade=$gradeVal,transmuted='$trans',remarks='$rem',published_at=NOW()");
+            if($gradeVal !== null){
+                $trans = _transmute($gradeVal);
+                $rem   = round(floatval($gradeVal)) >= 75 ? 'Passed' : 'Failed';
+                $conn->query("INSERT INTO published_grades (class_id,term,student_code,grade,transmuted,remarks,published_at)
+                              VALUES ($class_id,'$pubT','$sc',$gradeVal,'$trans','$rem',NOW())
+                              ON DUPLICATE KEY UPDATE grade=$gradeVal,transmuted='$trans',remarks='$rem',published_at=NOW()");
+            }
         }
     }
 

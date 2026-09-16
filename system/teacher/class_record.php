@@ -380,7 +380,7 @@ $icons = ['fa-table','fa-calculator','fa-book','fa-pencil','fa-flask','fa-globe'
     <?php endif; ?>
 
   </div>
-  <footer class="td-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="td-footer">CenLearn</footer>
 </div>
 
 <?php include '../includes/scripts.php'; ?>

@@ -22,7 +22,7 @@ $class = $cq->fetch_assoc();
 $teacherName = trim($class['tf'].' '.$class['tl']);
 
 $term = $_GET['term'] ?? 'midterm';
-if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
 
 // Load weights
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
@@ -134,6 +134,26 @@ if ($pubMidterm !== null && $pubFinal !== null) {
     $officialOverallGrade = round((floatval($pubMidterm['grade']) * $midPct) + (floatval($pubFinal['grade']) * $finPct), 2);
 } elseif ($pubFinal !== null) {
     $officialOverallGrade = floatval($pubFinal['grade']);
+}
+
+if ($term === 'general') {
+    if ($officialOverallGrade !== null) {
+        $publishedGrade = [
+            'grade' => $officialOverallGrade,
+            'term' => 'General / Overall',
+            'remarks' => $officialOverallGrade >= 75 ? 'Passed' : 'Failed',
+            'transmuted' => transmuteGrade($officialOverallGrade),
+            'published_at' => $pubFinal['published_at'] ?? ($pubMidterm['published_at'] ?? date('Y-m-d H:i:s'))
+        ];
+    } elseif ($pubMidterm !== null) {
+        $publishedGrade = [
+            'grade' => floatval($pubMidterm['grade']),
+            'term' => 'Midterm (Interim)',
+            'remarks' => $pubMidterm['remarks'] ?? 'In Progress',
+            'transmuted' => $pubMidterm['transmuted'],
+            'published_at' => $pubMidterm['published_at']
+        ];
+    }
 }
 
 // Helper transmutation
@@ -305,7 +325,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <div class="sb-av"><?php echo $initials; ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span>Student &bull; <?php echo htmlspecialchars($user['program_code'] ?? 'No program'); ?></span>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
@@ -334,8 +354,9 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         </div>
         <!-- Term selector sliding tabs -->
         <div style="display:flex;gap:4px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:4px;">
-          <a href="?id=<?php echo $class_id; ?>&term=midterm" class="btn btn-sm <?php echo $term==='midterm'?'btn-primary':''; ?>" style="<?php echo $term==='midterm'?'background:#10b981;border:none;box-shadow:0 2px 6px rgba(16,185,129,0.3);':'color:#fff;'; ?> font-weight:700; border-radius:8px; font-size:11px; padding:6px 14px;"><i class="fa fa-clock-o"></i> Midterm</a>
-          <a href="?id=<?php echo $class_id; ?>&term=final" class="btn btn-sm <?php echo $term==='final'?'btn-primary':''; ?>" style="<?php echo $term==='final'?'background:#10b981;border:none;box-shadow:0 2px 6px rgba(16,185,129,0.3);':'color:#fff;'; ?> font-weight:700; border-radius:8px; font-size:11px; padding:6px 14px;"><i class="fa fa-clock-o"></i> Final</a>
+          <a href="?id=<?php echo $class_id; ?>&term=midterm" class="btn btn-sm <?php echo $term==='midterm'?'btn-primary':''; ?>" style="<?php echo $term==='midterm'?'background:#10b981;border:none;box-shadow:0 2px 6px rgba(16,185,129,0.3);':'color:#fff;'; ?> font-weight:700; border-radius:8px; font-size:11px; padding:6px 14px;"><i class="fa fa-clock-o"></i> Midterm Grade</a>
+          <a href="?id=<?php echo $class_id; ?>&term=final" class="btn btn-sm <?php echo $term==='final'?'btn-primary':''; ?>" style="<?php echo $term==='final'?'background:#10b981;border:none;box-shadow:0 2px 6px rgba(16,185,129,0.3);':'color:#fff;'; ?> font-weight:700; border-radius:8px; font-size:11px; padding:6px 14px;"><i class="fa fa-clock-o"></i> Final Grade</a>
+          <a href="?id=<?php echo $class_id; ?>&term=general" class="btn btn-sm <?php echo $term==='general'?'btn-primary':''; ?>" style="<?php echo $term==='general'?'background:#10b981;border:none;box-shadow:0 2px 6px rgba(16,185,129,0.3);':'color:#fff;'; ?> font-weight:700; border-radius:8px; font-size:11px; padding:6px 14px;"><i class="fa fa-graduation-cap"></i> General Grade</a>
         </div>
       </div>
     </div>
@@ -345,19 +366,19 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <div class="kpi-card">
         <?php if($publishedGrade): ?>
           <strong style="color:#0f5f80;"><?php echo number_format($publishedGrade['grade'], 2); ?>%</strong>
-          <span>Official <?php echo ucfirst($term); ?> Grade</span>
+          <span>Official <?php echo ($term === 'midterm') ? 'Midterm Grade' : (($term === 'final') ? 'Final Grade' : 'General Grade'); ?></span>
         <?php else: ?>
           <strong style="color:#f59e0b; font-size:16px;"><i class="fa fa-clock-o"></i> Pending</strong>
-          <span>Term Grade (Awaiting Release)</span>
+          <span><?php echo ($term === 'midterm') ? 'Midterm Grade' : (($term === 'final') ? 'Final Grade' : 'General Grade'); ?> (Awaiting Release)</span>
         <?php endif; ?>
       </div>
       <div class="kpi-card">
         <?php if($officialOverallGrade !== null): ?>
           <strong style="color:#92400e;"><?php echo number_format($officialOverallGrade, 2); ?>%</strong>
-          <span>Overall Final Grade</span>
+          <span>Overall General Grade</span>
         <?php else: ?>
           <strong style="color:#f59e0b; font-size:16px;"><i class="fa fa-clock-o"></i> Pending</strong>
-          <span>Overall Grade (Awaiting Release)</span>
+          <span>Overall General Grade</span>
         <?php endif; ?>
       </div>
       <div class="kpi-card">
@@ -399,56 +420,246 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               </div>
             </div>
             <?php endif; ?>
-            <h4 class="record-card-title"><i class="fa fa-pie-chart" style="color:#1792bb;"></i> Weighted Grade Component Breakdown</h4>
+            <?php if($term === 'general'): ?>
+            <!-- ================= GENERAL / OVERALL COMPARISON BREAKDOWN ================= -->
+            <h4 class="record-card-title"><i class="fa fa-pie-chart" style="color:#1792bb;"></i> General Grade Component Breakdown (Midterm &amp; Final Overview)</h4>
             <div class="table-responsive">
               <table class="custom-table">
                 <thead>
                   <tr>
-                    <th>Component Name</th>
-                    <th>Weight</th>
-                    <th>Raw Score</th>
-                    <th>Transmuted Grade</th>
-                    <th>Contribution</th>
+                    <th style="min-width:140px;">Component Name</th>
+                    <th style="width:70px;text-align:center;">Weight</th>
+                    <th style="min-width:110px;text-align:center;">Midterm (<?php echo intval($weights['midterm_weight'] ?? 40); ?>%)</th>
+                    <th style="min-width:110px;text-align:center;">Final (<?php echo intval($weights['final_weight'] ?? 60); ?>%)</th>
+                    <th style="min-width:120px;text-align:center;background:#f0f9ff;color:#0369a1;">General Grade</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php
-                  $compNames = [
-                      'performance' => 'Performance Task',
-                      'exam'        => 'Exam',
-                      'written'     => 'Quiz',
-                      'deportment'  => 'Deportment',
-                      'attendance'  => 'Attendance'
+                  $componentsList = [
+                      'performance' => ['label' => 'Performance Task', 'key' => 'performance_pct', 'weight' => floatval($weights['performance_pct'] ?? 20)],
+                      'exam'        => ['label' => 'Exam',             'key' => 'exam_pct',        'weight' => floatval($weights['exam_pct'] ?? 40)],
+                      'written'     => ['label' => 'Quiz',             'key' => 'written_pct',     'weight' => floatval($weights['written_pct'] ?? 20)],
+                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment_pct',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
+                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance_pct',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
                   ];
-                  $compKeys  = [
-                      'performance' => 'performance_pct',
-                      'exam'        => 'exam_pct',
-                      'written'     => 'written_pct',
-                      'deportment'  => 'deportment_pct',
-                      'attendance'  => 'attendance_pct'
-                  ];
-                  foreach($compNames as $comp => $label):
-                    $raw = $myGrade['raw'][$comp] ?? null;
-                    $total = $myGrade['total_items'][$comp] ?? 0;
-                    $trans = $myGrade['transmuted'][$comp] ?? null;
-                    $weight = $weights[$compKeys[$comp]] ?? 0;
-                    $contrib = $myGrade['weighted'][$comp] ?? null;
+
+                  $extraWeightsList = json_decode($weights['extra_weights'] ?? '[]', true) ?: [];
+                  foreach ($extraWeightsList as $ew) {
+                      $cName = trim($ew['name'] ?? '');
+                      if ($cName === '') continue;
+                      $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                      $componentsList[$cKey] = [
+                          'label'  => $cName,
+                          'key'    => $cKey,
+                          'weight' => floatval($ew['pct'] ?? 0)
+                      ];
+                  }
+
+                  foreach($componentsList as $comp => $cInfo):
+                    $label   = $cInfo['label'];
+                    $weight  = $cInfo['weight'];
+                    $compKey = $cInfo['key'];
+
+                    $midTrans = $myMidtermGrade['transmuted'][$compKey] ?? ($myMidtermGrade['components'][$compKey] ?? null);
+                    $finTrans = $myFinalGrade['transmuted'][$compKey] ?? ($myFinalGrade['components'][$compKey] ?? null);
+
+                    $compGeneral = null;
+                    if ($midTrans !== null && $finTrans !== null) {
+                        $compGeneral = round(($midTrans * $midPct) + ($finTrans * $finPct), 2);
+                    } elseif ($finTrans !== null) {
+                        $compGeneral = $finTrans;
+                    } elseif ($midTrans !== null) {
+                        $compGeneral = $midTrans;
+                    }
                   ?>
                   <tr>
-                    <td><strong><?php echo $label; ?></strong></td>
-                    <td><?php echo $weight; ?>%</td>
-                    <td><?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?></td>
-                    <td style="font-weight:700; color:<?php echo $publishedGrade ? ($trans>=75?'#166534':'#0f172a') : '#94a3b8'; ?>;">
-                      <?php echo $publishedGrade ? ($trans !== null ? number_format($trans, 2) : '—') : '<span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>'; ?>
+                    <td><strong><?php echo htmlspecialchars($label); ?></strong></td>
+                    <td style="text-align:center;font-weight:600;color:#475569;"><?php echo $weight; ?>%</td>
+                    <td style="text-align:center;">
+                      <?php if($pubMidterm): ?>
+                        <span style="font-weight:700; color:<?php echo ($midTrans !== null && $midTrans >= 75) ? '#166534' : '#991b1b'; ?>;">
+                          <?php echo $midTrans !== null ? number_format($midTrans, 2).'%' : '—'; ?>
+                        </span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
                     </td>
-                    <td style="font-weight:700; color:<?php echo $publishedGrade ? '#1792bb' : '#94a3b8'; ?>;">
-                      <?php echo $publishedGrade ? ($contrib !== null ? number_format($contrib, 2).'%' : '—') : '<span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>'; ?>
+                    <td style="text-align:center;">
+                      <?php if($pubFinal): ?>
+                        <span style="font-weight:700; color:<?php echo ($finTrans !== null && $finTrans >= 75) ? '#166534' : '#991b1b'; ?>;">
+                          <?php echo $finTrans !== null ? number_format($finTrans, 2).'%' : '—'; ?>
+                        </span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                    <td style="text-align:center;background:#f8fafc;">
+                      <?php if($pubMidterm && $pubFinal): ?>
+                        <span style="font-weight:800; color:<?php echo ($compGeneral !== null && $compGeneral >= 75) ? '#0369a1' : '#991b1b'; ?>;">
+                          <?php echo $compGeneral !== null ? number_format($compGeneral, 2).'%' : '—'; ?>
+                        </span>
+                      <?php elseif($pubMidterm): ?>
+                        <span style="font-weight:700; color:<?php echo ($midTrans !== null && $midTrans >= 75) ? '#0369a1' : '#991b1b'; ?>;">
+                          <?php echo $midTrans !== null ? number_format($midTrans, 2).'%' : '—'; ?>
+                        </span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
                     </td>
                   </tr>
                   <?php endforeach; ?>
                 </tbody>
+                <tfoot style="background:#f8fafc; border-top:2px solid #cbd5e1;">
+                  <tr style="font-weight:800;">
+                    <td style="color:#0f172a;">Total Term Grade</td>
+                    <td style="text-align:center; color:#475569;">100%</td>
+                    <td style="text-align:center; color:<?php echo $pubMidterm ? '#166534' : '#94a3b8'; ?>;">
+                      <?php if($pubMidterm): ?>
+                        <span style="font-size:13.5px;"><?php echo number_format($pubMidterm['grade'], 2); ?>%</span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                    <td style="text-align:center; color:<?php echo $pubFinal ? '#166534' : '#94a3b8'; ?>;">
+                      <?php if($pubFinal): ?>
+                        <span style="font-size:13.5px;"><?php echo number_format($pubFinal['grade'], 2); ?>%</span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                    <td style="text-align:center; background:#eff6ff; color:<?php echo $officialOverallGrade !== null ? '#1d4ed8' : ($pubMidterm ? '#1d4ed8' : '#94a3b8'); ?>;">
+                      <?php if($officialOverallGrade !== null): ?>
+                        <span style="font-size:14px; font-weight:800;"><?php echo number_format($officialOverallGrade, 2); ?>%</span>
+                      <?php elseif($pubMidterm): ?>
+                        <span style="font-size:13px; font-weight:700; color:#1d4ed8;"><?php echo number_format($pubMidterm['grade'], 2); ?>% <small style="font-weight:normal;color:#64748b;">(Mid)</small></span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                  </tr>
+                  <tr style="font-size:11.5px; font-weight:700; color:#64748b;">
+                    <td>Transmuted Scale</td>
+                    <td style="text-align:center;">1.00 &ndash; 5.00</td>
+                    <td style="text-align:center; color:<?php echo $pubMidterm ? '#5b21b6' : '#94a3b8'; ?>;">
+                      <?php echo $pubMidterm ? htmlspecialchars($pubMidterm['transmuted'] . ' (' . ($pubMidterm['remarks'] ?? '') . ')') : '—'; ?>
+                    </td>
+                    <td style="text-align:center; color:<?php echo $pubFinal ? '#5b21b6' : '#94a3b8'; ?>;">
+                      <?php echo $pubFinal ? htmlspecialchars($pubFinal['transmuted'] . ' (' . ($pubFinal['remarks'] ?? '') . ')') : '—'; ?>
+                    </td>
+                    <td style="text-align:center; background:#eff6ff; color:<?php echo $officialOverallGrade !== null ? '#5b21b6' : ($pubMidterm ? '#5b21b6' : '#94a3b8'); ?>;">
+                      <?php 
+                      if ($officialOverallGrade !== null) {
+                          echo transmuteGrade($officialOverallGrade) . ' (' . ($officialOverallGrade >= 75 ? 'Passed' : 'Failed') . ')';
+                      } elseif ($pubMidterm) {
+                          echo htmlspecialchars($pubMidterm['transmuted'] . ' (' . ($pubMidterm['remarks'] ?? '') . ')');
+                      } else {
+                          echo '—';
+                      }
+                      ?>
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
+
+            <?php else: ?>
+            <!-- ================= TERM-SPECIFIC BREAKDOWN (MIDTERM / FINAL) ================= -->
+            <h4 class="record-card-title"><i class="fa fa-pie-chart" style="color:#1792bb;"></i> Weighted <?php echo ($term === 'midterm') ? 'Midterm' : 'Final'; ?> Grade Breakdown</h4>
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Component Name</th>
+                    <th style="width:70px;text-align:center;">Weight</th>
+                    <th style="min-width:95px;text-align:center;">Raw Score</th>
+                    <th style="min-width:140px;text-align:center;background:#f0fdf4;color:#166534;"><?php echo ($term === 'midterm') ? 'Midterm' : 'Final'; ?></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php
+                  $componentsList = [
+                      'performance' => ['label' => 'Performance Task', 'key' => 'performance_pct', 'weight' => floatval($weights['performance_pct'] ?? 20)],
+                      'exam'        => ['label' => 'Exam',             'key' => 'exam_pct',        'weight' => floatval($weights['exam_pct'] ?? 40)],
+                      'written'     => ['label' => 'Quiz',             'key' => 'written_pct',     'weight' => floatval($weights['written_pct'] ?? 20)],
+                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment_pct',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
+                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance_pct',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
+                  ];
+
+                  $extraWeightsList = json_decode($weights['extra_weights'] ?? '[]', true) ?: [];
+                  foreach ($extraWeightsList as $ew) {
+                      $cName = trim($ew['name'] ?? '');
+                      if ($cName === '') continue;
+                      $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                      $componentsList[$cKey] = [
+                          'label'  => $cName,
+                          'key'    => $cKey,
+                          'weight' => floatval($ew['pct'] ?? 0)
+                      ];
+                  }
+
+                  $termGradeData = ($term === 'midterm') ? $myMidtermGrade : $myFinalGrade;
+                  $termPubData   = ($term === 'midterm') ? $pubMidterm : $pubFinal;
+                  $termNameLabel = ($term === 'midterm') ? 'Midterm Grade' : 'Final Grade';
+
+                  foreach($componentsList as $comp => $cInfo):
+                    $label   = $cInfo['label'];
+                    $weight  = $cInfo['weight'];
+                    $compKey = $cInfo['key'];
+
+                    $raw     = $termGradeData['raw'][$compKey] ?? null;
+                    $total   = $termGradeData['total_items'][$compKey] ?? 0;
+                    $trans   = $termGradeData['transmuted'][$compKey] ?? null;
+                    $contrib = $termGradeData['weighted'][$compKey] ?? null;
+                  ?>
+                  <tr>
+                    <td><strong><?php echo htmlspecialchars($label); ?></strong></td>
+                    <td style="text-align:center;font-weight:600;color:#475569;"><?php echo $weight; ?>%</td>
+                    <td style="text-align:center;"><?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?></td>
+                    <td style="text-align:center;background:#fcfdfd;">
+                      <?php if($termPubData): ?>
+                        <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;">
+                          <span style="font-weight:700; color:<?php echo ($trans !== null && $trans >= 75) ? '#166534' : '#991b1b'; ?>; font-size:13px;">
+                            <?php echo $trans !== null ? number_format($trans, 2).'%' : '—'; ?>
+                          </span>
+                          <?php if($contrib !== null): ?>
+                            <span style="font-size:11px; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:2px 7px; border-radius:5px;" title="Weighted Contribution">
+                              <?php echo number_format($contrib, 2); ?>% pts
+                            </span>
+                          <?php endif; ?>
+                        </div>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                  </tr>
+                  <?php endforeach; ?>
+                </tbody>
+                <tfoot style="background:#f8fafc; border-top:2px solid #cbd5e1;">
+                  <tr style="font-weight:800;">
+                    <td style="color:#0f172a;">Total <?php echo $termNameLabel; ?></td>
+                    <td style="text-align:center; color:#475569;">100%</td>
+                    <td style="text-align:center; color:#64748b;">—</td>
+                    <td style="text-align:center; background:#f0fdf4; color:<?php echo $termPubData ? '#166534' : '#94a3b8'; ?>;">
+                      <?php if($termPubData): ?>
+                        <span style="font-size:14px; font-weight:800; color:#166534;"><?php echo number_format($termPubData['grade'], 2); ?>%</span>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
+                  </tr>
+                  <tr style="font-size:11.5px; font-weight:700; color:#64748b;">
+                    <td>Transmuted Scale</td>
+                    <td style="text-align:center;">1.00 &ndash; 5.00</td>
+                    <td style="text-align:center; color:#64748b;">—</td>
+                    <td style="text-align:center; background:#f0fdf4; color:<?php echo $termPubData ? '#5b21b6' : '#94a3b8'; ?>;">
+                      <?php echo $termPubData ? htmlspecialchars($termPubData['transmuted'] . ' (' . ($termPubData['remarks'] ?? '') . ')') : 'Pending release'; ?>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <?php endif; ?>
           </div>
         </div>
 
@@ -694,11 +905,12 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     </div>
 
   </div>
-  <footer class="sd-footer" style="text-align:center; padding:16px; border-top:1px solid #e2e8f0; font-size:11px; color:#94a3b8; background:#fff; margin-top:40px;">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="sd-footer" style="text-align:center; padding:16px; border-top:1px solid #e2e8f0; font-size:11px; color:#94a3b8; background:#fff; margin-top:40px;">CenLearn</footer>
 </div>
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 function switchTab(tabId, btn) {
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });

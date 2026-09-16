@@ -585,7 +585,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <div class="s-av"><?php echo $initials; ?></div>
       <div class="s-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span>Student &bull; <?php echo htmlspecialchars($user['program_code'] ?: 'No program'); ?></span>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="s-out"><i class="fa fa-sign-out"></i> Sign Out</a>
@@ -848,7 +848,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     </div><!-- /tab-history -->
 
   </div>
-  <footer class="mc-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="mc-footer">CenLearn</footer>
 </div>
 
 <!-- ── Join Class Modal ── -->
@@ -882,6 +882,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){

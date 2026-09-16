@@ -11,6 +11,7 @@ $_prefix = str_repeat('../', $depth);
 <script src="<?php echo $_prefix; ?>bower_components/fastclick/lib/fastclick.js"></script>
 <script src="<?php echo $_prefix; ?>dist/js/adminlte.min.js"></script>
 <script src="<?php echo $_prefix; ?>dist/js/cenlearn-network.js?v=2.6"></script>
+<script src="<?php echo $_prefix; ?>dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 // Universal Responsive Sidebar & Overlay Control
 (function() {

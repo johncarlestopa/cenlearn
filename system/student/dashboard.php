@@ -488,7 +488,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sb-av"><?php echo $initials; ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span><?php echo htmlspecialchars($user['program_code'] ?: 'Student'); ?></span>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
@@ -1264,7 +1264,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
     </div>
   </div>
-  <footer class="sd-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="sd-footer">CenLearn</footer>
 </div>
 
 <!-- ── Past Study Plans & Learning Recommendations Modal ── -->

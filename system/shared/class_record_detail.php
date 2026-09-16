@@ -61,6 +61,14 @@ if ($corrCheck && $corrCheck->num_rows > 0) {
     }
 }
 
+// Self-heal any scores in class_record_scores that exceed the column max_score
+$conn->query("
+    UPDATE class_record_scores s
+    JOIN class_record_columns col ON s.column_id = col.id
+    SET s.score = col.max_score
+    WHERE s.score > col.max_score AND col.class_id = $class_id
+");
+
 $students = $conn->query("
     SELECT cm.user_code,
            COALESCE(u.first_name, '') AS first_name,
@@ -224,7 +232,14 @@ if ($casList) {
 }
 
 $term = $_GET['term'] ?? 'midterm';
-if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
+
+if ($term === 'general') {
+    $pubCountQ = $conn->query("SELECT COUNT(*) AS c FROM published_grades WHERE class_id=$class_id");
+} else {
+    $pubCountQ = $conn->query("SELECT COUNT(*) AS c FROM published_grades WHERE class_id=$class_id AND term='$term'");
+}
+$isGradesPublished = ($pubCountQ && ($pubCountQ->fetch_assoc()['c'] ?? 0) > 0);
 
 // Load all columns for both terms
 $allColsQ = $conn->query("SELECT col.*,
@@ -259,6 +274,21 @@ $weights = $wq->num_rows > 0 ? array_merge(GradingEngine::DEFAULT_WEIGHTS, $wq->
 // Normalize column name differences between old and new schema
 if(!isset($weights['written_pct']) && isset($weights['written_works_pct']))   $weights['written_pct'] = $weights['written_works_pct'];
 if(!isset($weights['exam_pct'])    && isset($weights['term_exam_pct']))        $weights['exam_pct']    = $weights['term_exam_pct'];
+if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
+
+$extraWeightsList = [];
+if (!empty($weights['extra_weights'])) {
+    $extraWeightsList = is_array($weights['extra_weights']) ? $weights['extra_weights'] : json_decode($weights['extra_weights'], true);
+    if (!is_array($extraWeightsList)) $extraWeightsList = [];
+}
+
+$customColors = [
+    ['bg' => '#ecfeff', 'text' => '#0e7490', 'border' => '#06b6d4', 'btn' => '#06b6d4'],
+    ['bg' => '#fdf4ff', 'text' => '#a21caf', 'border' => '#d946ef', 'btn' => '#d946ef'],
+    ['bg' => '#f0fdfa', 'text' => '#0f766e', 'border' => '#14b8a6', 'btn' => '#14b8a6'],
+    ['bg' => '#fff1f2', 'text' => '#be123c', 'border' => '#f43f5e', 'btn' => '#f43f5e'],
+    ['bg' => '#f5f3ff', 'text' => '#5b21b6', 'border' => '#8b5cf6', 'btn' => '#8b5cf6'],
+];
 
 // Organize columns by component for current term
 $colsByComp = ['written'=>[],'performance'=>[],'exam'=>[],'deportment'=>[],'attendance'=>[]];
@@ -354,11 +384,15 @@ function gradeStatus($grade) {
 endif;
 
 // KPI cards reflect active term grades or overall fallback
-$activeTermGradesMap = $term === 'midterm' ? $studentMidtermGrades : $studentFinalGrades;
-$activeTermGradesArr = [];
-foreach($activeTermGradesMap as $uc => $gData) {
-    if(isset($gData['final']) && $gData['final'] !== null) {
-        $activeTermGradesArr[] = $gData['final'];
+if($term === 'general') {
+    $activeTermGradesArr = array_filter($studentOverallGrades, fn($v) => $v !== null);
+} else {
+    $activeTermGradesMap = $term === 'midterm' ? $studentMidtermGrades : $studentFinalGrades;
+    $activeTermGradesArr = [];
+    foreach($activeTermGradesMap as $uc => $gData) {
+        if(isset($gData['final']) && $gData['final'] !== null) {
+            $activeTermGradesArr[] = $gData['final'];
+        }
     }
 }
 $finals   = !empty($activeTermGradesArr) ? $activeTermGradesArr : array_filter($studentOverallGrades, fn($v) => $v !== null);
@@ -709,6 +743,151 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     .cr-fc:focus{outline:none;border-color:#10b981;}
     .cr-modal-foot{padding:12px 18px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:8px;}
 
+    /* Modern Confirm / Alert Dialog */
+    .dialog-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 99999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      padding: 16px;
+    }
+    .dialog-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .dialog-box {
+      background: #ffffff;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 440px;
+      padding: 30px 26px 26px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.04);
+      text-align: center;
+      transform: scale(0.92) translateY(12px);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+    .dialog-overlay.open .dialog-box {
+      transform: scale(1) translateY(0);
+    }
+    .dialog-icon-wrap {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+    .dialog-icon-wrap.publish {
+      background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+      color: #2563eb;
+      box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.12);
+    }
+    .dialog-icon-wrap.hide {
+      background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+      color: #dc2626;
+      box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.12);
+    }
+    .dialog-icon-wrap.success {
+      background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+      color: #16a34a;
+      box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.12);
+    }
+    .dialog-icon-wrap.error {
+      background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+      color: #dc2626;
+      box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.12);
+    }
+    .dialog-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 10px;
+      letter-spacing: -0.02em;
+    }
+    .dialog-desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #64748b;
+      margin: 0 0 24px;
+    }
+    .dialog-desc strong {
+      color: #1e293b;
+      font-weight: 700;
+    }
+    .dialog-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .dialog-btn {
+      flex: 1;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+    .dialog-btn:active {
+      transform: scale(0.98);
+    }
+    .dialog-btn-cancel {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+    .dialog-btn-cancel:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .dialog-btn-confirm-publish {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+    .dialog-btn-confirm-publish:hover {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
+    }
+    .dialog-btn-confirm-hide {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+    .dialog-btn-confirm-hide:hover {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.45);
+    }
+    .dialog-btn-success {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
+    .dialog-btn-success:hover {
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45);
+    }
+
     /* Responsive */
     @media(max-width:1200px){
       .kpi-row{grid-template-columns:repeat(3,1fr);}
@@ -783,7 +962,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     </div>
     <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
       <button class="btn-green" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 2px 8px rgba(16,185,129,.35);" onclick="openFormulaModal()"><i class="fa fa-calculator"></i> Configure Grading Formula</button>
-      <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="publishTermGrades()"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
+      <?php if($isGradesPublished): ?>
+        <button class="btn-green" style="background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 2px 8px rgba(239,68,68,.35);" onclick="togglePublishGrades(false)"><i class="fa fa-eye-slash"></i> Hide Grades</button>
+      <?php else: ?>
+        <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="togglePublishGrades(true)"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
+      <?php endif; ?>
     </div>
   </header>
 
@@ -802,10 +985,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
         <div style="display:flex;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:4px;">
           <a href="?id=<?php echo $class_id; ?>&term=midterm" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
           <a href="?id=<?php echo $class_id; ?>&term=final" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
+          <a href="?id=<?php echo $class_id; ?>&term=general" class="tab-btn <?php echo $term==='general'?'active':''; ?>" style="<?php echo $term==='general'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-graduation-cap"></i> General Grades</a>
         </div>
         <div style="font-size:12px;color:#64748b;font-weight:600;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;">
           <span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span>
-          Active Period: <strong><?php echo ucfirst($term); ?> grading</strong>
+          Active Period: <strong><?php echo $term === 'general' ? 'General Grades (Semestral Overall)' : ucfirst($term) . ' grading'; ?></strong>
         </div>
       </div>
 
@@ -832,6 +1016,86 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
         <button class="btn-export" onclick="exportCSV('tableUnifiedRecord','class_record')"><i class="fa fa-download"></i> Export CSV</button>
       </div>
 
+      <?php if($term === 'general'): ?>
+      <div class="cr-table-wrap" style="margin-bottom: 24px;">
+        <div class="cr-table-scroll">
+          <table class="cr-table" id="tableUnifiedRecord">
+            <thead>
+              <tr>
+                <th rowspan="2" class="col-no">#</th>
+                <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
+                <th colspan="2" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">
+                  MIDTERM (<?php echo $weights['midterm_weight'] ?? 40; ?>%)
+                </th>
+                <th colspan="2" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">
+                  FINAL TERM (<?php echo $weights['final_weight'] ?? 60; ?>%)
+                </th>
+                <th colspan="3" style="background:#fef3c7;color:#92400e;border-bottom:2px solid #fbbf24;font-weight:700;">
+                  GENERAL SEMESTRAL GRADE
+                </th>
+              </tr>
+              <tr>
+                <th style="min-width:95px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Midterm %</th>
+                <th style="min-width:75px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Trans.</th>
+                <th style="min-width:95px;background:#faf5ff;color:#6b21a8;font-weight:700;">Final %</th>
+                <th style="min-width:75px;background:#faf5ff;color:#6b21a8;font-weight:700;">Trans.</th>
+                <th style="min-width:110px;background:#fef3c7;color:#92400e;font-weight:700;">General Grade%</th>
+                <th style="min-width:75px;background:#fef3c7;color:#92400e;font-weight:700;">Trans.</th>
+                <th style="min-width:90px;background:#fef3c7;color:#92400e;font-weight:700;">Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach($studentRows as $i => $s):
+                $uc = $s['user_code'];
+                $midG = $studentMidtermGrades[$uc]['final'] ?? null;
+                $finG = $studentFinalGrades[$uc]['final'] ?? null;
+                $genG = $studentOverallGrades[$uc] ?? null;
+                [$genStatus, $genSClr, $genSBg] = gradeStatus($genG);
+                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
+                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
+                  : strtoupper(substr($uc,0,2));
+                $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
+                if ($nameDisplay === '') $nameDisplay = $uc;
+              ?>
+              <tr data-student="<?php echo htmlspecialchars($uc); ?>">
+                <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
+                <td class="col-name">
+                  <div style="display:flex;align-items:center;gap:7px;">
+                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
+                    <div>
+                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
+                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
+                    </div>
+                  </div>
+                </td>
+                <td class="grade-cell" style="background:#eff6ff;color:<?php echo $midG!==null&&$midG>=75?'#166534':'#991b1b'; ?>;font-weight:700;text-align:center;">
+                  <?php echo $midG !== null ? $midG.'%' : '—'; ?>
+                </td>
+                <td style="background:#eff6ff;font-weight:700;color:#1e40af;text-align:center;">
+                  <?php echo transmute($midG); ?>
+                </td>
+                <td class="grade-cell" style="background:#faf5ff;color:<?php echo $finG!==null&&$finG>=75?'#6b21a8':'#991b1b'; ?>;font-weight:700;text-align:center;">
+                  <?php echo $finG !== null ? $finG.'%' : '—'; ?>
+                </td>
+                <td style="background:#faf5ff;font-weight:700;color:#6b21a8;text-align:center;">
+                  <?php echo transmute($finG); ?>
+                </td>
+                <td class="grade-cell cell-overall-grade" style="background:#fef3c7;color:<?php echo $genG!==null&&$genG>=75?'#92400e':'#7f1d1d'; ?>;font-weight:800;font-size:13px;text-align:center;">
+                  <?php echo $genG !== null ? $genG.'%' : '—'; ?>
+                </td>
+                <td class="cell-transmuted" style="background:#fef3c7;font-weight:800;color:#5b21b6;text-align:center;font-size:13px;"><?php echo transmute($genG); ?></td>
+                <td style="background:#fef3c7;text-align:center;">
+                  <span class="cell-remarks-badge" style="background:<?php echo $genSBg; ?>;color:<?php echo $genSClr; ?>;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700;">
+                    <?php echo $genStatus; ?>
+                  </span>
+                </td>
+              </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <?php else: ?>
       <div class="cr-table-wrap" style="margin-bottom: 24px;">
         <div class="cr-table-scroll">
           <table class="cr-table" id="tableUnifiedRecord">
@@ -882,7 +1146,24 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     </button>
                   </div>
                 </th>
-                <th colspan="4" style="background:#fef3c7;color:#92400e;border-bottom:2px solid #fbbf24;font-weight:700;">Final Grades</th>
+                <!-- Dynamic Custom Component Group Headers -->
+                <?php foreach($extraWeightsList as $ewIdx => $ew):
+                    $cName = trim($ew['name'] ?? '');
+                    if($cName === '') continue;
+                    $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                    $customCols = $colsByComp[$cKey] ?? ($colsByComp[$cName] ?? []);
+                    $cTheme = $customColors[$ewIdx % count($customColors)];
+                ?>
+                <th colspan="<?php echo count($customCols) + 1; ?>" style="background:<?php echo $cTheme['bg']; ?>;color:<?php echo $cTheme['text']; ?>;border-bottom:2px solid <?php echo $cTheme['border']; ?>;font-weight:700;">
+                  <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                    <span><?php echo strtoupper(htmlspecialchars($cName)); ?> (<?php echo (int)($ew['pct'] ?? 0); ?>%)</span>
+                    <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed <?php echo $cTheme['btn']; ?>; color: <?php echo $cTheme['btn']; ?>; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add <?php echo htmlspecialchars($cName); ?> Column" onclick="quickAddColumn('<?php echo addslashes($cKey); ?>', this, '<?php echo addslashes($cName); ?>')">
+                      <i class="fa fa-plus"></i>
+                    </button>
+                  </div>
+                </th>
+                <?php endforeach; ?>
+                <th colspan="<?php echo $term === 'midterm' ? 3 : 4; ?>" style="background:#fef3c7;color:#92400e;border-bottom:2px solid #fbbf24;font-weight:700;"><?php echo $term === 'midterm' ? 'Midterm Grades' : 'Final Grades'; ?></th>
               </tr>
               <tr>
                 <!-- Attendance Header Columns -->
@@ -1044,9 +1325,45 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#fdfbfe;color:#6b21a8;font-weight:700;">Avg %</th>
 
+                <!-- Dynamic Custom Component Subheaders -->
+                <?php foreach($extraWeightsList as $ewIdx => $ew):
+                    $cName = trim($ew['name'] ?? '');
+                    if($cName === '') continue;
+                    $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                    $customCols = $colsByComp[$cKey] ?? ($colsByComp[$cName] ?? []);
+                    $cTheme = $customColors[$ewIdx % count($customColors)];
+                    foreach($customCols as $cIdx => $col):
+                        $colDate = !empty($col['created_at']) ? date('M d', strtotime($col['created_at'])) : '';
+                        $rawTitle = trim($col['title'] ?? '');
+                        $cleanTitle = preg_replace('/^'.preg_quote($cName, '/').'\s*/i', '', $rawTitle);
+                        if ($cleanTitle === '' || strtolower($rawTitle) === strtolower($cName)) {
+                            $cleanTitle = ($cIdx + 1);
+                        }
+                ?>
+                <th style="min-width:65px;background:#f8fafc;">
+                  <span style="font-weight:700;font-size:12px;color:<?php echo $cTheme['text']; ?>;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
+                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                    <input type="number" tabindex="-1" min="1" max="1000" 
+                      value="<?php echo (int)$col['max_score']; ?>" 
+                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                      title="Adjust max score"
+                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onclick="this.select()">
+                  </div>
+                  <?php if($colDate): ?>
+                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
+                  <?php endif; ?>
+                  <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                </th>
+                <?php endforeach; ?>
+                <th style="min-width:65px;background:<?php echo $cTheme['bg']; ?>;color:<?php echo $cTheme['text']; ?>;font-weight:700;">Avg %</th>
+                <?php endforeach; ?>
+
                 <!-- Consolidated Grades Header Columns -->
                 <th style="min-width:85px;background:#fef3c7;color:#92400e;font-weight:700;">Term Grade%</th>
+                <?php if($term !== 'midterm'): ?>
                 <th style="min-width:90px;background:#fef3c7;color:#92400e;font-weight:700;">Overall Grade%</th>
+                <?php endif; ?>
                 <th style="min-width:65px;background:#fef3c7;color:#92400e;font-weight:700;">Trans.</th>
                 <th style="min-width:80px;background:#fef3c7;color:#92400e;font-weight:700;">Remarks</th>
               </tr>
@@ -1215,17 +1532,52 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   <?php echo $g['components']['exam'] !== null ? $g['components']['exam'].'%' : '—'; ?>
                 </td>
 
+                <!-- Dynamic Custom Component Student Values -->
+                <?php foreach($extraWeightsList as $ewIdx => $ew):
+                    $cName = trim($ew['name'] ?? '');
+                    if($cName === '') continue;
+                    $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+                    $customCols = $colsByComp[$cKey] ?? ($colsByComp[$cName] ?? []);
+                    $cTheme = $customColors[$ewIdx % count($customColors)];
+                    foreach($customCols as $col):
+                        $sc = $scores[$col['id']][$uc] ?? '';
+                ?>
+                <td>
+                  <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
+                    value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
+                    placeholder="—"
+                    data-col-id="<?php echo $col['id']; ?>"
+                    data-student="<?php echo htmlspecialchars($uc); ?>"
+                    onclick="this.select()"
+                    onfocus="this.select()"
+                    onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                </td>
+                <?php endforeach; ?>
+                <?php 
+                  $customCompVal = $g['components'][$cKey] ?? ($g['components'][$cName] ?? null);
+                ?>
+                <td class="grade-cell cell-custom-pct-<?php echo $cKey; ?> <?php echo $customCompVal!==null&&$customCompVal>=75?'grade-pass':'grade-fail'; ?>" style="background:<?php echo $cTheme['bg']; ?>;color:<?php echo $cTheme['text']; ?>;font-weight:700;">
+                  <?php echo $customCompVal !== null ? $customCompVal.'%' : '—'; ?>
+                </td>
+                <?php endforeach; ?>
+
                 <!-- Final Consolidated Values -->
                 <td class="grade-cell cell-term-grade" style="color:<?php echo $g['final']!==null&&$g['final']>=75?'#166534':'#991b1b'; ?>;">
                   <?php echo $g['final'] !== null ? $g['final'].'%' : '—'; ?>
                 </td>
+                <?php if($term !== 'midterm'): ?>
                 <td class="grade-cell cell-overall-grade" style="background:#fef3c7;color:<?php echo $overallGrade!==null&&$overallGrade>=75?'#92400e':'#7f1d1d'; ?>;">
                   <?php echo $overallGrade !== null ? $overallGrade.'%' : '—'; ?>
                 </td>
-                <td class="cell-transmuted" style="font-weight:700;color:#5b21b6;"><?php echo transmute($overallGrade); ?></td>
+                <?php endif; ?>
+                <td class="cell-transmuted" style="font-weight:700;color:#5b21b6;"><?php echo transmute($term === 'midterm' ? $g['final'] : $overallGrade); ?></td>
                 <td>
-                  <span class="cell-remarks-badge" style="background:<?php echo $overallSBg; ?>;color:<?php echo $overallSClr; ?>;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;">
-                    <?php echo $overallStatus; ?>
+                  <?php
+                    $displayGrade = ($term === 'midterm') ? $g['final'] : $overallGrade;
+                    [$termStatus, $termSClr, $termSBg] = gradeStatus($displayGrade);
+                  ?>
+                  <span class="cell-remarks-badge" style="background:<?php echo $termSBg; ?>;color:<?php echo $termSClr; ?>;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;">
+                    <?php echo $termStatus; ?>
                   </span>
                 </td>
               </tr>
@@ -1234,6 +1586,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
           </table>
         </div>
       </div>
+      <?php endif; ?>
       <?php endif; ?>
 
     </div><!-- /tab-record -->
@@ -1605,7 +1958,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     </div><!-- /tab-assignments -->
 
   </div><!-- /cr-content -->
-  <footer class="cl-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="cl-footer">CenLearn</footer>
 </div>
 
 
@@ -1632,34 +1985,77 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
         <span id="modalRealtimeTime" style="font-size:11px; color:#64748b;">Ready</span>
       </div>
 
+      <?php
+      $extraWeightsList = [];
+      if (!empty($weights['extra_weights'])) {
+          $extraWeightsList = is_array($weights['extra_weights']) ? $weights['extra_weights'] : json_decode($weights['extra_weights'], true);
+          if (!is_array($extraWeightsList)) $extraWeightsList = [];
+      }
+      ?>
       <!-- 1. Component Weights -->
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-bottom:12px;">
         <h5 style="font-weight:700; font-size:13px; color:#0f172a; margin:0;">1. Component Weights</h5>
-        <span id="modalWeightsTotalBadge" style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:12px; background:#dcfce7; color:#15803d; transition:all 0.2s ease;">
-          Total: <span id="modalWeightsTotalLabel">100%</span>
-        </span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="btn-ghost-sm" onclick="addCustomComponentRow('', 0)" style="border:1.5px dashed #10b981; color:#059669; background:#f0fdf4; padding:3px 9px; font-size:11px; font-weight:700; border-radius:6px; cursor:pointer;">
+            <i class="fa fa-plus-circle"></i> Add Component
+          </button>
+          <span id="modalWeightsTotalBadge" style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:12px; background:#dcfce7; color:#15803d; transition:all 0.2s ease;">
+            Total: <span id="modalWeightsTotalLabel">100%</span>
+          </span>
+        </div>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:8px;">
+
+      <!-- Core Standard Components -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-bottom:12px;">
         <div class="cr-field">
           <label style="font-size:11px; font-weight:600; color:#475569;">Attendance (%)</label>
-          <input type="number" id="modalWAttendance" class="cr-fc modal-formula-input" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100">
+          <input type="number" id="modalWAttendance" class="cr-fc modal-formula-input" value="<?php echo $weights['attendance_pct'] ?? 10; ?>" min="0" max="100" oninput="triggerRealtimeFormulaSave()">
         </div>
         <div class="cr-field">
           <label style="font-size:11px; font-weight:600; color:#475569;">Quiz (%)</label>
-          <input type="number" id="modalWWritten" class="cr-fc modal-formula-input" value="<?php echo $weights['written_pct']; ?>" min="0" max="100">
+          <input type="number" id="modalWWritten" class="cr-fc modal-formula-input" value="<?php echo $weights['written_pct']; ?>" min="0" max="100" oninput="triggerRealtimeFormulaSave()">
         </div>
         <div class="cr-field">
           <label style="font-size:11px; font-weight:600; color:#475569;">Performance Task (%)</label>
-          <input type="number" id="modalWPerformance" class="cr-fc modal-formula-input" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100">
+          <input type="number" id="modalWPerformance" class="cr-fc modal-formula-input" value="<?php echo $weights['performance_pct']; ?>" min="0" max="100" oninput="triggerRealtimeFormulaSave()">
         </div>
         <div class="cr-field">
           <label style="font-size:11px; font-weight:600; color:#475569;">Exam (%)</label>
-          <input type="number" id="modalWExam" class="cr-fc modal-formula-input" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100">
+          <input type="number" id="modalWExam" class="cr-fc modal-formula-input" value="<?php echo $weights['exam_pct']; ?>" min="0" max="100" oninput="triggerRealtimeFormulaSave()">
         </div>
         <div class="cr-field">
           <label style="font-size:11px; font-weight:600; color:#475569;">Deportment (%)</label>
-          <input type="number" id="modalWDeportment" class="cr-fc modal-formula-input" value="<?php echo $weights['deportment_pct'] ?? 10; ?>" min="0" max="100">
+          <input type="number" id="modalWDeportment" class="cr-fc modal-formula-input" value="<?php echo $weights['deportment_pct'] ?? 10; ?>" min="0" max="100" oninput="triggerRealtimeFormulaSave()">
         </div>
+      </div>
+
+      <!-- Additional Custom Components List -->
+      <div id="customComponentsContainer" style="margin-bottom:10px;">
+        <div style="font-size:11px; font-weight:700; color:#64748b; margin-bottom:6px; display:flex; align-items:center; justify-content:space-between;">
+          <span><i class="fa fa-cubes" style="color:#10b981;"></i> Custom Components</span>
+        </div>
+        <div id="customComponentsList" style="display:flex; flex-direction:column; gap:8px;">
+          <?php foreach($extraWeightsList as $idx => $ew): ?>
+          <div class="custom-comp-row" style="display:flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+            <div style="flex:1;">
+              <input type="text" class="cr-fc modal-custom-name" placeholder="Component Name (e.g. Project, Recitation)" value="<?php echo htmlspecialchars($ew['name'] ?? ''); ?>" style="font-size:12px; padding:6px 10px;" oninput="triggerRealtimeFormulaSave()">
+            </div>
+            <div style="width:90px; display:flex; align-items:center; gap:4px;">
+              <input type="number" class="cr-fc modal-formula-input modal-custom-pct" placeholder="0" min="0" max="100" value="<?php echo (int)($ew['pct'] ?? 0); ?>" style="font-size:12px; padding:6px 8px; text-align:center;" oninput="triggerRealtimeFormulaSave()">
+              <span style="font-size:12px; font-weight:700; color:#64748b;">%</span>
+            </div>
+            <button type="button" class="btn-remove-custom" onclick="removeCustomComponent(this)" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; width:30px; height:32px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; font-size:12px;" title="Remove component">
+              <i class="fa fa-trash"></i>
+            </button>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <button type="button" onclick="addCustomComponentRow('', 0)" style="width:100%; border:1.5px dashed #cbd5e1; background:#f8fafc; color:#475569; padding:8px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; transition:all 0.2s;" onmouseover="this.style.borderColor='#10b981';this.style.color='#059669';this.style.background='#f0fdf4';" onmouseout="this.style.borderColor='#cbd5e1';this.style.color='#475569';this.style.background='#f8fafc';">
+          <i class="fa fa-plus"></i> Add New Component
+        </button>
       </div>
       <div id="modalWeightsAlert" style="display:none; padding:7px 11px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:6px; font-size:11.5px; margin-bottom:14px; font-weight:600;"></div>
 
@@ -1756,9 +2152,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
   </div>
 </div>
 
+<!-- Modern Interactive Dialog Modal -->
+<div class="dialog-overlay" id="customDialogOverlay" role="dialog" aria-modal="true">
+  <div class="dialog-box">
+    <div class="dialog-icon-wrap" id="dialogIconWrap">
+      <i id="dialogIcon" class="fa fa-paper-plane"></i>
+    </div>
+    <h3 class="dialog-title" id="dialogTitle">Send Grades to Students?</h3>
+    <p class="dialog-desc" id="dialogDesc">This will send all calculated Midterm grades to the students in this class.</p>
+    <div class="dialog-actions" id="dialogActions">
+      <button type="button" class="dialog-btn dialog-btn-cancel" id="dialogCancelBtn" onclick="closeCustomDialog()">Cancel</button>
+      <button type="button" class="dialog-btn dialog-btn-confirm-publish" id="dialogConfirmBtn"><i class="fa fa-paper-plane"></i> <span>Yes, Send Grades</span></button>
+    </div>
+  </div>
+</div>
+
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="../dist/js/grading_engine.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 var CLASS_ID     = <?php echo $class_id; ?>;
 var CURRENT_TERM = '<?php echo $term; ?>';
@@ -1768,14 +2180,15 @@ var EXAM_COUNT   = <?php echo count($termExamCols); ?>;
 var DEP_COUNT    = <?php echo count($termDeportmentCols); ?>;
 
 // Automatic One-Click Column Inserter (No modal required)
-function quickAddColumn(comp, btn){
+function quickAddColumn(comp, btn, customTitle){
   if(btn) btn.disabled = true;
   var titles = {
-    written: '' + (QUIZ_COUNT + 1),
-    performance: '' + (PERF_COUNT + 1),
-    exam: '' + (EXAM_COUNT + 1)
+    written: 'Quiz ' + (QUIZ_COUNT + 1),
+    performance: 'PT ' + (PERF_COUNT + 1),
+    exam: 'Exam ' + (EXAM_COUNT + 1)
   };
-  var title = titles[comp] || 'Assessment';
+  var colCount = (document.querySelectorAll('input.score-input[data-col-comp="' + comp + '"]').length > 0 ? 2 : 1);
+  var title = titles[comp] || (customTitle ? customTitle + ' 1' : 'Item 1');
   $.post('class_record_handler.php', {
     action: 'add_column',
     class_id: CLASS_ID,
@@ -1972,10 +2385,38 @@ function submitAddCol(){
 }
 
 function deleteCol(colId){
-  if(!confirm('Delete this column and all its scores? This cannot be undone.')) return;
-  $.post('class_record_handler.php',{action:'delete_column',class_id:CLASS_ID,col_id:colId},function(r){
-    if(r.success) location.reload();
-  },'json');
+  showModernConfirm({
+    type: 'hide',
+    icon: 'fa-trash',
+    title: 'Delete Column?',
+    desc: 'Are you sure you want to delete this column and all its recorded scores? <strong>This action cannot be undone.</strong>',
+    confirmText: 'Yes, Delete',
+    confirmClass: 'dialog-btn-confirm-hide',
+    confirmIcon: 'fa-trash',
+    onConfirm: function(done) {
+      $.post('class_record_handler.php', {action:'delete_column', class_id:CLASS_ID, col_id:colId}, function(r){
+        done();
+        if(r.success) {
+          location.reload();
+        } else {
+          showModernAlert({
+            type: 'error',
+            title: 'Failed to Delete',
+            desc: r.msg || 'An error occurred while deleting the column.',
+            confirmText: 'Close'
+          });
+        }
+      },'json').fail(function() {
+        done();
+        showModernAlert({
+          type: 'error',
+          title: 'Network Error',
+          desc: 'Failed to connect to the server.',
+          confirmText: 'Close'
+        });
+      });
+    }
+  });
 }
 
 // Smooth in-place auto-save: No page reload, zero screen blink / motion flicker
@@ -1983,6 +2424,24 @@ var _saveTimer = {};
 function saveScore(colId, stuCode, val, inputEl, immediate){
   var key = colId + '_' + stuCode;
   clearTimeout(_saveTimer[key]);
+
+  // Restrict score within [0, max_score]
+  if (inputEl) {
+    var maxVal = parseFloat(inputEl.getAttribute('max'));
+    var minVal = parseFloat(inputEl.getAttribute('min')) || 0;
+    if (val !== '' && val !== null && !isNaN(parseFloat(val))) {
+      var numVal = parseFloat(val);
+      if (!isNaN(maxVal) && numVal > maxVal) {
+        numVal = maxVal;
+        inputEl.value = numVal;
+        val = numVal;
+      } else if (numVal < minVal) {
+        numVal = minVal;
+        inputEl.value = numVal;
+        val = numVal;
+      }
+    }
+  }
 
   var doSave = function(){
     delete _saveTimer[key];
@@ -2008,6 +2467,21 @@ function saveScore(colId, stuCode, val, inputEl, immediate){
     _saveTimer[key] = setTimeout(doSave, 350);
   }
 }
+
+// Real-time clamping on typing, paste, and arrow adjustments
+$(document).on('input', '.score-input', function() {
+  var maxVal = parseFloat($(this).attr('max'));
+  var minVal = parseFloat($(this).attr('min')) || 0;
+  var raw = $(this).val();
+  if (raw !== '' && !isNaN(parseFloat(raw))) {
+    var num = parseFloat(raw);
+    if (!isNaN(maxVal) && num > maxVal) {
+      $(this).val(maxVal);
+    } else if (num < minVal) {
+      $(this).val(minVal);
+    }
+  }
+});
 
 function updateStudentRowDOM(stuCode, data) {
   if(!data) return;
@@ -2044,6 +2518,15 @@ function updateStudentRowDOM(stuCode, data) {
     if(examCell && compData.exam !== null && compData.exam !== undefined) {
       examCell.textContent = compData.exam + '%';
       examCell.className = 'grade-cell cell-exam-pct ' + (compData.exam >= 75 ? 'grade-pass' : 'grade-fail');
+    }
+
+    // Dynamic custom component live DOM updates
+    for(var k in compData) {
+      var cCell = row.querySelector('.cell-custom-pct-' + k);
+      if(cCell && compData[k] !== null && compData[k] !== undefined) {
+        cCell.textContent = compData[k] + '%';
+        cCell.className = 'grade-cell cell-custom-pct-' + k + ' ' + (compData[k] >= 75 ? 'grade-pass' : 'grade-fail');
+      }
     }
   }
 
@@ -2250,6 +2733,42 @@ function updateFormulaExplanation() {
   }
 }
 
+function addCustomComponentRow(name, pct) {
+  var list = document.getElementById('customComponentsList');
+  if(!list) return;
+  var row = document.createElement('div');
+  row.className = 'custom-comp-row';
+  row.style.cssText = 'display:flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;';
+  row.innerHTML = `
+    <div style="flex:1;">
+      <input type="text" class="cr-fc modal-custom-name" placeholder="Component Name (e.g. Project, Recitation)" value="${escapeHtml(name || '')}" style="font-size:12px; padding:6px 10px;" oninput="triggerRealtimeFormulaSave()">
+    </div>
+    <div style="width:90px; display:flex; align-items:center; gap:4px;">
+      <input type="number" class="cr-fc modal-formula-input modal-custom-pct" placeholder="0" min="0" max="100" value="${parseInt(pct) || 0}" style="font-size:12px; padding:6px 8px; text-align:center;" oninput="triggerRealtimeFormulaSave()">
+      <span style="font-size:12px; font-weight:700; color:#64748b;">%</span>
+    </div>
+    <button type="button" class="btn-remove-custom" onclick="removeCustomComponent(this)" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; width:30px; height:32px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; font-size:12px;" title="Remove component">
+      <i class="fa fa-trash"></i>
+    </button>
+  `;
+  list.appendChild(row);
+  var nameInput = row.querySelector('.modal-custom-name');
+  if(nameInput && !name) {
+    nameInput.focus();
+  }
+  updateModalWeightsValidation();
+  triggerRealtimeFormulaSave();
+}
+
+function removeCustomComponent(btn) {
+  var row = btn.closest('.custom-comp-row');
+  if(row) {
+    row.remove();
+    updateModalWeightsValidation();
+    triggerRealtimeFormulaSave();
+  }
+}
+
 function updateModalWeightsValidation() {
   var aEl = document.getElementById('modalWAttendance');
   var wEl = document.getElementById('modalWWritten');
@@ -2263,7 +2782,16 @@ function updateModalWeightsValidation() {
   var p = Math.min(100, Math.max(0, parseInt(pEl.value) || 0));
   var e = Math.min(100, Math.max(0, parseInt(eEl.value) || 0));
   var d = Math.min(100, Math.max(0, parseInt(dEl.value) || 0));
-  var compTotal = a + w + p + e + d;
+
+  var customSum = 0;
+  document.querySelectorAll('.custom-comp-row').forEach(function(r) {
+    var pctEl = r.querySelector('.modal-custom-pct');
+    if(pctEl) {
+      customSum += Math.min(100, Math.max(0, parseInt(pctEl.value) || 0));
+    }
+  });
+
+  var compTotal = a + w + p + e + d + customSum;
 
   var midEl = document.getElementById('modalTermMidterm');
   var finEl = document.getElementById('modalTermFinal');
@@ -2385,6 +2913,19 @@ function executeSaveFormula(isManualClose) {
   var e = document.getElementById('modalWExam').value;
   var d = document.getElementById('modalWDeportment').value;
 
+  var customWeights = [];
+  var customSum = 0;
+  document.querySelectorAll('.custom-comp-row').forEach(function(r) {
+    var nameEl = r.querySelector('.modal-custom-name');
+    var pctEl = r.querySelector('.modal-custom-pct');
+    var cName = nameEl ? nameEl.value.trim() : '';
+    var cPct = pctEl ? (parseInt(pctEl.value) || 0) : 0;
+    if(cName !== '') {
+      customWeights.push({ name: cName, pct: cPct });
+      customSum += cPct;
+    }
+  });
+
   var method = 'sum_of_points';
   var baseSelect = document.getElementById('modalBaseGradeSelect').value;
   var baseVal = baseSelect === 'custom' ? parseInt(document.getElementById('modalBaseGradeVal').value) || 0 : parseInt(baseSelect);
@@ -2392,7 +2933,7 @@ function executeSaveFormula(isManualClose) {
   var mid = parseInt(document.getElementById('modalTermMidterm').value) || 0;
   var fin = parseInt(document.getElementById('modalTermFinal').value) || 0;
 
-  var compSum = (parseInt(a)||0) + (parseInt(w)||0) + (parseInt(p)||0) + (parseInt(e)||0) + (parseInt(d)||0);
+  var compSum = (parseInt(a)||0) + (parseInt(w)||0) + (parseInt(p)||0) + (parseInt(e)||0) + (parseInt(d)||0) + customSum;
   var termSum = mid + fin;
 
   if (compSum !== 100 || termSum !== 100) {
@@ -2419,7 +2960,7 @@ function executeSaveFormula(isManualClose) {
     base_grade: baseVal,
     midterm_weight: mid,
     final_weight: fin,
-    extra_weights: '[]'
+    extra_weights: JSON.stringify(customWeights)
   }, function(r) {
     isSavingFormula = false;
     if (applyBtn) applyBtn.disabled = false;
@@ -2526,21 +3067,179 @@ function exportCSV(tableId, filename) {
 }
 
 var ACTIVE_TERM = '<?php echo $term; ?>';
+var IS_PUBLISHED = <?php echo $isGradesPublished ? 'true' : 'false'; ?>;
+
+var _dialogCallback = null;
+
+function showModernConfirm(opts) {
+  var overlay = document.getElementById('customDialogOverlay');
+  var iconWrap = document.getElementById('dialogIconWrap');
+  var icon = document.getElementById('dialogIcon');
+  var title = document.getElementById('dialogTitle');
+  var desc = document.getElementById('dialogDesc');
+  var cancelBtn = document.getElementById('dialogCancelBtn');
+  var confirmBtn = document.getElementById('dialogConfirmBtn');
+
+  iconWrap.className = 'dialog-icon-wrap ' + (opts.type || 'publish');
+  icon.className = 'fa ' + (opts.icon || 'fa-paper-plane');
+  title.textContent = opts.title || 'Confirm Action';
+  desc.innerHTML = opts.desc || '';
+
+  cancelBtn.style.display = opts.hideCancel ? 'none' : 'inline-flex';
+  cancelBtn.textContent = opts.cancelText || 'Cancel';
+  
+  confirmBtn.className = 'dialog-btn ' + (opts.confirmClass || 'dialog-btn-confirm-publish');
+  confirmBtn.innerHTML = (opts.confirmIcon ? '<i class="fa ' + opts.confirmIcon + '"></i> ' : '') + '<span>' + (opts.confirmText || 'Proceed') + '</span>';
+  confirmBtn.disabled = false;
+
+  _dialogCallback = opts.onConfirm;
+
+  confirmBtn.onclick = function() {
+    if (typeof _dialogCallback === 'function') {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> <span>Processing...</span>';
+      _dialogCallback(function close() {
+        closeCustomDialog();
+      });
+    } else {
+      closeCustomDialog();
+    }
+  };
+
+  overlay.classList.add('open');
+}
+
+function showModernAlert(opts) {
+  showModernConfirm({
+    type: opts.type || 'success',
+    icon: opts.icon || (opts.type === 'error' ? 'fa-times' : 'fa-check'),
+    title: opts.title || 'Notification',
+    desc: opts.desc || '',
+    confirmText: opts.confirmText || 'OK',
+    confirmClass: opts.type === 'error' ? 'dialog-btn-confirm-hide' : 'dialog-btn-success',
+    confirmIcon: 'fa-check',
+    hideCancel: true,
+    onConfirm: function(done) {
+      done();
+      if (typeof opts.onOk === 'function') opts.onOk();
+    }
+  });
+}
+
+function closeCustomDialog() {
+  var overlay = document.getElementById('customDialogOverlay');
+  if (overlay) overlay.classList.remove('open');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var dlg = document.getElementById('customDialogOverlay');
+  if (dlg) {
+    dlg.addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeCustomDialog();
+      }
+    });
+  }
+});
+
+function togglePublishGrades(shouldPublish) {
+  var termLabel = (ACTIVE_TERM === 'midterm' ? 'Midterm' : (ACTIVE_TERM === 'final' ? 'Final' : 'Semestral / General'));
+  
+  if (shouldPublish) {
+    showModernConfirm({
+      type: 'publish',
+      icon: 'fa-paper-plane',
+      title: 'Send ' + termLabel + ' Grades?',
+      desc: 'This will send all calculated <strong>' + termLabel + '</strong> grades to the students in this class. Students will immediately be able to view their official grades in their portal.',
+      confirmText: 'Yes, Send Grades',
+      confirmClass: 'dialog-btn-confirm-publish',
+      confirmIcon: 'fa-paper-plane',
+      onConfirm: function(done) {
+        $.post('class_record_handler.php', {
+          action: 'publish_grades',
+          class_id: CLASS_ID,
+          term: ACTIVE_TERM
+        }, function(r) {
+          done();
+          if (r.success) {
+            showModernAlert({
+              type: 'success',
+              title: 'Grades Sent Successfully!',
+              desc: 'Official ' + termLabel + ' grades have been published and are now visible to your students.',
+              confirmText: 'Done',
+              onOk: function() {
+                location.reload();
+              }
+            });
+          } else {
+            showModernAlert({
+              type: 'error',
+              title: 'Failed to Send Grades',
+              desc: r.msg || 'An error occurred while publishing grades. Please try again.',
+              confirmText: 'Close'
+            });
+          }
+        }, 'json').fail(function() {
+          done();
+          showModernAlert({
+            type: 'error',
+            title: 'Network Error',
+            desc: 'Failed to connect to the server. Please check your connection and try again.',
+            confirmText: 'Close'
+          });
+        });
+      }
+    });
+  } else {
+    showModernConfirm({
+      type: 'hide',
+      icon: 'fa-eye-slash',
+      title: 'Hide ' + termLabel + ' Grades?',
+      desc: 'This will unpublish and hide <strong>' + termLabel + '</strong> grades from the students in this class. Students will no longer see their published grade summary.',
+      confirmText: 'Yes, Hide Grades',
+      confirmClass: 'dialog-btn-confirm-hide',
+      confirmIcon: 'fa-eye-slash',
+      onConfirm: function(done) {
+        $.post('class_record_handler.php', {
+          action: 'hide_grades',
+          class_id: CLASS_ID,
+          term: ACTIVE_TERM
+        }, function(r) {
+          done();
+          if (r.success) {
+            showModernAlert({
+              type: 'success',
+              title: 'Grades Hidden',
+              desc: termLabel + ' grades have been successfully hidden from the students.',
+              confirmText: 'Done',
+              onOk: function() {
+                location.reload();
+              }
+            });
+          } else {
+            showModernAlert({
+              type: 'error',
+              title: 'Failed to Hide Grades',
+              desc: r.msg || 'An error occurred while hiding grades. Please try again.',
+              confirmText: 'Close'
+            });
+          }
+        }, 'json').fail(function() {
+          done();
+          showModernAlert({
+            type: 'error',
+            title: 'Network Error',
+            desc: 'Failed to connect to the server. Please check your connection and try again.',
+            confirmText: 'Close'
+          });
+        });
+      }
+    });
+  }
+}
 
 function publishTermGrades(){
-  if(!confirm('This will send all calculated ' + (ACTIVE_TERM === 'midterm' ? 'Midterm' : 'Final') + ' grades to the students in this class. Proceed?')) return;
-  $.post('class_record_handler.php', {
-    action: 'publish_grades',
-    class_id: CLASS_ID,
-    term: ACTIVE_TERM
-  }, function(r){
-    if(r.success) {
-      alert('Grades successfully sent to students!');
-      location.reload();
-    } else {
-      alert(r.msg || 'Failed to publish grades.');
-    }
-  }, 'json');
+  togglePublishGrades(!IS_PUBLISHED);
 }
 
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }

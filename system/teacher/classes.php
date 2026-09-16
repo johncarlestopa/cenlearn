@@ -805,7 +805,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     </div>
 
   </div>
-  <footer class="t-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="t-footer">CenLearn</footer>
 </div>
 <!-- Sync from TechnoPal Modal -->
 <div class="modal fade" id="syncTechnoPalModal" tabindex="-1">

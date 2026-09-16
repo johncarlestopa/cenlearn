@@ -250,7 +250,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span><?php echo htmlspecialchars($programCode ?: 'Student'); ?></span>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>

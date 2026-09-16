@@ -339,39 +339,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       }
     }
 
-    /* Manual pin / spotlight controls */
-    .tile-pin-btn {
-      position: absolute; z-index: 20;
-      width: 30px; height: 30px;
-      border: 1px solid rgba(255,255,255,.18); border-radius: 9px;
-      background: rgba(15,23,42,.78); color: #e2e8f0;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; backdrop-filter: blur(8px); opacity: 0;
-      transition: opacity .18s, background .18s, transform .12s;
-    }
-    .video-tile:hover .tile-pin-btn,
-    .video-tile:focus-within .tile-pin-btn,
-    .video-tile.manual-pinned .tile-pin-btn { opacity: 1; }
-    .tile-pin-btn { top: 8px; right: 8px; }
-    .tile-pin-btn:hover {
-      background: rgba(37,99,235,.9); color: #fff; transform: scale(1.04);
-    }
-    .video-tile.manual-pinned {
-      border-color: #38bdf8 !important;
-      box-shadow: 0 0 0 3px rgba(56,189,248,.18), 0 12px 34px rgba(0,0,0,.5) !important;
-    }
-    .stage-unpin-btn {
-      position: absolute; top: 10px; right: 48px; z-index: 21;
-      border: 0; border-radius: 99px; padding: 5px 9px;
-      background: rgba(239,68,68,.88); color: #fff;
-      font-size: 10px; font-weight: 700; cursor: pointer;
-      backdrop-filter: blur(8px);
-    }
-    @media (max-width: 900px) {
-      .tile-pin-btn { opacity: 1; }
-      .tile-pin-btn { width: 32px; height: 32px; top: 6px; right: 6px; }
-      .screen-stage-wrap .tile-pin-btn { display: none; }
-    }
+
 
     /* ── PPT / PDF Slide Viewer ── */
     #tile_ppt {
@@ -564,6 +532,20 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       will-change: transform;
+    }
+    /* Mirror self-view camera (like Google Meet / Zoom) so raising your right hand appears on your right */
+    #tile_local video,
+    .video-tile.local-tile video {
+      transform: scaleX(-1) translateZ(0) !important;
+      -webkit-transform: scaleX(-1) translateZ(0) !important;
+    }
+    /* Presentation, screen shares, and remote peers must never be mirrored */
+    .video-tile.screen-tile video,
+    #tile_screen video,
+    #tile_ppt video,
+    .screen-stage-wrap video {
+      transform: none !important;
+      -webkit-transform: none !important;
     }
     /* Vertical/portrait camera streams should use contain to avoid clipping */
     .video-tile video.portrait { object-fit: contain; background: #000; }
@@ -894,18 +876,286 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     .react-btn:hover { transform: scale(1.35) translateY(-2px); background: rgba(255, 255, 255, 0.14); }
     .react-btn:active { transform: scale(1.05); }
 
-    /* ── Hand Raise Tile Badge ── */
-    .video-tile .tile-hand-badge {
-      position: absolute; top: 8px; left: 10px; z-index: 5;
-      background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff;
-      padding: 3px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 800;
-      display: none; align-items: center; gap: 4px;
-      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.6); animation: handPulse 1.6s infinite;
+    /* ── 3-Dot More Actions Popover Menu ── */
+    .lc-more-popover {
+      position: absolute; bottom: calc(100% + 14px); right: 0;
+      min-width: 260px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(20px);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      z-index: 9999999;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px) scale(0.95);
+      transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.18s;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      pointer-events: none;
     }
-    .video-tile.hand-raised .tile-hand-badge { display: flex; }
-    @keyframes handPulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-      50% { transform: scale(1.05); box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); }
+    .lc-more-popover.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .lc-more-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      text-align: left;
+      cursor: pointer;
+      color: #e2e8f0;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .lc-more-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .lc-more-item:active {
+      transform: scale(0.98);
+    }
+    .lc-more-icon-wrap {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .lc-more-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+    .lc-more-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+    .lc-more-sub {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .lc-more-item.ppt-locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .lc-more-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 3px 0;
+    }
+
+    /* ── Hand Raise Glowing Border ── */
+    .video-tile.hand-raised {
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45), 0 0 24px rgba(251, 191, 36, 0.65) !important;
+      animation: handGlowPulse 1.6s ease-in-out infinite alternate !important;
+      z-index: 10;
+    }
+    @keyframes handGlowPulse {
+      0% {
+        border-color: #f59e0b;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 0 10px rgba(245, 158, 11, 0.4);
+      }
+      100% {
+        border-color: #fde047;
+        box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.6), 0 0 26px rgba(253, 224, 71, 0.75);
+      }
+    }
+
+    /* ── In-Call Chat Drawer (Google Meet / Messenger Style) ── */
+    .lc-chat-drawer {
+      position: fixed; top: 56px; right: 0; bottom: 68px;
+      width: 360px; max-width: 92vw;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(24px);
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: -10px 0 35px rgba(0, 0, 0, 0.6);
+      z-index: 250;
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex; flex-direction: column;
+      border-top-left-radius: 16px;
+      border-bottom-left-radius: 16px;
+      overflow: hidden;
+    }
+    .lc-chat-drawer.open {
+      transform: translateX(0);
+    }
+    .lc-chat-header {
+      padding: 14px 18px;
+      background: rgba(30, 41, 59, 0.7);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .lc-chat-header-title {
+      display: flex; align-items: center; gap: 9px;
+      font-size: 15px; font-weight: 700; color: #f8fafc;
+    }
+    .lc-chat-close-btn {
+      background: transparent; border: none; color: #94a3b8;
+      width: 30px; height: 30px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 16px; transition: background .15s, color .15s;
+    }
+    .lc-chat-close-btn:hover {
+      background: rgba(255, 255, 255, 0.1); color: #fff;
+    }
+    .lc-chat-banner {
+      padding: 9px 14px; background: rgba(56, 189, 248, 0.08);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.15);
+      color: #7dd3fc; font-size: 11.5px; display: flex; align-items: center; gap: 7px;
+    }
+    .lc-chat-messages {
+      flex: 1; overflow-y: auto; padding: 16px 14px;
+      display: flex; flex-direction: column; gap: 12px;
+      scroll-behavior: smooth;
+    }
+    .lc-chat-messages::-webkit-scrollbar { width: 5px; }
+    .lc-chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 4px; }
+    
+    .lc-chat-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; height: 100%; color: #64748b; padding: 30px 20px;
+    }
+    .lc-chat-empty-icon {
+      font-size: 42px; color: #334155; margin-bottom: 12px;
+    }
+    .lc-chat-empty h4 {
+      font-size: 14px; font-weight: 700; color: #94a3b8; margin: 0 0 6px 0;
+    }
+    .lc-chat-empty p {
+      font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;
+    }
+
+    /* Message Item */
+    .lc-msg-row {
+      display: flex; flex-direction: column; max-width: 86%;
+      animation: msgPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes msgPopIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .lc-msg-row.self {
+      align-self: flex-end; align-items: flex-end;
+    }
+    .lc-msg-row.other {
+      align-self: flex-start; align-items: flex-start;
+    }
+    .lc-msg-sender {
+      font-size: 11px; font-weight: 700; color: #94a3b8;
+      margin-bottom: 3px; display: flex; align-items: center; gap: 6px;
+    }
+    .lc-msg-role-tag {
+      font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 6px; text-transform: uppercase;
+    }
+    .lc-msg-role-tag.teacher {
+      background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .lc-msg-role-tag.student {
+      background: rgba(148, 163, 184, 0.15); color: #94a3b8;
+    }
+    .lc-msg-bubble {
+      padding: 9px 13px; font-size: 13px; line-height: 1.45;
+      word-break: break-word; white-space: pre-wrap;
+    }
+    .lc-msg-row.self .lc-msg-bubble {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #fff;
+      border-radius: 16px 16px 4px 16px;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.3);
+    }
+    .lc-msg-row.other .lc-msg-bubble {
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      border-radius: 16px 16px 16px 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+    .lc-msg-time {
+      font-size: 9.5px; color: #64748b; margin-top: 3px;
+    }
+
+    /* Footer / Input */
+    .lc-chat-footer {
+      padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.7);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+    .lc-chat-input-wrap {
+      flex: 1; position: relative;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      display: flex; align-items: center;
+      padding: 4px 10px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .lc-chat-input-wrap:focus-within {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+    .lc-chat-input-wrap textarea {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: #f8fafc; font-size: 13px; resize: none; max-height: 90px;
+      line-height: 1.35; padding: 4px 0; font-family: inherit;
+    }
+    .lc-chat-input-wrap textarea::placeholder { color: #64748b; }
+    .lc-chat-emoji-btn {
+      background: transparent; border: none; font-size: 17px;
+      cursor: pointer; padding: 2px 4px; border-radius: 50%;
+      transition: transform .15s;
+    }
+    .lc-chat-emoji-btn:hover { transform: scale(1.2); }
+    .lc-chat-send-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border: none; color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 14px; cursor: pointer; flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+      transition: transform .15s, opacity .15s;
+    }
+    .lc-chat-send-btn:hover { transform: scale(1.06); }
+    .lc-chat-send-btn:active { transform: scale(0.95); }
+
+    /* Mini Emoji Picker */
+    .lc-chat-emoji-picker {
+      position: absolute; bottom: calc(100% + 10px); right: 0;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(20px);
+      border-radius: 14px; padding: 8px;
+      display: none; grid-template-columns: repeat(6, 1fr); gap: 4px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+      z-index: 300;
+    }
+    .lc-chat-emoji-picker.show { display: grid; }
+    .lc-chat-emoji-picker span {
+      font-size: 18px; padding: 4px 6px; cursor: pointer;
+      border-radius: 8px; text-align: center;
+      transition: transform .12s, background .12s;
+    }
+    .lc-chat-emoji-picker span:hover {
+      background: rgba(255, 255, 255, 0.12); transform: scale(1.25);
+    }
+
+    @media(max-width: 768px) {
+      .lc-chat-drawer { width: 100vw; max-width: 100vw; border-radius: 0; }
     }
 
     /* ── Modal ── */
@@ -948,6 +1198,98 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       font-family: 'Inter', sans-serif; outline: none; transition: border-color .2s;
     }
     .lc-field input:focus { border-color: <?php echo $accent; ?>; }
+
+    /* ── Modern Custom Dialog for Live Class ── */
+    .lc-dialog-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999999; opacity: 0; pointer-events: none;
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      padding: 16px;
+    }
+    .lc-dialog-overlay.open { opacity: 1; pointer-events: all; }
+    .lc-dialog-box {
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      width: 100%; max-width: 420px;
+      padding: 28px 24px 22px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      text-align: center;
+      transform: scale(0.92) translateY(12px);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+    .lc-dialog-overlay.open .lc-dialog-box {
+      transform: scale(1) translateY(0);
+    }
+    .lc-dialog-icon {
+      width: 68px; height: 68px; border-radius: 50%;
+      margin: 0 auto 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
+    }
+    .lc-dialog-icon.danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.35);
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
+    }
+    .lc-dialog-icon.warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.35);
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+    }
+    .lc-dialog-icon.info {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+    }
+    .lc-dialog-title {
+      font-size: 19px; font-weight: 800; color: #f8fafc;
+      margin: 0 0 8px; letter-spacing: -0.01em;
+    }
+    .lc-dialog-desc {
+      font-size: 13.5px; line-height: 1.55; color: #94a3b8;
+      margin: 0 0 22px;
+    }
+    .lc-dialog-desc strong { color: #f1f5f9; font-weight: 600; }
+    .lc-dialog-actions {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .lc-dialog-btn {
+      flex: 1; padding: 11px 16px; border-radius: 10px;
+      font-size: 13.5px; font-weight: 700; font-family: 'Inter', sans-serif;
+      cursor: pointer; border: none; display: inline-flex;
+      align-items: center; justify-content: center; gap: 7px;
+      transition: all 0.15s ease;
+    }
+    .lc-dialog-btn-cancel {
+      background: #1e293b; color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .lc-dialog-btn-cancel:hover {
+      background: #334155; color: #f8fafc;
+    }
+    .lc-dialog-btn-confirm-danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+    .lc-dialog-btn-confirm-danger:hover {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.5);
+      transform: translateY(-1px);
+    }
 
     /* ── Toast ── */
     #lcToast {
@@ -1364,30 +1706,147 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <button class="ctrl-btn on" id="btnCam" onclick="toggleCam()" title="Camera (C)" aria-label="Camera">
         <i class="fa fa-video-camera" id="camIcon"></i>
       </button>
-      <button class="ctrl-btn" id="btnReactions" onclick="toggleReactionsPopover(event)" title="Reactions" aria-label="Reactions">
-        <i class="fa fa-smile-o" style="color:#fbbf24;font-size:16px;"></i>
-      </button>
       <button class="ctrl-btn" id="btnRaiseHand" onclick="toggleRaiseHand()" title="Raise / Lower Hand" aria-label="Raise Hand">
         <i class="fa fa-hand-paper-o" id="raiseHandIcon" style="color:#f59e0b;font-size:15px;"></i>
-      </button>
-      <button class="ctrl-btn" id="btnPpt" onclick="openPptModal()" title="PowerPoint &amp; Presentation" aria-label="PowerPoint">
-        <i class="fa fa-file-powerpoint-o" id="pptIcon" style="color:#f97316;font-size:15px;"></i>
       </button>
       <?php if($isTeacher): ?>
       <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Estimated Student Engagement Hub" aria-label="Estimated Engagement Hub" style="position:relative;">
         <i class="fa fa-eye" style="color:#2dd4bf;font-size:15px;"></i>
         <span id="btnAttBadge" style="position:absolute;top:-4px;right:-4px;background:#10b981;color:#fff;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.4);display:none;">--</span>
       </button>
-      <button class="ctrl-btn" id="btnMuteAll" onclick="muteAllStudents()" title="Mute All Students" aria-label="Mute All">
-        <i class="fa fa-microphone-slash" style="color:#f87171;font-size:15px;"></i>
-      </button>
-      <button class="ctrl-btn" id="btnNudgeDistracted" onclick="nudgeDistractedStudents()" title="Nudge Distracted Students" aria-label="Nudge Distracted">
-        <i class="fa fa-bell-o" style="color:#fbbf24;font-size:15px;"></i>
-      </button>
       <?php endif; ?>
+
+      <!-- 3-Dot More Options Dropdown Menu -->
+      <div style="position:relative;display:inline-flex;">
+        <button class="ctrl-btn" id="btnMoreOptions" onclick="toggleMoreOptionsPopover(event)" title="More Actions" aria-label="More Actions">
+          <i class="fa fa-ellipsis-v" style="color:#cbd5e1;font-size:15px;"></i>
+        </button>
+        <div id="moreOptionsPopover" class="lc-more-popover">
+          <!-- Quick Reactions Row -->
+          <div style="padding:6px 10px 6px;">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
+              <i class="fa fa-smile-o" style="color:#fbbf24;font-size:13px;"></i> Reactions
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:3px;background:rgba(255,255,255,.05);padding:4px 6px;border-radius:10px;">
+              <button type="button" class="react-btn" onclick="sendReaction('💖')" title="Heart">💖</button>
+              <button type="button" class="react-btn" onclick="sendReaction('👍')" title="Thumbs Up">👍</button>
+              <button type="button" class="react-btn" onclick="sendReaction('👏')" title="Clap">👏</button>
+              <button type="button" class="react-btn" onclick="sendReaction('🎉')" title="Party">🎉</button>
+              <button type="button" class="react-btn" onclick="sendReaction('🤔')" title="Thinking">🤔</button>
+              <button type="button" class="react-btn" onclick="sendReaction('😂')" title="Joy">😂</button>
+              <button type="button" class="react-btn" onclick="sendReaction('😮')" title="Surprise">😮</button>
+              <button type="button" class="react-btn" onclick="sendReaction('🔥')" title="Fire">🔥</button>
+            </div>
+          </div>
+
+          <div class="lc-more-divider"></div>
+
+          <!-- Share PowerPoint & Presentation -->
+          <button type="button" class="lc-more-item" id="btnMorePpt" onclick="closeMoreOptionsPopover(); openPptModal();">
+            <span class="lc-more-icon-wrap" style="background:rgba(249,115,22,.16);color:#f97316;">
+              <i class="fa fa-file-powerpoint-o" id="pptIcon"></i>
+            </span>
+            <div class="lc-more-text">
+              <span class="lc-more-title">PowerPoint &amp; Presentation</span>
+              <span class="lc-more-sub">Share slides or monitor screen</span>
+            </div>
+          </button>
+
+          <?php if($isTeacher): ?>
+          <div class="lc-more-divider"></div>
+
+          <!-- Mute All Students (Teacher Only) -->
+          <button type="button" class="lc-more-item" onclick="closeMoreOptionsPopover(); muteAllStudents();">
+            <span class="lc-more-icon-wrap" style="background:rgba(239,68,68,.16);color:#f87171;">
+              <i class="fa fa-microphone-slash"></i>
+            </span>
+            <div class="lc-more-text">
+              <span class="lc-more-title">Mute All Students</span>
+              <span class="lc-more-sub">Mute all connected microphones</span>
+            </div>
+          </button>
+
+          <div class="lc-more-divider"></div>
+
+          <!-- Nudge Distracted Students (Teacher Only) -->
+          <button type="button" class="lc-more-item" onclick="closeMoreOptionsPopover(); nudgeDistractedStudents();">
+            <span class="lc-more-icon-wrap" style="background:rgba(251,191,36,.16);color:#fbbf24;">
+              <i class="fa fa-bell-o"></i>
+            </span>
+            <div class="lc-more-text">
+              <span class="lc-more-title">Nudge Distracted Students</span>
+              <span class="lc-more-sub">Send attention reminder alert</span>
+            </div>
+          </button>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <!-- In-Call Chat Button (Google Meet / Messenger Style) -->
+      <button class="ctrl-btn" id="btnToggleChat" onclick="toggleChatDrawer()" title="In-Call Messages (Chat)" aria-label="In-Call Chat" style="position:relative;">
+        <i class="fa fa-commenting" id="chatBtnIcon" style="color:#38bdf8;font-size:15px;"></i>
+        <span id="chatUnreadBadge" style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:9px;font-weight:800;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:10px;padding:0 3px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.5);">0</span>
+      </button>
+
       <button class="ctrl-btn end" id="btnLeave" onclick="leaveCall()" title="<?php echo $isTeacher ? 'End Session' : 'Leave Call'; ?>" aria-label="<?php echo $isTeacher ? 'End Session' : 'Leave Call'; ?>">
         <i class="fa fa-phone" style="font-size:15px;"></i>
       </button>
+    </div>
+  </div>
+
+  <!-- In-Call Chat Drawer (Google Meet / Messenger Style) -->
+  <div id="lcChatDrawer" class="lc-chat-drawer">
+    <div class="lc-chat-header">
+      <div class="lc-chat-header-title">
+        <i class="fa fa-comments" style="color:#38bdf8;font-size:16px;"></i>
+        <span>In-Call Messages</span>
+      </div>
+      <button type="button" class="lc-chat-close-btn" onclick="toggleChatDrawer(false)" title="Close Chat" aria-label="Close Chat">
+        <i class="fa fa-times"></i>
+      </button>
+    </div>
+
+    <div class="lc-chat-banner">
+      <i class="fa fa-info-circle"></i>
+      <span>Messages are visible to everyone in the class during this call.</span>
+    </div>
+
+    <!-- Messages Container -->
+    <div class="lc-chat-messages" id="chatMessagesContainer">
+      <div class="lc-chat-empty" id="chatEmptyState">
+        <div class="lc-chat-empty-icon"><i class="fa fa-commenting-o"></i></div>
+        <h4>No messages yet</h4>
+        <p>Send a message to start the conversation with your class!</p>
+      </div>
+    </div>
+
+    <!-- Chat Input Area -->
+    <div class="lc-chat-footer">
+      <form id="chatForm" onsubmit="handleSendChatMessage(event)" style="display:flex;gap:8px;align-items:flex-end;width:100%;margin:0;">
+        <div class="lc-chat-input-wrap">
+          <textarea id="chatInput" rows="1" placeholder="Send a message to everyone..." onkeydown="handleChatKeyDown(event)" oninput="autoExpandChatInput(this)"></textarea>
+          <button type="button" class="lc-chat-emoji-btn" onclick="toggleChatEmojiPicker(event)" title="Insert emoji">😊</button>
+          
+          <!-- Mini Emoji Picker -->
+          <div id="chatEmojiPicker" class="lc-chat-emoji-picker">
+            <span onclick="insertChatEmoji('👍')">👍</span>
+            <span onclick="insertChatEmoji('👏')">👏</span>
+            <span onclick="insertChatEmoji('🙌')">🙌</span>
+            <span onclick="insertChatEmoji('❤️')">❤️</span>
+            <span onclick="insertChatEmoji('🔥')">🔥</span>
+            <span onclick="insertChatEmoji('🎉')">🎉</span>
+            <span onclick="insertChatEmoji('😀')">😀</span>
+            <span onclick="insertChatEmoji('😂')">😂</span>
+            <span onclick="insertChatEmoji('🤔')">🤔</span>
+            <span onclick="insertChatEmoji('🙋')">🙋</span>
+            <span onclick="insertChatEmoji('💯')">💯</span>
+            <span onclick="insertChatEmoji('✨')">✨</span>
+          </div>
+        </div>
+        <button type="submit" class="lc-chat-send-btn" id="btnSendChat" title="Send message" aria-label="Send message">
+          <i class="fa fa-paper-plane"></i>
+        </button>
+      </form>
     </div>
   </div>
 
@@ -1421,15 +1880,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         </button>
       </div>
 
-      <!-- Option 2: Choose Class Materials -->
-      <div style="margin-bottom:16px;">
-        <label style="font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:8px;display:block;">
-          <i class="fa fa-folder-open" style="color:#38bdf8;"></i> Select from Class Modules / Presentation Materials:
-        </label>
-        <div id="pptMaterialsList" style="max-height:180px;overflow-y:auto;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:8px;">
-          <!-- Populated dynamically -->
-        </div>
-      </div>
+
 
       <!-- Option 3: Pick / Upload Local Presentation File -->
       <div>
@@ -1596,11 +2047,27 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 </div>
 <?php endif; ?>
 
+<!-- Modern Interactive Live Dialog Modal -->
+<div class="lc-dialog-overlay" id="customLiveDialogOverlay" role="dialog" aria-modal="true">
+  <div class="lc-dialog-box">
+    <div class="lc-dialog-icon danger" id="liveDialogIconWrap">
+      <i id="liveDialogIcon" class="fa fa-trash"></i>
+    </div>
+    <h3 class="lc-dialog-title" id="liveDialogTitle">Delete Scheduled Session?</h3>
+    <p class="lc-dialog-desc" id="liveDialogDesc">Are you sure you want to delete this scheduled session? This action cannot be undone.</p>
+    <div class="lc-dialog-actions" id="liveDialogActions">
+      <button type="button" class="lc-dialog-btn lc-dialog-btn-cancel" id="liveDialogCancelBtn" onclick="closeLiveDialog()">Cancel</button>
+      <button type="button" class="lc-dialog-btn lc-dialog-btn-confirm-danger" id="liveDialogConfirmBtn"><i class="fa fa-trash"></i> <span>Yes, Delete</span></button>
+    </div>
+  </div>
+</div>
+
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/peerjs/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 <script src="../plugins/pdf.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 /* ── Config ── */
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
@@ -1945,18 +2412,111 @@ function startSession(sessionId, roomId){
     showToast('Network error starting session.', 'red');
   });
 }
-function endSession(sessionId){
-  if(!confirm('End this live session? Students will be disconnected.')) return;
-  $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
-    if(r.success){ if(inCall) stopCall(); location.reload(); }
-    else showToast(r.msg || 'Failed to end.', 'red');
-  }, 'json');
+var _liveDialogCb = null;
+
+function showLiveConfirm(opts) {
+  var overlay = document.getElementById('customLiveDialogOverlay');
+  var iconWrap = document.getElementById('liveDialogIconWrap');
+  var icon = document.getElementById('liveDialogIcon');
+  var title = document.getElementById('liveDialogTitle');
+  var desc = document.getElementById('liveDialogDesc');
+  var cancelBtn = document.getElementById('liveDialogCancelBtn');
+  var confirmBtn = document.getElementById('liveDialogConfirmBtn');
+
+  iconWrap.className = 'lc-dialog-icon ' + (opts.type || 'danger');
+  icon.className = 'fa ' + (opts.icon || 'fa-trash');
+  title.textContent = opts.title || 'Confirm Action';
+  desc.innerHTML = opts.desc || '';
+
+  cancelBtn.style.display = opts.hideCancel ? 'none' : 'inline-flex';
+  cancelBtn.textContent = opts.cancelText || 'Cancel';
+  
+  confirmBtn.className = 'lc-dialog-btn ' + (opts.confirmClass || 'lc-dialog-btn-confirm-danger');
+  confirmBtn.innerHTML = (opts.confirmIcon ? '<i class="fa ' + opts.confirmIcon + '"></i> ' : '') + '<span>' + (opts.confirmText || 'Yes, Delete') + '</span>';
+  confirmBtn.disabled = false;
+
+  _liveDialogCb = opts.onConfirm;
+
+  confirmBtn.onclick = function() {
+    if (typeof _liveDialogCb === 'function') {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> <span>Processing...</span>';
+      _liveDialogCb(function close() {
+        closeLiveDialog();
+      });
+    } else {
+      closeLiveDialog();
+    }
+  };
+
+  overlay.classList.add('open');
 }
+
+function closeLiveDialog() {
+  var overlay = document.getElementById('customLiveDialogOverlay');
+  if (overlay) overlay.classList.remove('open');
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var dlg = document.getElementById('customLiveDialogOverlay');
+  if (dlg) {
+    dlg.addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeLiveDialog();
+      }
+    });
+  }
+});
+
+function endSession(sessionId){
+  showLiveConfirm({
+    type: 'warning',
+    icon: 'fa-phone-slash',
+    title: 'End Live Session?',
+    desc: 'Are you sure you want to end this live session? <strong>All connected students will be disconnected immediately.</strong>',
+    confirmText: 'Yes, End Session',
+    confirmClass: 'lc-dialog-btn-confirm-danger',
+    confirmIcon: 'fa-stop-circle',
+    onConfirm: function(done) {
+      $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
+        done();
+        if(r.success){
+          if(inCall) stopCall();
+          location.reload();
+        } else {
+          showToast(r.msg || 'Failed to end.', 'red');
+        }
+      }, 'json').fail(function() {
+        done();
+        showToast('Network error ending session.', 'red');
+      });
+    }
+  });
+}
+
 function deleteSession(sessionId){
-  if(!confirm('Delete this scheduled session?')) return;
-  $.post('live_handler.php', {action:'delete_session', session_id:sessionId}, function(r){
-    if(r.success) location.reload();
-  }, 'json');
+  showLiveConfirm({
+    type: 'danger',
+    icon: 'fa-trash',
+    title: 'Delete Scheduled Session?',
+    desc: 'Are you sure you want to delete this scheduled session? <strong>This action cannot be undone.</strong>',
+    confirmText: 'Yes, Delete',
+    confirmClass: 'lc-dialog-btn-confirm-danger',
+    confirmIcon: 'fa-trash',
+    onConfirm: function(done) {
+      $.post('live_handler.php', {action:'delete_session', session_id:sessionId}, function(r){
+        done();
+        if(r.success) {
+          location.reload();
+        } else {
+          showToast(r.msg || 'Failed to delete session.', 'red');
+        }
+      }, 'json').fail(function() {
+        done();
+        showToast('Network error deleting session.', 'red');
+      });
+    }
+  });
 }
 
 /* ── Attendance ── */
@@ -2112,6 +2672,12 @@ function stopCall(){
   var grid = document.getElementById('videoGrid');
   grid.innerHTML = '<div id="connectingOverlay"><div class="conn-spinner"></div><p>Connecting to session...</p></div>';
   grid.classList.remove('in-call', 'screen-mode', 'p1', 'p2', 'p3', 'p4');
+
+  /* Reset chat drawer */
+  toggleChatDrawer(false);
+  _chatUnreadCount = 0;
+  updateChatUnreadBadge();
+  hideChatToast();
 
   /* Restore dashboard */
   document.body.classList.remove('in-call');
@@ -2276,7 +2842,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 
   var grid = document.getElementById('videoGrid');
   var tile = document.createElement('div');
-  tile.className = 'video-tile tile-entering';
+  tile.className = 'video-tile tile-entering' + (isLocal ? ' local-tile' : '');
   tile.id = 'tile_' + tileId;
   if(studentCode) tile.dataset.code = studentCode;
 
@@ -2285,11 +2851,6 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   video.setAttribute('autoplay', '');
   video.setAttribute('playsinline', '');
   video.setAttribute('webkit-playsinline', '');
-   video.playsInline = true;
-   video.autoplay = true;
-   video.disablePictureInPicture = true;
-   video.style.transform = 'translateZ(0)';
-   video.style.webkitTransform = 'translateZ(0)';
    video.style.backfaceVisibility = 'hidden';
    video.style.willChange = 'transform';
    video.addEventListener('canplay', function(){
@@ -2343,12 +2904,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   awayBadge.id = 'away_' + tileId;
   tile.appendChild(awayBadge);
 
-  /* Hand raise badge */
-  var handBadge = document.createElement('div');
-  handBadge.className = 'tile-hand-badge';
-  handBadge.id = 'hand_' + tileId;
-  handBadge.innerHTML = '✋ Hand Raised';
-  tile.appendChild(handBadge);
+
 
   /* Connectivity badge (teacher only, remote tiles) */
   if(!isLocal && IS_TEACHER){
@@ -2358,24 +2914,6 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     tile.appendChild(connBadge);
   }
 
-  /* Manual pin / spotlight button */
-  var pinBtn = document.createElement('button');
-  pinBtn.type = 'button';
-  pinBtn.className = 'tile-pin-btn';
-  pinBtn.title = 'Pin to main stage';
-  pinBtn.setAttribute('aria-label', 'Pin ' + (name || 'participant') + ' to main stage');
-  pinBtn.innerHTML = '<i class="fa fa-thumb-tack"></i>';
-  pinBtn.addEventListener('click', function(e){
-    e.preventDefault(); e.stopPropagation();
-    toggleManualPin(tileId);
-  });
-  tile.appendChild(pinBtn);
-
-  /* Double-tap / double-click spotlight */
-  tile.addEventListener('dblclick', function(e){
-    if(e.target && e.target.closest && (e.target.closest('.tile-pin-btn') || e.target.closest('.screen-stop-btn'))) return;
-    toggleManualPin(tileId);
-  });
 
   /* Append tile to grid BEFORE setting srcObject */
   grid.appendChild(tile);
@@ -3097,6 +3635,24 @@ function setupDataChannel(call, peerId){
           if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
             dc.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
           }
+          // Sync chat history to newly joined participant
+          if(typeof _chatMessages !== 'undefined' && _chatMessages.length > 0){
+            try {
+              dc.send(JSON.stringify({
+                type: 'chat_history',
+                messages: _chatMessages.map(function(m){
+                  return {
+                    id: m.id,
+                    sender: m.sender,
+                    senderCode: m.senderCode,
+                    isTeacher: m.isTeacher,
+                    text: m.text,
+                    time: m.time
+                  };
+                })
+              }));
+            } catch(ce){}
+          }
         }
       };
       dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
@@ -3117,6 +3673,24 @@ function setupDataChannel(call, peerId){
           }
           if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
             ch.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
+          }
+          // Sync chat history to newly joined participant
+          if(typeof _chatMessages !== 'undefined' && _chatMessages.length > 0){
+            try {
+              ch.send(JSON.stringify({
+                type: 'chat_history',
+                messages: _chatMessages.map(function(m){
+                  return {
+                    id: m.id,
+                    sender: m.sender,
+                    senderCode: m.senderCode,
+                    isTeacher: m.isTeacher,
+                    text: m.text,
+                    time: m.time
+                  };
+                })
+              }));
+            } catch(ce){}
           }
         }
       };
@@ -3146,6 +3720,26 @@ function handleDataMsg(raw, peerId){
         }
       }
       _updatePresenterLockUI();
+    }
+
+    if(data.type === 'chat_history' && Array.isArray(data.messages)){
+      receiveChatHistory(data.messages);
+    }
+
+    if(data.type === 'chat'){
+      receiveChatMessage(data);
+      // Teacher relays to other students for reliable delivery
+      if(IS_TEACHER && data.id && !_seenChatMsgIds[data.id]){
+        _seenChatMsgIds[data.id] = true;
+        Object.keys(dataChannels).forEach(function(otherPeerId){
+          if(otherPeerId !== peerId){
+            var dc = dataChannels[otherPeerId];
+            if(dc && dc.readyState === 'open'){
+              try { dc.send(raw); } catch(e){}
+            }
+          }
+        });
+      }
     }
 
     if(data.type === 'reaction'){
@@ -3383,13 +3977,33 @@ function toggleReactionsPopover(e){
   pop.classList.toggle('show');
 }
 
-// Close reactions popover when clicking anywhere outside
+function toggleMoreOptionsPopover(e){
+  if(e) e.stopPropagation();
+  var pop = document.getElementById('moreOptionsPopover');
+  if(!pop) return;
+  pop.classList.toggle('show');
+}
+
+function closeMoreOptionsPopover(){
+  var pop = document.getElementById('moreOptionsPopover');
+  if(pop) pop.classList.remove('show');
+}
+
+// Close popovers when clicking anywhere outside
 document.addEventListener('click', function(e){
   var pop = document.getElementById('reactionsBarPopover');
   var btn = document.getElementById('btnReactions');
   if(pop && pop.classList.contains('show')){
     if(!pop.contains(e.target) && (!btn || !btn.contains(e.target))){
       pop.classList.remove('show');
+    }
+  }
+
+  var morePop = document.getElementById('moreOptionsPopover');
+  var moreBtn = document.getElementById('btnMoreOptions');
+  if(morePop && morePop.classList.contains('show')){
+    if(!morePop.contains(e.target) && (!moreBtn || !moreBtn.contains(e.target))){
+      morePop.classList.remove('show');
     }
   }
 });
@@ -3404,6 +4018,8 @@ function sendReaction(emoji){
   });
   var pop = document.getElementById('reactionsBarPopover');
   if(pop) pop.classList.remove('show');
+  var morePop = document.getElementById('moreOptionsPopover');
+  if(morePop) morePop.classList.remove('show');
 }
 
 function _spawnFloatingReaction(emoji, senderName){
@@ -3500,6 +4116,241 @@ function updateTeacherAttentionSummary(){
     btnBadge.style.background = dotColor;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   IN-CALL MESSENGER / CHAT SYSTEM (Google Meet Style)
+   ══════════════════════════════════════════════════════════════════════════ */
+var _chatMessages = [];
+var _chatDrawerOpen = false;
+var _chatUnreadCount = 0;
+var _seenChatMsgIds = {};
+var _chatToastTimer = null;
+
+function toggleChatDrawer(forceState) {
+  _chatDrawerOpen = (typeof forceState === 'boolean') ? forceState : !_chatDrawerOpen;
+  var drawer = document.getElementById('lcChatDrawer');
+  var btn = document.getElementById('btnToggleChat');
+  if (drawer) drawer.classList.toggle('open', _chatDrawerOpen);
+  if (btn) btn.classList.toggle('on', _chatDrawerOpen);
+
+  if (_chatDrawerOpen) {
+    _chatUnreadCount = 0;
+    updateChatUnreadBadge();
+    hideChatToast();
+    setTimeout(function() {
+      var input = document.getElementById('chatInput');
+      if (input) input.focus();
+      scrollChatToBottom();
+    }, 150);
+  }
+}
+
+function updateChatUnreadBadge() {
+  var badge = document.getElementById('chatUnreadBadge');
+  if (!badge) return;
+  if (_chatUnreadCount > 0) {
+    badge.textContent = _chatUnreadCount > 99 ? '99+' : _chatUnreadCount;
+    badge.style.display = 'block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function formatChatTime(date) {
+  var d = date || new Date();
+  var hours = d.getHours();
+  var mins = d.getMinutes();
+  var ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  hours = hours ? hours : 12;
+  mins = mins < 10 ? '0' + mins : mins;
+  return hours + ':' + mins + ' ' + ampm;
+}
+
+function handleSendChatMessage(e) {
+  if (e) e.preventDefault();
+  var input = document.getElementById('chatInput');
+  if (!input) return;
+  var text = input.value.trim();
+  if (!text) return;
+
+  var msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+  _seenChatMsgIds[msgId] = true;
+
+  var msgObj = {
+    id: msgId,
+    sender: MY_NAME,
+    senderCode: MY_CODE,
+    isTeacher: IS_TEACHER,
+    text: text,
+    time: formatChatTime(new Date()),
+    isSelf: true
+  };
+
+  _chatMessages.push(msgObj);
+  renderChatMessage(msgObj);
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  // Broadcast through DataChannels to all participants
+  var payload = JSON.stringify({
+    type: 'chat',
+    id: msgObj.id,
+    sender: msgObj.sender,
+    senderCode: msgObj.senderCode,
+    isTeacher: msgObj.isTeacher,
+    text: msgObj.text,
+    time: msgObj.time
+  });
+
+  Object.keys(dataChannels).forEach(function(pid) {
+    var dc = dataChannels[pid];
+    if (dc && dc.readyState === 'open') {
+      try { dc.send(payload); } catch(err){}
+    }
+  });
+
+  scrollChatToBottom();
+}
+
+function handleChatKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleSendChatMessage(e);
+  }
+}
+
+function autoExpandChatInput(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 90) + 'px';
+}
+
+function toggleChatEmojiPicker(e) {
+  if (e) e.stopPropagation();
+  var picker = document.getElementById('chatEmojiPicker');
+  if (picker) picker.classList.toggle('show');
+}
+
+function insertChatEmoji(emoji) {
+  var input = document.getElementById('chatInput');
+  if (!input) return;
+  input.value += emoji;
+  input.focus();
+  var picker = document.getElementById('chatEmojiPicker');
+  if (picker) picker.classList.remove('show');
+}
+
+document.addEventListener('click', function(e) {
+  var picker = document.getElementById('chatEmojiPicker');
+  if (picker && picker.classList.contains('show')) {
+    if (!picker.contains(e.target) && !e.target.closest('.lc-chat-emoji-btn')) {
+      picker.classList.remove('show');
+    }
+  }
+});
+
+function receiveChatHistory(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return;
+  var unreadAdded = 0;
+  var lastMsg = null;
+
+  messages.forEach(function(m) {
+    if (!m || !m.text) return;
+    if (m.id && _seenChatMsgIds[m.id]) return;
+    if (m.id) _seenChatMsgIds[m.id] = true;
+
+    var isSelf = (m.senderCode && m.senderCode === MY_CODE) || (m.sender === MY_NAME);
+    var msgObj = {
+      id: m.id,
+      sender: m.sender || 'Participant',
+      senderCode: m.senderCode || '',
+      isTeacher: !!m.isTeacher,
+      text: m.text,
+      time: m.time || formatChatTime(new Date()),
+      isSelf: isSelf
+    };
+
+    _chatMessages.push(msgObj);
+    renderChatMessage(msgObj);
+
+    if (!isSelf) {
+      unreadAdded++;
+      lastMsg = msgObj;
+    }
+  });
+
+  if (unreadAdded > 0) {
+    if (!_chatDrawerOpen) {
+      _chatUnreadCount += unreadAdded;
+      updateChatUnreadBadge();
+    } else {
+      scrollChatToBottom();
+    }
+  }
+}
+
+function receiveChatMessage(data) {
+  if (!data || !data.text) return;
+  if (data.id && _seenChatMsgIds[data.id]) return;
+  if (data.id) _seenChatMsgIds[data.id] = true;
+
+  var msgObj = {
+    id: data.id,
+    sender: data.sender || 'Participant',
+    senderCode: data.senderCode || '',
+    isTeacher: !!data.isTeacher,
+    text: data.text,
+    time: data.time || formatChatTime(new Date()),
+    isSelf: false
+  };
+
+  _chatMessages.push(msgObj);
+  renderChatMessage(msgObj);
+
+  if (!_chatDrawerOpen) {
+    _chatUnreadCount++;
+    updateChatUnreadBadge();
+  } else {
+    scrollChatToBottom();
+  }
+}
+
+function renderChatMessage(msg) {
+  var container = document.getElementById('chatMessagesContainer');
+  if (!container) return;
+
+  var emptyState = document.getElementById('chatEmptyState');
+  if (emptyState) emptyState.style.display = 'none';
+
+  var row = document.createElement('div');
+  row.className = 'lc-msg-row ' + (msg.isSelf ? 'self' : 'other');
+
+  var senderHtml = '';
+  if (!msg.isSelf) {
+    var roleBadge = msg.isTeacher
+      ? '<span class="lc-msg-role-tag teacher">Teacher</span>'
+      : '<span class="lc-msg-role-tag student">Student</span>';
+    senderHtml = '<div class="lc-msg-sender"><span>' + escHtml(msg.sender) + '</span> ' + roleBadge + '</div>';
+  }
+
+  row.innerHTML = senderHtml
+    + '<div class="lc-msg-bubble">' + escHtml(msg.text) + '</div>'
+    + '<div class="lc-msg-time">' + (msg.isSelf ? 'You • ' : '') + escHtml(msg.time) + '</div>';
+
+  container.appendChild(row);
+}
+
+function scrollChatToBottom() {
+  var container = document.getElementById('chatMessagesContainer');
+  if (container) {
+    container.scrollTop = container.scrollHeight;
+  }
+}
+
+function showChatToast(msg) {}
+function hideChatToast() {}
 
 function renderInteractionsModal(){
   if(!IS_TEACHER) return;
@@ -3643,18 +4494,29 @@ function nudgeDistractedStudents(){
 
 function muteAllStudents(){
   if(!IS_TEACHER) return;
-  if(!confirm('Mute all students microphones?')) return;
-  var count = 0;
-  Object.keys(dataChannels).forEach(function(peerId){
-    var dc = dataChannels[peerId];
-    if(dc && dc.readyState === 'open'){
-      try {
-        dc.send(JSON.stringify({type:'force_mute'}));
-        count++;
-      } catch(e){}
+  showLiveConfirm({
+    type: 'warning',
+    icon: 'fa-microphone-slash',
+    title: 'Mute All Students?',
+    desc: 'This will remotely mute all connected students\' microphones.',
+    confirmText: 'Mute All',
+    confirmClass: 'lc-dialog-btn-confirm-danger',
+    confirmIcon: 'fa-microphone-slash',
+    onConfirm: function(done) {
+      done();
+      var count = 0;
+      Object.keys(dataChannels).forEach(function(peerId){
+        var dc = dataChannels[peerId];
+        if(dc && dc.readyState === 'open'){
+          try {
+            dc.send(JSON.stringify({type:'force_mute'}));
+            count++;
+          } catch(e){}
+        }
+      });
+      showToast('Mute signal sent to ' + count + ' student(s).', 'green');
     }
   });
-  showToast('Mute signal sent to ' + count + ' student(s).', 'green');
 }
 
 function nudgeStudents(){
@@ -4563,17 +5425,29 @@ function stopPptPresentation() {
 
 function leaveCall(){
   if(IS_TEACHER){
-    if(!confirm('End the live session for everyone?')) return;
-    if(currentSessionId){
-      // BUG 12 FIX: added .fail() so teacher is not stuck if AJAX fails
-      $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
-        stopCall(); location.reload();
-      }, 'json').fail(function(){
-        showToast('Network error ending session. Please try again.', 'red');
-      });
-    } else {
-      stopCall(); location.reload();
-    }
+    showLiveConfirm({
+      type: 'danger',
+      icon: 'fa-phone-slash',
+      title: 'End Live Session?',
+      desc: 'Are you sure you want to end the live session for everyone? <strong>All connected students will be disconnected.</strong>',
+      confirmText: 'Yes, End Session',
+      confirmClass: 'lc-dialog-btn-confirm-danger',
+      confirmIcon: 'fa-stop-circle',
+      onConfirm: function(done) {
+        if(currentSessionId){
+          $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
+            done();
+            stopCall(); location.reload();
+          }, 'json').fail(function(){
+            done();
+            showToast('Network error ending session. Please try again.', 'red');
+          });
+        } else {
+          done();
+          stopCall(); location.reload();
+        }
+      }
+    });
   } else {
     // BUG 3 FIX: only send leave once here; removed duplicate beacon from stopCall path
     // We pass the session ID before stopCall() nulls it
@@ -4699,8 +5573,8 @@ function _stopAudioMonitor(){
    A quiet-but-present student (tab+window, no interaction, muted) scores 35+15+0+8 = 58 → Partial (yellow).
    A tabbed-away student scores ≤0+0+0+0 = 0 → Away (red).
 */
-var _lastFaceDetected = true;
-var _faceReason = '';
+var _lastFaceDetected = false;
+var _faceReason = 'Scanning for Face...';
 
 function _computeEngagement(){
   // Camera OFF is a neutral/distinct state — return null so it is never scored
@@ -4709,30 +5583,30 @@ function _computeEngagement(){
   var score = 0;
   var secs = (Date.now() - _lastInteraction) / 1000;
 
-  // Tab / window presence (40 pts)
-  if(_tabVisible)    score += 25;
-  if(_windowFocused) score += 15;
+  // Tab / window presence (max 30 pts)
+  if(_tabVisible)    score += 18;
+  if(_windowFocused) score += 12;
 
-  // Face pose signal (max 55 pts) — lecture-aware: quiet listening stays Focused
+  // Face pose signal (max 60 pts) — verified human face looking at lecture
   if(_faceReason === 'Static Photo Detected') {
     score += 0; // spoofing detected — zero face score
-  } else if(_lastFaceDetected) {
-    score += 55; // face looking at screen = attentive listener
-  } else if(_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up') {
-    score += 20;
-  } else if(_faceReason === 'Looking Down') {
+  } else if(_lastFaceDetected && _currentAttentionState === 'ATTENTIVE') {
+    score += 60; // verified human face looking directly at lecture
+  } else if(_lastFaceDetected && (_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up')) {
+    score += 25; // face present but looking away
+  } else if(_lastFaceDetected && _faceReason === 'Looking Down') {
     // Note-taking leniency: recent interaction (typing notes) gives higher score
-    score += (secs < 10) ? 35 : 15;
+    score += (secs < 10) ? 35 : 20;
   } else {
-    score += 0; // NO_FACE / occlusion
+    score += 0; // NO_FACE / covered camera / dark feed
   }
 
   // Recent interaction bonus (max 10 pts)
   if(secs < 20) score += 10;
   else if(secs < IDLE_SECS) score += 5;
 
-  // Audio/voice activity bonus
-  if(micOn && _audioActive) score += 10;
+  // Audio/voice activity bonus (max 5 pts)
+  if(micOn && _audioActive) score += 5;
 
   return Math.min(100, Math.max(0, score));
 }
@@ -4760,6 +5634,8 @@ function _broadcastEngagement(immediate){
     level = 'cam_off'; // distinct state — never away or focused
   } else if(!_tabVisible || !_windowFocused) {
     level = 'away';
+  } else if(!_lastFaceDetected || _currentAttentionState === 'NO_FACE') {
+    level = (score >= 40) ? 'partial' : 'away'; // Never focused if no face verified
   } else if(score >= 75) {
     level = 'focused';
   } else if(score >= 40) {
@@ -5471,16 +6347,10 @@ var FACE_SETTINGS = {
 var faceMeshInstance       = null;
 var faceMeshReady          = false;
 var faceMeshLoading        = false;
+var _nativeFaceDetector    = null;
 var _faceHistory           = [];
-var _currentAttentionState = 'ATTENTIVE'; // ATTENTIVE, LOOKING_SIDEWAYS, LOOKING_UP, LOOKING_DOWN, NO_FACE
-
-/* Non-overlapping scheduler & adaptive frame pacing state */
-var _faceScheduleTimer     = null;
-var _isFaceInferencing     = false;
-var _faceAdaptiveInterval  = 125; // default ~8 FPS (125ms)
-var _noFaceStartTime       = null;
-var _hysteresisCounter     = 0;
-var _pendingState          = 'ATTENTIVE';
+var _currentAttentionState = 'NO_FACE'; // NO_FACE until AI actively verifies a face
+var _pendingState          = 'NO_FACE';
 
 /* Per-student auto-calibration (collects 15 neutral frames ≈ 2–3s on join) */
 var _faceCalibFrames       = [];
@@ -5694,14 +6564,14 @@ function processFaceResults(results) {
     _prevLandmarkSample = null;
     _staticPhotoDetected = false;
 
-    // Apply grace period (1.8s) before declaring NO_FACE
+    // Apply grace period (1.8s) only if a face was previously actively detected
     var now = Date.now();
     if (!_noFaceStartTime) {
       _noFaceStartTime = now;
     }
-    if (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs) {
+    if (_lastFaceDetected && (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs)) {
       // Retain previous state during brief occlusion/sip/blink
-      rawState = (_currentAttentionState !== 'NO_FACE') ? _currentAttentionState : 'ATTENTIVE';
+      rawState = _currentAttentionState;
     } else {
       rawState = 'NO_FACE';
     }
@@ -5886,12 +6756,66 @@ async function _runFaceInferenceTick() {
   var startTime = performance.now();
 
   try {
-    // ── Offscreen 320×240 downscale pipeline ─────────────────────────────────
-    // Drawing the full-res stream to a small canvas and sending THAT to FaceMesh
-    // drops inference latency from ~120ms → ~18–28ms, enabling 15–20 FPS real-time.
     var offscreen = _getFaceOffscreen();
     offscreen.ctx.drawImage(activeVid, 0, 0, FACE_OFFSCREEN_W, FACE_OFFSCREEN_H);
-    await faceMeshInstance.send({ image: offscreen.canvas });
+
+    // ── Real-time Dark Screen / Covered Lens Guard ──────────────────────
+    var imgData = offscreen.ctx.getImageData(0, 0, FACE_OFFSCREEN_W, FACE_OFFSCREEN_H).data;
+    var totalLum = 0;
+    var sampleCount = 64;
+    var step = Math.max(4, Math.floor(imgData.length / sampleCount));
+    for (var p = 0; p < imgData.length; p += step) {
+      totalLum += (imgData[p] * 0.299 + imgData[p+1] * 0.587 + imgData[p+2] * 0.114);
+    }
+    var avgLum = totalLum / sampleCount;
+
+    if (avgLum < 12) {
+      // Camera is completely dark or covered -> Immediately declare NO_FACE
+      processFaceResults({ multiFaceLandmarks: [] });
+      _lastFaceDetected = false;
+      _faceReason = 'No Face (Dark / Covered)';
+      updateAttentionUI('NO_FACE');
+      return;
+    }
+
+    // ── Primary: MediaPipe FaceMesh GPU Inference ───────────────────────
+    if (faceMeshInstance && faceMeshReady) {
+      await faceMeshInstance.send({ image: offscreen.canvas });
+    } else if (typeof FaceDetector !== 'undefined') {
+      // ── Secondary GPU Fallback: Native Browser FaceDetector ─────────────
+      if (!_nativeFaceDetector) {
+        try { _nativeFaceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch(e){}
+      }
+      if (_nativeFaceDetector) {
+        var detectedFaces = await _nativeFaceDetector.detect(offscreen.canvas);
+        if (detectedFaces && detectedFaces.length > 0) {
+          var box = detectedFaces[0].boundingBox;
+          var faceAreaRatio = (box.width * box.height) / (FACE_OFFSCREEN_W * FACE_OFFSCREEN_H);
+          var centerX = (box.x + box.width / 2) / FACE_OFFSCREEN_W;
+          if (faceAreaRatio >= 0.03 && centerX >= 0.20 && centerX <= 0.80) {
+            _lastFaceDetected = true;
+            _faceReason = '';
+            _currentAttentionState = 'ATTENTIVE';
+            updateAttentionUI('ATTENTIVE');
+          } else if (faceAreaRatio >= 0.03) {
+            _lastFaceDetected = false;
+            _faceReason = 'Looking Sideways';
+            _currentAttentionState = 'LOOKING_SIDEWAYS';
+            updateAttentionUI('LOOKING_SIDEWAYS');
+          } else {
+            _lastFaceDetected = false;
+            _faceReason = 'No Face Detected';
+            _currentAttentionState = 'NO_FACE';
+            updateAttentionUI('NO_FACE');
+          }
+        } else {
+          _lastFaceDetected = false;
+          _faceReason = 'No Face Detected';
+          _currentAttentionState = 'NO_FACE';
+          updateAttentionUI('NO_FACE');
+        }
+      }
+    }
   } catch (e) {
     console.warn('[FaceMesh inference error]', e);
   } finally {
@@ -5899,26 +6823,25 @@ async function _runFaceInferenceTick() {
     _isFaceInferencing = false;
 
     // Record diagnostics
-    _aiDiagnostics.lastInferenceMs = Math.round(duration * 10) / 10;
-    _aiDiagnostics.completedInferences++;
-    _aiDiagnostics.completedSinceLastTick++;
-    _aiDiagnostics.inferenceTimes.push(duration);
-    if (_aiDiagnostics.inferenceTimes.length > 20) _aiDiagnostics.inferenceTimes.shift();
-    var sum = 0;
-    for (var i = 0; i < _aiDiagnostics.inferenceTimes.length; i++) sum += _aiDiagnostics.inferenceTimes[i];
-    _aiDiagnostics.avgInferenceMs = Math.round((sum / _aiDiagnostics.inferenceTimes.length) * 10) / 10;
+    if (_aiDiagnostics) {
+      _aiDiagnostics.lastInferenceMs = Math.round(duration * 10) / 10;
+      _aiDiagnostics.completedInferences++;
+      _aiDiagnostics.completedSinceLastTick++;
+      _aiDiagnostics.inferenceTimes.push(duration);
+      if (_aiDiagnostics.inferenceTimes.length > 20) _aiDiagnostics.inferenceTimes.shift();
+      var sum = 0;
+      for (var i = 0; i < _aiDiagnostics.inferenceTimes.length; i++) sum += _aiDiagnostics.inferenceTimes[i];
+      _aiDiagnostics.avgInferenceMs = Math.round((sum / _aiDiagnostics.inferenceTimes.length) * 10) / 10;
+    }
 
-    // Adaptive Frame Pacing (5–20 FPS):
-    // Offscreen pipeline is faster; more aggressive acceleration target
-    // If inference >50ms back off, if <28ms push toward 15–20 FPS (50–65ms interval)
+    // Adaptive Frame Pacing (5–20 FPS)
     if (duration > 50) {
       _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 12);
     } else if (duration < 28) {
       _faceAdaptiveInterval = Math.max(FACE_SETTINGS.minInterval, _faceAdaptiveInterval - 12);
     }
 
-    // Target interval spacing from start of previous inference
-    var remainingDelay = Math.max(10, Math.round(_faceAdaptiveInterval - duration));
+    var remainingDelay = Math.max(15, Math.round(_faceAdaptiveInterval - duration));
     _scheduleNextFaceInference(remainingDelay);
   }
 }
@@ -5927,8 +6850,13 @@ async function startFaceDetection(videoEl) {
   if (IS_TEACHER) return;
   stopFaceDetection();
 
+  _lastFaceDetected = false;
+  _currentAttentionState = 'NO_FACE';
+  _faceReason = 'Scanning for Face...';
+  _broadcastEngagement(true);
+
   var ready = await initializeFaceMesh();
-  if (!ready || !faceMeshInstance) {
+  if (!ready && typeof FaceDetector === 'undefined') {
     console.warn('[FaceMesh] Face AI unavailable; call continuing normally.');
     return;
   }
@@ -5950,9 +6878,10 @@ function stopFaceDetection() {
   _baseNoseYRatio        = 0.45;
   _noFaceStartTime       = null;
   _hysteresisCounter     = 0;
-  _currentAttentionState = 'ATTENTIVE';
-  _lastFaceDetected      = true;
-  _faceReason            = '';
+  _currentAttentionState = 'NO_FACE';
+  _pendingState          = 'NO_FACE';
+  _lastFaceDetected      = false;
+  _faceReason            = 'No Face Detected';
   // Reset liveness / static photo detection state
   _earHistory           = [];
   _landmarkVarHistory   = [];

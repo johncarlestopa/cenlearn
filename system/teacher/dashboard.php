@@ -346,7 +346,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
 
     </div>
   </div>
-  <footer class="td-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="td-footer">CenLearn</footer>
 </div>
 
 <!-- Create Class Modal -->

@@ -448,8 +448,8 @@ $recentAssignments = $conn->query("
     <div class="sb-user">
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
-        <strong><?php echo htmlspecialchars($fullName); ?></strong>
-        <span><?php echo htmlspecialchars($user['program_code'] ?: 'Student'); ?></span>
+        <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
+        <span>Student</span>
       </div>
     </div>
     <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
@@ -593,7 +593,7 @@ $recentAssignments = $conn->query("
               <?php echo $item['status']; ?>
             </span>
             <a href="class_record.php?id=<?php echo $cid; ?>" class="btn-outline-cenlearn">
-              <i class="fa fa-table"></i> View Class Record
+              <i class="fa fa-table"></i> View Grades
             </a>
           </div>
         </div>
@@ -837,7 +837,7 @@ $recentAssignments = $conn->query("
 
   </div>
   <footer class="sd-footer" style="padding:18px 28px;background:#fff;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;text-align:center;">
-    CenLearn &mdash; Academic Grading Engine Powered by TechnoPal
+    CenLearn &mdash; Academic Grading Engine
   </footer>
 </div>
 
@@ -890,6 +890,7 @@ $recentAssignments = $conn->query("
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
   function openSidebar() {
     document.getElementById('sidebar').classList.add('open');

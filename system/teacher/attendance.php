@@ -770,6 +770,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 var CLASS_ID = <?php echo $selected_class_id; ?>;
 var STUDENTS = <?php echo json_encode(array_column($studentRows, 'user_code')); ?>;

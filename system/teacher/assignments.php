@@ -587,7 +587,7 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
     </div>
 
   </div>
-  <footer class="td-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="td-footer">CenLearn</footer>
 </div>
 
 <!-- ── Resizable & Responsive Create Assignment Modal ── -->
@@ -816,6 +816,7 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');

@@ -211,6 +211,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <script src="../plugins/chart.umd.min.js"></script>
   <script src="../bower_components/jquery/dist/jquery.min.js"></script>
   <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+  <script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
   <script>
     var CLASS_ID = <?php echo $class_id; ?>;
     
@@ -2054,7 +2055,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
   <?php endif; ?>
   </div><!-- /.cv-content -->
-  <footer class="cl-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="cl-footer">CenLearn</footer>
 </div><!-- /.cl-main -->
 
 <!-- ═══════════ UPLOAD MODULE MODAL ═══════════ -->

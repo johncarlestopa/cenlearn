@@ -220,13 +220,14 @@ $programs  = $qPrograms->fetch_assoc()['c'];
     </div>
 
   </div>
-  <footer class="cl-footer">CenLearn &mdash; Powered by TechnoPal</footer>
+  <footer class="cl-footer">CenLearn</footer>
 </div>
 
 <script src="../bower_components/jquery/dist/jquery.min.js"></script>
 <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="../bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
 <script src="../bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
+<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 $(document).ready(function(){
   $('#studentsTable').DataTable({ autoWidth:false, scrollX:true, pageLength:25 });
