@@ -117,13 +117,18 @@ $safeCountStudent = function($sql) use ($conn) {
     return 0;
 };
 
-$classCount = $safeCountStudent("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE cm.user_code='$uc' AND c.teacher_code!='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+$studentYear = intval($user['year_level'] ?? 0);
+$activeYearCond = ($studentYear > 0)
+    ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) >= $studentYear)"
+    : "";
+
+$classCount = $safeCountStudent("SELECT COUNT(*) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id WHERE cm.user_code='$uc' AND c.teacher_code!='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) $activeYearCond");
 
 // Quiz & Assignment KPI stats
-$totalQuizzesCount = $safeCountStudent("SELECT COUNT(*) AS c FROM quizzes q JOIN class_members cm ON cm.class_id=q.class_id JOIN classes c ON q.class_id=c.id WHERE cm.user_code='$uc' AND q.is_active=1 AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+$totalQuizzesCount = $safeCountStudent("SELECT COUNT(*) AS c FROM quizzes q JOIN class_members cm ON cm.class_id=q.class_id JOIN classes c ON q.class_id=c.id WHERE cm.user_code='$uc' AND q.is_active=1 AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) $activeYearCond");
 $completedQuizzesCount = $safeCountStudent("SELECT COUNT(DISTINCT quiz_id) AS c FROM quiz_submissions WHERE student_code='$uc'");
 
-$totalAssignCount = $safeCountStudent("SELECT COUNT(*) AS c FROM assignments a JOIN class_members cm ON cm.class_id=a.class_id JOIN classes c ON a.class_id=c.id WHERE cm.user_code='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+$totalAssignCount = $safeCountStudent("SELECT COUNT(*) AS c FROM assignments a JOIN class_members cm ON cm.class_id=a.class_id JOIN classes c ON a.class_id=c.id WHERE cm.user_code='$uc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) $activeYearCond");
 $completedAssignCount = $safeCountStudent("SELECT COUNT(DISTINCT assignment_id) AS c FROM assignment_submissions WHERE student_code='$uc'");
 
 $pendingAssign = $conn->query("
@@ -132,6 +137,7 @@ $pendingAssign = $conn->query("
     WHERE cm.user_code='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+      $activeYearCond
       AND NOT EXISTS (SELECT 1 FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_code='$uc')
     ORDER BY a.due_date IS NULL, a.due_date ASC LIMIT 10
 ");
@@ -142,6 +148,7 @@ $pendingQuiz = $conn->query("
     WHERE cm.user_code='$uc' AND q.is_active=1
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+      $activeYearCond
       AND NOT EXISTS (SELECT 1 FROM quiz_submissions s WHERE s.quiz_id=q.id AND s.student_code='$uc')
     GROUP BY q.id
     ORDER BY q.due_date IS NULL, q.due_date ASC LIMIT 10

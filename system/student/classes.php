@@ -96,7 +96,15 @@ if (!function_exists('cenlearn_get_exact_subject_code')) {
     }
 }
 
-// Active classes — show all enrolled classes where student is a member
+$studentYear = intval($user['year_level'] ?? 0);
+$activeYearCond = ($studentYear > 0)
+    ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) >= $studentYear)"
+    : "";
+$historyYearCond = ($studentYear > 0)
+    ? "OR (c.year_level IS NOT NULL AND c.year_level != '' AND CAST(c.year_level AS UNSIGNED) > 0 AND CAST(c.year_level AS UNSIGNED) < $studentYear)"
+    : "";
+
+// Active classes — show current enrolled classes matching student current year level
 $my_classes = $conn->query("
     SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
            cat.subject AS cat_subject,
@@ -114,12 +122,13 @@ $my_classes = $conn->query("
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+      $activeYearCond
     GROUP BY c.id
-    ORDER BY cm.joined_at DESC
+    ORDER BY c.year_level DESC, cm.joined_at DESC
 ");
 $classCount = $my_classes ? $my_classes->num_rows : 0;
 
-// Archived enrolled classes (history)
+// Archived & Past Year enrolled classes (History)
 $archived_classes = $conn->query("
     SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
            cat.subject AS cat_subject,
@@ -135,10 +144,10 @@ $archived_classes = $conn->query("
                              OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
                          )
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
-      AND c.is_archived=1
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
+      AND (c.is_archived=1 $historyYearCond)
     GROUP BY c.id
-    ORDER BY c.archived_at DESC
+    ORDER BY c.year_level DESC, c.archived_at DESC, c.id DESC
 ");
 $archivedCount = $archived_classes ? $archived_classes->num_rows : 0;
 
@@ -160,6 +169,7 @@ if(!$isGraduated){
           AND (c.is_archived=0 OR c.is_archived IS NULL)
           AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
           AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code='$uc')
+          $activeYearCond
           $extraProg
         ORDER BY c.created_at DESC
     ");
@@ -694,41 +704,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   </header>
 
   <div class="mc-content">
-
-    <div class="top-stats-card">
-      <div class="stat-item">
-        <div class="stat-circle" style="background:#dcfce7; color:#10b981;"><i class="fa fa-book"></i></div>
-        <div class="stat-info">
-          <span>Enrolled Classes</span>
-          <strong style="color:#10b981;"><?php echo $classCount; ?></strong>
-        </div>
-      </div>
-
-      <div class="stat-item">
-        <div class="stat-circle" style="background:#e0f2fe; color:#0284c7;"><i class="fa fa-compass"></i></div>
-        <div class="stat-info">
-          <span>Available to Join</span>
-          <strong style="color:#0284c7;"><?php echo $availCount; ?></strong>
-        </div>
-      </div>
-
-      <div class="stat-item">
-        <div class="stat-circle" style="background:#ffedd5; color:#f59e0b;"><i class="fa fa-history"></i></div>
-        <div class="stat-info">
-          <span>Class History</span>
-          <strong style="color:#f59e0b;"><?php echo $archivedCount; ?></strong>
-        </div>
-      </div>
-      <?php if($user['program_code']): ?>
-      <div class="stat-item">
-        <div class="stat-circle" style="background:#f3e8ff; color:#9333ea;"><i class="fa fa-graduation-cap"></i></div>
-        <div class="stat-info">
-          <span>Program / Level</span>
-          <strong style="color:#9333ea; font-size:16px;"><?php echo htmlspecialchars($user['program_code']); ?><?php echo $user['year_level'] ? ' - Y'.$user['year_level'] : ''; ?></strong>
-        </div>
-      </div>
-      <?php endif; ?>
-    </div>
 
     <!-- Filter & Tab bar row -->
     <div class="filter-tabs-row">

@@ -7,11 +7,16 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 
 
 // Get student's enrolled classes
+$studentYear = intval($user['year_level'] ?? 0);
+$activeYearCond = ($studentYear > 0)
+    ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) >= $studentYear)"
+    : "";
+
 $enrolledClassesQ = $conn->query("
     SELECT c.id, c.class_name, c.subject, c.section
     FROM class_members cm
     JOIN classes c ON cm.class_id = c.id
-    WHERE cm.user_code = '$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL) AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+    WHERE cm.user_code = '$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL) AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL) $activeYearCond
     ORDER BY c.class_name ASC
 ");
 $classes = [];
