@@ -31,10 +31,15 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
     $pc  = $conn->real_escape_string(strtoupper(trim($program_code)));
     $yl  = intval($year_level);
     $sec = $conn->real_escape_string(strtoupper(trim($section)));
+    
     $where = [];
     if($pc)  $where[] = "(c.program_code='' OR c.program_code IS NULL OR UPPER(c.program_code)='$pc')";
-    if($yl)  $where[] = "(c.year_level=0 OR c.year_level IS NULL OR c.year_level=$yl)";
-    if($sec) $where[] = "(c.section='' OR c.section IS NULL OR UPPER(c.section)='$sec')";
+    if($sec) {
+        $where[] = "(c.section='' OR c.section IS NULL OR UPPER(c.section)='$sec')";
+    } elseif($yl) {
+        $where[] = "(c.year_level=0 OR c.year_level IS NULL OR c.year_level=$yl)";
+    }
+    
     $restrict = "((c.program_code!='' AND c.program_code IS NOT NULL) OR (c.year_level!=0 AND c.year_level IS NOT NULL) OR (c.section!='' AND c.section IS NOT NULL))";
     $clause = $restrict . (!empty($where) ? ' AND '.implode(' AND ',$where) : '');
     $res = $conn->query("
@@ -89,18 +94,73 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
     $tc_esc = $conn->real_escape_string($teacher_code);
     $ay_esc = $conn->real_escape_string($ay);
 
+    // Aggregate & unify groups by (subject_name, course_code, section_name)
+    $aggregated = [];
     foreach ($data['groups'] as $group) {
-        $subj_code   = trim($group['subject_code'] ?? '');
-        $subj_name   = trim($group['subject_description'] ?? '');
-        $course_code = trim($group['course_code'] ?? '');
-        $year_lvl    = intval($group['year_level'] ?? 0);
-        $sec_name    = trim($group['section_name'] ?? '');
-        $students    = $group['students'] ?? [];
-        $sched_codes = $group['schedule_codes'] ?? [];
+        $raw_subj_code = trim($group['subject_code'] ?? '');
+        $raw_subj_name = trim($group['subject_description'] ?? '');
+        $course_code   = trim($group['course_code'] ?? '');
+        $year_lvl      = intval($group['year_level'] ?? 0);
+        $sec_name      = trim($group['section_name'] ?? '');
+        $students      = $group['students'] ?? [];
+        $sched_codes   = $group['schedule_codes'] ?? [];
 
-        if (empty($subj_name) && empty($subj_code)) continue;
-        if (empty($subj_name)) $subj_name = $subj_code;
-        if (empty($subj_code)) $subj_code = $subj_name;
+        if (empty($raw_subj_name) && empty($raw_subj_code)) continue;
+        if (empty($raw_subj_name)) $raw_subj_name = $raw_subj_code;
+        if (empty($raw_subj_code)) $raw_subj_code = $raw_subj_name;
+
+        $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
+        $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
+
+        $aggKey = strtoupper($norm_subj_name . '||' . $course_code . '||' . $sec_name);
+        if (!isset($aggregated[$aggKey])) {
+            $aggregated[$aggKey] = [
+                'subject_code'        => $norm_subj_code,
+                'subject_description' => $norm_subj_name,
+                'course_code'         => $course_code,
+                'section_name'        => $sec_name,
+                'year_level_counts'   => [],
+                'schedule_codes'      => [],
+                'students'            => [],
+            ];
+        }
+
+        if ($year_lvl > 0) {
+            $count = count($students) ?: 1;
+            $aggregated[$aggKey]['year_level_counts'][$year_lvl] = ($aggregated[$aggKey]['year_level_counts'][$year_lvl] ?? 0) + $count;
+        }
+
+        foreach ($sched_codes as $sc) {
+            if (!in_array($sc, $aggregated[$aggKey]['schedule_codes'])) {
+                $aggregated[$aggKey]['schedule_codes'][] = $sc;
+            }
+        }
+
+        foreach ($students as $st) {
+            $st_code = trim($st['user_code'] ?? '');
+            if (!empty($st_code)) {
+                $st['group_year_level'] = $year_lvl;
+                $aggregated[$aggKey]['students'][$st_code] = $st;
+            }
+        }
+    }
+
+    foreach ($aggregated as $aggKey => $agg) {
+        $subj_code   = $agg['subject_code'];
+        $subj_name   = $agg['subject_description'];
+        $course_code = $agg['course_code'];
+        $sec_name    = $agg['section_name'];
+        $students    = array_values($agg['students']);
+        $sched_codes = $agg['schedule_codes'];
+
+        $primary_year_lvl = 0;
+        if (!empty($agg['year_level_counts'])) {
+            arsort($agg['year_level_counts']);
+            $primary_year_lvl = (int)key($agg['year_level_counts']);
+        }
+        if ($primary_year_lvl <= 0) {
+            $primary_year_lvl = 1;
+        }
 
         $subj_code_esc = $conn->real_escape_string($subj_code);
         $subj_name_esc = $conn->real_escape_string($subj_name);
@@ -122,6 +182,10 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
                 (class_code, class_name, subject, program_code, teacher_code, is_subject_only, is_archived, created_at)
                 VALUES 
                 ('$catCodeEsc', '$subj_name_esc', '$subj_code_esc', '$course_esc', '$tc_esc', 1, 0, NOW())");
+        } else {
+            $catRow = $catCheck->fetch_assoc();
+            $catId = (int)$catRow['id'];
+            $conn->query("UPDATE classes SET subject = '$subj_code_esc' WHERE id = $catId AND (subject != '$subj_code_esc' OR subject IS NULL)");
         }
 
         // 2. Active Class
@@ -132,32 +196,41 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
               AND (is_archived = 0 OR is_archived IS NULL)
               AND UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc'))
               AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
-              AND year_level = $year_lvl
               AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
+              AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
             LIMIT 1
         ");
 
         $class_id = 0;
+        $schedJson = $conn->real_escape_string(json_encode([
+            'technopal_schedule_codes' => $sched_codes,
+            'synced_at'                => date('Y-m-d H:i:s'),
+            'academic_year'            => $ay,
+            'semester'                 => $sem,
+        ]));
+
         if ($classQuery && $classQuery->num_rows > 0) {
             $existing = $classQuery->fetch_assoc();
             $class_id = (int)$existing['id'];
+            $conn->query("
+                UPDATE classes SET 
+                    subject       = '$subj_code_esc',
+                    year_level    = $primary_year_lvl,
+                    school_year   = '$ay_esc',
+                    schedule_json = '$schedJson'
+                WHERE id = $class_id
+            ");
         } else {
             $baseCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($subj_code, 0, 6)));
             if (strlen($baseCode) < 3) $baseCode = 'CLS';
             $randSuffix = strtoupper(substr(md5(uniqid($subj_code . $sec_name, true)), 0, 3));
             $newCode = substr($baseCode, 0, 3) . $randSuffix;
             $codeEsc = $conn->real_escape_string($newCode);
-            $schedJson = $conn->real_escape_string(json_encode([
-                'technopal_schedule_codes' => $sched_codes,
-                'synced_at'                => date('Y-m-d H:i:s'),
-                'academic_year'            => $ay,
-                'semester'                 => $sem,
-            ]));
             $conn->query("
                 INSERT INTO classes 
                 (class_code, class_name, subject, section, year_level, program_code, teacher_code, schedule_json, school_year, is_subject_only, is_archived, created_at)
                 VALUES 
-                ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, 0, NOW())
+                ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $primary_year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, 0, NOW())
             ");
             $class_id = (int)$conn->insert_id;
             if ($class_id) {
@@ -175,9 +248,11 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
                 $st_mn_esc = $conn->real_escape_string(trim($st['middle_name'] ?? ''));
                 $st_ln_esc = $conn->real_escape_string(trim($st['last_name'] ?? ''));
                 $st_code_esc = $conn->real_escape_string($st_code);
+                $st_yl = intval($st['group_year_level'] ?? $primary_year_lvl);
+                if ($st_yl <= 0) $st_yl = $primary_year_lvl;
                 $defaultPw = $conn->real_escape_string(password_hash($st_code, PASSWORD_DEFAULT));
 
-                $userValues[] = "('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $year_lvl, '$sec_esc', '$course_esc', 'STUDENT', 1, NULL, NOW())";
+                $userValues[] = "('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', 'STUDENT', 1, NULL, NOW())";
                 $memberValues[] = "($class_id, '$st_code_esc')";
             }
             if (!empty($userValues)) {
@@ -188,7 +263,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
             }
         }
     }
-    return count($data['groups']);
+    return count($aggregated);
 }
 
 function checkTechnoPalFaculty($teacher_code) {

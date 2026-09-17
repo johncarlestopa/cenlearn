@@ -116,6 +116,9 @@ $syncedDetails       = [];
 // When a new academic year arrives, automatically archive previous active classes
 // so they cleanly move to the Past Subject Repository and Archived tab.
 if ($archiveOld && !empty($groups)) {
+    $prevAy = (intval(substr($ay, 0, 4)) - 1) . '-' . substr($ay, 0, 4);
+    $prevAyEsc = $conn->real_escape_string($prevAy);
+    
     $findOld = $conn->query("
         SELECT id, school_year FROM classes 
         WHERE teacher_code = '$tc_esc'
@@ -130,9 +133,6 @@ if ($archiveOld && !empty($groups)) {
         }
         if (!empty($oldIds)) {
             $idList = implode(',', $oldIds);
-            // Default previous school year if not set
-            $prevAy = (intval(substr($ay, 0, 4)) - 1) . '-' . substr($ay, 0, 4);
-            $prevAyEsc = $conn->real_escape_string($prevAy);
             $conn->query("
                 UPDATE classes 
                 SET is_archived = 1, 
@@ -145,18 +145,79 @@ if ($archiveOld && !empty($groups)) {
     }
 }
 
+// ── Aggregate & Unify TechnoPal Groups ─────────────────────────────────────────
+// Irregular students often cause TechnoPal to return fragmented subgroups for the
+// same Section. We aggregate by (subject_title, course_code, section_name) and
+// determine the primary year level (majority student count) so that all students
+// are enrolled in a single, unified, accurate class record.
+$aggregated = [];
 foreach ($groups as $group) {
-    $subj_code   = trim($group['subject_code'] ?? '');
-    $subj_name   = trim($group['subject_description'] ?? '');
-    $course_code = trim($group['course_code'] ?? '');
-    $year_lvl    = intval($group['year_level'] ?? 0);
-    $sec_name    = trim($group['section_name'] ?? '');
-    $students    = $group['students'] ?? [];
-    $sched_codes = $group['schedule_codes'] ?? [];
+    $raw_subj_code = trim($group['subject_code'] ?? '');
+    $raw_subj_name = trim($group['subject_description'] ?? '');
+    $course_code   = trim($group['course_code'] ?? '');
+    $year_lvl      = intval($group['year_level'] ?? 0);
+    $sec_name      = trim($group['section_name'] ?? '');
+    $students      = $group['students'] ?? [];
+    $sched_codes   = $group['schedule_codes'] ?? [];
 
-    if (empty($subj_name) && empty($subj_code)) continue;
-    if (empty($subj_name)) $subj_name = $subj_code;
-    if (empty($subj_code)) $subj_code = $subj_name;
+    if (empty($raw_subj_name) && empty($raw_subj_code)) continue;
+    if (empty($raw_subj_name)) $raw_subj_name = $raw_subj_code;
+    if (empty($raw_subj_code)) $raw_subj_code = $raw_subj_name;
+
+    // Normalize multiple whitespace padding (e.g. "GEC    102" -> "GEC 102")
+    $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
+    $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
+
+    $aggKey = strtoupper($norm_subj_name . '||' . $course_code . '||' . $sec_name);
+    if (!isset($aggregated[$aggKey])) {
+        $aggregated[$aggKey] = [
+            'subject_code'        => $norm_subj_code,
+            'subject_description' => $norm_subj_name,
+            'course_code'         => $course_code,
+            'section_name'        => $sec_name,
+            'year_level_counts'   => [],
+            'schedule_codes'      => [],
+            'students'            => [],
+        ];
+    }
+
+    if ($year_lvl > 0) {
+        $count = count($students) ?: 1;
+        $aggregated[$aggKey]['year_level_counts'][$year_lvl] = ($aggregated[$aggKey]['year_level_counts'][$year_lvl] ?? 0) + $count;
+    }
+
+    foreach ($sched_codes as $sc) {
+        if (!in_array($sc, $aggregated[$aggKey]['schedule_codes'])) {
+            $aggregated[$aggKey]['schedule_codes'][] = $sc;
+        }
+    }
+
+    foreach ($students as $st) {
+        $st_code = trim($st['user_code'] ?? '');
+        if (!empty($st_code)) {
+            $st['group_year_level'] = $year_lvl;
+            $aggregated[$aggKey]['students'][$st_code] = $st;
+        }
+    }
+}
+
+foreach ($aggregated as $aggKey => $agg) {
+    $subj_code   = $agg['subject_code'];
+    $subj_name   = $agg['subject_description'];
+    $course_code = $agg['course_code'];
+    $sec_name    = $agg['section_name'];
+    $students    = array_values($agg['students']);
+    $sched_codes = $agg['schedule_codes'];
+
+    // Primary Year Level = majority student count (e.g. Year 2 with 37 students vs Year 1 with 2 irregulars)
+    $primary_year_lvl = 0;
+    if (!empty($agg['year_level_counts'])) {
+        arsort($agg['year_level_counts']);
+        $primary_year_lvl = (int)key($agg['year_level_counts']);
+    }
+    if ($primary_year_lvl <= 0) {
+        $primary_year_lvl = 1;
+    }
 
     $subj_code_esc = $conn->real_escape_string($subj_code);
     $subj_name_esc = $conn->real_escape_string($subj_name);
@@ -178,9 +239,13 @@ foreach ($groups as $group) {
             (class_code, class_name, subject, program_code, teacher_code, is_subject_only, is_archived, created_at)
             VALUES 
             ('$catCodeEsc', '$subj_name_esc', '$subj_code_esc', '$course_esc', '$tc_esc', 1, 0, NOW())");
+    } else {
+        $catRow = $catCheck->fetch_assoc();
+        $catId = (int)$catRow['id'];
+        $conn->query("UPDATE classes SET subject = '$subj_code_esc' WHERE id = $catId AND (subject != '$subj_code_esc' OR subject IS NULL)");
     }
 
-    // 2. Check if the active class already exists for this Section & Year
+    // 2. Check if active class already exists for this Subject + Course + Section
     $classQuery = $conn->query("
         SELECT id, class_code FROM classes 
         WHERE teacher_code = '$tc_esc'
@@ -188,19 +253,32 @@ foreach ($groups as $group) {
           AND (is_archived = 0 OR is_archived IS NULL)
           AND UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc'))
           AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
-          AND year_level = $year_lvl
           AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
           AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
         LIMIT 1
     ");
 
     $class_id = 0;
+    $schedJson = $conn->real_escape_string(json_encode([
+        'technopal_schedule_codes' => $sched_codes,
+        'synced_at'                => date('Y-m-d H:i:s'),
+        'academic_year'            => $ay,
+        'semester'                 => $sem,
+    ]));
+
     if ($classQuery && $classQuery->num_rows > 0) {
         $existing = $classQuery->fetch_assoc();
         $class_id = (int)$existing['id'];
         $updatedClassesCount++;
-        // Update school_year if not set
-        $conn->query("UPDATE classes SET school_year = '$ay_esc' WHERE id = $class_id AND (school_year IS NULL OR school_year = '')");
+        // Update to primary year_level, normalized subject code, and academic year
+        $conn->query("
+            UPDATE classes SET 
+                subject       = '$subj_code_esc',
+                year_level    = $primary_year_lvl,
+                school_year   = '$ay_esc',
+                schedule_json = '$schedJson'
+            WHERE id = $class_id
+        ");
     } else {
         // Generate unique 6-character class code
         $baseCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($subj_code, 0, 6)));
@@ -217,18 +295,11 @@ foreach ($groups as $group) {
         }
 
         $codeEsc = $conn->real_escape_string($newCode);
-        $schedJson = $conn->real_escape_string(json_encode([
-            'technopal_schedule_codes' => $sched_codes,
-            'synced_at'                => date('Y-m-d H:i:s'),
-            'academic_year'            => $ay,
-            'semester'                 => $sem,
-        ]));
-
         $insClass = $conn->query("
             INSERT INTO classes 
             (class_code, class_name, subject, section, year_level, program_code, teacher_code, schedule_json, school_year, is_subject_only, is_archived, created_at)
             VALUES 
-            ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, 0, NOW())
+            ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $primary_year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, 0, NOW())
         ");
 
         if ($insClass) {
@@ -241,7 +312,7 @@ foreach ($groups as $group) {
 
     if (!$class_id) continue;
 
-    // 3. Process and Enroll Students from this Group
+    // 3. Process and Enroll All Students from all aggregated groups
     $groupEnrolled = 0;
     foreach ($students as $st) {
         $st_code = trim($st['user_code'] ?? '');
@@ -250,6 +321,8 @@ foreach ($groups as $group) {
         $st_fn = trim($st['first_name'] ?? '');
         $st_mn = trim($st['middle_name'] ?? '');
         $st_ln = trim($st['last_name'] ?? '');
+        $st_yl = intval($st['group_year_level'] ?? $primary_year_lvl);
+        if ($st_yl <= 0) $st_yl = $primary_year_lvl;
 
         $st_code_esc = $conn->real_escape_string($st_code);
         $st_fn_esc   = $conn->real_escape_string($st_fn);
@@ -264,16 +337,16 @@ foreach ($groups as $group) {
                 INSERT INTO users 
                 (user_code, password_hash, first_name, middle_name, last_name, year_level, section, program_code, user_group, is_active, last_login, api_cached_at)
                 VALUES 
-                ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $year_lvl, '$sec_esc', '$course_esc', 'STUDENT', 1, NULL, NOW())
+                ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', 'STUDENT', 1, NULL, NOW())
             ");
         } else {
-            // Update names if blank
+            // Update names and details if blank
             $conn->query("
                 UPDATE users SET
                     first_name  = IF(first_name = '' OR first_name IS NULL, '$st_fn_esc', first_name),
                     middle_name = IF(middle_name = '' OR middle_name IS NULL, '$st_mn_esc', middle_name),
                     last_name   = IF(last_name = '' OR last_name IS NULL, '$st_ln_esc', last_name),
-                    year_level  = IF(year_level = 0 OR year_level IS NULL, $year_lvl, year_level),
+                    year_level  = IF(year_level = 0 OR year_level IS NULL, $st_yl, year_level),
                     section     = IF(section = '' OR section IS NULL, '$sec_esc', section),
                     program_code= IF(program_code = '' OR program_code IS NULL, '$course_esc', program_code)
                 WHERE user_code = '$st_code_esc'
@@ -286,19 +359,17 @@ foreach ($groups as $group) {
             $groupEnrolled++;
             $totalEnrolledCount++;
         }
-
-
     }
 
     $syncedDetails[] = [
         'subject'   => "$subj_code - $subj_name",
-        'section'   => "$course_code $year_lvl$sec_name",
+        'section'   => "$course_code $primary_year_lvl-$sec_name",
         'students'  => count($students),
         'enrolled'  => $groupEnrolled,
     ];
 }
 
-$archiveMsg = $archivedOldCount > 0 ? ", $archivedOldCount past subjects archived to repository" : "";
+$archiveMsg = $archivedOldCount > 0 ? ", $archivedOldCount past subjects moved to history" : "";
 echo json_encode([
     'success'              => true,
     'msg'                  => "Successfully synced with TechnoPal! ($createdClassesCount new classes created$archiveMsg, $updatedClassesCount updated, $totalEnrolledCount student enrollments added).",

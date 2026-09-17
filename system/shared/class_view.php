@@ -41,23 +41,17 @@ if ($current_folder_id > 0) {
     $fChkQ = $conn->query("SELECT * FROM class_material_folders WHERE id=$current_folder_id AND class_id=$class_id");
     if ($fChkQ && $fChkQ->num_rows > 0) {
         $currentFolder = $fChkQ->fetch_assoc();
-        // If student and not allowed to view
-        if (!$isTeacher && (!$currentFolder['allow_student_view'] || !$currentFolder['is_shared'])) {
-            $currentFolder = null;
-            $current_folder_id = 0;
-        }
     } else {
         $current_folder_id = 0;
     }
 }
 
-// Fetch folders for this class
-$folderFilter = $isTeacher ? "" : " AND allow_student_view = 1 AND is_shared = 1";
+// Fetch all folders for this class (visible to all students & teachers)
 $foldersQ = $conn->query("SELECT f.*, 
     (SELECT COUNT(*) FROM class_modules WHERE folder_id=f.id) AS file_count,
     (SELECT COUNT(*) FROM class_modules WHERE folder_id=f.id AND (original_name LIKE '%.ppt' OR original_name LIKE '%.pptx')) AS ppt_count
     FROM class_material_folders f 
-    WHERE f.class_id=$class_id $folderFilter 
+    WHERE f.class_id=$class_id 
     ORDER BY f.created_at ASC");
 $classFolders = [];
 if ($foldersQ) {
@@ -72,6 +66,10 @@ if ($current_folder_id > 0) {
 }
 $modules = [];
 while($m = $mq->fetch_assoc()) $modules[] = $m;
+
+// Total files in class
+$totFilesQ = $conn->query("SELECT COUNT(*) AS total FROM class_modules WHERE class_id=$class_id");
+$totalClassFiles = (int)($totFilesQ ? $totFilesQ->fetch_assoc()['total'] : 0);
 
 // ── Assignments ────────────────────────────────────────────────────────────
 $assignments = [];
@@ -273,17 +271,41 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     @media(min-width: 901px) { .cl-main{margin-left:240px !important;} }
     <?php endif; ?>
     html,body{margin:0;padding:0;overflow-x:hidden;}
-    .cv-cover { min-height:65px;position:relative;overflow:hidden;background:linear-gradient(135deg,<?php echo $accent;?> 0%,<?php echo $accentDk;?> 100%); display:flex; align-items:flex-end; padding:12px 18px 10px; }
-    .cv-cover-dots { position:absolute;inset:0;opacity:.07;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:20px 20px; }
-    .cv-cover-fade { position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,.3) 100%); }
-    .cv-cover-inner { width:100%; display:flex;align-items:flex-end;justify-content:space-between;gap:12px; position:relative; z-index:2; }
-    .cv-cover-left h1 { color:#fff;font-size:15px;font-weight:800;margin:0 0 3px;text-shadow:0 1.5px 4px rgba(0,0,0,.2);line-height:1.2; word-break:break-word; }
-    .cv-cover-meta { display:flex;align-items:center;gap:4px;flex-wrap:wrap; }
-    .cv-meta-pill { display:inline-flex;align-items:center;gap:3px;background:rgba(0,0,0,.22);color:rgba(255,255,255,.92);padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:600;backdrop-filter:blur(4px); }
-    .cv-meta-pill i { font-size:8.5px;opacity:.85; }
+    .cv-cover { min-height:115px;position:relative;overflow:hidden;background:linear-gradient(135deg, #0284c7 0%, #0369a1 40%, #075985 75%, #0c4a6e 100%); display:flex; align-items:center; padding:18px 24px; }
+    .cv-cover-dots { position:absolute;inset:0;opacity:.06;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:20px 20px; }
+    .cv-cover-fade { position:absolute;inset:0;background:linear-gradient(to bottom,transparent 20%,rgba(0,0,0,.25) 100%); }
+    .cv-math-doodles { position:absolute;right:0;top:0;bottom:0;height:100%;width:46%;min-width:280px;max-width:520px;pointer-events:none;z-index:1; }
+    .cv-cover-inner { width:100%; display:flex;align-items:center;justify-content:space-between;gap:16px; position:relative; z-index:2; }
+    .cv-cover-left h1 { color:#fff;font-size:23px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;margin:0 0 8px;text-shadow:0 2px 5px rgba(0,0,0,.3);line-height:1.2; word-break:break-word; }
+    .cv-cover-meta { display:flex;align-items:center;gap:6px;flex-wrap:wrap; }
+    .cv-meta-pill { display:inline-flex;align-items:center;gap:5px;background:rgba(15,23,42,.45);border:1px solid rgba(255,255,255,.16);color:#fff;padding:4.5px 12px;border-radius:99px;font-size:11px;font-weight:700;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 1px 3px rgba(0,0,0,0.1); }
+    .cv-meta-pill i { font-size:10px;opacity:.9; }
     .cv-code-badge { display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:3px;font-family:monospace;backdrop-filter:blur(6px); }
 
-    /* Compact Toolbar */
+    /* Horizontal Nav Tabs */
+    .cv-nav-tabs { background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 24px;gap:30px;overflow-x:auto;position:sticky;top:0;z-index:40;box-shadow:0 1px 2px rgba(0,0,0,0.02); }
+    .cv-tab-item { display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#475569;text-decoration:none;padding:14px 2px 11px;border-bottom:3px solid transparent;white-space:nowrap;transition:all .15s ease;margin-bottom:-1px; }
+    .cv-tab-item:hover { color:#0284c7;text-decoration:none; }
+    .cv-tab-item.active { color:#0284c7;font-weight:800;border-bottom-color:#0284c7; }
+    .cv-tab-item i { font-size:14px; }
+
+    /* Section Header & Action Buttons */
+    .cv-materials-hdr { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;margin-top:2px;flex-wrap:wrap; }
+    .cv-materials-title { display:flex;align-items:center;gap:10px; }
+    .cv-materials-title h2 { font-size:19px;font-weight:800;color:#0f172a;margin:0;letter-spacing:-.2px; }
+    .cv-materials-title i { font-size:20px;color:#0f172a; }
+    .btn-green-action { display:inline-flex;align-items:center;gap:7px;background:#059669;color:#ffffff !important;font-size:12.5px;font-weight:700;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;text-decoration:none !important;box-shadow:0 1px 3px rgba(0,0,0,0.08);transition:background .15s,transform .1s; }
+    .btn-green-action:hover { background:#047857;color:#ffffff !important;transform:translateY(-1px); }
+    .badge-file-count { display:inline-flex;align-items:center;padding:4px 12px;border-radius:9999px;font-size:12px;font-weight:700;background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd; }
+
+    /* Empty State Box */
+    .cv-empty-box { background:#ffffff;border:1.5px solid #bae6fd;border-radius:14px;padding:54px 24px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.02); }
+    .cv-empty-circle { width:76px;height:76px;border:2px dashed #10b981;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#ecfdf5;margin:0 auto 18px; }
+    .cv-empty-circle i { font-size:28px;color:#059669; }
+    .cv-empty-title { font-size:20px;font-weight:800;color:#0f172a;margin:0 0 6px; }
+    .cv-empty-sub { font-size:13.5px;color:#64748b;margin:0 0 24px; }
+
+    /* Compact Toolbar fallback */
     .cv-toolbar { background:#fff;border-bottom:1px solid #e2e8f0;padding:6px 16px;height:44px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;gap:8px; }
     .cv-toolbar-left { display:flex;align-items:center;gap:6px; }
     .cv-toolbar-right { display:flex;align-items:center;gap:6px; }
@@ -1378,7 +1400,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <?php endif; ?>
         </a>
       </li>
-      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
+      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
       <li class="nav-item">
         <a href="../student/quizzes.php" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
           <span><i class="fa fa-question-circle"></i> My Quizzes</span>
@@ -1407,10 +1429,48 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 <!-- MAIN -->
 <div class="cl-main" style="background:#f1f5f9;">
 
-  <!-- Cover -->
+  <!-- Cover Banner -->
   <div class="cv-cover">
     <div class="cv-cover-dots"></div>
     <div class="cv-cover-fade"></div>
+    <!-- Math Doodles SVG Overlay -->
+    <svg class="cv-math-doodles" viewBox="0 0 500 140" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMid meet">
+      <!-- a^2 + b^2 = c^2 top right -->
+      <text x="310" y="28" font-family="'Caveat', 'Comic Sans MS', cursive, sans-serif" font-size="21" font-weight="bold" fill="rgba(255,255,255,0.22)">a² + b² = c²</text>
+      <!-- Calculator icon -->
+      <g transform="translate(420, 10)" stroke="rgba(255,255,255,0.24)" stroke-width="1.8" fill="none">
+        <rect x="0" y="0" width="56" height="75" rx="8" />
+        <rect x="7" y="7" width="42" height="16" rx="3" fill="rgba(255,255,255,0.08)" />
+        <circle cx="15" cy="36" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="28" cy="36" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="41" cy="36" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="15" cy="48" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="28" cy="48" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="41" cy="48" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="15" cy="60" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="28" cy="60" r="3.5" fill="rgba(255,255,255,0.2)" />
+        <circle cx="41" cy="60" r="3.5" fill="rgba(255,255,255,0.2)" />
+      </g>
+      <!-- Pi symbol -->
+      <text x="270" y="78" font-family="'Times New Roman', serif" font-size="34" font-style="italic" fill="rgba(255,255,255,0.22)">π</text>
+      <!-- Coordinate Axes / Triangle Graph -->
+      <g transform="translate(355, 50)" stroke="rgba(255,255,255,0.24)" stroke-width="1.8" fill="none">
+        <line x1="0" y1="70" x2="70" y2="70" />
+        <line x1="12" y1="80" x2="12" y2="5" />
+        <path d="M 65 67 L 70 70 L 65 73" />
+        <path d="M 9 10 L 12 5 L 15 10" />
+        <polygon points="12,70 54,70 54,22" fill="rgba(255,255,255,0.06)" />
+        <path d="M 12 70 L 54 22" stroke="rgba(255,255,255,0.28)" stroke-width="2" />
+        <rect x="46" y="62" width="8" height="8" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" />
+      </g>
+      <!-- Triangle doodle -->
+      <g transform="translate(285, 78)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" fill="none">
+        <polygon points="0,32 26,0 40,32" />
+      </g>
+      <!-- a^2 + b^2 = c^2 bottom right -->
+      <text x="395" y="132" font-family="'Caveat', 'Comic Sans MS', cursive, sans-serif" font-size="22" font-weight="bold" fill="rgba(255,255,255,0.25)">a² + b² = c²</text>
+    </svg>
+
     <div class="cv-cover-inner">
       <div class="cv-cover-left">
         <h1><?php echo htmlspecialchars($class['class_name']); ?></h1>
@@ -1419,10 +1479,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           $exactSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? '')));
           if(!empty($exactSubj)): 
           ?><span class="cv-meta-pill"><i class="fa fa-book"></i>Subject: <?php echo htmlspecialchars($exactSubj); ?></span><?php endif; ?>
-          <?php if($class['section']): ?><span class="cv-meta-pill"><i class="fa fa-tag"></i>Section <?php echo htmlspecialchars($class['section']); ?></span><?php endif; ?>
-          <?php if($class['year_level']): ?><span class="cv-meta-pill"><i class="fa fa-calendar"></i>Year <?php echo htmlspecialchars($class['year_level']); ?></span><?php endif; ?>
-          <?php if($class['program_code']): ?><span class="cv-meta-pill"><i class="fa fa-university"></i><?php echo htmlspecialchars($class['program_code']); ?></span><?php endif; ?>
-          <span class="cv-meta-pill"><i class="fa fa-user"></i><?php echo htmlspecialchars($class['tf'].' '.$class['tl']); ?></span>
+          <?php if(!empty($class['section'])): ?><span class="cv-meta-pill"><i class="fa fa-tag"></i>Section <?php echo htmlspecialchars($class['section']); ?></span><?php endif; ?>
+          <?php if(!empty($class['year_level'])): ?><span class="cv-meta-pill"><i class="fa fa-calendar"></i>Year <?php echo htmlspecialchars($class['year_level']); ?></span><?php endif; ?>
+          <?php if(!empty($class['program_code'])): ?><span class="cv-meta-pill"><i class="fa fa-university"></i><?php echo htmlspecialchars($class['program_code']); ?></span><?php endif; ?>
+          <span class="cv-meta-pill"><i class="fa fa-user"></i><?php echo strtoupper(htmlspecialchars(trim($class['tf'].' '.$class['tl']))); ?></span>
         </div>
 
         <?php if(!$isTeacher): ?>
@@ -1445,21 +1505,27 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
   </div>
 
-  <!-- Toolbar -->
-  <div class="cv-toolbar">
-    <div class="cv-toolbar-left"></div>
-    <div class="cv-toolbar-right">
-      <?php if($tab === 'materials' && $isTeacher): ?>
-      <button class="btn-accent btn-accent-sm" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
-      <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload Module</button>
-      <?php elseif($tab === 'materials' && !$isTeacher): ?>
-      <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload PPT / File</button>
-      <?php endif; ?>
-    </div>
-  </div>
+  <!-- Horizontal Navigation Tabs -->
+  <nav class="cv-nav-tabs">
+    <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="cv-tab-item <?php echo $tab==='materials'?'active':''; ?>">
+      <i class="fa fa-book"></i> Materials
+    </a>
+    <a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" class="cv-tab-item <?php echo $tab==='classwork'?'active':''; ?>">
+      <i class="fa fa-file-text-o"></i> Classwork
+    </a>
+    <a href="live_class.php?id=<?php echo $class_id;?>" class="cv-tab-item">
+      <i class="fa fa-video-camera"></i> Online Class
+    </a>
+    <a href="<?php echo $isTeacher ? 'class_view.php?id='.$class_id.'&tab=performance' : '../student/grades.php'; ?>" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
+      <i class="fa fa-line-chart"></i> Performance &amp; Analytics
+    </a>
+    <a href="<?php echo $isTeacher ? 'class_record_detail.php?id='.$class_id : '../student/class_record.php?id='.$class_id; ?>" class="cv-tab-item">
+      <i class="fa fa-<?php echo $isTeacher ? 'table' : 'bar-chart'; ?>"></i> <?php echo $isTeacher ? 'Class Record' : 'Grades'; ?>
+    </a>
+  </nav>
 
   <!-- Content -->
-  <div class="cv-content">
+  <div class="cv-content" style="padding:22px 24px;">
 
   <?php if($tab === 'materials'): ?>
   <!-- ═══════════════ MATERIALS TAB ═══════════════ -->
@@ -1471,28 +1537,19 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials"><i class="fa fa-folder-open-o"></i> Class Materials</a>
           <i class="fa fa-angle-right" style="color:#cbd5e1;"></i>
           <span><i class="fa fa-folder-open" style="color:#f59e0b;"></i> <?php echo htmlspecialchars($currentFolder['name']); ?></span>
-          <?php if($currentFolder['allow_student_view']): ?>
-            <span class="folder-tag-pill folder-tag-viewable"><i class="fa fa-eye"></i> Allowed to View</span>
-          <?php else: ?>
-            <span class="folder-tag-pill folder-tag-locked"><i class="fa fa-lock"></i> Teacher Only</span>
-          <?php endif; ?>
+          <span class="folder-tag-pill folder-tag-viewable"><i class="fa fa-eye"></i> Visible to All</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <?php if($isTeacher): ?>
-          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fff;border:1px solid #d1d5db;cursor:pointer;" onclick="toggleFolderStudentView(<?php echo $current_folder_id; ?>)">
-            <i class="fa <?php echo $currentFolder['allow_student_view'] ? 'fa-eye-slash text-warning' : 'fa-eye text-success'; ?>"></i> <?php echo $currentFolder['allow_student_view'] ? 'Hide from Students' : 'Send to Students (Allow View)'; ?>
-          </button>
-          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fff;border:1px solid #d1d5db;cursor:pointer;" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($currentFolder), ENT_QUOTES, 'UTF-8'); ?>)">
+          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#fff;border:1px solid #d1d5db;cursor:pointer;" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($currentFolder), ENT_QUOTES, 'UTF-8'); ?>)">
             <i class="fa fa-pencil"></i> Edit
           </button>
-          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#fef2f2;border:1px solid #fecaca;color:#ef4444;cursor:pointer;" onclick="deleteFolder(<?php echo $current_folder_id; ?>)">
+          <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#fef2f2;border:1px solid #fecaca;color:#ef4444;cursor:pointer;" onclick="deleteFolder(<?php echo $current_folder_id; ?>)">
             <i class="fa fa-trash"></i>
           </button>
-          <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload to this Folder</button>
-          <?php else: ?>
-          <button class="btn-accent btn-accent-sm" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-upload"></i> Upload PPT / File</button>
           <?php endif; ?>
-          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11px;font-weight:700;padding:4px 10px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+          <button class="btn-green-action" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
+          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
             <i class="fa fa-arrow-left"></i> All Materials
           </a>
         </div>
@@ -1500,103 +1557,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
       <!-- Modules inside this folder -->
       <?php if(empty($modules)): ?>
-      <div class="cv-empty">
-        <div class="cv-empty-ring" style="background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(245,158,11,.04));border-color:rgba(245,158,11,.25);"><i class="fa fa-folder-open" style="color:rgba(245,158,11,.6);"></i></div>
-        <h3>No files in this folder</h3>
-        <p><?php echo $isTeacher ? 'Upload modules or presentations for students into this folder.' : 'No files uploaded into this folder yet.'; ?></p>
-      </div>
-      <?php else: ?>
-      <div class="mod-grid">
-        <?php foreach($modules as $m): [$ico,$clr,$bg] = fileIcon($m['original_name']); 
-          $isPpt = preg_match('/\.(ppt|pptx)$/i', $m['original_name']);
-        ?>
-        <div class="mod-card">
-          <div class="mod-card-main">
-            <div class="mod-card-icon" style="background:<?php echo $bg;?>;"><i class="fa <?php echo $ico;?>" style="color:<?php echo $clr;?>;"></i></div>
-            <div class="mod-card-body">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <div class="mod-card-title" title="<?php echo htmlspecialchars($m['title']); ?>"><?php echo htmlspecialchars($m['title']); ?></div>
-                <?php if($isPpt): ?>
-                  <span style="font-size:9.5px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;font-weight:700;"><i class="fa fa-file-powerpoint-o"></i> PPT</span>
-                <?php endif; ?>
-              </div>
-              <?php if(!empty($m['topic'])): ?>
-                <div style="font-size:11px;color:#64748b;margin-bottom:4px;"><i class="fa fa-tag" style="margin-right:4px;"></i><?php echo htmlspecialchars($m['topic']); ?></div>
-              <?php endif; ?>
-              <div class="mod-card-meta">
-                <span><i class="fa fa-file-o"></i><?php echo htmlspecialchars($m['original_name']); ?></span>
-                <span><i class="fa fa-database"></i><?php echo fmtSize($m['file_size']); ?></span>
-                <span><i class="fa fa-clock-o"></i><?php echo date('M d, Y', strtotime($m['uploaded_at'])); ?></span>
-                <?php if(!empty($m['uploaded_by'])): ?>
-                  <span><i class="fa fa-user"></i> <?php echo htmlspecialchars($m['uploaded_by']); ?></span>
-                <?php endif; ?>
-              </div>
-            </div>
-          </div>
-          <div class="mod-card-actions">
-            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
-              <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
-            </a>
-            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
-            <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
-            <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
-            <?php endif; ?>
-          </div>
+      <div class="cv-empty-box">
+        <div class="cv-empty-circle"><i class="fa fa-cloud-upload"></i></div>
+        <h3 class="cv-empty-title">No files in this folder</h3>
+        <p class="cv-empty-sub">Upload presentation slides or learning modules to get started.</p>
+        <div>
+          <button class="btn-green-action" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
         </div>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
-
-    <?php else: ?>
-      <!-- ROOT MATERIALS VIEW -->
-
-      <!-- 1. FOLDERS SECTION -->
-      <?php if(!empty($classFolders)): ?>
-      <div class="cv-section-hdr">
-        <h2><i class="fa fa-folder" style="color:#f59e0b;"></i> Folders</h2>
-        <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($classFolders); ?> folder<?php echo count($classFolders)!==1?'s':''; ?></span>
-      </div>
-      <div class="folder-grid">
-        <?php foreach($classFolders as $f): ?>
-        <div class="folder-card" onclick="window.location.href='class_view.php?id=<?php echo $class_id;?>&tab=materials&folder_id=<?php echo $f['id'];?>'">
-          <?php if($isTeacher): ?>
-          <div class="folder-card-menu" onclick="event.stopPropagation();">
-            <button type="button" class="folder-opt-btn" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($f), ENT_QUOTES, 'UTF-8'); ?>)" title="Edit Folder"><i class="fa fa-pencil"></i></button>
-            <button type="button" class="folder-opt-btn text-danger" onclick="deleteFolder(<?php echo (int)$f['id']; ?>)" title="Delete Folder"><i class="fa fa-trash"></i></button>
-          </div>
-          <?php endif; ?>
-          <div class="folder-svg-wrap">
-            <?php echo renderFolderSvg(54, 43); ?>
-          </div>
-          <div class="folder-card-name" title="<?php echo htmlspecialchars($f['name']); ?>"><?php echo htmlspecialchars($f['name']); ?></div>
-        </div>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
-
-      <!-- 2. FILES SECTION -->
-      <div class="cv-section-hdr" style="margin-top:<?php echo !empty($classFolders)?'14px':'0'; ?>;">
-        <h2><i class="fa fa-file-text-o" style="color:#3b82f6;"></i> <?php echo !empty($classFolders) ? 'Files' : 'Class Materials'; ?></h2>
-        <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($modules); ?> file<?php echo count($modules)!==1?'s':''; ?></span>
-      </div>
-
-      <?php if(empty($modules) && empty($classFolders)): ?>
-      <div class="cv-empty">
-        <div class="cv-empty-ring"><i class="fa fa-cloud-upload"></i></div>
-        <h3>No materials yet</h3>
-        <p><?php echo $isTeacher ? 'Create a folder or upload your first module to get started.' : 'Your teacher hasn\'t uploaded any materials yet.'; ?></p>
-        <?php if($isTeacher): ?>
-          <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="btn-accent" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
-            <button class="btn-accent" onclick="openUploadModal(0)"><i class="fa fa-upload"></i> Upload Module</button>
-          </div>
-        <?php endif; ?>
-      </div>
-      <?php elseif(empty($modules) && !empty($classFolders)): ?>
-      <div style="background:#ffffff;border:1.5px dashed #cbd5e1;border-radius:12px;padding:24px 20px;text-align:center;color:#64748b;margin-bottom:14px;">
-        <i class="fa fa-info-circle" style="color:<?php echo $accent;?>;font-size:22px;margin-bottom:8px;display:block;"></i>
-        <strong style="color:#1e293b;font-size:13px;display:block;margin-bottom:2px;">All files are organized in the folders above</strong>
-        <span style="font-size:12px;color:#64748b;">Click any folder above to open and browse presentation slides or learning modules.</span>
       </div>
       <?php else: ?>
       <div class="mod-grid">
@@ -1638,6 +1605,114 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         </div>
         <?php endforeach; ?>
       </div>
+      <?php endif; ?>
+
+    <?php else: ?>
+      <!-- ROOT MATERIALS VIEW -->
+
+      <!-- Section Header -->
+      <div class="cv-materials-hdr">
+        <div class="cv-materials-title">
+          <i class="fa fa-folder"></i>
+          <h2>Class Materials</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button class="btn-green-action" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
+          <button class="btn-green-action" onclick="openUploadModal(0)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
+          <span class="badge-file-count"><?php echo $totalClassFiles; ?> file<?php echo $totalClassFiles !== 1 ? 's' : ''; ?></span>
+        </div>
+      </div>
+
+      <?php if(empty($modules) && empty($classFolders)): ?>
+      <!-- Empty State matching design -->
+      <div class="cv-empty-box">
+        <div class="cv-empty-circle"><i class="fa fa-cloud-upload"></i></div>
+        <h3 class="cv-empty-title">No materials yet</h3>
+        <p class="cv-empty-sub">Create a folder or upload your first module to get started.</p>
+        <div style="display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button class="btn-green-action" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
+          <button class="btn-green-action" onclick="openUploadModal(0)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
+        </div>
+      </div>
+      <?php else: ?>
+
+      <!-- 1. Folders Section -->
+      <?php if(!empty($classFolders)): ?>
+      <div class="cv-section-hdr" style="margin-bottom:10px;">
+        <h2 style="font-size:14px;"><i class="fa fa-folder" style="color:#f59e0b;"></i> Folders</h2>
+        <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($classFolders); ?> folder<?php echo count($classFolders)!==1?'s':''; ?></span>
+      </div>
+      <div class="folder-grid">
+        <?php foreach($classFolders as $f): ?>
+        <div class="folder-card" onclick="window.location.href='class_view.php?id=<?php echo $class_id;?>&tab=materials&folder_id=<?php echo $f['id'];?>'">
+          <?php if($isTeacher): ?>
+          <div class="folder-card-menu" onclick="event.stopPropagation();">
+            <button type="button" class="folder-opt-btn" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($f), ENT_QUOTES, 'UTF-8'); ?>)" title="Edit Folder"><i class="fa fa-pencil"></i></button>
+            <button type="button" class="folder-opt-btn text-danger" onclick="deleteFolder(<?php echo (int)$f['id']; ?>)" title="Delete Folder"><i class="fa fa-trash"></i></button>
+          </div>
+          <?php endif; ?>
+          <div class="folder-svg-wrap">
+            <?php echo renderFolderSvg(54, 43); ?>
+          </div>
+          <div class="folder-card-name" title="<?php echo htmlspecialchars($f['name']); ?>"><?php echo htmlspecialchars($f['name']); ?></div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+
+      <!-- 2. Files Section -->
+      <?php if(!empty($modules)): ?>
+      <div class="cv-section-hdr" style="margin-top:<?php echo !empty($classFolders)?'14px':'0'; ?>;margin-bottom:10px;">
+        <h2 style="font-size:14px;"><i class="fa fa-file-text-o" style="color:#3b82f6;"></i> <?php echo !empty($classFolders) ? 'Files' : 'Uploaded Modules'; ?></h2>
+        <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($modules); ?> file<?php echo count($modules)!==1?'s':''; ?></span>
+      </div>
+      <div class="mod-grid">
+        <?php foreach($modules as $m): [$ico,$clr,$bg] = fileIcon($m['original_name']); 
+          $isPpt = preg_match('/\.(ppt|pptx)$/i', $m['original_name']);
+        ?>
+        <div class="mod-card">
+          <div class="mod-card-main">
+            <div class="mod-card-icon" style="background:<?php echo $bg;?>;"><i class="fa <?php echo $ico;?>" style="color:<?php echo $clr;?>;"></i></div>
+            <div class="mod-card-body">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div class="mod-card-title" title="<?php echo htmlspecialchars($m['title']); ?>"><?php echo htmlspecialchars($m['title']); ?></div>
+                <?php if($isPpt): ?>
+                  <span style="font-size:9.5px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;font-weight:700;"><i class="fa fa-file-powerpoint-o"></i> PPT Presentation</span>
+                <?php endif; ?>
+              </div>
+              <?php if(!empty($m['topic'])): ?>
+                <div style="font-size:11px;color:#64748b;margin-bottom:4px;"><i class="fa fa-tag" style="margin-right:4px;"></i><?php echo htmlspecialchars($m['topic']); ?></div>
+              <?php endif; ?>
+              <div class="mod-card-meta">
+                <span><i class="fa fa-file-o"></i><?php echo htmlspecialchars($m['original_name']); ?></span>
+                <span><i class="fa fa-database"></i><?php echo fmtSize($m['file_size']); ?></span>
+                <span><i class="fa fa-clock-o"></i><?php echo date('M d, Y', strtotime($m['uploaded_at'])); ?></span>
+                <?php if(!empty($m['uploaded_by'])): ?>
+                  <span><i class="fa fa-user"></i> <?php echo htmlspecialchars($m['uploaded_by']); ?></span>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
+          <div class="mod-card-actions">
+            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
+              <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
+            </a>
+            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+            <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
+            <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <?php elseif(!empty($classFolders)): ?>
+      <div style="background:#ffffff;border:1.5px dashed #cbd5e1;border-radius:12px;padding:24px 20px;text-align:center;color:#64748b;margin-bottom:14px;">
+        <i class="fa fa-info-circle" style="color:#0284c7;font-size:22px;margin-bottom:8px;display:block;"></i>
+        <strong style="color:#1e293b;font-size:13px;display:block;margin-bottom:2px;">All files are organized in the folders above</strong>
+        <span style="font-size:12px;color:#64748b;">Click any folder above to open and browse presentation slides or learning modules.</span>
+      </div>
+      <?php endif; ?>
+
       <?php endif; ?>
 
     <?php endif; ?>
@@ -2104,11 +2179,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 </div>
 
-<?php if($isTeacher): ?>
 <!-- ═══════════ CREATE FOLDER MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="createFolderModal">
   <div class="cv-modal" style="max-width:500px;">
-    <div class="cv-modal-head" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#059669,#047857);">
       <h4><i class="fa fa-folder"></i> Create Material Folder</h4>
       <button class="cv-modal-x" onclick="closeModal('createFolderModal')">&times;</button>
     </div>
@@ -2117,24 +2191,17 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         <label>Folder Name <span class="req">*</span></label>
         <input type="text" id="fName" class="cv-fc" placeholder="e.g. Student Presentations">
       </div>
-      <div class="cv-field" style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:0;">
-        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;">
-          <input type="checkbox" id="fAllowView" checked style="width:18px;height:18px;margin-top:2px;accent-color:#10b981;cursor:pointer;">
-          <div>
-            <strong style="font-size:13px;color:#0f172a;display:block;"><i class="fa fa-eye" style="color:#10b981;"></i> Send to Students &amp; Allow to View</strong>
-            <span style="font-size:11.5px;color:#64748b;font-weight:400;display:block;margin-top:2px;">When enabled, students enrolled in this class can browse this folder and view PPT presentations directly in their browser.</span>
-          </div>
-        </label>
-      </div>
+      <input type="hidden" id="fAllowView" value="1">
       <div id="createFolderAlert" style="display:none;margin-top:12px;"></div>
     </div>
     <div class="cv-modal-foot">
       <button class="btn-modal-cancel" onclick="closeModal('createFolderModal')">Cancel</button>
-      <button class="btn-modal-ok" id="btnSaveFolder" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fa fa-save"></i> Create Folder</button>
+      <button class="btn-modal-ok" id="btnSaveFolder" style="background:linear-gradient(135deg,#059669,#047857);"><i class="fa fa-save"></i> Create Folder</button>
     </div>
   </div>
 </div>
 
+<?php if($isTeacher): ?>
 <!-- ═══════════ EDIT FOLDER MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="editFolderModal">
   <div class="cv-modal" style="max-width:500px;">
@@ -2643,13 +2710,12 @@ function openCreateFolderModal(){
   openModal('createFolderModal');
 }
 
-<?php if($isTeacher): ?>
 var btnSaveF = document.getElementById('btnSaveFolder');
 if(btnSaveF){
   btnSaveF.addEventListener('click', function(){
     var name = document.getElementById('fName').value.trim();
     if(!name){ showAlert('createFolderAlert', 'danger', 'Folder name is required.'); return; }
-    var allow = document.getElementById('fAllowView').checked ? 1 : 0;
+    var allow = 1;
 
     this.disabled = true; this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Creating...';
     var btn = this;
@@ -2673,6 +2739,8 @@ if(btnSaveF){
     }, 'json');
   });
 }
+
+<?php if($isTeacher): ?>
 
 function openEditFolderModal(f){
   if(typeof f === 'string') { try { f = JSON.parse(f); } catch(e){} }

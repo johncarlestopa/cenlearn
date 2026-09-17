@@ -1325,6 +1325,8 @@ CREATE TABLE `live_sessions` (
   `ended_at` datetime DEFAULT NULL,
   `status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',
   `term` varchar(20) NOT NULL DEFAULT 'midterm' COMMENT 'midterm or final',
+  `present_threshold` int(11) NOT NULL DEFAULT 70,
+  `late_threshold` int(11) NOT NULL DEFAULT 30,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `class_id` (`class_id`)
@@ -1333,11 +1335,11 @@ CREATE TABLE `live_sessions` (
 -- Dumping data for table `live_sessions`
 LOCK TABLES `live_sessions` WRITE;
 /*!40000 ALTER TABLE `live_sessions` DISABLE KEYS */;
-INSERT INTO `live_sessions` (`id`, `class_id`, `teacher_code`, `room_id`, `title`, `scheduled_at`, `started_at`, `ended_at`, `status`, `term`, `created_at`) VALUES
-('1', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 08:31 AM', '2026-08-13 08:31:00', '2026-08-13 08:31:39', '2026-08-13 22:55:03', 'ended', 'midterm', '2026-08-13 08:31:31'),
-('2', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 10:55 PM', '2026-08-13 22:55:00', '2026-08-13 22:55:34', '2026-08-13 23:16:03', 'ended', 'midterm', '2026-08-13 22:55:27'),
-('3', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 17, 12:07 AM', '2026-08-17 00:07:00', '2026-08-17 00:07:56', '2026-08-17 21:13:09', 'ended', 'midterm', '2026-08-17 00:07:50'),
-('4', '2', 'teacher', 'cenlearn_3e415aa796501ed473326101bb8dc5f1', 'Live Class: Sep 10, 01:00 AM', '2026-09-10 01:00:00', '2026-09-10 01:00:44', '2026-09-10 01:35:39', 'ended', 'midterm', '2026-09-10 01:00:37');
+INSERT INTO `live_sessions` (`id`, `class_id`, `teacher_code`, `room_id`, `title`, `scheduled_at`, `started_at`, `ended_at`, `status`, `term`, `present_threshold`, `late_threshold`, `created_at`) VALUES
+('1', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 08:31 AM', '2026-08-13 08:31:00', '2026-08-13 08:31:39', '2026-08-13 22:55:03', 'ended', 'midterm', 70, 30, '2026-08-13 08:31:31'),
+('2', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 10:55 PM', '2026-08-13 22:55:00', '2026-08-13 22:55:34', '2026-08-13 23:16:03', 'ended', 'midterm', 70, 30, '2026-08-13 22:55:27'),
+('3', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 17, 12:07 AM', '2026-08-17 00:07:00', '2026-08-17 00:07:56', '2026-08-17 21:13:09', 'ended', 'midterm', 70, 30, '2026-08-17 00:07:50'),
+('4', '2', 'teacher', 'cenlearn_3e415aa796501ed473326101bb8dc5f1', 'Live Class: Sep 10, 01:00 AM', '2026-09-10 01:00:00', '2026-09-10 01:00:44', '2026-09-10 01:35:39', 'ended', 'midterm', 70, 30, '2026-09-10 01:00:37');
 /*!40000 ALTER TABLE `live_sessions` ENABLE KEYS */;
 UNLOCK TABLES;
 

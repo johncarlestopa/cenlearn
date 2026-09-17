@@ -40,25 +40,20 @@ $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Create Folder ──────────────────────────────────────────────────────────
 if ($action === 'create_folder') {
-    if (!$isTeacher) {
-        echo json_encode(['success' => false, 'msg' => 'Unauthorized']);
-        exit;
-    }
-
     $class_id    = intval($_POST['class_id'] ?? 0);
     $name        = trim($_POST['name'] ?? '');
     $folder_type = trim($_POST['folder_type'] ?? 'student_ppt');
     $description = trim($_POST['description'] ?? '');
-    $allow_view  = isset($_POST['allow_student_view']) ? intval($_POST['allow_student_view']) : 1;
+    $allow_view  = 1;
 
     if (!$class_id || empty($name)) {
         echo json_encode(['success' => false, 'msg' => 'Class ID and Folder Name are required']);
         exit;
     }
 
-    // Verify teacher owns class or is admin
-    if (!in_array($role, ['ADMIN', 'SUPERADMIN'])) {
-        $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+    // Verify user is teacher/admin or enrolled student in class
+    if (!in_array($role, ['ADMIN', 'SUPERADMIN', 'TEACHER'])) {
+        $chk = $conn->query("SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
         if (!$chk || $chk->num_rows === 0) {
             echo json_encode(['success' => false, 'msg' => 'Unauthorized for this class']);
             exit;
@@ -71,7 +66,7 @@ if ($action === 'create_folder') {
 
     $ins = $conn->query("INSERT INTO class_material_folders 
         (class_id, name, folder_type, description, is_shared, allow_student_view, created_by)
-        VALUES ($class_id, '$nameEsc', '$typeEsc', '$descEsc', $allow_view, $allow_view, '$uc')");
+        VALUES ($class_id, '$nameEsc', '$typeEsc', '$descEsc', 1, 1, '$uc')");
 
     if ($ins) {
         $folder_id = $conn->insert_id;

@@ -28,6 +28,7 @@ if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");
 $weights = $wq->num_rows > 0 ? array_merge(GradingEngine::DEFAULT_WEIGHTS, $wq->fetch_assoc()) : GradingEngine::DEFAULT_WEIGHTS;
 if(!isset($weights['extra_weights'])) $weights['extra_weights'] = '[]';
+$extraWeightsList = json_decode($weights['extra_weights'] ?? '[]', true) ?: [];
 
 // Load columns & scores for both terms
 $allColsQ = $conn->query("SELECT * FROM class_record_columns WHERE class_id=$class_id ORDER BY component,sort_order,id");
@@ -212,7 +213,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn — My Course Record</title>
+  <title>CenLearn — My Grades</title>
   <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -337,7 +338,7 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div class="sd-topbar-title">
-        <h3>My Class Record</h3>
+        <h3>My Grades</h3>
         <p><?php echo htmlspecialchars($class['class_name']); ?> &bull; Prof. <?php echo htmlspecialchars($teacherName); ?></p>
       </div>
     </div>
@@ -349,8 +350,8 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
     <div class="record-hero">
       <div class="record-hero-inner">
         <div>
-          <h2><?php echo htmlspecialchars($class['class_name']); ?> Record</h2>
-          <p><?php echo htmlspecialchars($class['subject']?:'Detailed Gradebook & Attendance Breakdown'); ?></p>
+          <h2><?php echo htmlspecialchars($class['class_name']); ?> Grades</h2>
+          <p><?php echo htmlspecialchars($class['subject']?:'Detailed Grade Breakdown & Attendance Record'); ?></p>
         </div>
         <!-- Term selector sliding tabs -->
         <div style="display:flex;gap:4px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:4px;">
@@ -404,6 +405,13 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
       <button class="tab-btn" onclick="switchTab('tab-exam',this)"><i class="fa fa-graduation-cap"></i> Exam</button>
       <button class="tab-btn" onclick="switchTab('tab-deportment',this)"><i class="fa fa-smile-o"></i> Deportment</button>
       <button class="tab-btn" onclick="switchTab('tab-attendance',this)"><i class="fa fa-calendar-check-o"></i> Attendance Log</button>
+      <?php foreach($extraWeightsList as $ewIdx => $ew): 
+        $cName = trim($ew['name'] ?? '');
+        if($cName === '') continue;
+        $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+      ?>
+      <button class="tab-btn" onclick="switchTab('tab-custom-<?php echo $cKey; ?>',this)"><i class="fa fa-folder-open-o"></i> <?php echo htmlspecialchars($cName); ?></button>
+      <?php endforeach; ?>
     </div>
 
     <!-- ===== TAB 1: SUMMARY ===== -->
@@ -903,6 +911,55 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
         </div>
       </div>
     </div>
+
+    <!-- ===== DYNAMIC CUSTOM COMPONENT TABS ===== -->
+    <?php foreach($extraWeightsList as $ewIdx => $ew):
+      $cName = trim($ew['name'] ?? '');
+      if($cName === '') continue;
+      $cKey = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', $cName));
+      $customCols = $colsByComp[$cKey] ?? ($colsByComp[$cName] ?? []);
+    ?>
+    <div class="tab-panel" id="tab-custom-<?php echo $cKey; ?>">
+      <div class="record-card">
+        <h4 class="record-card-title"><i class="fa fa-folder-open-o" style="color:#0ea5e9;"></i> <?php echo htmlspecialchars($cName); ?> Items</h4>
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Item Title</th>
+                <th>Score Ratio</th>
+                <th>Percentage</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php if(empty($customCols)): ?>
+              <tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:32px;">No scores recorded for <?php echo htmlspecialchars($cName); ?> yet.</td></tr>
+              <?php else: ?>
+              <?php foreach($customCols as $col):
+                $sc = $myScores[$col['id']] ?? null;
+                $pct = ($sc !== null && $col['max_score'] > 0) ? round($sc / $col['max_score'] * 100, 1) : null;
+              ?>
+              <tr>
+                <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
+                <td><?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?></td>
+                <td style="font-weight:700;"><?php echo $pct !== null ? $pct.'%' : '—'; ?></td>
+                <td>
+                  <?php if($pct === null): ?>
+                    <span class="status-badge badge-pending">Pending Score</span>
+                  <?php else: ?>
+                    <span class="status-badge <?php echo $pct>=75?'badge-pass':'badge-fail'; ?>"><?php echo $pct>=75?'Passed':'Failed'; ?></span>
+                  <?php endif; ?>
+                </td>
+              </tr>
+              <?php endforeach; ?>
+              <?php endif; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <?php endforeach; ?>
 
   </div>
   <footer class="sd-footer" style="text-align:center; padding:16px; border-top:1px solid #e2e8f0; font-size:11px; color:#94a3b8; background:#fff; margin-top:40px;">CenLearn</footer>

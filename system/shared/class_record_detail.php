@@ -513,39 +513,39 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
   <link rel="stylesheet" href="../dist/css/cenlearn.css">
   <style>
     *{box-sizing:border-box;}
-    .t-sidebar{position:fixed;top:0;left:0;width:260px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(-260px);}
+    .t-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
     .t-sidebar.open{transform:translateX(0);}
     @media(min-width: 901px) { .t-sidebar{transform:translateX(0);} }
-    .sb-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,255,255,.07);}
-    .sb-logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 4px 14px rgba(16,185,129,.4);}
-    .sb-logo i{color:#fff;font-size:17px;}
-    .sb-brand h2{color:#fff;font-size:18px;font-weight:800;margin:0;}
+    .sb-brand{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.07);}
+    .sb-logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;box-shadow:0 3px 10px rgba(16,185,129,.35);}
+    .sb-logo i{color:#fff;font-size:15px;}
+    .sb-brand h2{color:#fff;font-size:16px;font-weight:800;margin:0;}
     .sb-brand h2 span{color:#10b981;}
-    .sb-brand p{color:rgba(255,255,255,.3);font-size:10px;margin:2px 0 0;}
+    .sb-brand p{color:rgba(255,255,255,.3);font-size:9.5px;margin:2px 0 0;}
     .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
-    .sb-nav-sec{padding:10px 20px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
+    .sb-nav-sec{padding:8px 18px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
     .sb-nav ul{list-style:none;margin:0;padding:0;}
-    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.55);text-decoration:none;font-size:13px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
+    .sb-nav li a{display:flex;align-items:center;gap:10px;padding:9px 18px;color:rgba(255,255,255,.55);text-decoration:none;font-size:12.5px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
     .sb-nav li a:hover{background:rgba(255,255,255,.06);color:#fff;}
-    .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;}
+    .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;font-weight:600;}
     .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
-    .sb-footer{padding:14px 20px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;}
-    .sb-meta span{color:rgba(255,255,255,.38);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:all .18s;}
+    .sb-footer{padding:12px 18px;border-top:1px solid rgba(255,255,255,.07);}
+    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+    .sb-av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-meta strong{display:block;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+    .sb-meta span{color:rgba(255,255,255,.38);font-size:9.5px;}
+    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;transition:all .18s;}
     .sb-out:hover{background:rgba(255,255,255,.12);color:#fff;}
     .sb-submenu{list-style:none;padding:0;margin:0;background:rgba(0,0,0,0.15);border-left:3px solid rgba(16,185,129,0.3);}
-    .sb-submenu li a{padding:8px 20px 8px 40px !important;font-size:12px !important;color:rgba(255, 255, 255, 0.6) !important;border-left:none !important;}
+    .sb-submenu li a{padding:7px 16px 7px 34px !important;font-size:11.5px !important;color:rgba(255,255,255,0.6) !important;border-left:none !important;}
     .sb-submenu li a:hover{color:#fff !important;background:rgba(255,255,255,0.05) !important;}
     .sb-submenu li.active a{color:#fff !important;background:rgba(16,185,129,0.15) !important;font-weight:700;}
-    @media(min-width: 901px) { .cr-wrap{margin-left:260px !important;} }
+    @media(min-width: 901px) { .cr-wrap{margin-left:240px !important;} }
     html,body{margin:0;padding:0;overflow-x:hidden;}
     body{font-family:'Inter',sans-serif;background:#f0f4f8;margin:0;color:#1e293b;}
     .cr-wrap{margin-left:0;min-height:100vh;display:flex;flex-direction:column;transition:margin 0s;}
     @media(min-width: 901px) {
-      .cr-wrap{margin-left:260px;}
+      .cr-wrap{margin-left:240px;}
     }
     .cr-topbar{background:#fff;padding:0 20px;height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);gap:10px;flex-wrap:wrap;}
     .cr-topbar h3{font-size:14px;font-weight:700;color:#0f172a;margin:0;}
@@ -1104,14 +1104,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th rowspan="2" class="col-no">#</th>
                 <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
                 <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">
-                  <div style="display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+                  <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span><i class="fa fa-calendar-check-o"></i> ATTENDANCE</span>
-                    <span style="font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.85);padding:1px 8px;border-radius:12px;border:1px solid #bfdbfe;">
-                      <span style="color:#15803d;"><i class="fa fa-check"></i> Present</span>
-                      <span style="color:#b45309;"><i class="fa fa-clock-o"></i> Late</span>
-                      <span style="color:#0284c7;"><i class="fa fa-shield"></i> Excused</span>
-                      <span style="color:#dc2626;"><i class="fa fa-times"></i> Absent</span>
-                    </span>
                   </div>
                 </th>
                 <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#f0f9ff;color:#0369a1;border-bottom:2px solid #0284c7;font-weight:700;">

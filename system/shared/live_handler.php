@@ -14,10 +14,89 @@ $_isTeacherRole = ($role === 'TEACHER');
 $_accent   = $_isTeacherRole ? '#10b981' : '#1792bb';
 $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 
+// ── Auto-ensure live class tables & columns exist on online database ──────
+function _ensureLiveTablesExist($conn) {
+    static $ensured = false;
+    if ($ensured) return;
+    $ensured = true;
+
+    $conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `class_id` int(11) NOT NULL,
+      `teacher_code` varchar(50) NOT NULL,
+      `room_id` varchar(100) NOT NULL,
+      `title` varchar(200) DEFAULT NULL,
+      `scheduled_at` datetime DEFAULT NULL,
+      `started_at` datetime DEFAULT NULL,
+      `ended_at` datetime DEFAULT NULL,
+      `status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',
+      `term` varchar(20) NOT NULL DEFAULT 'midterm',
+      `present_threshold` int(11) NOT NULL DEFAULT 70,
+      `late_threshold` int(11) NOT NULL DEFAULT 30,
+      `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+      PRIMARY KEY (`id`),
+      KEY `class_id` (`class_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $c1 = $conn->query("SHOW COLUMNS FROM `live_sessions` LIKE 'present_threshold'");
+    if($c1 && $c1->num_rows === 0){
+        @$conn->query("ALTER TABLE `live_sessions` ADD COLUMN `present_threshold` int(11) NOT NULL DEFAULT 70 AFTER `term`");
+    }
+    $c2 = $conn->query("SHOW COLUMNS FROM `live_sessions` LIKE 'late_threshold'");
+    if($c2 && $c2->num_rows === 0){
+        @$conn->query("ALTER TABLE `live_sessions` ADD COLUMN `late_threshold` int(11) NOT NULL DEFAULT 30 AFTER `present_threshold`");
+    }
+
+    $conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `session_id` int(11) NOT NULL,
+      `student_code` varchar(50) NOT NULL,
+      `joined_at` datetime NOT NULL DEFAULT current_timestamp(),
+      `left_at` datetime DEFAULT NULL,
+      `duration_minutes` int(11) DEFAULT 0,
+      `duration_seconds` int(11) DEFAULT 0,
+      `participation_percent` decimal(5,2) DEFAULT 0.00,
+      `status` varchar(20) NOT NULL DEFAULT 'present',
+      `score` decimal(4,2) DEFAULT 2.00,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `session_student_att` (`session_id`,`student_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $conn->query("CREATE TABLE IF NOT EXISTS `live_peers` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `session_id` int(11) NOT NULL,
+      `user_code` varchar(50) NOT NULL,
+      `peer_id` varchar(120) NOT NULL,
+      `name` varchar(120) NOT NULL,
+      `role` varchar(20) NOT NULL DEFAULT 'STUDENT',
+      `registered_at` datetime NOT NULL DEFAULT current_timestamp(),
+      `last_seen` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+      `is_video_on` tinyint(1) NOT NULL DEFAULT 1,
+      `is_audio_on` tinyint(1) NOT NULL DEFAULT 1,
+      `is_screen_on` tinyint(1) NOT NULL DEFAULT 0,
+      `is_hand_raised` tinyint(1) NOT NULL DEFAULT 0,
+      `last_heartbeat` datetime NOT NULL DEFAULT current_timestamp(),
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `session_user` (`session_id`,`user_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (
+      `id` int(11) NOT NULL AUTO_INCREMENT,
+      `session_id` int(11) NOT NULL,
+      `student_code` varchar(50) NOT NULL,
+      `status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',
+      `requested_at` datetime NOT NULL DEFAULT current_timestamp(),
+      `admitted_at` datetime DEFAULT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `session_student` (`session_id`,`student_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Teacher: Schedule a session ───────────────────────────────────────────
 if($action === 'schedule' && $role === 'TEACHER'){
+    _ensureLiveTablesExist($conn);
     $class_id    = intval($_POST['class_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     if(!$title)  $title = $conn->real_escape_string('Online Class: ' . date('M d, g:i A'));
@@ -34,9 +113,17 @@ if($action === 'schedule' && $role === 'TEACHER'){
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
 
-    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
+    $ins = $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
                   VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term',$present_thresh,$late_thresh)");
-    echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
+    if(!$ins){
+        $ins = $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term)
+                      VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term')");
+    }
+    if($ins){
+        echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
+    } else {
+        echo json_encode(['success'=>false,'msg'=>'Database error: '.$conn->error]);
+    }
     exit;
 }
 
@@ -129,13 +216,17 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
 // ── Get session status (polling) ──────────────────────────────────────────
 if($action === 'session_status'){
     $class_id = intval($_GET['class_id'] ?? 0);
-    // Add HTTP cache headers — browsers/proxies can cache for 5s
-    // This dramatically reduces DB load when 30 students poll simultaneously
-    header('Cache-Control: private, max-age=5');
-    $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
-                        FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
-                        ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
-    if($sq->num_rows === 0){ echo json_encode(['status'=>'none']); exit; }
+    $session_id = intval($_GET['session_id'] ?? 0);
+    header('Cache-Control: private, max-age=2');
+    if($session_id > 0){
+        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+                            FROM live_sessions WHERE id=$session_id LIMIT 1");
+    } else {
+        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+                            FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
+                            ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
+    }
+    if(!$sq || $sq->num_rows === 0){ echo json_encode(['status'=>'none']); exit; }
     $s = $sq->fetch_assoc();
     echo json_encode(['status'=>$s['status'],'session_id'=>$s['id'],'title'=>$s['title'],
                       'scheduled_at'=>$s['scheduled_at'],'started_at'=>$s['started_at'],'room_id'=>$s['room_id']]);

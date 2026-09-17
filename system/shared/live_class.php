@@ -532,10 +532,18 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       will-change: transform;
+      image-rendering: -webkit-optimize-contrast;
     }
-    /* Mirror self-view camera (like Google Meet / Zoom) so raising your right hand appears on your right */
+    /* Natural view matching teacher & other participants (same perspective) */
     #tile_local video,
     .video-tile.local-tile video {
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      transition: transform 0.2s ease;
+    }
+    /* Optional user-toggled mirror mode */
+    #tile_local.mirrored-cam video,
+    .video-tile.local-tile.mirrored-cam video {
       transform: scaleX(-1) translateZ(0) !important;
       -webkit-transform: scaleX(-1) translateZ(0) !important;
     }
@@ -974,6 +982,30 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         border-color: #fde047;
         box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.6), 0 0 26px rgba(253, 224, 71, 0.75);
       }
+    }
+
+    /* ── Hand Raised Floating Badge on Video Tile ── */
+    .tile-hand-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(245, 158, 11, 0.95);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      z-index: 15;
+      animation: handBadgePulse 1.2s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes handBadgePulse {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.08); }
     }
 
     /* ── In-Call Chat Drawer (Google Meet / Messenger Style) ── */
@@ -1544,7 +1576,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
       <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
       <li class="nav-item active"><a href="live_class.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
-      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-table"></i> Class Record</a></li>
+      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
       <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
       <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
@@ -1779,6 +1811,19 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             </div>
           </button>
           <?php endif; ?>
+
+          <div class="lc-more-divider"></div>
+
+          <!-- Flip / Mirror My Video Toggle -->
+          <button type="button" class="lc-more-item" id="btnFlipCam" onclick="toggleCameraMirror();">
+            <span class="lc-more-icon-wrap" style="background:rgba(56,189,248,.16);color:#38bdf8;">
+              <i class="fa fa-exchange" id="flipCamIcon"></i>
+            </span>
+            <div class="lc-more-text">
+              <span class="lc-more-title">Mirror My Video</span>
+              <span class="lc-more-sub" id="flipCamStatus">Currently: Normal (Matches Teacher)</span>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -2100,19 +2145,34 @@ var PEER_CONFIG = {
 };
 
 // ── Adaptive quality helpers ─────────────────────────────────────────────────
-// Detects if the user is on a slow connection at startup
+// High quality, smooth & responsive video constraints
 function _getInitialVideoConstraints(){
   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   var effectiveType = conn ? (conn.effectiveType || '4g') : '4g';
   var isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
   if(effectiveType === 'slow-2g' || effectiveType === '2g'){
-    return {width:{ideal:320,max:320},height:{ideal:240,max:240},frameRate:{ideal:12,max:15}};
+    return {
+      width: { ideal: 640, max: 640 },
+      height: { ideal: 480, max: 480 },
+      frameRate: { ideal: 15, max: 20 },
+      facingMode: 'user'
+    };
   }
-  if(effectiveType === '3g' || isMobile){
-    return {width:{ideal:480,max:480},height:{ideal:360,max:360},frameRate:{ideal:15,max:20}};
+  if(isMobile){
+    return {
+      width: { ideal: 1280, max: 1280 },
+      height: { ideal: 720, max: 720 },
+      frameRate: { ideal: 30, max: 30 },
+      facingMode: 'user'
+    };
   }
-  return {width:{ideal:480,max:640},height:{ideal:360,max:480},frameRate:{ideal:20,max:24}};
+  return {
+    width: { ideal: 1280, max: 1920 },
+    height: { ideal: 720, max: 1080 },
+    frameRate: { ideal: 30, max: 30 },
+    facingMode: 'user'
+  };
 }
 
 // High-fidelity, ultra-low-latency microphone audio constraints (no delay, smooth voice)
@@ -2260,6 +2320,12 @@ var statusPollInterval = null, sessRefreshInterval = null;
 var _peerCleanupInterval = null; // stored at module level so stopCall can clear it
 var faceInterval = null;
 var _isDiscoveringPeers = false;
+var _seenReactionIds = {};
+var _seenHandIds = {};
+var _seenChatMsgIds = {};
+var _sessionEndHandled = false;
+var _reconnectTeacherTimer = null;
+var _isReconnectingTeacher = false;
 
 /* ── Modals ── */
 function openModal(id)  { document.getElementById(id).classList.add('open'); }
@@ -2466,6 +2532,27 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
   }
+
+  // Auto-resume active session on page reload (preserves online class uninterrupted)
+  try {
+    var savedSession = sessionStorage.getItem('cenlearn_active_live_' + CLASS_ID);
+    if(savedSession){
+      var parsed = JSON.parse(savedSession);
+      if(parsed && parsed.sessionId && parsed.roomId){
+        $.get('live_handler.php', {action:'session_status', session_id: parsed.sessionId, class_id: CLASS_ID}, function(r){
+          if(r && r.status === 'live'){
+            if(IS_TEACHER && parsed.role === 'TEACHER'){
+              joinCall(parsed.sessionId, parsed.roomId);
+            } else if(!IS_TEACHER && parsed.role === 'STUDENT'){
+              joinAsStudent(parsed.sessionId, parsed.roomId);
+            }
+          } else {
+            sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID);
+          }
+        }, 'json');
+      }
+    }
+  } catch(e){}
 });
 
 function endSession(sessionId){
@@ -2478,6 +2565,15 @@ function endSession(sessionId){
     confirmClass: 'lc-dialog-btn-confirm-danger',
     confirmIcon: 'fa-stop-circle',
     onConfirm: function(done) {
+      if(inCall){
+        Object.keys(dataChannels).forEach(function(pid){
+          var dc = dataChannels[pid];
+          if(dc && dc.readyState === 'open'){
+            try { dc.send(JSON.stringify({type:'session_ended', sessionId:sessionId})); } catch(e){}
+          }
+        });
+      }
+      try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
       $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
         done();
         if(r.success){
@@ -2620,6 +2716,9 @@ function stopCall(){
   if(_awayBroadcastTimer){ clearTimeout(_awayBroadcastTimer); _awayBroadcastTimer = null; }
   if(_gridRafTimer){ cancelAnimationFrame(_gridRafTimer); _gridRafTimer = null; }
   if(_diagInterval){ clearInterval(_diagInterval); _diagInterval = null; }
+  if(_reconnectTeacherTimer){ clearTimeout(_reconnectTeacherTimer); _reconnectTeacherTimer = null; }
+  _isReconnectingTeacher = false;
+  try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
 
   // 5. Clean up Presentation / PowerPoint handlers & observers
   if(window._pptKeyHandler){
@@ -3297,6 +3396,11 @@ window.addEventListener('resize', updateGrid);
 function joinCall(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
+  _sessionEndHandled = false;
+  try {
+    sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: sessionId, roomId: roomId, role: 'TEACHER'}));
+  } catch(e){}
+
   var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
@@ -3347,7 +3451,6 @@ function joinCall(sessionId, roomId){
           _applyScreenTrackToPeer(call);
 
           // Fast Mesh Signaling: Teacher broadcasts the new student to all other students
-          // so all students see each other immediately without waiting for database polling
           var activeStudents = [];
           Object.keys(peers).forEach(function(pid){
             var pCall = peers[pid];
@@ -3433,10 +3536,79 @@ function joinCall(sessionId, roomId){
   }).catch(function(e){ alert('Camera/mic access denied: ' + e.message); });
 }
 
+/* ── Student Reconnect Helper ── */
+var _reconnectAttempts = 0;
+function _scheduleReconnectTeacher(sessionId){
+  if(!inCall || _sessionEndHandled || _isReconnectingTeacher) return;
+  _isReconnectingTeacher = true;
+  _reconnectAttempts = 0;
+
+  function doPoll(){
+    if(!inCall || _sessionEndHandled){
+      _isReconnectingTeacher = false;
+      return;
+    }
+    _reconnectAttempts++;
+    $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+      var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
+      if(teacherPeer && teacherPeer.peer_id && peer && !peer.destroyed){
+        var tId = teacherPeer.peer_id;
+        console.log('[student] Found active teacher peer ID:', tId);
+        _isReconnectingTeacher = false;
+        teacherPeerId = tId;
+        var teacherCall = peer.call(tId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+        if(teacherCall){
+          teacherCall.on('stream', function(rs){
+            showConnecting(false);
+            var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
+            if(existingVid){
+              existingVid.srcObject = rs;
+              existingVid.play().catch(function(){});
+              _attachRemoteAudio(rs, teacherCall.peer);
+              return;
+            }
+            peers[teacherCall.peer] = teacherCall;
+            addTile(rs, 'Teacher', false, teacherCall.peer);
+            setupDataChannel(teacherCall, teacherCall.peer);
+            capBitrate(teacherCall.peerConnection);
+            watchLowLatencyReceiver(teacherCall.peerConnection);
+          });
+          teacherCall.on('close', function(){
+            if(_sessionEndHandled) return;
+            removeTile(teacherCall.peer);
+            delete dataChannels[teacherCall.peer];
+            delete peers[teacherCall.peer];
+            _scheduleReconnectTeacher(sessionId);
+          });
+        }
+      } else {
+        if(_reconnectAttempts < 35){
+          _reconnectTeacherTimer = setTimeout(doPoll, 2000);
+        } else {
+          _isReconnectingTeacher = false;
+        }
+      }
+    }, 'json').fail(function(){
+      if(_reconnectAttempts < 35){
+        _reconnectTeacherTimer = setTimeout(doPoll, 2000);
+      } else {
+        _isReconnectingTeacher = false;
+      }
+    });
+  }
+
+  _reconnectTeacherTimer = setTimeout(doPoll, 1200);
+}
+
 /* ── Student: Join call ── */
 function joinAsStudent(sessionId, roomId){
   currentSessionId = sessionId;
   currentRoomId    = roomId;
+  _sessionEndHandled = false;
+  try {
+    sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: sessionId, roomId: roomId, role: 'STUDENT'}));
+  } catch(e){}
+
   var videoConstraints = _getInitialVideoConstraints();
   navigator.mediaDevices.getUserMedia({
     video: videoConstraints,
@@ -3470,14 +3642,17 @@ function joinAsStudent(sessionId, roomId){
       _startPresenterPoll(sessionId);
 
       // ── Helper to Call the teacher ──────────────────────────────────────
-      function connectToTeacher(teacherPeerId){
-        var teacherCall = peer.call(teacherPeerId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+      function connectToTeacher(targetTeacherPeerId){
+        var teacherCall = peer.call(targetTeacherPeerId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
         if(!teacherCall){
           showConnecting(false);
-          showToast('Could not connect to session. Retrying...', 'blue');
+          showToast('Connecting to teacher...', 'blue');
+          _scheduleReconnectTeacher(sessionId);
           return;
         }
         teacherCall.on('stream', function(rs){
+          _isReconnectingTeacher = false;
+          if(_reconnectTeacherTimer){ clearTimeout(_reconnectTeacherTimer); _reconnectTeacherTimer = null; }
           showConnecting(false);
           var existingVid = document.querySelector('#tile_' + teacherCall.peer + ' video');
           if(existingVid){
@@ -3498,13 +3673,23 @@ function joinAsStudent(sessionId, roomId){
           }, 1500);
         });
         teacherCall.on('close', function(){
-          showToast('The teacher has ended the class.', 'red');
+          if(_sessionEndHandled) return;
+          console.log('[student] Teacher connection closed. Attempting reconnect...');
           var av = document.getElementById('avatar_' + teacherCall.peer);
           var vid = document.querySelector('#tile_' + teacherCall.peer + ' video');
           if(av && vid){ vid.style.display = 'none'; av.style.display = 'flex'; }
-          setTimeout(function(){ stopCall(); location.reload(); }, 3000);
+          removeTile(teacherCall.peer);
+          delete dataChannels[teacherCall.peer];
+          delete peers[teacherCall.peer];
+          showToast('Teacher reconnecting / refreshing... Please wait.', 'blue');
+          _scheduleReconnectTeacher(sessionId);
         });
-        teacherCall.on('error', function(e){ showConnecting(false); console.warn('[teacher call error]', e); });
+        teacherCall.on('error', function(e){
+          console.warn('[teacher call error]', e);
+          if(!_sessionEndHandled){
+            _scheduleReconnectTeacher(sessionId);
+          }
+        });
       }
 
       // Discover active teacher peer ID from database, fallback to roomId
@@ -3555,43 +3740,22 @@ function joinAsStudent(sessionId, roomId){
       showConnecting(false);
       console.warn('[student peer error]', e);
       if(e.type === 'peer-unavailable'){
-        showToast('Waiting for teacher... retrying in 3s', 'blue');
-        setTimeout(function(){
-          if(!inCall) return;
-          showConnecting(true);
-          $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
-            var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
-            var targetTeacherId = (teacherPeer && teacherPeer.peer_id) ? teacherPeer.peer_id : currentRoomId;
-            var call = peer.call(targetTeacherId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
-            if(!call){ showConnecting(false); return; }
-            call.on('stream', function(rs){
-              showConnecting(false);
-              peers[call.peer] = call;
-              addTile(rs, 'Teacher', false, call.peer);
-              setupDataChannel(call, call.peer);
-              capBitrate(call.peerConnection);
-              watchLowLatencyReceiver(call.peerConnection);
-            });
-            call.on('close', function(){
-              showToast('The teacher has ended the class.', 'red');
-              setTimeout(function(){ stopCall(); location.reload(); }, 3000);
-            });
-          });
-        }, 3000);
+        showToast('Connecting to teacher...', 'blue');
+        _scheduleReconnectTeacher(sessionId);
       }
     });
 
     /* Poll for session end */
-    var pollDelay = 10000 + Math.floor(Math.random() * 5000);
-    var _sessionEndHandled = false;
+    var pollDelay = 8000 + Math.floor(Math.random() * 4000);
     statusPollInterval = setInterval(function(){
-      $.get('live_handler.php', {action:'session_status', class_id:CLASS_ID}, function(r){
+      $.get('live_handler.php', {action:'session_status', session_id:sessionId, class_id:CLASS_ID}, function(r){
         if((r.status === 'ended' || r.status === 'none') && !_sessionEndHandled){
           _sessionEndHandled = true;
+          try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
           clearInterval(statusPollInterval);
           statusPollInterval = null;
           showToast('The live session has ended.', 'red');
-          setTimeout(function(){ stopCall(); location.reload(); }, 2500);
+          setTimeout(function(){ stopCall(); location.reload(); }, 2000);
         }
       }, 'json');
     }, pollDelay);
@@ -3743,15 +3907,65 @@ function handleDataMsg(raw, peerId){
     }
 
     if(data.type === 'reaction'){
-      _spawnFloatingReaction(data.emoji, data.name || 'Participant');
+      var rId = data.id || ('react_' + peerId + '_' + Date.now());
+      if(!_seenReactionIds[rId]){
+        _seenReactionIds[rId] = true;
+        _spawnFloatingReaction(data.emoji, data.name || 'Participant');
+        // Relay to other students if teacher
+        if(IS_TEACHER){
+          Object.keys(dataChannels).forEach(function(otherPeerId){
+            if(otherPeerId !== peerId){
+              var dc = dataChannels[otherPeerId];
+              if(dc && dc.readyState === 'open'){
+                try { dc.send(raw); } catch(e){}
+              }
+            }
+          });
+        }
+      }
     }
 
     if(data.type === 'hand_raise'){
-      var peerTile = document.getElementById('tile_' + peerId);
-      if(peerTile) peerTile.classList.toggle('hand-raised', !!data.raised);
-      if(data.raised && IS_TEACHER){
+      var hId = data.id || ('hand_' + (data.peerId || peerId) + '_' + Date.now());
+      var senderPeerId = data.peerId || peerId;
+      var targetTile = document.getElementById('tile_' + senderPeerId) || (data.code ? document.querySelector('.video-tile[data-code="' + data.code + '"]') : null);
+      if(targetTile){
+        targetTile.classList.toggle('hand-raised', !!data.raised);
+        var existingBadge = targetTile.querySelector('.tile-hand-badge');
+        if(data.raised){
+          if(!existingBadge){
+            var badge = document.createElement('div');
+            badge.className = 'tile-hand-badge';
+            badge.innerHTML = '<i class="fa fa-hand-paper-o"></i> Hand Raised';
+            targetTile.appendChild(badge);
+          }
+        } else {
+          if(existingBadge) existingBadge.remove();
+        }
+      }
+      if(data.raised && senderPeerId !== MY_PEER_ID){
         showToast('✋ ' + (data.name || 'A student') + ' raised their hand', 'blue');
       }
+      // Teacher relays hand_raise to all other students so everyone sees raised hands
+      if(IS_TEACHER && !_seenHandIds[hId]){
+        _seenHandIds[hId] = true;
+        Object.keys(dataChannels).forEach(function(otherPeerId){
+          if(otherPeerId !== peerId){
+            var dc = dataChannels[otherPeerId];
+            if(dc && dc.readyState === 'open'){
+              try { dc.send(raw); } catch(e){}
+            }
+          }
+        });
+      }
+    }
+
+    if(data.type === 'session_ended'){
+      _sessionEndHandled = true;
+      try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
+      if(statusPollInterval){ clearInterval(statusPollInterval); statusPollInterval = null; }
+      showToast('The teacher has ended the online class.', 'red');
+      setTimeout(function(){ stopCall(); location.reload(); }, 2000);
     }
 
     if(data.type === 'force_mute' && !IS_TEACHER){
@@ -3989,6 +4203,20 @@ function closeMoreOptionsPopover(){
   if(pop) pop.classList.remove('show');
 }
 
+var _isCameraMirrored = false;
+function toggleCameraMirror(){
+  _isCameraMirrored = !_isCameraMirrored;
+  var locTile = document.getElementById('tile_local');
+  if(locTile){
+    locTile.classList.toggle('mirrored-cam', _isCameraMirrored);
+  }
+  var statusLbl = document.getElementById('flipCamStatus');
+  if(statusLbl){
+    statusLbl.textContent = _isCameraMirrored ? 'Currently: Mirrored' : 'Currently: Normal (Matches Teacher)';
+  }
+  showToast(_isCameraMirrored ? '🔄 Camera view mirrored' : '👁️ Camera view normal (matches teacher)', 'blue');
+}
+
 // Close popovers when clicking anywhere outside
 document.addEventListener('click', function(e){
   var pop = document.getElementById('reactionsBarPopover');
@@ -4009,11 +4237,14 @@ document.addEventListener('click', function(e){
 });
 
 function sendReaction(emoji){
+  var reactId = 'react_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+  _seenReactionIds[reactId] = true;
   _spawnFloatingReaction(emoji, MY_NAME);
+  var msg = JSON.stringify({type:'reaction', id:reactId, emoji:emoji, name:MY_NAME, peerId:MY_PEER_ID, code:MY_CODE});
   Object.keys(dataChannels).forEach(function(pid){
     var dc = dataChannels[pid];
     if(dc && dc.readyState === 'open'){
-      try { dc.send(JSON.stringify({type:'reaction', emoji:emoji, name:MY_NAME})); } catch(e){}
+      try { dc.send(msg); } catch(e){}
     }
   });
   var pop = document.getElementById('reactionsBarPopover');
@@ -4042,7 +4273,20 @@ function _spawnFloatingReaction(emoji, senderName){
 function toggleRaiseHand(){
   _handRaised = !_handRaised;
   var locTile = document.getElementById('tile_local');
-  if(locTile) locTile.classList.toggle('hand-raised', _handRaised);
+  if(locTile) {
+    locTile.classList.toggle('hand-raised', _handRaised);
+    var locBadge = locTile.querySelector('.tile-hand-badge');
+    if(_handRaised){
+      if(!locBadge){
+        var b = document.createElement('div');
+        b.className = 'tile-hand-badge';
+        b.innerHTML = '<i class="fa fa-hand-paper-o"></i> Hand Raised';
+        locTile.appendChild(b);
+      }
+    } else {
+      if(locBadge) locBadge.remove();
+    }
+  }
 
   var btn = document.getElementById('btnRaiseHand');
   if(btn) {
@@ -4053,10 +4297,14 @@ function toggleRaiseHand(){
 
   showToast(_handRaised ? '✋ You raised your hand' : 'Hand lowered', 'blue');
 
+  var handId = 'hand_' + (MY_PEER_ID || 'local') + '_' + Date.now();
+  _seenHandIds[handId] = true;
+  var msg = JSON.stringify({type:'hand_raise', id:handId, raised:_handRaised, name:MY_NAME, code:MY_CODE, peerId:MY_PEER_ID});
+
   Object.keys(dataChannels).forEach(function(pid){
     var dc = dataChannels[pid];
     if(dc && dc.readyState === 'open'){
-      try { dc.send(JSON.stringify({type:'hand_raise', raised:_handRaised, name:MY_NAME, code:MY_CODE})); } catch(e){}
+      try { dc.send(msg); } catch(e){}
     }
   });
 }
@@ -5435,23 +5683,31 @@ function leaveCall(){
       confirmIcon: 'fa-stop-circle',
       onConfirm: function(done) {
         if(currentSessionId){
+          // Broadcast session_ended to all connected peers immediately
+          Object.keys(dataChannels).forEach(function(pid){
+            var dc = dataChannels[pid];
+            if(dc && dc.readyState === 'open'){
+              try { dc.send(JSON.stringify({type:'session_ended', sessionId:currentSessionId})); } catch(e){}
+            }
+          });
+          try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
           $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
             done();
             stopCall(); location.reload();
           }, 'json').fail(function(){
             done();
-            showToast('Network error ending session. Please try again.', 'red');
+            stopCall(); location.reload();
           });
         } else {
+          try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
           done();
           stopCall(); location.reload();
         }
       }
     });
   } else {
-    // BUG 3 FIX: only send leave once here; removed duplicate beacon from stopCall path
-    // We pass the session ID before stopCall() nulls it
     var sid = currentSessionId;
+    try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
     if(sid) $.post('live_handler.php', {action:'leave', session_id:sid}, function(){});
     stopCall();
     location.reload();

@@ -377,23 +377,24 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       color: #64748b;
     }
 
-    /* Horizontal Class Row Cards with modern comfortable styling */
+    /* Horizontal Class Row Cards - Exact Match to Reference Design */
     .class-row-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 12px 18px;
       margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      gap: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .class-row-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(23, 146, 187, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-      border-color: #7dd3fc;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      border-color: #cbd5e1;
     }
     @keyframes live-pulse {
       0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
@@ -407,72 +408,120 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     .crc-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 16px;
       flex: 1;
       min-width: 0;
     }
     .crc-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #10b981, #059669);
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 16px;
+      font-size: 20px;
       flex-shrink: 0;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
-    .crc-info h5 {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 0 0 4px 0;
+    .crc-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .crc-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f2744;
+      margin: 0 0 6px 0;
       letter-spacing: -0.1px;
+      line-height: 1.25;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .crc-meta {
+    .crc-meta-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: #475569;
-      font-weight: 500;
+      gap: 12px;
       flex-wrap: wrap;
+      row-gap: 6px;
     }
-    .crc-meta .dot {
-      color: #cbd5e1;
-      font-size: 8px;
-    }
-    .code-badge-green {
-      background: #ecfdf5;
-      color: #047857;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-family: 'Inter', sans-serif;
-      border: 1px solid #a7f3d0;
+    .meta-item-box {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 8px;
     }
-    .student-badge-blue {
+    .meta-item-box i {
+      font-size: 14px;
+    }
+    .meta-text-stack {
+      display: flex;
+      flex-direction: column;
+    }
+    .meta-text-stack .meta-val {
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #0f172a;
+      line-height: 1.15;
+    }
+    .meta-text-stack .meta-sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: #64748b;
+      line-height: 1.1;
+      margin-top: 1px;
+    }
+    .meta-v-divider {
+      width: 1px;
+      height: 22px;
+      background: #e2e8f0;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .code-badge-green, .pill-code-green {
+      background: #ecfdf5;
+      color: #047857;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      border: 1px solid #a7f3d0;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.2;
+    }
+    .code-badge-green:hover, .pill-code-green:hover {
+      background: #d1fae5;
+      border-color: #6ee7b7;
+      color: #065f46;
+      transform: translateY(-1px);
+    }
+    .student-badge-blue, .pill-students-blue {
       background: #eff6ff;
       color: #1d4ed8;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 6px;
+      padding: 5px 12px;
+      border-radius: 8px;
       border: 1px solid #bfdbfe;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
+      line-height: 1.2;
+      transition: all 0.15s ease;
     }
     .crc-actions {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
     }
     .crc-btn {
       display: inline-flex;
@@ -480,44 +529,80 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       justify-content: center;
       gap: 6px;
       padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 600;
       font-family: 'Inter', sans-serif;
       text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
       border: none;
-    }
-    .crc-btn:hover {
-      text-decoration: none;
-      transform: translateY(-1px);
+      min-height: 36px;
     }
     .crc-btn:hover {
       text-decoration: none;
       transform: translateY(-1px);
     }
     .crc-btn.open-btn {
-      border: 1.5px solid #10b981;
-      background: #f0fdf4;
-      color: #059669;
+      background: #059669;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+      font-weight: 700;
+      padding: 8px 18px;
+      font-size: 13.5px;
+      border-radius: 9px;
     }
     .crc-btn.open-btn:hover {
-      background: #dcfce7;
+      background: #047857;
+      box-shadow: 0 5px 15px rgba(5, 150, 105, 0.35);
+      color: #ffffff;
     }
     .crc-btn.record-btn {
-      border: 1.5px solid #3b82f6;
-      background: #eff6ff;
-      color: #1d4ed8;
+      border: 1px solid #ddd6fe;
+      background: #f5f3ff;
+      color: #7c3aed;
     }
     .crc-btn.record-btn:hover {
-      background: #dbeafe;
+      background: #ede9fe;
+      border-color: #c4b5fd;
     }
 
-    @media(max-width: 768px) {
-      .top-stats-card { grid-template-columns: 1fr; gap: 16px; }
-      .class-row-card { flex-direction: column; align-items: flex-start; gap: 16px; }
-      .crc-actions { width: 100%; justify-content: flex-end; }
+    @media (max-width: 860px) {
+      .class-row-card {
+        padding: 12px 14px;
+        gap: 12px;
+      }
+      .crc-icon {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        font-size: 18px;
+      }
+      .crc-title {
+        font-size: 14px;
+      }
+      .meta-v-divider {
+        display: none;
+      }
+    }
+    @media (max-width: 620px) {
+      .class-row-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+      }
+      .crc-left {
+        width: 100%;
+        align-items: flex-start;
+      }
+      .crc-actions {
+        width: 100%;
+      }
+      .crc-btn.open-btn {
+        width: 100%;
+        justify-content: center;
+      }
     }
 
     /* ── Empty state ── */
@@ -691,18 +776,43 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         ?>
         <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.$teacherName)); ?>">
           <div class="crc-left">
+            <div class="crc-icon">
+              <i class="fa fa-book"></i>
+            </div>
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta">
-                <span class="code-badge-green"><i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?></span>
-                <span class="dot">&bull;</span>
-                <span><i class="fa fa-user" style="color:#3b82f6; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName); ?></span>
-                <span class="dot">&bull;</span>
-                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                <span class="dot">&bull;</span>
-                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
-                <span class="dot">&bull;</span>
-                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+              <div class="crc-meta-row">
+                <div class="meta-item-box">
+                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                    <span class="meta-sub">Course</span>
+                  </div>
+                </div>
+
+                <span class="meta-v-divider"></span>
+
+                <div class="meta-item-box">
+                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                    <span class="meta-sub">Year &amp; Section</span>
+                  </div>
+                </div>
+
+                <?php if(!empty($exactSubjCode)): ?>
+                <span class="meta-v-divider"></span>
+                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                  <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                </span>
+                <?php endif; ?>
+
+                <?php if(!empty($teacherName)): ?>
+                <span class="meta-v-divider"></span>
+                <span class="student-badge-blue">
+                  <i class="fa fa-user"></i> <?php echo htmlspecialchars($teacherName); ?>
+                </span>
+                <?php endif; ?>
               </div>
               <?php
               $hasGrades = false;
@@ -776,11 +886,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
           <div class="crc-actions">
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
-              <i class="fa fa-folder-open"></i> Open Class
+              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
-            <button type="button" class="crc-btn" onclick="leaveClass(<?php echo $c['id']; ?>, '<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" style="border:1.5px solid #fca5a5; background:#fff; color:#ef4444; margin-left:4px;" title="Leave this class">
-              <i class="fa fa-sign-out"></i> Leave
-            </button>
           </div>
         </div>
         <?php endwhile; ?>
@@ -808,18 +915,40 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         ?>
         <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName3.' '.($c['school_year']??''))); ?>" style="opacity:0.88;">
           <div class="crc-left">
+            <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b); box-shadow:0 4px 12px rgba(100,116,139,0.25);">
+              <i class="fa fa-archive"></i>
+            </div>
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta">
-                <span><i class="fa fa-user" style="color:#64748b; margin-right:4px;"></i><?php echo htmlspecialchars($teacherName3); ?></span>
-                <span class="dot">&bull;</span>
-                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                <span class="dot">&bull;</span>
-                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
-                <span class="dot">&bull;</span>
-                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+              <div class="crc-meta-row">
+                <div class="meta-item-box">
+                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                    <span class="meta-sub">Course</span>
+                  </div>
+                </div>
+
+                <span class="meta-v-divider"></span>
+
+                <div class="meta-item-box">
+                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                    <span class="meta-sub">Year &amp; Section</span>
+                  </div>
+                </div>
+
+                <?php if(!empty($teacherName3)): ?>
+                <span class="meta-v-divider"></span>
+                <span class="student-badge-blue">
+                  <i class="fa fa-user"></i> <?php echo htmlspecialchars($teacherName3); ?>
+                </span>
+                <?php endif; ?>
+
                 <?php if(!empty($c['school_year'])): ?>
-                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:4px;">
+                <span class="meta-v-divider"></span>
+                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #fde68a;">
                   S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
                 </span>
                 <?php endif; ?>
@@ -829,7 +958,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
           <div class="crc-actions">
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
-              <i class="fa fa-eye"></i> View Records
+              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
           </div>
         </div>

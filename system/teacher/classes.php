@@ -292,157 +292,192 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       color: #64748b;
     }
 
-    /* Horizontal Class Row Cards with modern comfortable styling */
+    /* Horizontal Class Row Cards - Exact Match to Reference Design */
     .class-row-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 8px;
+      border-radius: 14px;
+      padding: 12px 18px;
+      margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+      gap: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
       transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .class-row-card:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
-      border-color: #a7f3d0;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      border-color: #cbd5e1;
     }
     .crc-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 16px;
       min-width: 0;
       flex: 1;
     }
     .crc-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #10b981, #059669);
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 14px;
+      font-size: 20px;
       flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.22);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
     .crc-info {
       min-width: 0;
       flex: 1;
     }
-    .crc-info h5 {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 0 0 2px 0;
+    .crc-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f2744;
+      margin: 0 0 6px 0;
       letter-spacing: -0.1px;
-      line-height: 1.3;
+      line-height: 1.25;
+      text-transform: uppercase;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .crc-meta {
+    .crc-meta-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      color: #475569;
-      font-weight: 500;
+      gap: 12px;
       flex-wrap: wrap;
+      row-gap: 6px;
     }
-    .crc-meta .dot {
-      color: #cbd5e1;
-      font-size: 7px;
+    .meta-item-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
-    .code-badge-green {
+    .meta-item-box i {
+      font-size: 14px;
+    }
+    .meta-text-stack {
+      display: flex;
+      flex-direction: column;
+    }
+    .meta-text-stack .meta-val {
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #0f172a;
+      line-height: 1.15;
+    }
+    .meta-text-stack .meta-sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: #64748b;
+      line-height: 1.1;
+      margin-top: 1px;
+    }
+    .meta-v-divider {
+      width: 1px;
+      height: 22px;
+      background: #e2e8f0;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .code-badge-green, .pill-code-green {
       background: #ecfdf5;
       color: #047857;
-      font-size: 10.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 5px 12px;
+      border-radius: 8px;
       font-family: 'Inter', sans-serif;
       cursor: pointer;
       border: 1px solid #a7f3d0;
       transition: all 0.15s ease;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 6px;
+      line-height: 1.2;
     }
-    .code-badge-green:hover {
+    .code-badge-green:hover, .pill-code-green:hover {
       background: #d1fae5;
       border-color: #6ee7b7;
       color: #065f46;
       transform: translateY(-1px);
     }
-    .student-badge-blue {
+    .student-badge-blue, .pill-students-blue {
       background: #eff6ff;
       color: #1d4ed8;
-      font-size: 10.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 5px 12px;
+      border-radius: 8px;
       border: 1px solid #bfdbfe;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 6px;
+      line-height: 1.2;
       transition: all 0.15s ease;
     }
     .crc-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
     }
     .crc-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      font-size: 11.5px;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 600;
       font-family: 'Inter', sans-serif;
       text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
       border: none;
-      min-height: 32px;
+      min-height: 36px;
     }
     .crc-btn:hover {
       text-decoration: none;
       transform: translateY(-1px);
     }
     .crc-btn.icon-only {
-      width: 30px;
-      height: 30px;
+      width: 34px;
+      height: 34px;
       padding: 0;
-      font-size: 11.5px;
-      border-radius: 6px;
-      min-height: 30px;
+      font-size: 12px;
+      border-radius: 8px;
+      min-height: 34px;
     }
     .crc-btn.open-btn {
-      background: linear-gradient(135deg, #10b981, #059669);
+      background: #059669;
       color: #ffffff;
-      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
       font-weight: 700;
+      padding: 8px 18px;
+      font-size: 13.5px;
+      border-radius: 9px;
     }
     .crc-btn.open-btn:hover {
-      opacity: .92;
-      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3);
+      background: #047857;
+      box-shadow: 0 5px 15px rgba(5, 150, 105, 0.35);
       color: #ffffff;
     }
     .crc-btn.open-btn.close-state {
-      background: linear-gradient(135deg, #64748b, #475569);
-      box-shadow: 0 2px 8px rgba(100, 116, 139, 0.22);
+      background: #475569;
+      box-shadow: 0 3px 10px rgba(71, 85, 105, 0.25);
     }
     .crc-btn.open-btn.close-state:hover {
-      box-shadow: 0 4px 12px rgba(100, 116, 139, 0.32);
+      background: #334155;
+      box-shadow: 0 5px 15px rgba(71, 85, 105, 0.35);
     }
     .crc-btn.record-btn {
       border: 1px solid #ddd6fe;
@@ -482,6 +517,44 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     }
     .tab-panel{display:none;}
     .tab-panel.active{display:block;}
+
+    @media (max-width: 860px) {
+      .class-row-card {
+        padding: 12px 14px;
+        gap: 12px;
+      }
+      .crc-icon {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        font-size: 18px;
+      }
+      .crc-title {
+        font-size: 14px;
+      }
+      .meta-v-divider {
+        display: none;
+      }
+    }
+    @media (max-width: 620px) {
+      .class-row-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+      }
+      .crc-left {
+        width: 100%;
+        align-items: flex-start;
+      }
+      .crc-actions {
+        width: 100%;
+      }
+      .crc-btn.open-btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
 
     .btn-primary-t{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .18s;box-shadow:0 4px 14px rgba(16,185,129,.25);}
     .btn-primary-t:hover{opacity:.88;color:#fff;}
@@ -702,29 +775,43 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
             </div>
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta">
-                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                <span class="dot">&bull;</span>
-                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
-                <span class="dot">&bull;</span>
-                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+              <div class="crc-meta-row">
+                <div class="meta-item-box">
+                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                    <span class="meta-sub">Course</span>
+                  </div>
+                </div>
+
+                <span class="meta-v-divider"></span>
+
+                <div class="meta-item-box">
+                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                    <span class="meta-sub">Year &amp; Section</span>
+                  </div>
+                </div>
+
                 <?php if(!empty($exactSubjCode)): ?>
+                <span class="meta-v-divider"></span>
                 <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
-                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                  <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
                 </span>
                 <?php endif; ?>
-                <?php if($sc > 0): ?>
+
+                <span class="meta-v-divider"></span>
                 <span class="student-badge-blue">
                   <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
                 </span>
-                <?php endif; ?>
               </div>
             </div>
           </div>
 
           <div class="crc-actions">
             <button onclick="toggleSidebarClass(<?php echo $c['id']; ?>, this)" class="crc-btn open-btn toggle-class-btn" data-class-id="<?php echo $c['id']; ?>">
-              <i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>
+              <i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span> <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </button>
           </div>
         </div>
@@ -756,24 +843,40 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         ?>
         <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['school_year']??'').' '.($c['program_code']??'').' '.($c['section']??''))); ?>" style="opacity:0.88;">
           <div class="crc-left">
-            <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b);">
+            <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b); box-shadow:0 4px 12px rgba(100,116,139,0.25);">
               <i class="fa fa-archive"></i>
             </div>
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta">
-                <span><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                <span class="dot">&bull;</span>
-                <span>Year <?php echo $c['year_level'] ?: '1'; ?></span>
-                <span class="dot">&bull;</span>
-                <span>Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+              <div class="crc-meta-row">
+                <div class="meta-item-box">
+                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                    <span class="meta-sub">Course</span>
+                  </div>
+                </div>
+
+                <span class="meta-v-divider"></span>
+
+                <div class="meta-item-box">
+                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                  <div class="meta-text-stack">
+                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                    <span class="meta-sub">Year &amp; Section</span>
+                  </div>
+                </div>
+
                 <?php if(!empty($exactSubjCode)): ?>
+                <span class="meta-v-divider"></span>
                 <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
-                  <i class="fa fa-book" style="margin-right:3px;font-size:9px;"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                  <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
                 </span>
                 <?php endif; ?>
+
                 <?php if(!empty($c['school_year'])): ?>
-                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; margin-left:4px;">
+                <span class="meta-v-divider"></span>
+                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #fde68a;">
                   S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
                 </span>
                 <?php endif; ?>
@@ -783,7 +886,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
 
           <div class="crc-actions">
             <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
-              <i class="fa fa-eye"></i> View
+              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
             <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
               <i class="fa fa-undo"></i>
@@ -1469,6 +1572,30 @@ $('#btnDeleteConfirm').on('click',function(){
 function leaveClass(id, name){
   confirmDelete(id, name);
 }
+function archiveClass(id, name){
+  if(!confirm('Are you sure you want to archive "' + name + '"?\nThis will move the class to your History / Past Subject Repository.')) return;
+  $.post('../shared/class_archive.php', { action: 'archive', class_id: id }, function(res){
+    if(res.success){
+      location.reload();
+    } else {
+      alert(res.msg || 'Could not archive class.');
+    }
+  }, 'json').fail(function(){
+    alert('Failed to connect to server.');
+  });
+}
+function unarchiveClass(id, name){
+  if(!confirm('Restore "' + name + '" back to Active Classes?')) return;
+  $.post('../shared/class_archive.php', { action: 'unarchive', class_id: id }, function(res){
+    if(res.success){
+      location.reload();
+    } else {
+      alert(res.msg || 'Could not restore class.');
+    }
+  }, 'json').fail(function(){
+    alert('Failed to connect to server.');
+  });
+}
 var activeClassId = null;
 
 function toggleSidebarClass(classId, btn) {
@@ -1479,7 +1606,7 @@ function toggleSidebarClass(classId, btn) {
   if (activeClassId === classId) {
     submenu.slideUp(200);
     $btn.removeClass('close-state');
-    $btn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>');
+    $btn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span> <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>');
     activeClassId = null;
     return;
   }
@@ -1489,7 +1616,7 @@ function toggleSidebarClass(classId, btn) {
     var prevBtn = $('.toggle-class-btn[data-class-id="' + activeClassId + '"]');
     if (prevBtn.length) {
       prevBtn.removeClass('close-state');
-      prevBtn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span>');
+      prevBtn.html('<i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span> <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>');
     }
   }
 

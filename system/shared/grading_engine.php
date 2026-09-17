@@ -249,9 +249,10 @@ class GradingEngine {
             $totalItems['attendance'] = $attMax;
 
             if ($attMax > 0) {
-                // If sessions took place, calculate transmuted grade from earned score
-                $transmuted['attendance'] = self::calculateTransmutedGrade($attRaw, $attMax, $w['base_grade'] ?? 50);
-                $weighted['attendance']   = self::calculateWeightedContribution($transmuted['attendance'], $components['attendance']['weight']);
+                // Attendance is calculated as actual attendance rate: (earned / max) * 100 (e.g. 0/10 = 0.00%, not base-50 transmuted)
+                $attRate = round(($attRaw / $attMax) * 100, 2);
+                $transmuted['attendance'] = $attRate;
+                $weighted['attendance']   = self::calculateWeightedContribution($attRate, $components['attendance']['weight']);
             } else {
                 $transmuted['attendance'] = null;
                 $weighted['attendance']   = 0.00;
