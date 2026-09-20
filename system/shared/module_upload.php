@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 ob_start(); // Buffer output to prevent unexpected warnings from corrupting JSON output
 include '../includes/conn.php';
 header('Content-Type: application/json');

@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
@@ -57,7 +57,7 @@ $q = $quotes[array_rand($quotes)];
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Congratulations, <?php echo htmlspecialchars($user['first_name']??''); ?>!</title>
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -308,7 +308,7 @@ $q = $quotes[array_rand($quotes)];
         </div>
       <?php else: ?>
         <?php foreach($classesList as $ci): ?>
-        <a href="../shared/class_view.php?id=<?php echo $ci['id']; ?>&tab=materials" class="class-item">
+        <a href="class_view?id=<?php echo $ci['id']; ?>&tab=materials" class="class-item">
           <div class="class-ico" style="background:linear-gradient(135deg,#1792bb,#0f5f80);">
             <i class="fa fa-book"></i>
           </div>
@@ -331,7 +331,7 @@ $q = $quotes[array_rand($quotes)];
   </div>
 
   <!-- Sign out -->
-  <a href="../logout.php" class="btn-signout">
+  <a href="logout" class="btn-signout">
     <i class="fa fa-sign-out"></i> Sign Out
   </a>
 

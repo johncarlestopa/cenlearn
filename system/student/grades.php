@@ -242,10 +242,10 @@ $recentAssignments = $conn->query("
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grades — CenLearn</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: hidden; font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
@@ -273,13 +273,6 @@ $recentAssignments = $conn->query("
     .sb-nav li a:hover { background: rgba(255,255,255,.07); color: #fff; }
     .sb-nav li.active a { background: rgba(56,189,248,.12); color: #fff; border-left-color: #38bdf8; }
     .sb-nav li a i { width: 17px; text-align: center; font-size: 14px; }
-    .sb-footer { padding: 14px 22px; border-top: 1px solid rgba(255,255,255,.07); }
-    .sb-user { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .sb-av { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg,#1792bb,#0f5f80); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
-    .sb-meta strong { display: block; color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sb-meta span { color: rgba(255,255,255,.4); font-size: 10px; }
-    .sb-out { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; width: 100%; background: rgba(255,255,255,.07); color: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; font-size: 12px; font-weight: 500; text-decoration: none; transition: background .2s; }
-    .sb-out:hover { background: rgba(255,255,255,.13); color: #fff; }
 
     /* Main Area */
     .sd-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; }
@@ -437,11 +430,11 @@ $recentAssignments = $conn->query("
   <nav class="sb-nav">
     <div class="sb-section">Student Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="active"><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li class="active"><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -452,7 +445,7 @@ $recentAssignments = $conn->query("
         <span>Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -561,7 +554,7 @@ $recentAssignments = $conn->query("
       <i class="fa fa-folder-open-o fa-3x" style="color:#94a3b8;margin-bottom:12px;display:block;"></i>
       <h4 style="font-weight:800;color:#0f172a;margin:0 0 6px;">No Active Enrolled Classes</h4>
       <p style="font-size:13px;color:#64748b;margin:0 auto 18px;max-width:420px;">You are not currently enrolled in any active class records. Once enrolled, your grades and subject performance will display here.</p>
-      <a href="classes.php" class="btn-cenlearn"><i class="fa fa-book"></i> View Available Classes</a>
+      <a href="classes" class="btn-cenlearn"><i class="fa fa-book"></i> View Available Classes</a>
     </div>
     <?php else: ?>
 
@@ -578,7 +571,7 @@ $recentAssignments = $conn->query("
         <div class="card-top">
           <div class="class-info-wrap">
             <h4>
-              <a href="../shared/class_view.php?id=<?php echo $cid; ?>" style="color:#0f172a;text-decoration:none;">
+              <a href="class_view?id=<?php echo $cid; ?>" style="color:#0f172a;text-decoration:none;">
                 <?php echo htmlspecialchars($c['class_name']); ?>
               </a>
             </h4>
@@ -592,7 +585,7 @@ $recentAssignments = $conn->query("
             <span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;background:<?php echo $item['statusColor']; ?>18;color:<?php echo $item['statusColor']; ?>;border:1px solid <?php echo $item['statusColor']; ?>40;">
               <?php echo $item['status']; ?>
             </span>
-            <a href="class_record.php?id=<?php echo $cid; ?>" class="btn-outline-cenlearn">
+            <a href="class_record?id=<?php echo $cid; ?>" class="btn-outline-cenlearn">
               <i class="fa fa-table"></i> View Grades
             </a>
           </div>
@@ -777,7 +770,7 @@ $recentAssignments = $conn->query("
           <div class="class-info-wrap">
             <h4><i class="fa fa-question-circle" style="color:#1792bb;"></i> Recent Quiz Results</h4>
           </div>
-          <a href="quizzes.php" class="btn-outline-cenlearn" style="font-size:11px;padding:4px 10px;">View All Quizzes</a>
+          <a href="quizzes" class="btn-outline-cenlearn" style="font-size:11px;padding:4px 10px;">View All Quizzes</a>
         </div>
         <div style="padding:16px;">
           <?php if(!$recentQuizzes || $recentQuizzes->num_rows === 0): ?>
@@ -808,7 +801,7 @@ $recentAssignments = $conn->query("
           <div class="class-info-wrap">
             <h4><i class="fa fa-tasks" style="color:#10b981;"></i> Recent Assignment Scores</h4>
           </div>
-          <a href="dashboard.php" class="btn-outline-cenlearn" style="font-size:11px;padding:4px 10px;">View Dashboard</a>
+          <a href="dashboard" class="btn-outline-cenlearn" style="font-size:11px;padding:4px 10px;">View Dashboard</a>
         </div>
         <div style="padding:16px;">
           <?php if(!$recentAssignments || $recentAssignments->num_rows === 0): ?>
@@ -888,9 +881,9 @@ $recentAssignments = $conn->query("
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
   function openSidebar() {
     document.getElementById('sidebar').classList.add('open');

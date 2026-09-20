@@ -75,7 +75,7 @@ if($programCode){
                COUNT(DISTINCT cm2.id) AS member_count
         FROM classes c
         JOIN class_members cm ON cm.class_id=c.id AND cm.user_code='$uc'
-        LEFT JOIN users u ON c.teacher_code=u.user_code
+        LEFT JOIN users u ON UPPER(TRIM(c.teacher_code))=UPPER(TRIM(u.user_code))
         LEFT JOIN class_members cm2 ON cm2.class_id=c.id AND cm2.user_code!=c.teacher_code
         WHERE UPPER(c.program_code)=UPPER('$pc')
           AND c.teacher_code!='$uc'
@@ -130,10 +130,10 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — My Program</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -155,13 +155,6 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
     .sb-nav li a:hover{background:rgba(255,255,255,.07);color:#fff;}
     .sb-nav li.active a{background:rgba(56,189,248,.12);color:#fff;border-left-color:#38bdf8;}
     .sb-nav li a i{width:17px;text-align:center;font-size:14px;}
-    .sb-footer{padding:14px 22px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#1792bb,#0f5f80);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .sb-meta span{color:rgba(255,255,255,.4);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:background .2s;}
-    .sb-out:hover{background:rgba(255,255,255,.13);color:#fff;}
     /* Main */
     .sd-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;}
     @media(min-width:901px){.sd-main{margin-left:260px;}}
@@ -238,11 +231,11 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
   <nav class="sb-nav">
     <div class="sb-section">Student Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -253,7 +246,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
         <span>Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -278,7 +271,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
     <i class="fa fa-university"></i>
     <h4>No Program Assigned</h4>
     <p>Your program information hasn't been set yet. Please contact your registrar or log in again to sync your data from TechnoPal.</p>
-    <a href="dashboard.php" style="margin-top:16px;display:inline-block;padding:9px 20px;background:linear-gradient(135deg,#1792bb,#0f5f80);color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;">
+    <a href="dashboard" style="margin-top:16px;display:inline-block;padding:9px 20px;background:linear-gradient(135deg,#1792bb,#0f5f80);color:#fff;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;">
       <i class="fa fa-home"></i> Back to Dashboard
     </a>
   </div>
@@ -395,7 +388,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
   <div class="pg-card" style="margin-bottom:20px;">
     <div class="pg-card-hdr">
       <h4><i class="fa fa-book" style="color:#1792bb;"></i> My Classes in <?php echo htmlspecialchars($programCode); ?></h4>
-      <a href="classes.php">View all classes</a>
+      <a href="classes">View all classes</a>
     </div>
     <?php if(empty($classRows)): ?>
     <div class="empty-msg"><i class="fa fa-book"></i>No classes found for your program yet.</div>
@@ -412,7 +405,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
       <?php if(!empty($cl['subject'])): ?>
       <span class="cl-chip"><?php echo htmlspecialchars($cl['subject']); ?></span>
       <?php endif; ?>
-      <a href="classes.php" style="font-size:12px;color:#1792bb;text-decoration:none;margin-left:8px;white-space:nowrap;"><i class="fa fa-arrow-right"></i></a>
+      <a href="classes" style="font-size:12px;color:#1792bb;text-decoration:none;margin-left:8px;white-space:nowrap;"><i class="fa fa-arrow-right"></i></a>
     </div>
     <?php endforeach; ?>
     <?php endif; ?>
@@ -425,7 +418,7 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
   <footer class="sd-footer">&copy; <?php echo date('Y'); ?> CenLearn &mdash; Bago City College LMS</footer>
 </div><!-- sd-main -->
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script>
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebarOverlay').style.display='block';}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').style.display='none';}

@@ -1,18 +1,11 @@
--- CenLearn Production Database Schema & Seed Data
--- Generated: 2026-09-10 09:49:20
--- Target: MySQL / MariaDB (utf8mb4)
-
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
-/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
-/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
-/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
-/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+-- CenLearn Database Export
+-- Generated on 2026-09-17 21:44:53
+SET FOREIGN_KEY_CHECKS=0;
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+SET time_zone = "+00:00";
 
 -- --------------------------------------------------------
--- Table structure for `assignment_submissions`
+-- Table structure for table `assignment_submissions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `assignment_submissions`;
@@ -31,7 +24,7 @@ CREATE TABLE `assignment_submissions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `assignments`
+-- Table structure for table `assignments`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `assignments`;
@@ -51,7 +44,7 @@ CREATE TABLE `assignments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `class_attendance_records`
+-- Table structure for table `class_attendance_records`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_attendance_records`;
@@ -67,139 +60,165 @@ CREATE TABLE `class_attendance_records` (
   UNIQUE KEY `sess_student` (`session_id`,`student_code`),
   KEY `idx_session` (`session_id`),
   KEY `idx_student` (`student_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=332 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3283 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_attendance_records`
-LOCK TABLES `class_attendance_records` WRITE;
-/*!40000 ALTER TABLE `class_attendance_records` DISABLE KEYS */;
+
 INSERT INTO `class_attendance_records` (`id`, `session_id`, `class_id`, `student_code`, `status`, `remarks`, `updated_at`) VALUES
-('1', '1', '2', '2023119490', 'present', 'Online: 78.3% (27 mins)', '2026-09-10 02:13:53'),
-('2', '1', '2', '2019113371', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('3', '1', '2', '2023119489', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('4', '1', '2', '2023119491', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('5', '1', '2', '2023119492', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('6', '1', '2', '2023119494', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('7', '1', '2', '2023119495', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('8', '1', '2', '2023119496', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('9', '1', '2', '2023119497', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('10', '1', '2', '2023119499', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('11', '1', '2', '2023119504', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('12', '1', '2', '2023119506', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('13', '1', '2', '2023119508', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('14', '1', '2', '2023119510', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('15', '1', '2', '2023119513', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('16', '1', '2', '2023119518', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('17', '1', '2', '2023119519', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('18', '1', '2', '2023119520', 'absent', 'Did not join online session', '2026-09-10 02:04:16'),
-('19', '1', '2', '2023119521', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('20', '1', '2', '2023119522', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('21', '1', '2', '2023119523', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('22', '1', '2', '2023119527', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('23', '1', '2', '2023119529', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('24', '1', '2', '2023119587', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('25', '1', '2', '2023119601', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('26', '1', '2', '2023119674', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('27', '1', '2', '2023119735', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('28', '1', '2', '2023119829', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('29', '1', '2', '2023119831', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('30', '1', '2', 'teacher', 'absent', 'Did not join online session', '2026-09-10 02:04:17'),
-('92', '2', '4', '2023119490', 'absent', 'Online: 0.2% (2 mins)', '2026-09-10 02:15:13'),
-('93', '2', '4', '2019113371', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('94', '2', '4', '2023119489', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('95', '2', '4', '2023119491', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('96', '2', '4', '2023119492', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('97', '2', '4', '2023119494', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('98', '2', '4', '2023119495', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('99', '2', '4', '2023119496', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('100', '2', '4', '2023119497', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('101', '2', '4', '2023119499', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('102', '2', '4', '2023119504', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('103', '2', '4', '2023119506', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('104', '2', '4', '2023119508', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('105', '2', '4', '2023119510', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('106', '2', '4', '2023119513', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('107', '2', '4', '2023119518', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('108', '2', '4', '2023119519', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('109', '2', '4', '2023119520', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('110', '2', '4', '2023119521', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('111', '2', '4', '2023119522', 'absent', 'Did not join online session', '2026-09-10 02:15:13');
+('332', '5', '10', '2019113371', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('333', '5', '10', '2023119489', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('334', '5', '10', '2023119490', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('335', '5', '10', '2023119491', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('336', '5', '10', '2023119492', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('337', '5', '10', '2023119494', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('338', '5', '10', '2023119495', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('339', '5', '10', '2023119496', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('340', '5', '10', '2023119497', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('341', '5', '10', '2023119499', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('342', '5', '10', '2023119504', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('343', '5', '10', '2023119506', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('344', '5', '10', '2023119508', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('345', '5', '10', '2023119510', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('346', '5', '10', '2023119513', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('347', '5', '10', '2023119518', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('348', '5', '10', '2023119519', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('349', '5', '10', '2023119520', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('350', '5', '10', '2023119521', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('351', '5', '10', '2023119522', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('352', '5', '10', '2023119523', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('353', '5', '10', '2023119527', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('354', '5', '10', '2023119529', 'absent', 'Did not join online session', '2026-09-10 19:07:48'),
+('355', '5', '10', '2023119587', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('356', '5', '10', '2023119601', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('357', '5', '10', '2023119674', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('358', '5', '10', '2023119735', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('359', '5', '10', '2023119829', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('360', '5', '10', '2023119831', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('361', '5', '10', 'p005', 'absent', 'Did not join online session', '2026-09-10 19:07:49'),
+('392', '6', '10', '2023119490', 'present', 'Online: 100% (851 mins)', '2026-09-12 00:06:05'),
+('458', '6', '10', '2023119494', 'absent', 'Online: 2.2% (19 mins)', '2026-09-12 00:06:05'),
+('467', '6', '10', '2023119518', 'absent', 'Online: 2.2% (19 mins)', '2026-09-12 00:06:05'),
+('680', '6', '10', '2023119519', 'absent', 'Online: 0.2% (2 mins)', '2026-09-12 00:06:05'),
+('683', '6', '10', '2023119587', 'absent', 'Online: 0.2% (2 mins)', '2026-09-12 00:06:05'),
+('768', '6', '10', '2019113371', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('769', '6', '10', '2023119489', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('770', '6', '10', '2023119491', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('771', '6', '10', '2023119492', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('772', '6', '10', '2023119495', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('773', '6', '10', '2023119496', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('774', '6', '10', '2023119497', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('775', '6', '10', '2023119499', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('776', '6', '10', '2023119504', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('777', '6', '10', '2023119506', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('778', '6', '10', '2023119508', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('779', '6', '10', '2023119510', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('780', '6', '10', '2023119513', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('781', '6', '10', '2023119520', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('782', '6', '10', '2023119521', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('783', '6', '10', '2023119522', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('784', '6', '10', '2023119523', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('785', '6', '10', '2023119527', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('786', '6', '10', '2023119529', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('787', '6', '10', '2023119601', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('788', '6', '10', '2023119674', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('789', '6', '10', '2023119735', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('790', '6', '10', '2023119829', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('791', '6', '10', '2023119831', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('792', '6', '10', 'p005', 'absent', 'Did not join online session', '2026-09-12 00:06:05'),
+('1633', '7', '10', '2019113371', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1634', '7', '10', '2023119489', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1635', '7', '10', '2023119490', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1636', '7', '10', '2023119491', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1637', '7', '10', '2023119492', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1638', '7', '10', '2023119494', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1639', '7', '10', '2023119495', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1640', '7', '10', '2023119496', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1641', '7', '10', '2023119497', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1642', '7', '10', '2023119499', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1643', '7', '10', '2023119504', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1644', '7', '10', '2023119506', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1645', '7', '10', '2023119508', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1646', '7', '10', '2023119510', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1647', '7', '10', '2023119513', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1648', '7', '10', '2023119518', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1649', '7', '10', '2023119519', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1650', '7', '10', '2023119520', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1651', '7', '10', '2023119521', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1652', '7', '10', '2023119522', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1653', '7', '10', '2023119523', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1654', '7', '10', '2023119527', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1655', '7', '10', '2023119529', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1656', '7', '10', '2023119587', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1657', '7', '10', '2023119601', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1658', '7', '10', '2023119674', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1659', '7', '10', '2023119735', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1660', '7', '10', '2023119829', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1661', '7', '10', '2023119831', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1662', '7', '10', 'p005', 'absent', 'Did not join online session', '2026-09-16 22:27:22'),
+('1663', '8', '10', '2023119490', 'present', 'Online: 72% (64 mins)', '2026-09-16 23:56:38'),
+('1678', '8', '10', '2019113371', 'absent', 'Did not join online session', '2026-09-16 23:56:39'),
+('1679', '8', '10', '2023119489', 'absent', 'Did not join online session', '2026-09-16 23:56:39'),
+('1680', '8', '10', '2023119491', 'absent', 'Did not join online session', '2026-09-16 23:56:39'),
+('1681', '8', '10', '2023119492', 'absent', 'Did not join online session', '2026-09-16 23:56:39'),
+('1682', '8', '10', '2023119494', 'absent', 'Did not join online session', '2026-09-16 23:56:40'),
+('1683', '8', '10', '2023119495', 'absent', 'Did not join online session', '2026-09-16 23:56:40'),
+('1684', '8', '10', '2023119496', 'absent', 'Did not join online session', '2026-09-16 23:56:40'),
+('1685', '8', '10', '2023119497', 'absent', 'Did not join online session', '2026-09-16 23:56:40'),
+('1686', '8', '10', '2023119499', 'absent', 'Did not join online session', '2026-09-16 23:56:41');
 INSERT INTO `class_attendance_records` (`id`, `session_id`, `class_id`, `student_code`, `status`, `remarks`, `updated_at`) VALUES
-('112', '2', '4', '2023119523', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('113', '2', '4', '2023119527', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('114', '2', '4', '2023119529', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('115', '2', '4', '2023119587', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('116', '2', '4', '2023119601', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('117', '2', '4', '2023119674', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('118', '2', '4', '2023119735', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('119', '2', '4', '2023119829', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('120', '2', '4', '2023119831', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('121', '2', '4', 'teacher', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('122', '3', '4', '2019113371', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('123', '3', '4', '2023119489', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('124', '3', '4', '2023119490', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('125', '3', '4', '2023119491', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('126', '3', '4', '2023119492', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('127', '3', '4', '2023119494', 'absent', 'Did not join online session', '2026-09-10 02:15:13'),
-('128', '3', '4', '2023119495', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('129', '3', '4', '2023119496', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('130', '3', '4', '2023119497', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('131', '3', '4', '2023119499', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('132', '3', '4', '2023119504', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('133', '3', '4', '2023119506', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('134', '3', '4', '2023119508', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('135', '3', '4', '2023119510', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('136', '3', '4', '2023119513', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('137', '3', '4', '2023119518', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('138', '3', '4', '2023119519', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('139', '3', '4', '2023119520', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('140', '3', '4', '2023119521', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('141', '3', '4', '2023119522', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('142', '3', '4', '2023119523', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('143', '3', '4', '2023119527', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('144', '3', '4', '2023119529', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('145', '3', '4', '2023119587', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('146', '3', '4', '2023119601', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('147', '3', '4', '2023119674', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('148', '3', '4', '2023119735', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('149', '3', '4', '2023119829', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('150', '3', '4', '2023119831', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('151', '3', '4', 'teacher', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('152', '4', '4', '2019113371', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('153', '4', '4', '2023119489', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('154', '4', '4', '2023119490', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('155', '4', '4', '2023119491', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('156', '4', '4', '2023119492', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('157', '4', '4', '2023119494', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('158', '4', '4', '2023119495', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('159', '4', '4', '2023119496', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('160', '4', '4', '2023119497', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('161', '4', '4', '2023119499', 'absent', 'Did not join online session', '2026-09-10 02:15:14');
-INSERT INTO `class_attendance_records` (`id`, `session_id`, `class_id`, `student_code`, `status`, `remarks`, `updated_at`) VALUES
-('162', '4', '4', '2023119504', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('163', '4', '4', '2023119506', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('164', '4', '4', '2023119508', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('165', '4', '4', '2023119510', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('166', '4', '4', '2023119513', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('167', '4', '4', '2023119518', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('168', '4', '4', '2023119519', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('169', '4', '4', '2023119520', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('170', '4', '4', '2023119521', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('171', '4', '4', '2023119522', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('172', '4', '4', '2023119523', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('173', '4', '4', '2023119527', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('174', '4', '4', '2023119529', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('175', '4', '4', '2023119587', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('176', '4', '4', '2023119601', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('177', '4', '4', '2023119674', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('178', '4', '4', '2023119735', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('179', '4', '4', '2023119829', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('180', '4', '4', '2023119831', 'absent', 'Did not join online session', '2026-09-10 02:15:14'),
-('181', '4', '4', 'teacher', 'absent', 'Did not join online session', '2026-09-10 02:15:14');
-/*!40000 ALTER TABLE `class_attendance_records` ENABLE KEYS */;
-UNLOCK TABLES;
+('1687', '8', '10', '2023119504', 'absent', 'Did not join online session', '2026-09-16 23:56:41'),
+('1688', '8', '10', '2023119506', 'absent', 'Did not join online session', '2026-09-16 23:56:42'),
+('1689', '8', '10', '2023119508', 'absent', 'Did not join online session', '2026-09-16 23:56:43'),
+('1690', '8', '10', '2023119510', 'absent', 'Did not join online session', '2026-09-16 23:56:45'),
+('1691', '8', '10', '2023119513', 'absent', 'Did not join online session', '2026-09-16 23:56:45'),
+('1692', '8', '10', '2023119518', 'absent', 'Did not join online session', '2026-09-16 23:56:45'),
+('1693', '8', '10', '2023119519', 'absent', 'Did not join online session', '2026-09-16 23:56:45'),
+('1694', '8', '10', '2023119520', 'absent', 'Did not join online session', '2026-09-16 23:56:46'),
+('1695', '8', '10', '2023119521', 'absent', 'Did not join online session', '2026-09-16 23:56:46'),
+('1696', '8', '10', '2023119522', 'absent', 'Did not join online session', '2026-09-16 23:56:46'),
+('1697', '8', '10', '2023119523', 'absent', 'Did not join online session', '2026-09-16 23:56:46'),
+('1698', '8', '10', '2023119527', 'absent', 'Did not join online session', '2026-09-16 23:56:46'),
+('1699', '8', '10', '2023119529', 'absent', 'Did not join online session', '2026-09-16 23:56:47'),
+('1700', '8', '10', '2023119587', 'absent', 'Did not join online session', '2026-09-16 23:56:47'),
+('1701', '8', '10', '2023119601', 'absent', 'Did not join online session', '2026-09-16 23:56:47'),
+('1702', '8', '10', '2023119674', 'absent', 'Did not join online session', '2026-09-16 23:56:47'),
+('1703', '8', '10', '2023119735', 'absent', 'Did not join online session', '2026-09-16 23:56:48'),
+('1704', '8', '10', '2023119829', 'absent', 'Did not join online session', '2026-09-16 23:56:48'),
+('1705', '8', '10', '2023119831', 'absent', 'Did not join online session', '2026-09-16 23:56:48'),
+('1706', '8', '10', 'p005', 'absent', 'Did not join online session', '2026-09-16 23:56:49'),
+('1737', '9', '10', '2019113371', 'absent', 'Did not join online session', '2026-09-17 16:42:19'),
+('1738', '9', '10', '2023119489', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1739', '9', '10', '2023119490', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1740', '9', '10', '2023119491', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1741', '9', '10', '2023119492', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1742', '9', '10', '2023119494', 'absent', 'Online: 0% (0 mins)', '2026-09-17 18:33:06'),
+('1743', '9', '10', '2023119495', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1744', '9', '10', '2023119496', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1745', '9', '10', '2023119497', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1746', '9', '10', '2023119499', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1747', '9', '10', '2023119504', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1748', '9', '10', '2023119506', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1749', '9', '10', '2023119508', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1750', '9', '10', '2023119510', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1751', '9', '10', '2023119513', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1752', '9', '10', '2023119518', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1753', '9', '10', '2023119519', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1754', '9', '10', '2023119520', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1755', '9', '10', '2023119521', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1756', '9', '10', '2023119522', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1757', '9', '10', '2023119523', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1758', '9', '10', '2023119527', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1759', '9', '10', '2023119529', 'absent', 'Did not join online session', '2026-09-17 16:42:20'),
+('1760', '9', '10', '2023119587', 'absent', 'Did not join online session', '2026-09-17 16:42:21'),
+('1761', '9', '10', '2023119601', 'absent', 'Did not join online session', '2026-09-17 16:42:21'),
+('1762', '9', '10', '2023119674', 'absent', 'Did not join online session', '2026-09-17 16:42:21'),
+('1763', '9', '10', '2023119735', 'absent', 'Online: 0% (0 mins)', '2026-09-17 18:08:55'),
+('1764', '9', '10', '2023119829', 'absent', 'Did not join online session', '2026-09-17 16:42:21'),
+('1765', '9', '10', '2023119831', 'absent', 'Did not join online session', '2026-09-17 16:42:21'),
+('1766', '9', '10', 'p005', 'absent', 'Did not join online session', '2026-09-17 16:42:21');
 
 -- --------------------------------------------------------
--- Table structure for `class_attendance_sessions`
+-- Table structure for table `class_attendance_sessions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_attendance_sessions`;
@@ -217,21 +236,19 @@ CREATE TABLE `class_attendance_sessions` (
   PRIMARY KEY (`id`),
   KEY `idx_class_date` (`class_id`,`attendance_date`),
   KEY `idx_live_session` (`live_session_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_attendance_sessions`
-LOCK TABLES `class_attendance_sessions` WRITE;
-/*!40000 ALTER TABLE `class_attendance_sessions` DISABLE KEYS */;
+
 INSERT INTO `class_attendance_sessions` (`id`, `class_id`, `teacher_code`, `title`, `attendance_date`, `term`, `remarks`, `created_at`, `session_type`, `live_session_id`) VALUES
-('1', '2', 'teacher', 'Live Class: Sep 10, 01:00 AM', '2026-09-10', 'midterm', 'Online Class Session', '2026-09-10 02:04:16', 'online', '4'),
-('2', '4', 'teacher', 'Live Class: Aug 13, 08:31 AM', '2026-08-13', 'midterm', 'Online Class Session', '2026-09-10 02:15:13', 'online', '1'),
-('3', '4', 'teacher', 'Live Class: Aug 13, 10:55 PM', '2026-08-13', 'midterm', 'Online Class Session', '2026-09-10 02:15:13', 'online', '2'),
-('4', '4', 'teacher', 'Live Class: Aug 17, 12:07 AM', '2026-08-17', 'midterm', 'Online Class Session', '2026-09-10 02:15:14', 'online', '3');
-/*!40000 ALTER TABLE `class_attendance_sessions` ENABLE KEYS */;
-UNLOCK TABLES;
+('5', '10', 'p005', 'Online Class: Sep 10, 07:06 PM', '2026-09-10', 'midterm', 'Online Class Session', '2026-09-10 19:07:48', 'online', '7'),
+('6', '10', 'p005', 'Online Class: Sep 11, 09:54 AM', '2026-09-11', 'midterm', 'Online Class Session', '2026-09-11 09:54:59', 'online', '8'),
+('7', '10', 'p005', 'Live Class: Sep 16, 11:00 PM', '2026-09-16', 'midterm', 'Online Class Session', '2026-09-16 22:27:22', 'online', '12'),
+('8', '10', 'p005', 'Live Class: Sep 16, 11:00 PM', '2026-09-16', 'midterm', 'Online Class Session', '2026-09-16 22:52:33', 'online', '13'),
+('9', '10', 'p005', 'Live Class: Sep 17, 01:00 AM', '2026-09-17', 'midterm', 'Online Class Session', '2026-09-17 16:42:19', 'online', '14');
 
 -- --------------------------------------------------------
--- Table structure for `class_material_analysis`
+-- Table structure for table `class_material_analysis`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_material_analysis`;
@@ -255,16 +272,8 @@ CREATE TABLE `class_material_analysis` (
   UNIQUE KEY `class_module_unique` (`class_id`,`module_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Dumping data for table `class_material_analysis`
-LOCK TABLES `class_material_analysis` WRITE;
-/*!40000 ALTER TABLE `class_material_analysis` DISABLE KEYS */;
-INSERT INTO `class_material_analysis` (`id`, `class_id`, `module_id`, `title`, `filename`, `topics_json`, `keywords_json`, `definitions_json`, `objectives_json`, `formulas_json`, `dates_json`, `people_json`, `terms_json`, `extracted_text`, `analyzed_at`) VALUES
-('1', '4', '1', 'SOCA Insight', 'mod_6a7914b8bb33c.pdf', '[\"SOCA Insight\"]', '[\"endobj\",\"type\",\"length\",\"fontdescriptor\",\"font\",\"stream\",\"endstream\",\"filter\",\"flatedecode\",\"subtype\"]', '[{\"term\":\"Endobj\",\"definition\":\"Key term extracted from material: SOCA Insight\"},{\"term\":\"Type\",\"definition\":\"Key term extracted from material: SOCA Insight\"},{\"term\":\"Length\",\"definition\":\"Key term extracted from material: SOCA Insight\"}]', '[\"Master core concepts of SOCA Insight\",\"Understand key vocabulary and definitions in SOCA Insight\"]', '[\"FrpA qnUI =0Rd Y=*T G XC 2f98 JdKA =GIe ct\",\"MY 48=HG0 -AgS v-mn SyuN 90zgo VaJL h\",\"IMfY (h+R \\/p+p E5bAi LIu\\/ L(=PS d0D fHEN iU\"]', '[\"2000\",\"2046\",\"1948\",\"1999\",\"2026\"]', '[\"Guest User\",\"Microsoft Word\",\"Rmfm Oe\"]', '[\"endobj\",\"type\",\"length\",\"fontdescriptor\",\"font\",\"stream\",\"endstream\",\"filter\",\"flatedecode\",\"subtype\",\"basefont\",\"description\",\"adobe\",\"encoding\",\"fontname\"]', '%PDF-1.7 % 1 0 obj /Type/Catalog/Pages 2 0 R/Lang(en) /StructTreeRoot 33 0 R/MarkInfo /Marked true /Metadata 84 0 R/ViewerPreferences 85 0 R endobj 2 0 obj /Type/Pages/Count 2/Kids 3 0 R 30 0 R endobj 3 0 obj /Type/Page/Parent 2 0 R/Resources /Font /F1 5 0 R/F2 9 0 R/F3 14 0 R/F4 16 0 R/F5 18 0 R/F6 23 0 R/F7 28 0 R /ExtGState /GS7 7 0 R/GS8 8 0 R /ProcSet /PDF/Text/ImageB/ImageC/ImageI /MediaBox 0 0 595.25 842 /Contents 4 0 R/Group /Type/Group/S/Transparency/CS/DeviceRGB /Tabs/S/StructParents 0 endobj 4 0 obj /Filter/FlateDecode/Length 3629 stream x tPl cRS8 h=J9L aH 4 RRtk Xy,W* N.Em 4i ) 5 a xPgIf at(t 4rPn d%7)c :t,LU WO 8; qEd8 X(H: FrpA qnUI =0Rd Y=*T G XC 2f98 JdKA =GIe ct:S (7X InEi JyDe4 rGCN Uh l lDiov 7;mbdd / endstream endobj 5 0 obj /Type/Font/Subtype/TrueType/Name/F1/BaseFont/BCDEEE+Aptos/Encoding/WinAnsiEncoding/FontDescriptor 6 0 R/FirstChar 32/LastChar 32/Widths 70 0 R endobj 6 0 obj /Type/FontDescriptor/FontName/BCDEEE+Aptos/Flags 32/ItalicAngle 0/Ascent 939/Descent -282/CapHeight 939/AvgWidth 561/MaxWidth 1682/FontWeight 400/XHeight 250/StemV 56/FontBBox -500 -282 1182 939 /FontFile2 71 0 R endobj 7 0 obj /Type/ExtGState/BM/Normal/ca 1 endobj 8 0 obj /Type/ExtGState/BM/Normal/CA 1 endobj 9 0 obj /Type/Font/Subtype/Type0/BaseFont/BCDFEE+TimesNewRomanPS-BoldMT/Encoding/Identity-H/DescendantFonts 10 0 R/ToUnicode 72 0 R endobj 10 0 obj 11 0 R endobj 11 0 obj /BaseFont/BCDFEE+TimesNewRomanPS-BoldMT/Subtype/CIDFontType2/Type/Font/CIDToGIDMap/Identity/DW 1000/CIDSystemInfo 12 0 R/FontDescriptor 13 0 R/W 74 0 R endobj 12 0 obj /Ordering(Identity) /Registry(Adobe) /Supplement 0 endobj 13 0 obj /Type/FontDescriptor/FontName/BCDFEE+TimesNewRomanPS-BoldMT/Flags 32/ItalicAngle 0/Ascent 891/Descent -216/CapHeight 677/AvgWidth 427/MaxWidth 2558/FontWeight 700/XHeight 250/Leading 42/StemV 42/FontBBox -558 -216 2000 677 /FontFile2 73 0 R endobj 14 0 obj /Type/Font/Subtype/TrueType/Name/F3/BaseFont/BCDGEE+TimesNewRomanPS-BoldMT/Encoding/WinAnsiEncoding/FontDescriptor 15 0 R/FirstChar 32/LastChar 32/Widths 75 0 R endobj 15 0 obj /Type/FontDescriptor/FontName/BCDGEE+TimesNewRomanPS-BoldMT/Flags 32/ItalicAngle 0/Ascent 891/Descent -216/CapHeight 677/AvgWidth 427/MaxWidth 2558/FontWeight 700/XHeight 250/Leading 42/StemV 42/FontBBox -558 -216 2000 677 /FontFile2 73 0 R endobj 16 0 obj /Type/Font/Subtype/TrueType/Name/F4/BaseFont/BCDHEE+TimesNewRomanPSMT/Encoding/WinAnsiEncoding/FontDescriptor 17 0 R/FirstChar 32/LastChar 32/Widths 79 0 R endobj 17 0 obj /Type/FontDescriptor/FontName/BCDHEE+TimesNewRomanPSMT/Flags 32/ItalicAngle 0/Ascent 891/Descent -216/CapHeight 693/AvgWidth 401/MaxWidth 2614/FontWeight 400/XHeight 250/Leading 42/StemV 40/FontBBox -568 -216 2046 693 /FontFile2 77 0 R endobj 18 0 obj /Type/Font/Subtype/Type0/BaseFont/BCDIEE+TimesNewRomanPSMT/Encoding/Identity-H/DescendantFonts 19 0 R/ToUnicode 76 0 R endobj 19 0 obj 20 0 R endobj 20 0 obj /BaseFont/BCDIEE+TimesNewRomanPSMT/Subtype/CIDFontType2/Type/Font/CIDToGIDMap/Identity/DW 1000/CIDSystemInfo 21 0 R/FontDescriptor 22 0 R/W 78 0 R endobj 21 0 obj /Ordering(Identity) /Registry(Adobe) /Supplement 0 endobj 22 0 obj /Type/FontDescriptor/FontName/BCDIEE+TimesNewRomanPSMT/Flags 32/ItalicAngle 0/Ascent 891/Descent -216/CapHeight 693/AvgWidth 401/MaxWidth 2614/FontWeight 400/XHeight 250/Leading 42/StemV 40/FontBBox -568 -216 2046 693 /FontFile2 77 0 R endobj 23 0 obj /Type/Font/Subtype/Type0/BaseFont/BCDJEE+TimesNewRomanPS-BoldItalicMT/Encoding/Identity-H/DescendantFonts 24 0 R/ToUnicode 80 0 R endobj 24 0 obj 25 0 R endobj 25 0 obj /BaseFont/BCDJEE+TimesNewRomanPS-BoldItalicMT/Subtype/CIDFontType2/Type/Font/CIDToGIDMap/Identity/DW 1000/CIDSystemInfo 26 0 R/FontDescriptor 27 0 R/W 82 0 R endobj 26 0 obj /Ordering(Identity) /Registry(Adobe) /Supplement 0 endobj 27 0 obj /Type/FontDescriptor/FontName/BCDJEE+TimesNewRomanPS-BoldItalicMT/Flags 32/ItalicAngle -16.4/Ascent 891/Descent -216/CapHeight 677/AvgWidth 412/MaxWidth 1948/FontWeight 700/XHeight 250/Leading 42/StemV 41/FontBBox -547 -216 1401 677 /FontFile2 81 0 R endobj 28 0 obj /Type/Font/Subtype/TrueType/Name/F7/BaseFont/BCDKEE+TimesNewRomanPS-BoldItalicMT/Encoding/WinAnsiEncoding/FontDescriptor 29 0 R/FirstChar 32/LastChar 32/Widths 83 0 R endobj 29 0 obj /Type/FontDescriptor/FontName/BCDKEE+TimesNewRomanPS-BoldItalicMT/Flags 32/ItalicAngle -16.4/Ascent 891/Descent -216/CapHeight 677/AvgWidth 412/MaxWidth 1948/FontWeight 700/XHeight 250/Leading 42/StemV 41/FontBBox -547 -216 1401 677 /FontFile2 81 0 R endobj 30 0 obj /Type/Page/Parent 2 0 R/Resources /Font /F1 5 0 R/F7 28 0 R/F6 23 0 R /ExtGState /GS7 7 0 R/GS8 8 0 R /ProcSet /PDF/Text/ImageB/ImageC/ImageI /MediaBox 0 0 595.25 842 /Contents 31 0 R/Group /Type/Group/S/Transparency/CS/DeviceRGB /Tabs/S/StructParents 1 endobj 31 0 obj /Filter/FlateDecode/Length 299 stream x CbGB DtAIUT endstream endobj 32 0 obj /Author(Guest User) /Creator(Microsoft Word) /CreationDate(D:20260715162956+00 ) /ModDate(D:20260715162956+00 endobj 40 0 obj /Type/ObjStm', '2026-08-10 08:00:57');
-/*!40000 ALTER TABLE `class_material_analysis` ENABLE KEYS */;
-UNLOCK TABLES;
-
 -- --------------------------------------------------------
--- Table structure for `class_material_folders`
+-- Table structure for table `class_material_folders`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_material_folders`;
@@ -287,16 +296,8 @@ CREATE TABLE `class_material_folders` (
   KEY `is_shared` (`is_shared`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Dumping data for table `class_material_folders`
-LOCK TABLES `class_material_folders` WRITE;
-/*!40000 ALTER TABLE `class_material_folders` DISABLE KEYS */;
-INSERT INTO `class_material_folders` (`id`, `class_id`, `name`, `folder_type`, `description`, `is_shared`, `allow_student_view`, `created_by`, `created_at`, `updated_at`, `teacher_code`, `color`) VALUES
-('1', '4', 'sadasdas', 'student_ppt', '', '1', '1', 'teacher', '2026-08-16 22:48:43', '2026-08-17 21:32:49', '', '#1792bb');
-/*!40000 ALTER TABLE `class_material_folders` ENABLE KEYS */;
-UNLOCK TABLES;
-
 -- --------------------------------------------------------
--- Table structure for `class_members`
+-- Table structure for table `class_members`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_members`;
@@ -307,75 +308,11 @@ CREATE TABLE `class_members` (
   `joined_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `class_user` (`class_id`,`user_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=1334 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2852 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_members`
-LOCK TABLES `class_members` WRITE;
-/*!40000 ALTER TABLE `class_members` DISABLE KEYS */;
+
 INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
-('1', '1', 'teacher', '2026-08-09 23:20:51'),
-('2', '2', 'teacher', '2026-08-09 23:21:20'),
-('3', '2', '2023119587', '2026-08-09 23:21:20'),
-('4', '2', '2023119520', '2026-08-09 23:21:20'),
-('5', '2', '2023119490', '2026-08-09 23:21:20'),
-('6', '2', '2023119674', '2026-08-09 23:21:20'),
-('7', '2', '2023119508', '2026-08-09 23:21:20'),
-('8', '3', 'teacher', '2026-08-09 23:35:36'),
-('9', '4', 'teacher', '2026-08-09 23:36:31'),
-('10', '4', '2023119587', '2026-08-09 23:36:31'),
-('11', '4', '2023119520', '2026-08-09 23:36:31'),
-('12', '4', '2023119490', '2026-08-09 23:36:31'),
-('13', '4', '2023119674', '2026-08-09 23:36:31'),
-('14', '4', '2023119508', '2026-08-09 23:36:31'),
-('15', '2', '2023119494', '2026-08-09 23:38:52'),
-('16', '2', '2023119518', '2026-08-09 23:38:52'),
-('17', '2', '2023119519', '2026-08-09 23:38:52'),
-('18', '2', '2023119492', '2026-08-09 23:38:52'),
-('19', '2', '2023119521', '2026-08-09 23:38:52'),
-('20', '2', '2023119735', '2026-08-09 23:38:52'),
-('21', '2', '2023119495', '2026-08-09 23:38:52'),
-('22', '2', '2023119491', '2026-08-09 23:38:52'),
-('23', '2', '2023119496', '2026-08-09 23:38:52'),
-('24', '2', '2023119601', '2026-08-09 23:38:52'),
-('25', '2', '2023119497', '2026-08-09 23:38:52'),
-('26', '2', '2023119499', '2026-08-09 23:38:52'),
-('27', '2', '2023119504', '2026-08-09 23:38:52'),
-('28', '2', '2023119506', '2026-08-09 23:38:52'),
-('29', '2', '2023119522', '2026-08-09 23:38:52'),
-('30', '2', '2023119510', '2026-08-09 23:38:52'),
-('31', '2', '2023119529', '2026-08-09 23:38:52'),
-('32', '2', '2023119523', '2026-08-09 23:38:52'),
-('33', '2', '2023119513', '2026-08-09 23:38:52'),
-('34', '2', '2023119831', '2026-08-09 23:38:52'),
-('35', '2', '2019113371', '2026-08-09 23:38:52'),
-('36', '2', '2023119489', '2026-08-09 23:38:52'),
-('37', '2', '2023119829', '2026-08-09 23:38:52'),
-('38', '2', '2023119527', '2026-08-09 23:38:52'),
-('39', '4', '2023119494', '2026-08-09 23:38:52'),
-('40', '4', '2023119518', '2026-08-09 23:38:52'),
-('41', '4', '2023119519', '2026-08-09 23:38:52'),
-('42', '4', '2023119492', '2026-08-09 23:38:52'),
-('43', '4', '2023119521', '2026-08-09 23:38:52'),
-('44', '4', '2023119735', '2026-08-09 23:38:52'),
-('45', '4', '2023119495', '2026-08-09 23:38:52'),
-('46', '4', '2023119491', '2026-08-09 23:38:52'),
-('47', '4', '2023119496', '2026-08-09 23:38:52'),
-('48', '4', '2023119601', '2026-08-09 23:38:52'),
-('49', '4', '2023119497', '2026-08-09 23:38:52'),
-('50', '4', '2023119499', '2026-08-09 23:38:52');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
-('51', '4', '2023119504', '2026-08-09 23:38:52'),
-('52', '4', '2023119506', '2026-08-09 23:38:52'),
-('53', '4', '2023119522', '2026-08-09 23:38:52'),
-('54', '4', '2023119510', '2026-08-09 23:38:52'),
-('55', '4', '2023119529', '2026-08-09 23:38:52'),
-('56', '4', '2023119523', '2026-08-09 23:38:52'),
-('57', '4', '2023119513', '2026-08-09 23:38:52'),
-('58', '4', '2023119831', '2026-08-09 23:38:52'),
-('59', '4', '2019113371', '2026-08-09 23:38:52'),
-('60', '4', '2023119489', '2026-08-09 23:38:52'),
-('61', '4', '2023119829', '2026-08-09 23:38:52'),
-('62', '4', '2023119527', '2026-08-09 23:38:52'),
 ('63', '9', 'p005', '2026-09-10 09:10:35'),
 ('64', '9', '2014106155', '2026-09-10 09:10:36'),
 ('65', '9', '2023119500', '2026-09-10 09:10:36'),
@@ -413,8 +350,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('97', '10', '2023119499', '2026-09-10 09:10:38'),
 ('98', '10', '2023119504', '2026-09-10 09:10:38'),
 ('99', '10', '2023119506', '2026-09-10 09:10:38'),
-('100', '10', '2023119508', '2026-09-10 09:10:38');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('100', '10', '2023119508', '2026-09-10 09:10:38'),
 ('101', '10', '2023119510', '2026-09-10 09:10:38'),
 ('102', '10', '2023119513', '2026-09-10 09:10:38'),
 ('103', '10', '2023119518', '2026-09-10 09:10:38'),
@@ -464,8 +400,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('147', '12', '2024106110', '2026-09-10 09:10:41'),
 ('148', '12', '2024106343', '2026-09-10 09:10:41'),
 ('149', '12', '2024106656', '2026-09-10 09:10:41'),
-('150', '12', '2024106899', '2026-09-10 09:10:41');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('150', '12', '2024106899', '2026-09-10 09:10:41'),
 ('151', '12', '2024108422', '2026-09-10 09:10:41'),
 ('152', '12', '2024109215', '2026-09-10 09:10:41'),
 ('153', '12', '2024110736', '2026-09-10 09:10:41'),
@@ -477,7 +412,8 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('159', '13', '2024103334', '2026-09-10 09:10:41'),
 ('160', '13', '2024103349', '2026-09-10 09:10:42'),
 ('161', '13', '2024103384', '2026-09-10 09:10:42'),
-('162', '13', '2024103611', '2026-09-10 09:10:42'),
+('162', '13', '2024103611', '2026-09-10 09:10:42');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('163', '13', '2024104320', '2026-09-10 09:10:42'),
 ('164', '13', '2024104551', '2026-09-10 09:10:42'),
 ('165', '13', '2024105057', '2026-09-10 09:10:42'),
@@ -515,8 +451,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('197', '15', '2025225756', '2026-09-10 09:10:45'),
 ('198', '15', '2025226312', '2026-09-10 09:10:45'),
 ('199', '15', '2025226391', '2026-09-10 09:10:45'),
-('200', '15', '2025226668', '2026-09-10 09:10:45');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('200', '15', '2025226668', '2026-09-10 09:10:45'),
 ('201', '15', '2025226824', '2026-09-10 09:10:45'),
 ('202', '15', '2025226933', '2026-09-10 09:10:45'),
 ('203', '15', '2025227410', '2026-09-10 09:10:46'),
@@ -534,9 +469,8 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('215', '17', '2025229706', '2026-09-10 09:10:46'),
 ('216', '19', 'p005', '2026-09-10 09:10:47'),
 ('217', '19', '2025132444', '2026-09-10 09:10:47'),
-('218', '20', 'p005', '2026-09-10 09:10:47'),
-('219', '20', '2025221082', '2026-09-10 09:10:47'),
-('220', '20', '2025228884', '2026-09-10 09:10:47'),
+('219', '21', '2025221082', '2026-09-10 09:10:47'),
+('220', '21', '2025228884', '2026-09-10 09:10:47'),
 ('221', '21', 'p005', '2026-09-10 09:10:47'),
 ('222', '21', '2025221314', '2026-09-10 09:10:47'),
 ('223', '21', '2025221340', '2026-09-10 09:10:47'),
@@ -566,8 +500,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('247', '21', '2025226531', '2026-09-10 09:10:49'),
 ('248', '21', '2025227083', '2026-09-10 09:10:50'),
 ('249', '21', '2025227325', '2026-09-10 09:10:50'),
-('250', '21', '2025227457', '2026-09-10 09:10:50');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('250', '21', '2025227457', '2026-09-10 09:10:50'),
 ('251', '21', '2025227507', '2026-09-10 09:10:50'),
 ('252', '21', '2025227513', '2026-09-10 09:10:50'),
 ('253', '21', '2025227703', '2026-09-10 09:10:50'),
@@ -580,7 +513,8 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('260', '23', '2026132797', '2026-09-10 09:10:51'),
 ('261', '23', '2026132893', '2026-09-10 09:10:51'),
 ('262', '23', '2026132966', '2026-09-10 09:10:51'),
-('263', '23', '2026133292', '2026-09-10 09:10:51'),
+('263', '23', '2026133292', '2026-09-10 09:10:51');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('264', '23', '2026133378', '2026-09-10 09:10:51'),
 ('265', '23', '2026133451', '2026-09-10 09:10:51'),
 ('266', '23', '2026133465', '2026-09-10 09:10:51'),
@@ -617,8 +551,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('297', '24', '2026133584', '2026-09-10 09:10:54'),
 ('298', '24', '2026133653', '2026-09-10 09:10:54'),
 ('299', '24', '2026133697', '2026-09-10 09:10:54'),
-('300', '24', '2026134238', '2026-09-10 09:10:54');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('300', '24', '2026134238', '2026-09-10 09:10:54'),
 ('301', '24', '2026134320', '2026-09-10 09:10:55'),
 ('302', '24', '2026134718', '2026-09-10 09:10:55'),
 ('303', '24', '2026135405', '2026-09-10 09:10:55'),
@@ -668,8 +601,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('610', '28', '2026133928', '2026-09-10 09:12:50'),
 ('611', '28', '2026134289', '2026-09-10 09:12:50'),
 ('612', '28', '2026134373', '2026-09-10 09:12:50'),
-('613', '28', '2026135010', '2026-09-10 09:12:50');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('613', '28', '2026135010', '2026-09-10 09:12:50'),
 ('614', '28', '2026135266', '2026-09-10 09:12:50'),
 ('615', '28', '2026136056', '2026-09-10 09:12:50'),
 ('616', '28', '2026136066', '2026-09-10 09:12:50'),
@@ -682,7 +614,8 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('623', '28', '2026138182', '2026-09-10 09:12:51'),
 ('624', '28', '2026138240', '2026-09-10 09:12:51'),
 ('625', '28', '2026138334', '2026-09-10 09:12:51'),
-('626', '28', '2026138437', '2026-09-10 09:12:51'),
+('626', '28', '2026138437', '2026-09-10 09:12:51');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('627', '28', '2026138945', '2026-09-10 09:12:51'),
 ('628', '28', '2026139089', '2026-09-10 09:12:51'),
 ('629', '28', '2026139733', '2026-09-10 09:12:51'),
@@ -719,8 +652,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('660', '29', '2026134844', '2026-09-10 09:12:54'),
 ('661', '29', '2026134861', '2026-09-10 09:12:54'),
 ('662', '29', '2026135364', '2026-09-10 09:12:54'),
-('663', '29', '2026135450', '2026-09-10 09:12:54');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('663', '29', '2026135450', '2026-09-10 09:12:54'),
 ('664', '29', '2026135480', '2026-09-10 09:12:54'),
 ('665', '29', '2026135485', '2026-09-10 09:12:54'),
 ('666', '29', '2026135556', '2026-09-10 09:12:55'),
@@ -770,8 +702,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('710', '30', '2026137761', '2026-09-10 09:12:59'),
 ('711', '30', '2026137765', '2026-09-10 09:12:59'),
 ('712', '30', '2026137815', '2026-09-10 09:12:59'),
-('713', '30', '2026137870', '2026-09-10 09:12:59');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('713', '30', '2026137870', '2026-09-10 09:12:59'),
 ('714', '30', '2026137974', '2026-09-10 09:13:00'),
 ('715', '30', '2026138188', '2026-09-10 09:13:00'),
 ('716', '30', '2026138376', '2026-09-10 09:13:00'),
@@ -784,7 +715,8 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('723', '30', '2026142120', '2026-09-10 09:13:01'),
 ('724', '31', 'p008', '2026-09-10 09:13:01'),
 ('725', '31', '2026132738', '2026-09-10 09:13:01'),
-('726', '31', '2026132745', '2026-09-10 09:13:01'),
+('726', '31', '2026132745', '2026-09-10 09:13:01');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('727', '31', '2026132769', '2026-09-10 09:13:01'),
 ('728', '31', '2026133136', '2026-09-10 09:13:01'),
 ('729', '31', '2026133189', '2026-09-10 09:13:01'),
@@ -821,8 +753,7 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('760', '31', '2026138582', '2026-09-10 09:13:05'),
 ('761', '31', '2026139867', '2026-09-10 09:13:05'),
 ('762', '31', '2026139971', '2026-09-10 09:13:05'),
-('763', '31', '2026140296', '2026-09-10 09:13:05');
-INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('763', '31', '2026140296', '2026-09-10 09:13:05'),
 ('764', '31', '2026141488', '2026-09-10 09:13:05'),
 ('765', '32', 'p008', '2026-09-10 09:13:05'),
 ('766', '32', '2026132894', '2026-09-10 09:13:05'),
@@ -866,12 +797,285 @@ INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
 ('804', '32', '2026140716', '2026-09-10 09:13:09'),
 ('805', '32', '2026142386', '2026-09-10 09:13:09'),
 ('806', '33', 'p008', '2026-09-10 09:13:09'),
-('807', '33', '2026139861', '2026-09-10 09:13:09');
-/*!40000 ALTER TABLE `class_members` ENABLE KEYS */;
-UNLOCK TABLES;
+('807', '33', '2026139861', '2026-09-10 09:13:09'),
+('1334', '35', 'P504', '2026-09-10 18:53:31'),
+('1335', '35', '2014106155', '2026-09-10 18:53:32'),
+('1336', '35', '2023119500', '2026-09-10 18:53:32'),
+('1337', '35', '2023119502', '2026-09-10 18:53:32'),
+('1338', '35', '2023119505', '2026-09-10 18:53:32'),
+('1339', '35', '2023119509', '2026-09-10 18:53:32'),
+('1340', '35', '2023119515', '2026-09-10 18:53:32'),
+('1341', '35', '2023119913', '2026-09-10 18:53:32'),
+('1342', '35', '2023119918', '2026-09-10 18:53:32'),
+('1343', '35', '2023119921', '2026-09-10 18:53:32'),
+('1344', '35', '2023119924', '2026-09-10 18:53:32'),
+('1345', '35', '2023119929', '2026-09-10 18:53:32'),
+('1346', '35', '2023119934', '2026-09-10 18:53:32'),
+('1347', '35', '2023119950', '2026-09-10 18:53:32'),
+('1348', '35', '2023119958', '2026-09-10 18:53:32'),
+('1349', '35', '2023120253', '2026-09-10 18:53:32'),
+('1350', '35', '2023120310', '2026-09-10 18:53:32'),
+('1351', '35', '2023120314', '2026-09-10 18:53:32'),
+('1352', '35', '2023120326', '2026-09-10 18:53:32');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('1353', '35', '2023120375', '2026-09-10 18:53:32'),
+('1354', '35', '2023120413', '2026-09-10 18:53:32'),
+('1355', '35', '2023120554', '2026-09-10 18:53:32'),
+('1356', '35', '2023120668', '2026-09-10 18:53:32'),
+('1357', '35', '2023120675', '2026-09-10 18:53:32'),
+('1358', '36', 'P504', '2026-09-10 18:53:32'),
+('1359', '36', '2019113371', '2026-09-10 18:53:35'),
+('1360', '36', '2023119489', '2026-09-10 18:53:35'),
+('1361', '36', '2023119490', '2026-09-10 18:53:35'),
+('1362', '36', '2023119491', '2026-09-10 18:53:35'),
+('1363', '36', '2023119492', '2026-09-10 18:53:35'),
+('1364', '36', '2023119494', '2026-09-10 18:53:35'),
+('1365', '36', '2023119495', '2026-09-10 18:53:35'),
+('1366', '36', '2023119496', '2026-09-10 18:53:35'),
+('1367', '36', '2023119497', '2026-09-10 18:53:35'),
+('1368', '36', '2023119499', '2026-09-10 18:53:35'),
+('1369', '36', '2023119504', '2026-09-10 18:53:35'),
+('1370', '36', '2023119506', '2026-09-10 18:53:35'),
+('1371', '36', '2023119508', '2026-09-10 18:53:35'),
+('1372', '36', '2023119510', '2026-09-10 18:53:35'),
+('1373', '36', '2023119513', '2026-09-10 18:53:35'),
+('1374', '36', '2023119518', '2026-09-10 18:53:35'),
+('1375', '36', '2023119519', '2026-09-10 18:53:35'),
+('1376', '36', '2023119520', '2026-09-10 18:53:35'),
+('1377', '36', '2023119521', '2026-09-10 18:53:35'),
+('1378', '36', '2023119522', '2026-09-10 18:53:35'),
+('1379', '36', '2023119523', '2026-09-10 18:53:35'),
+('1380', '36', '2023119527', '2026-09-10 18:53:35'),
+('1381', '36', '2023119529', '2026-09-10 18:53:35'),
+('1382', '36', '2023119587', '2026-09-10 18:53:35'),
+('1383', '36', '2023119601', '2026-09-10 18:53:35'),
+('1384', '36', '2023119674', '2026-09-10 18:53:35'),
+('1385', '36', '2023119735', '2026-09-10 18:53:35'),
+('1386', '36', '2023119829', '2026-09-10 18:53:35'),
+('1387', '36', '2023119831', '2026-09-10 18:53:35'),
+('1388', '38', 'P504', '2026-09-10 18:53:35'),
+('1389', '38', '2024100311', '2026-09-10 18:53:38'),
+('1390', '38', '2024100673', '2026-09-10 18:53:38'),
+('1391', '38', '2024100709', '2026-09-10 18:53:38'),
+('1392', '38', '2024100800', '2026-09-10 18:53:38'),
+('1393', '38', '2024101406', '2026-09-10 18:53:38'),
+('1394', '38', '2024101422', '2026-09-10 18:53:38'),
+('1395', '38', '2024101436', '2026-09-10 18:53:38'),
+('1396', '38', '2024102227', '2026-09-10 18:53:38'),
+('1397', '38', '2024102340', '2026-09-10 18:53:38'),
+('1398', '38', '2024102596', '2026-09-10 18:53:38'),
+('1399', '38', '2024102894', '2026-09-10 18:53:38'),
+('1400', '38', '2024103115', '2026-09-10 18:53:38'),
+('1401', '38', '2024103243', '2026-09-10 18:53:38'),
+('1402', '38', '2024104028', '2026-09-10 18:53:38'),
+('1403', '38', '2024104118', '2026-09-10 18:53:38'),
+('1404', '38', '2024104260', '2026-09-10 18:53:38'),
+('1405', '38', '2024104303', '2026-09-10 18:53:38'),
+('1406', '38', '2024104436', '2026-09-10 18:53:38'),
+('1407', '38', '2024104488', '2026-09-10 18:53:38'),
+('1408', '38', '2024104492', '2026-09-10 18:53:38'),
+('1409', '38', '2024104648', '2026-09-10 18:53:38'),
+('1410', '38', '2024104731', '2026-09-10 18:53:38'),
+('1411', '38', '2024104862', '2026-09-10 18:53:38'),
+('1412', '38', '2024105131', '2026-09-10 18:53:38'),
+('1413', '38', '2024105262', '2026-09-10 18:53:38'),
+('1414', '38', '2024105442', '2026-09-10 18:53:38'),
+('1415', '38', '2024105809', '2026-09-10 18:53:38'),
+('1416', '38', '2024106045', '2026-09-10 18:53:38'),
+('1417', '38', '2024106098', '2026-09-10 18:53:38'),
+('1418', '38', '2024106110', '2026-09-10 18:53:38'),
+('1419', '38', '2024106343', '2026-09-10 18:53:38'),
+('1420', '38', '2024106656', '2026-09-10 18:53:38'),
+('1421', '38', '2024106899', '2026-09-10 18:53:38'),
+('1422', '38', '2024108422', '2026-09-10 18:53:38'),
+('1423', '38', '2024109215', '2026-09-10 18:53:38'),
+('1424', '38', '2024110736', '2026-09-10 18:53:38'),
+('1425', '39', 'P504', '2026-09-10 18:53:38'),
+('1426', '39', '2024100679', '2026-09-10 18:53:40'),
+('1427', '39', '2024101360', '2026-09-10 18:53:40'),
+('1428', '39', '2024102329', '2026-09-10 18:53:40'),
+('1429', '39', '2024103310', '2026-09-10 18:53:40'),
+('1430', '39', '2024103334', '2026-09-10 18:53:40'),
+('1431', '39', '2024103349', '2026-09-10 18:53:40'),
+('1432', '39', '2024103384', '2026-09-10 18:53:40'),
+('1433', '39', '2024103611', '2026-09-10 18:53:40'),
+('1434', '39', '2024104320', '2026-09-10 18:53:40'),
+('1435', '39', '2024104551', '2026-09-10 18:53:40'),
+('1436', '39', '2024105057', '2026-09-10 18:53:40'),
+('1437', '39', '2024105258', '2026-09-10 18:53:40'),
+('1438', '39', '2024105259', '2026-09-10 18:53:40'),
+('1439', '39', '2024106252', '2026-09-10 18:53:40'),
+('1440', '39', '2024106285', '2026-09-10 18:53:40'),
+('1441', '39', '2024106584', '2026-09-10 18:53:40'),
+('1442', '39', '2024106902', '2026-09-10 18:53:40'),
+('1443', '39', '2024107231', '2026-09-10 18:53:40'),
+('1444', '39', '2024107300', '2026-09-10 18:53:40'),
+('1445', '39', '2024107833', '2026-09-10 18:53:40'),
+('1446', '39', '2024110628', '2026-09-10 18:53:40'),
+('1447', '39', '2024110737', '2026-09-10 18:53:40'),
+('1448', '41', 'P504', '2026-09-10 18:53:40'),
+('1449', '41', '2024109134', '2026-09-10 18:53:43'),
+('1450', '41', '2025132369', '2026-09-10 18:53:43'),
+('1451', '41', '2025132442', '2026-09-10 18:53:43'),
+('1452', '41', '2025132507', '2026-09-10 18:53:43');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('1453', '41', '2025221086', '2026-09-10 18:53:43'),
+('1454', '41', '2025221105', '2026-09-10 18:53:43'),
+('1455', '41', '2025221313', '2026-09-10 18:53:43'),
+('1456', '41', '2025221405', '2026-09-10 18:53:43'),
+('1457', '41', '2025221419', '2026-09-10 18:53:43'),
+('1458', '41', '2025222016', '2026-09-10 18:53:43'),
+('1459', '41', '2025222161', '2026-09-10 18:53:43'),
+('1460', '41', '2025222232', '2026-09-10 18:53:43'),
+('1461', '41', '2025222400', '2026-09-10 18:53:43'),
+('1462', '41', '2025222432', '2026-09-10 18:53:43'),
+('1463', '41', '2025222645', '2026-09-10 18:53:43'),
+('1464', '41', '2025222709', '2026-09-10 18:53:43'),
+('1465', '41', '2025222749', '2026-09-10 18:53:43'),
+('1466', '41', '2025223419', '2026-09-10 18:53:43'),
+('1467', '41', '2025224641', '2026-09-10 18:53:43'),
+('1468', '41', '2025224720', '2026-09-10 18:53:43'),
+('1469', '41', '2025225322', '2026-09-10 18:53:43'),
+('1470', '41', '2025225756', '2026-09-10 18:53:43'),
+('1471', '41', '2025226312', '2026-09-10 18:53:43'),
+('1472', '41', '2025226391', '2026-09-10 18:53:43'),
+('1473', '41', '2025226668', '2026-09-10 18:53:43'),
+('1474', '41', '2025226824', '2026-09-10 18:53:43'),
+('1475', '41', '2025226933', '2026-09-10 18:53:43'),
+('1476', '41', '2025227410', '2026-09-10 18:53:43'),
+('1477', '41', '2025228096', '2026-09-10 18:53:43'),
+('1478', '41', '2025228225', '2026-09-10 18:53:43'),
+('1479', '41', '2025229368', '2026-09-10 18:53:43'),
+('1480', '41', '2025229583', '2026-09-10 18:53:43'),
+('1481', '41', '2025229688', '2026-09-10 18:53:43'),
+('1482', '41', '2025229706', '2026-09-10 18:53:43'),
+('1483', '41', '2025229738', '2026-09-10 18:53:43'),
+('1484', '41', '2025229832', '2026-09-10 18:53:43'),
+('1485', '41', '2025229850', '2026-09-10 18:53:43'),
+('1486', '42', 'P504', '2026-09-10 18:53:43'),
+('1487', '42', '2025221314', '2026-09-10 18:53:50'),
+('1488', '42', '2025221340', '2026-09-10 18:53:50'),
+('1489', '42', '2025221374', '2026-09-10 18:53:50'),
+('1490', '42', '2025221396', '2026-09-10 18:53:50'),
+('1491', '42', '2025221458', '2026-09-10 18:53:50'),
+('1492', '42', '2025221461', '2026-09-10 18:53:50'),
+('1493', '42', '2025221489', '2026-09-10 18:53:50'),
+('1494', '42', '2025221555', '2026-09-10 18:53:50'),
+('1495', '42', '2025221594', '2026-09-10 18:53:50'),
+('1496', '42', '2025221712', '2026-09-10 18:53:50'),
+('1497', '42', '2025222095', '2026-09-10 18:53:50'),
+('1498', '42', '2025222126', '2026-09-10 18:53:50'),
+('1499', '42', '2025222210', '2026-09-10 18:53:50'),
+('1500', '42', '2025222338', '2026-09-10 18:53:50'),
+('1501', '42', '2025222831', '2026-09-10 18:53:50'),
+('1502', '42', '2025223877', '2026-09-10 18:53:50'),
+('1503', '42', '2025223885', '2026-09-10 18:53:50'),
+('1504', '42', '2025224059', '2026-09-10 18:53:50'),
+('1505', '42', '2025224097', '2026-09-10 18:53:50'),
+('1506', '42', '2025224367', '2026-09-10 18:53:50'),
+('1507', '42', '2025224439', '2026-09-10 18:53:50'),
+('1508', '42', '2025225705', '2026-09-10 18:53:50'),
+('1509', '42', '2025225746', '2026-09-10 18:53:50'),
+('1510', '42', '2025226065', '2026-09-10 18:53:50'),
+('1511', '42', '2025226431', '2026-09-10 18:53:50'),
+('1512', '42', '2025226531', '2026-09-10 18:53:50'),
+('1513', '42', '2025227083', '2026-09-10 18:53:50'),
+('1514', '42', '2025227325', '2026-09-10 18:53:50'),
+('1515', '42', '2025227457', '2026-09-10 18:53:50'),
+('1516', '42', '2025227507', '2026-09-10 18:53:50'),
+('1517', '42', '2025227513', '2026-09-10 18:53:50'),
+('1518', '42', '2025227703', '2026-09-10 18:53:50'),
+('1519', '42', '2025227909', '2026-09-10 18:53:50'),
+('1520', '42', '2025228476', '2026-09-10 18:53:50'),
+('1521', '42', '2025228478', '2026-09-10 18:53:50'),
+('1522', '42', '2025229564', '2026-09-10 18:53:50'),
+('1523', '42', '2025229655', '2026-09-10 18:53:50'),
+('1524', '44', 'P504', '2026-09-10 18:53:50'),
+('1525', '44', '2026132797', '2026-09-10 18:53:54'),
+('1526', '44', '2026132893', '2026-09-10 18:53:54'),
+('1527', '44', '2026132966', '2026-09-10 18:53:54'),
+('1528', '44', '2026133292', '2026-09-10 18:53:54'),
+('1529', '44', '2026133378', '2026-09-10 18:53:54'),
+('1530', '44', '2026133451', '2026-09-10 18:53:54'),
+('1531', '44', '2026133465', '2026-09-10 18:53:54'),
+('1532', '44', '2026133822', '2026-09-10 18:53:54'),
+('1533', '44', '2026134461', '2026-09-10 18:53:54'),
+('1534', '44', '2026134542', '2026-09-10 18:53:54'),
+('1535', '44', '2026134656', '2026-09-10 18:53:54'),
+('1536', '44', '2026135190', '2026-09-10 18:53:54'),
+('1537', '44', '2026135193', '2026-09-10 18:53:54'),
+('1538', '44', '2026135305', '2026-09-10 18:53:54'),
+('1539', '44', '2026135317', '2026-09-10 18:53:54'),
+('1540', '44', '2026135836', '2026-09-10 18:53:54'),
+('1541', '44', '2026136099', '2026-09-10 18:53:54'),
+('1542', '44', '2026136145', '2026-09-10 18:53:54'),
+('1543', '44', '2026136217', '2026-09-10 18:53:54'),
+('1544', '44', '2026137638', '2026-09-10 18:53:54'),
+('1545', '44', '2026138548', '2026-09-10 18:53:54'),
+('1546', '44', '2026138725', '2026-09-10 18:53:54'),
+('1547', '44', '2026139034', '2026-09-10 18:53:54'),
+('1548', '44', '2026139322', '2026-09-10 18:53:54'),
+('1549', '44', '2026139373', '2026-09-10 18:53:54'),
+('1550', '44', '2026140239', '2026-09-10 18:53:54'),
+('1551', '44', '2026140601', '2026-09-10 18:53:54'),
+('1552', '44', '2026140654', '2026-09-10 18:53:54');
+INSERT INTO `class_members` (`id`, `class_id`, `user_code`, `joined_at`) VALUES
+('1553', '44', '2026141227', '2026-09-10 18:53:54'),
+('1554', '44', '2026141442', '2026-09-10 18:53:54'),
+('1555', '44', '2026141503', '2026-09-10 18:53:54'),
+('1556', '44', '2026141655', '2026-09-10 18:53:54'),
+('1557', '44', '2026141810', '2026-09-10 18:53:54'),
+('1558', '44', '2026142084', '2026-09-10 18:53:54'),
+('1559', '44', '2026142445', '2026-09-10 18:53:54'),
+('1560', '44', '2026142689', '2026-09-10 18:53:54'),
+('1561', '45', 'P504', '2026-09-10 18:53:54'),
+('1562', '45', '2026133584', '2026-09-10 18:53:57'),
+('1563', '45', '2026133653', '2026-09-10 18:53:57'),
+('1564', '45', '2026133697', '2026-09-10 18:53:57'),
+('1565', '45', '2026134238', '2026-09-10 18:53:57'),
+('1566', '45', '2026134320', '2026-09-10 18:53:57'),
+('1567', '45', '2026134718', '2026-09-10 18:53:57'),
+('1568', '45', '2026135405', '2026-09-10 18:53:57'),
+('1569', '45', '2026135604', '2026-09-10 18:53:57'),
+('1570', '45', '2026136129', '2026-09-10 18:53:57'),
+('1571', '45', '2026136219', '2026-09-10 18:53:57'),
+('1572', '45', '2026136319', '2026-09-10 18:53:57'),
+('1573', '45', '2026136938', '2026-09-10 18:53:57'),
+('1574', '45', '2026137111', '2026-09-10 18:53:57'),
+('1575', '45', '2026137291', '2026-09-10 18:53:57'),
+('1576', '45', '2026137350', '2026-09-10 18:53:57'),
+('1577', '45', '2026137919', '2026-09-10 18:53:57'),
+('1578', '45', '2026137925', '2026-09-10 18:53:57'),
+('1579', '45', '2026138264', '2026-09-10 18:53:57'),
+('1580', '45', '2026138490', '2026-09-10 18:53:57'),
+('1581', '45', '2026138584', '2026-09-10 18:53:57'),
+('1582', '45', '2026138718', '2026-09-10 18:53:57'),
+('1583', '45', '2026138761', '2026-09-10 18:53:57'),
+('1584', '45', '2026138812', '2026-09-10 18:53:57'),
+('1585', '45', '2026138826', '2026-09-10 18:53:57'),
+('1586', '45', '2026139310', '2026-09-10 18:53:57'),
+('1587', '45', '2026139398', '2026-09-10 18:53:57'),
+('1588', '45', '2026139548', '2026-09-10 18:53:57'),
+('1589', '45', '2026140118', '2026-09-10 18:53:57'),
+('1590', '45', '2026140690', '2026-09-10 18:53:57'),
+('1591', '45', '2026140781', '2026-09-10 18:53:57'),
+('1592', '45', '2026140882', '2026-09-10 18:53:57'),
+('1593', '45', '2026140961', '2026-09-10 18:53:57'),
+('1594', '45', '2026140967', '2026-09-10 18:53:57'),
+('1595', '45', '2026141754', '2026-09-10 18:53:57'),
+('1596', '45', '2026142269', '2026-09-10 18:53:57'),
+('1597', '45', '2026142529', '2026-09-10 18:53:57'),
+('1598', '45', '2026142686', '2026-09-10 18:53:57'),
+('2845', '12', '2023119490', '2026-09-17 20:14:33'),
+('2846', '21', '2023119490', '2026-09-17 20:14:33'),
+('2847', '23', '2023119490', '2026-09-17 20:14:33'),
+('2848', '25', '2023119490', '2026-09-17 20:14:33'),
+('2849', '38', '2023119490', '2026-09-17 20:14:33'),
+('2850', '42', '2023119490', '2026-09-17 20:14:33'),
+('2851', '44', '2023119490', '2026-09-17 20:14:33');
 
 -- --------------------------------------------------------
--- Table structure for `class_module_links`
+-- Table structure for table `class_module_links`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_module_links`;
@@ -887,7 +1091,7 @@ CREATE TABLE `class_module_links` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `class_modules`
+-- Table structure for table `class_modules`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_modules`;
@@ -911,16 +1115,8 @@ CREATE TABLE `class_modules` (
   KEY `idx_topic` (`topic`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Dumping data for table `class_modules`
-LOCK TABLES `class_modules` WRITE;
-/*!40000 ALTER TABLE `class_modules` DISABLE KEYS */;
-INSERT INTO `class_modules` (`id`, `class_id`, `folder_id`, `uploaded_by`, `title`, `filename`, `original_name`, `topic`, `file_size`, `uploaded_at`, `term`, `teacher_code`, `description`, `file_type`) VALUES
-('1', '4', NULL, 'teacher', 'SOCA Insight', 'mod_6a7914b8bb33c.pdf', 'SOCA Insight.pdf', '', '135185', '2026-08-10 08:00:56', 'midterm', '', NULL, NULL);
-/*!40000 ALTER TABLE `class_modules` ENABLE KEYS */;
-UNLOCK TABLES;
-
 -- --------------------------------------------------------
--- Table structure for `class_record_columns`
+-- Table structure for table `class_record_columns`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_record_columns`;
@@ -940,23 +1136,22 @@ CREATE TABLE `class_record_columns` (
   `attendance_session_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `class_id` (`class_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_record_columns`
-LOCK TABLES `class_record_columns` WRITE;
-/*!40000 ALTER TABLE `class_record_columns` DISABLE KEYS */;
+
 INSERT INTO `class_record_columns` (`id`, `class_id`, `term`, `component`, `title`, `max_score`, `sort_order`, `session_id`, `quiz_id`, `assignment_id`, `is_f2f`, `created_at`, `attendance_session_id`) VALUES
-('1', '2', 'midterm', 'written', 'quiz1', '40.00', '0', NULL, '1', NULL, '0', '2026-08-09 23:55:52', NULL),
-('2', '4', 'midterm', 'written', 'Aug 13', '2.00', '0', '1', NULL, NULL, '0', '2026-08-13 22:27:56', '2'),
-('3', '4', 'midterm', 'written', 'Aug 13', '2.00', '0', '2', NULL, NULL, '0', '2026-08-16 12:55:31', '3'),
-('4', '4', 'midterm', 'written', 'Aug 17', '2.00', '0', '3', NULL, NULL, '0', '2026-08-17 21:13:14', '4'),
-('7', '2', 'midterm', 'exam', '1', '100.00', '0', NULL, NULL, NULL, '0', '2026-09-10 00:10:02', NULL),
-('9', '2', 'midterm', 'attendance', 'Sep 10', '2.00', '0', '4', NULL, NULL, '0', '2026-09-10 01:01:27', '1');
-/*!40000 ALTER TABLE `class_record_columns` ENABLE KEYS */;
-UNLOCK TABLES;
+('15', '10', 'midterm', 'attendance', 'Sep 10', '2.00', '0', '7', NULL, NULL, '0', '2026-09-10 19:07:48', '5'),
+('16', '10', 'midterm', 'attendance', 'Sep 11', '2.00', '0', '8', NULL, NULL, '0', '2026-09-11 09:54:58', '6'),
+('17', '10', 'midterm', 'written', 'quiz 1', '4.00', '99', NULL, '13', NULL, '0', '2026-09-11 20:23:57', NULL),
+('21', '9', 'midterm', 'deportment', '1', '10.00', '0', NULL, NULL, NULL, '0', '2026-09-16 21:13:51', NULL),
+('24', '10', 'midterm', 'attendance', 'Sep 16', '2.00', '0', '12', NULL, NULL, '0', '2026-09-16 22:27:22', '7'),
+('25', '10', 'midterm', 'attendance', 'Sep 16', '2.00', '0', '13', NULL, NULL, '0', '2026-09-16 22:52:33', '8'),
+('26', '10', 'midterm', 'attendance', 'Sep 17', '2.00', '0', '14', NULL, NULL, '0', '2026-09-17 16:42:19', '9'),
+('27', '10', 'midterm', 'performance', 'PT 1', '100.00', '0', NULL, NULL, NULL, '0', '2026-09-17 18:09:12', NULL);
 
 -- --------------------------------------------------------
--- Table structure for `class_record_scores`
+-- Table structure for table `class_record_scores`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_record_scores`;
@@ -969,143 +1164,169 @@ CREATE TABLE `class_record_scores` (
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `col_student` (`column_id`,`student_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=397 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3402 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_record_scores`
-LOCK TABLES `class_record_scores` WRITE;
-/*!40000 ALTER TABLE `class_record_scores` DISABLE KEYS */;
+
 INSERT INTO `class_record_scores` (`id`, `column_id`, `class_id`, `student_code`, `score`, `updated_at`) VALUES
-('1', '1', '2', '2023119490', '7.00', '2026-08-10 00:04:06'),
-('2', '2', '4', '2023119490', '0.00', '2026-09-10 02:15:13'),
-('28', '7', '2', '2023119494', NULL, '2026-09-10 00:10:10'),
-('29', '7', '2', '2023119518', NULL, '2026-09-10 00:10:11'),
-('30', '7', '2', '2023119519', NULL, '2026-09-10 00:10:11'),
-('33', '9', '2', '2023119490', '2.00', '2026-09-10 02:13:53'),
-('59', '9', '2', '2019113371', '0.00', '2026-09-10 02:04:16'),
-('60', '9', '2', '2023119489', '0.00', '2026-09-10 02:04:16'),
-('61', '9', '2', '2023119491', '0.00', '2026-09-10 02:04:16'),
-('62', '9', '2', '2023119492', '0.00', '2026-09-10 02:04:16'),
-('63', '9', '2', '2023119494', '0.00', '2026-09-10 02:04:16'),
-('64', '9', '2', '2023119495', '0.00', '2026-09-10 02:04:16'),
-('65', '9', '2', '2023119496', '0.00', '2026-09-10 02:04:16'),
-('66', '9', '2', '2023119497', '0.00', '2026-09-10 02:04:16'),
-('67', '9', '2', '2023119499', '0.00', '2026-09-10 02:04:16'),
-('68', '9', '2', '2023119504', '0.00', '2026-09-10 02:04:16'),
-('69', '9', '2', '2023119506', '0.00', '2026-09-10 02:04:16'),
-('70', '9', '2', '2023119508', '0.00', '2026-09-10 02:04:16'),
-('71', '9', '2', '2023119510', '0.00', '2026-09-10 02:04:16'),
-('72', '9', '2', '2023119513', '0.00', '2026-09-10 02:04:16'),
-('73', '9', '2', '2023119518', '0.00', '2026-09-10 02:04:16'),
-('74', '9', '2', '2023119519', '0.00', '2026-09-10 02:04:16'),
-('75', '9', '2', '2023119520', '0.00', '2026-09-10 02:04:17'),
-('76', '9', '2', '2023119521', '0.00', '2026-09-10 02:04:17'),
-('77', '9', '2', '2023119522', '0.00', '2026-09-10 02:04:17'),
-('78', '9', '2', '2023119523', '0.00', '2026-09-10 02:04:17'),
-('79', '9', '2', '2023119527', '0.00', '2026-09-10 02:04:17'),
-('80', '9', '2', '2023119529', '0.00', '2026-09-10 02:04:17'),
-('81', '9', '2', '2023119587', '0.00', '2026-09-10 02:04:17'),
-('82', '9', '2', '2023119601', '0.00', '2026-09-10 02:04:17'),
-('83', '9', '2', '2023119674', '0.00', '2026-09-10 02:04:17'),
-('84', '9', '2', '2023119735', '0.00', '2026-09-10 02:04:17'),
-('85', '9', '2', '2023119829', '0.00', '2026-09-10 02:04:17'),
-('86', '9', '2', '2023119831', '0.00', '2026-09-10 02:04:17'),
-('87', '9', '2', 'teacher', '0.00', '2026-09-10 02:04:17'),
-('151', '2', '4', '2019113371', '0.00', '2026-09-10 02:15:13'),
-('152', '2', '4', '2023119489', '0.00', '2026-09-10 02:15:13'),
-('153', '2', '4', '2023119491', '0.00', '2026-09-10 02:15:13'),
-('154', '2', '4', '2023119492', '0.00', '2026-09-10 02:15:13'),
-('155', '2', '4', '2023119494', '0.00', '2026-09-10 02:15:13'),
-('156', '2', '4', '2023119495', '0.00', '2026-09-10 02:15:13'),
-('157', '2', '4', '2023119496', '0.00', '2026-09-10 02:15:13'),
-('158', '2', '4', '2023119497', '0.00', '2026-09-10 02:15:13'),
-('159', '2', '4', '2023119499', '0.00', '2026-09-10 02:15:13'),
-('160', '2', '4', '2023119504', '0.00', '2026-09-10 02:15:13'),
-('161', '2', '4', '2023119506', '0.00', '2026-09-10 02:15:13'),
-('162', '2', '4', '2023119508', '0.00', '2026-09-10 02:15:13'),
-('163', '2', '4', '2023119510', '0.00', '2026-09-10 02:15:13'),
-('164', '2', '4', '2023119513', '0.00', '2026-09-10 02:15:13'),
-('165', '2', '4', '2023119518', '0.00', '2026-09-10 02:15:13');
+('397', '15', '10', '2019113371', '0.00', '2026-09-10 19:07:48'),
+('398', '15', '10', '2023119489', '0.00', '2026-09-10 19:07:48'),
+('399', '15', '10', '2023119490', '0.00', '2026-09-10 19:07:48'),
+('400', '15', '10', '2023119491', '0.00', '2026-09-10 19:07:48'),
+('401', '15', '10', '2023119492', '0.00', '2026-09-10 19:07:48'),
+('402', '15', '10', '2023119494', '0.00', '2026-09-10 19:07:48'),
+('403', '15', '10', '2023119495', '0.00', '2026-09-10 19:07:48'),
+('404', '15', '10', '2023119496', '0.00', '2026-09-10 19:07:48'),
+('405', '15', '10', '2023119497', '0.00', '2026-09-10 19:07:48'),
+('406', '15', '10', '2023119499', '0.00', '2026-09-10 19:07:48'),
+('407', '15', '10', '2023119504', '0.00', '2026-09-10 19:07:48'),
+('408', '15', '10', '2023119506', '0.00', '2026-09-10 19:07:48'),
+('409', '15', '10', '2023119508', '0.00', '2026-09-10 19:07:48'),
+('410', '15', '10', '2023119510', '0.00', '2026-09-10 19:07:48'),
+('411', '15', '10', '2023119513', '0.00', '2026-09-10 19:07:48'),
+('412', '15', '10', '2023119518', '0.00', '2026-09-10 19:07:48'),
+('413', '15', '10', '2023119519', '0.00', '2026-09-10 19:07:48'),
+('414', '15', '10', '2023119520', '0.00', '2026-09-10 19:07:48'),
+('415', '15', '10', '2023119521', '0.00', '2026-09-10 19:07:48'),
+('416', '15', '10', '2023119522', '0.00', '2026-09-10 19:07:48'),
+('417', '15', '10', '2023119523', '0.00', '2026-09-10 19:07:48'),
+('418', '15', '10', '2023119527', '0.00', '2026-09-10 19:07:48'),
+('419', '15', '10', '2023119529', '0.00', '2026-09-10 19:07:49'),
+('420', '15', '10', '2023119587', '0.00', '2026-09-10 19:07:49'),
+('421', '15', '10', '2023119601', '0.00', '2026-09-10 19:07:49'),
+('422', '15', '10', '2023119674', '0.00', '2026-09-10 19:07:49'),
+('423', '15', '10', '2023119735', '0.00', '2026-09-10 19:07:49'),
+('424', '15', '10', '2023119829', '0.00', '2026-09-10 19:07:49'),
+('425', '15', '10', '2023119831', '0.00', '2026-09-10 19:07:49'),
+('426', '15', '10', 'p005', '0.00', '2026-09-10 19:07:49'),
+('457', '16', '10', '2023119490', '2.00', '2026-09-11 09:56:53'),
+('531', '16', '10', '2023119494', '0.00', '2026-09-12 00:04:52'),
+('540', '16', '10', '2023119518', '0.00', '2026-09-12 00:04:16'),
+('759', '16', '10', '2023119519', '0.00', '2026-09-12 00:04:20'),
+('762', '16', '10', '2023119587', '0.00', '2026-09-12 00:04:23'),
+('849', '16', '10', '2019113371', '0.00', '2026-09-12 00:06:05'),
+('850', '16', '10', '2023119489', '0.00', '2026-09-12 00:06:05'),
+('851', '16', '10', '2023119491', '0.00', '2026-09-12 00:06:05'),
+('852', '16', '10', '2023119492', '0.00', '2026-09-12 00:06:05'),
+('853', '16', '10', '2023119495', '0.00', '2026-09-12 00:06:05'),
+('854', '16', '10', '2023119496', '0.00', '2026-09-12 00:06:05'),
+('855', '16', '10', '2023119497', '0.00', '2026-09-12 00:06:05'),
+('856', '16', '10', '2023119499', '0.00', '2026-09-12 00:06:05'),
+('857', '16', '10', '2023119504', '0.00', '2026-09-12 00:06:05'),
+('858', '16', '10', '2023119506', '0.00', '2026-09-12 00:06:05'),
+('859', '16', '10', '2023119508', '0.00', '2026-09-12 00:06:05'),
+('860', '16', '10', '2023119510', '0.00', '2026-09-12 00:06:05'),
+('861', '16', '10', '2023119513', '0.00', '2026-09-12 00:06:05'),
+('862', '16', '10', '2023119520', '0.00', '2026-09-12 00:06:05'),
+('863', '16', '10', '2023119521', '0.00', '2026-09-12 00:06:05'),
+('864', '16', '10', '2023119522', '0.00', '2026-09-12 00:06:05'),
+('865', '16', '10', '2023119523', '0.00', '2026-09-12 00:06:05'),
+('866', '16', '10', '2023119527', '0.00', '2026-09-12 00:06:05'),
+('867', '16', '10', '2023119529', '0.00', '2026-09-12 00:06:05'),
+('868', '16', '10', '2023119601', '0.00', '2026-09-12 00:06:05'),
+('869', '16', '10', '2023119674', '0.00', '2026-09-12 00:06:05'),
+('870', '16', '10', '2023119735', '0.00', '2026-09-12 00:06:05'),
+('871', '16', '10', '2023119829', '0.00', '2026-09-12 00:06:05'),
+('872', '16', '10', '2023119831', '0.00', '2026-09-12 00:06:05'),
+('873', '16', '10', 'p005', '0.00', '2026-09-12 00:06:05'),
+('935', '17', '10', '2023119490', '2.00', '2026-09-15 23:36:46'),
+('996', '21', '9', '2023119921', '10.00', '2026-09-16 21:13:55'),
+('1736', '24', '10', '2019113371', '0.00', '2026-09-16 22:27:22'),
+('1737', '24', '10', '2023119489', '0.00', '2026-09-16 22:27:22'),
+('1738', '24', '10', '2023119490', '0.00', '2026-09-16 22:27:22'),
+('1739', '24', '10', '2023119491', '0.00', '2026-09-16 22:27:22'),
+('1740', '24', '10', '2023119492', '0.00', '2026-09-16 22:27:22'),
+('1741', '24', '10', '2023119494', '0.00', '2026-09-16 22:27:22'),
+('1742', '24', '10', '2023119495', '0.00', '2026-09-16 22:27:22'),
+('1743', '24', '10', '2023119496', '0.00', '2026-09-16 22:27:22'),
+('1744', '24', '10', '2023119497', '0.00', '2026-09-16 22:27:22'),
+('1745', '24', '10', '2023119499', '0.00', '2026-09-16 22:27:22'),
+('1746', '24', '10', '2023119504', '0.00', '2026-09-16 22:27:22'),
+('1747', '24', '10', '2023119506', '0.00', '2026-09-16 22:27:22'),
+('1748', '24', '10', '2023119508', '0.00', '2026-09-16 22:27:22'),
+('1749', '24', '10', '2023119510', '0.00', '2026-09-16 22:27:22'),
+('1750', '24', '10', '2023119513', '0.00', '2026-09-16 22:27:22'),
+('1751', '24', '10', '2023119518', '0.00', '2026-09-16 22:27:22'),
+('1752', '24', '10', '2023119519', '0.00', '2026-09-16 22:27:22'),
+('1753', '24', '10', '2023119520', '0.00', '2026-09-16 22:27:22'),
+('1754', '24', '10', '2023119521', '0.00', '2026-09-16 22:27:22'),
+('1755', '24', '10', '2023119522', '0.00', '2026-09-16 22:27:22'),
+('1756', '24', '10', '2023119523', '0.00', '2026-09-16 22:27:22'),
+('1757', '24', '10', '2023119527', '0.00', '2026-09-16 22:27:22'),
+('1758', '24', '10', '2023119529', '0.00', '2026-09-16 22:27:22'),
+('1759', '24', '10', '2023119587', '0.00', '2026-09-16 22:27:22'),
+('1760', '24', '10', '2023119601', '0.00', '2026-09-16 22:27:22'),
+('1761', '24', '10', '2023119674', '0.00', '2026-09-16 22:27:22'),
+('1762', '24', '10', '2023119735', '0.00', '2026-09-16 22:27:22'),
+('1763', '24', '10', '2023119829', '0.00', '2026-09-16 22:27:22'),
+('1764', '24', '10', '2023119831', '0.00', '2026-09-16 22:27:22'),
+('1765', '24', '10', 'p005', '0.00', '2026-09-16 22:27:22'),
+('1766', '25', '10', '2023119490', '2.00', '2026-09-16 23:51:27'),
+('1781', '25', '10', '2019113371', '0.00', '2026-09-16 23:56:39'),
+('1782', '25', '10', '2023119489', '0.00', '2026-09-16 23:56:39'),
+('1783', '25', '10', '2023119491', '0.00', '2026-09-16 23:56:39'),
+('1784', '25', '10', '2023119492', '0.00', '2026-09-16 23:56:39'),
+('1785', '25', '10', '2023119494', '0.00', '2026-09-16 23:56:40'),
+('1786', '25', '10', '2023119495', '0.00', '2026-09-16 23:56:40'),
+('1787', '25', '10', '2023119496', '0.00', '2026-09-16 23:56:40');
 INSERT INTO `class_record_scores` (`id`, `column_id`, `class_id`, `student_code`, `score`, `updated_at`) VALUES
-('166', '2', '4', '2023119519', '0.00', '2026-09-10 02:15:13'),
-('167', '2', '4', '2023119520', '0.00', '2026-09-10 02:15:13'),
-('168', '2', '4', '2023119521', '0.00', '2026-09-10 02:15:13'),
-('169', '2', '4', '2023119522', '0.00', '2026-09-10 02:15:13'),
-('170', '2', '4', '2023119523', '0.00', '2026-09-10 02:15:13'),
-('171', '2', '4', '2023119527', '0.00', '2026-09-10 02:15:13'),
-('172', '2', '4', '2023119529', '0.00', '2026-09-10 02:15:13'),
-('173', '2', '4', '2023119587', '0.00', '2026-09-10 02:15:13'),
-('174', '2', '4', '2023119601', '0.00', '2026-09-10 02:15:13'),
-('175', '2', '4', '2023119674', '0.00', '2026-09-10 02:15:13'),
-('176', '2', '4', '2023119735', '0.00', '2026-09-10 02:15:13'),
-('177', '2', '4', '2023119829', '0.00', '2026-09-10 02:15:13'),
-('178', '2', '4', '2023119831', '0.00', '2026-09-10 02:15:13'),
-('179', '2', '4', 'teacher', '0.00', '2026-09-10 02:15:13'),
-('180', '3', '4', '2019113371', '0.00', '2026-09-10 02:15:13'),
-('181', '3', '4', '2023119489', '0.00', '2026-09-10 02:15:13'),
-('182', '3', '4', '2023119490', '0.00', '2026-09-10 02:15:13'),
-('183', '3', '4', '2023119491', '0.00', '2026-09-10 02:15:13'),
-('184', '3', '4', '2023119492', '0.00', '2026-09-10 02:15:13'),
-('185', '3', '4', '2023119494', '0.00', '2026-09-10 02:15:14'),
-('186', '3', '4', '2023119495', '0.00', '2026-09-10 02:15:14'),
-('187', '3', '4', '2023119496', '0.00', '2026-09-10 02:15:14'),
-('188', '3', '4', '2023119497', '0.00', '2026-09-10 02:15:14'),
-('189', '3', '4', '2023119499', '0.00', '2026-09-10 02:15:14'),
-('190', '3', '4', '2023119504', '0.00', '2026-09-10 02:15:14'),
-('191', '3', '4', '2023119506', '0.00', '2026-09-10 02:15:14'),
-('192', '3', '4', '2023119508', '0.00', '2026-09-10 02:15:14'),
-('193', '3', '4', '2023119510', '0.00', '2026-09-10 02:15:14'),
-('194', '3', '4', '2023119513', '0.00', '2026-09-10 02:15:14'),
-('195', '3', '4', '2023119518', '0.00', '2026-09-10 02:15:14'),
-('196', '3', '4', '2023119519', '0.00', '2026-09-10 02:15:14'),
-('197', '3', '4', '2023119520', '0.00', '2026-09-10 02:15:14'),
-('198', '3', '4', '2023119521', '0.00', '2026-09-10 02:15:14'),
-('199', '3', '4', '2023119522', '0.00', '2026-09-10 02:15:14'),
-('200', '3', '4', '2023119523', '0.00', '2026-09-10 02:15:14'),
-('201', '3', '4', '2023119527', '0.00', '2026-09-10 02:15:14'),
-('202', '3', '4', '2023119529', '0.00', '2026-09-10 02:15:14'),
-('203', '3', '4', '2023119587', '0.00', '2026-09-10 02:15:14'),
-('204', '3', '4', '2023119601', '0.00', '2026-09-10 02:15:14'),
-('205', '3', '4', '2023119674', '0.00', '2026-09-10 02:15:14'),
-('206', '3', '4', '2023119735', '0.00', '2026-09-10 02:15:14'),
-('207', '3', '4', '2023119829', '0.00', '2026-09-10 02:15:14'),
-('208', '3', '4', '2023119831', '0.00', '2026-09-10 02:15:14'),
-('209', '3', '4', 'teacher', '0.00', '2026-09-10 02:15:14'),
-('210', '4', '4', '2019113371', '0.00', '2026-09-10 02:15:14'),
-('211', '4', '4', '2023119489', '0.00', '2026-09-10 02:15:14'),
-('212', '4', '4', '2023119490', '0.00', '2026-09-10 02:15:14'),
-('213', '4', '4', '2023119491', '0.00', '2026-09-10 02:15:14'),
-('214', '4', '4', '2023119492', '0.00', '2026-09-10 02:15:14'),
-('215', '4', '4', '2023119494', '0.00', '2026-09-10 02:15:14');
-INSERT INTO `class_record_scores` (`id`, `column_id`, `class_id`, `student_code`, `score`, `updated_at`) VALUES
-('216', '4', '4', '2023119495', '0.00', '2026-09-10 02:15:14'),
-('217', '4', '4', '2023119496', '0.00', '2026-09-10 02:15:14'),
-('218', '4', '4', '2023119497', '0.00', '2026-09-10 02:15:14'),
-('219', '4', '4', '2023119499', '0.00', '2026-09-10 02:15:14'),
-('220', '4', '4', '2023119504', '0.00', '2026-09-10 02:15:14'),
-('221', '4', '4', '2023119506', '0.00', '2026-09-10 02:15:14'),
-('222', '4', '4', '2023119508', '0.00', '2026-09-10 02:15:14'),
-('223', '4', '4', '2023119510', '0.00', '2026-09-10 02:15:14'),
-('224', '4', '4', '2023119513', '0.00', '2026-09-10 02:15:14'),
-('225', '4', '4', '2023119518', '0.00', '2026-09-10 02:15:14'),
-('226', '4', '4', '2023119519', '0.00', '2026-09-10 02:15:14'),
-('227', '4', '4', '2023119520', '0.00', '2026-09-10 02:15:14'),
-('228', '4', '4', '2023119521', '0.00', '2026-09-10 02:15:14'),
-('229', '4', '4', '2023119522', '0.00', '2026-09-10 02:15:14'),
-('230', '4', '4', '2023119523', '0.00', '2026-09-10 02:15:14'),
-('231', '4', '4', '2023119527', '0.00', '2026-09-10 02:15:14'),
-('232', '4', '4', '2023119529', '0.00', '2026-09-10 02:15:14'),
-('233', '4', '4', '2023119587', '0.00', '2026-09-10 02:15:14'),
-('234', '4', '4', '2023119601', '0.00', '2026-09-10 02:15:14'),
-('235', '4', '4', '2023119674', '0.00', '2026-09-10 02:15:14'),
-('236', '4', '4', '2023119735', '0.00', '2026-09-10 02:15:14'),
-('237', '4', '4', '2023119829', '0.00', '2026-09-10 02:15:14'),
-('238', '4', '4', '2023119831', '0.00', '2026-09-10 02:15:14'),
-('239', '4', '4', 'teacher', '0.00', '2026-09-10 02:15:14');
-/*!40000 ALTER TABLE `class_record_scores` ENABLE KEYS */;
-UNLOCK TABLES;
+('1788', '25', '10', '2023119497', '0.00', '2026-09-16 23:56:41'),
+('1789', '25', '10', '2023119499', '0.00', '2026-09-16 23:56:41'),
+('1790', '25', '10', '2023119504', '0.00', '2026-09-16 23:56:42'),
+('1791', '25', '10', '2023119506', '0.00', '2026-09-16 23:56:42'),
+('1792', '25', '10', '2023119508', '0.00', '2026-09-16 23:56:44'),
+('1793', '25', '10', '2023119510', '0.00', '2026-09-16 23:56:45'),
+('1794', '25', '10', '2023119513', '0.00', '2026-09-16 23:56:45'),
+('1795', '25', '10', '2023119518', '0.00', '2026-09-16 23:56:45'),
+('1796', '25', '10', '2023119519', '0.00', '2026-09-16 23:56:45'),
+('1797', '25', '10', '2023119520', '0.00', '2026-09-16 23:56:46'),
+('1798', '25', '10', '2023119521', '0.00', '2026-09-16 23:56:46'),
+('1799', '25', '10', '2023119522', '0.00', '2026-09-16 23:56:46'),
+('1800', '25', '10', '2023119523', '0.00', '2026-09-16 23:56:46'),
+('1801', '25', '10', '2023119527', '0.00', '2026-09-16 23:56:47'),
+('1802', '25', '10', '2023119529', '0.00', '2026-09-16 23:56:47'),
+('1803', '25', '10', '2023119587', '0.00', '2026-09-16 23:56:47'),
+('1804', '25', '10', '2023119601', '0.00', '2026-09-16 23:56:47'),
+('1805', '25', '10', '2023119674', '0.00', '2026-09-16 23:56:48'),
+('1806', '25', '10', '2023119735', '0.00', '2026-09-16 23:56:48'),
+('1807', '25', '10', '2023119829', '0.00', '2026-09-16 23:56:48'),
+('1808', '25', '10', '2023119831', '0.00', '2026-09-16 23:56:49'),
+('1809', '25', '10', 'p005', '0.00', '2026-09-16 23:56:49'),
+('1840', '26', '10', '2019113371', '0.00', '2026-09-17 16:42:20'),
+('1841', '26', '10', '2023119489', '0.00', '2026-09-17 16:42:20'),
+('1842', '26', '10', '2023119490', '0.00', '2026-09-17 16:42:20'),
+('1843', '26', '10', '2023119491', '0.00', '2026-09-17 16:42:20'),
+('1844', '26', '10', '2023119492', '0.00', '2026-09-17 16:42:20'),
+('1845', '26', '10', '2023119494', '0.00', '2026-09-17 18:33:06'),
+('1846', '26', '10', '2023119495', '0.00', '2026-09-17 16:42:20'),
+('1847', '26', '10', '2023119496', '0.00', '2026-09-17 16:42:20'),
+('1848', '26', '10', '2023119497', '0.00', '2026-09-17 16:42:20'),
+('1849', '26', '10', '2023119499', '0.00', '2026-09-17 16:42:20'),
+('1850', '26', '10', '2023119504', '0.00', '2026-09-17 16:42:20'),
+('1851', '26', '10', '2023119506', '0.00', '2026-09-17 16:42:20'),
+('1852', '26', '10', '2023119508', '0.00', '2026-09-17 16:42:20'),
+('1853', '26', '10', '2023119510', '0.00', '2026-09-17 16:42:20'),
+('1854', '26', '10', '2023119513', '0.00', '2026-09-17 16:42:20'),
+('1855', '26', '10', '2023119518', '0.00', '2026-09-17 16:42:20'),
+('1856', '26', '10', '2023119519', '0.00', '2026-09-17 16:42:20'),
+('1857', '26', '10', '2023119520', '0.00', '2026-09-17 16:42:20'),
+('1858', '26', '10', '2023119521', '0.00', '2026-09-17 16:42:20'),
+('1859', '26', '10', '2023119522', '0.00', '2026-09-17 16:42:20'),
+('1860', '26', '10', '2023119523', '0.00', '2026-09-17 16:42:20'),
+('1861', '26', '10', '2023119527', '0.00', '2026-09-17 16:42:20'),
+('1862', '26', '10', '2023119529', '0.00', '2026-09-17 16:42:21'),
+('1863', '26', '10', '2023119587', '0.00', '2026-09-17 16:42:21'),
+('1864', '26', '10', '2023119601', '0.00', '2026-09-17 16:42:21'),
+('1865', '26', '10', '2023119674', '0.00', '2026-09-17 16:42:21'),
+('1866', '26', '10', '2023119735', '0.00', '2026-09-17 18:08:48'),
+('1867', '26', '10', '2023119829', '0.00', '2026-09-17 16:42:21'),
+('1868', '26', '10', '2023119831', '0.00', '2026-09-17 16:42:21'),
+('1869', '26', '10', 'p005', '0.00', '2026-09-17 16:42:21'),
+('2330', '27', '10', '2023119494', '100.00', '2026-09-17 18:09:20'),
+('2483', '27', '10', '2023119518', '100.00', '2026-09-17 18:09:39');
 
 -- --------------------------------------------------------
--- Table structure for `class_record_weights`
+-- Table structure for table `class_record_weights`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_record_weights`;
@@ -1125,19 +1346,16 @@ CREATE TABLE `class_record_weights` (
   `final_weight` int(11) NOT NULL DEFAULT 60,
   PRIMARY KEY (`id`),
   UNIQUE KEY `class_id` (`class_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=37 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `class_record_weights`
-LOCK TABLES `class_record_weights` WRITE;
-/*!40000 ALTER TABLE `class_record_weights` DISABLE KEYS */;
+
 INSERT INTO `class_record_weights` (`id`, `class_id`, `written_pct`, `performance_pct`, `exam_pct`, `attendance_pct`, `deportment_pct`, `extra_weights`, `updated_at`, `grading_method`, `base_grade`, `midterm_weight`, `final_weight`) VALUES
-('1', '4', '20', '40', '30', '10', '10', '[]', '2026-08-16 21:32:52', 'sum_of_points', '50', '40', '60'),
-('2', '2', '20', '20', '40', '10', '10', '[]', '2026-09-10 01:36:51', 'sum_of_points', '50', '40', '60');
-/*!40000 ALTER TABLE `class_record_weights` ENABLE KEYS */;
-UNLOCK TABLES;
+('7', '10', '20', '20', '40', '10', '5', '[{\"name\":\"documents\",\"pct\":5}]', '2026-09-17 18:23:37', 'sum_of_points', '50', '40', '60'),
+('14', '9', '20', '20', '40', '10', '10', '[]', '2026-09-16 21:02:45', 'sum_of_points', '50', '40', '60');
 
 -- --------------------------------------------------------
--- Table structure for `class_topic_difficulty`
+-- Table structure for table `class_topic_difficulty`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `class_topic_difficulty`;
@@ -1155,16 +1373,8 @@ CREATE TABLE `class_topic_difficulty` (
   KEY `idx_class_id` (`class_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Dumping data for table `class_topic_difficulty`
-LOCK TABLES `class_topic_difficulty` WRITE;
-/*!40000 ALTER TABLE `class_topic_difficulty` DISABLE KEYS */;
-INSERT INTO `class_topic_difficulty` (`id`, `class_id`, `topic`, `avg_score_pct`, `total_attempts`, `last_updated`, `students_attempted`, `difficulty_label`) VALUES
-('1', '2', 'General', '17.50', '1', '2026-08-10 00:04:06', '0', 'Moderate');
-/*!40000 ALTER TABLE `class_topic_difficulty` ENABLE KEYS */;
-UNLOCK TABLES;
-
 -- --------------------------------------------------------
--- Table structure for `classes`
+-- Table structure for table `classes`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `classes`;
@@ -1189,47 +1399,51 @@ CREATE TABLE `classes` (
   KEY `idx_teacher_code` (`teacher_code`),
   KEY `idx_classes_archived` (`is_archived`),
   KEY `idx_program_code` (`program_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=46 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `classes`
-LOCK TABLES `classes` WRITE;
-/*!40000 ALTER TABLE `classes` DISABLE KEYS */;
+
 INSERT INTO `classes` (`id`, `class_code`, `class_name`, `subject`, `section`, `year_level`, `program_code`, `schedule_json`, `schedule_room`, `school_year`, `is_archived`, `archived_at`, `teacher_code`, `created_at`, `is_subject_only`) VALUES
-('1', 'CAP02', 'CAPSTONE PROJECT 01', 'CAPSTONE PROJECT 01', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'teacher', '2026-08-09 23:20:51', '1'),
-('2', 'CAP02-A', 'CAPSTONE PROJECT 01', '', 'A', '4', 'IS', '[]', '', NULL, '0', NULL, 'teacher', '2026-08-09 23:21:20', '0'),
-('3', 'CAP09', 'CAPSTONE PROJECT 02', 'CAPSTONE PROJECT 02', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'teacher', '2026-08-09 23:35:36', '1'),
-('4', 'CAP09-A', 'CAPSTONE PROJECT 02', '', 'A', '4', 'IS', '[]', '', NULL, '0', NULL, 'teacher', '2026-08-09 23:36:31', '0'),
-('8', 'ADV03', 'BUSINESS INTELLIGENCE', 'ADV  03', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:35', '1'),
-('9', 'ADV07B', 'BUSINESS INTELLIGENCE', 'ADV  03', 'B', '4', 'IS', '{\"technopal_schedule_codes\":[\"043059ADV  03\"],\"synced_at\":\"2026-09-10 09:10:35\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:35', '0'),
-('10', 'ADV7D5', 'BUSINESS INTELLIGENCE', 'ADV  03', 'A', '4', 'IS', '{\"technopal_schedule_codes\":[\"043060ADV  03\"],\"synced_at\":\"2026-09-10 09:10:38\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:38', '0'),
-('11', 'GEC109', 'ETHICS', 'GEC  109', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:38', '1'),
-('12', 'GEC630', 'ETHICS', 'GEC  109', 'A', '3', 'IS', '{\"technopal_schedule_codes\":[\"043062GEC  109\"],\"synced_at\":\"2026-09-10 09:10:38\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:38', '0'),
-('13', 'GECF31', 'ETHICS', 'GEC  109', 'B', '3', 'IS', '{\"technopal_schedule_codes\":[\"043061GEC  109\"],\"synced_at\":\"2026-09-10 09:10:41\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:41', '0'),
-('14', 'GEC104', 'THE CONTEMPORARY WORLD', 'GEC  104', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:43', '1'),
-('15', 'GECD7A', 'THE CONTEMPORARY WORLD', 'GEC  104', 'B', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056GEC  104\"],\"synced_at\":\"2026-09-10 09:10:43\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:43', '0'),
-('16', 'DM107', 'BASIC ELECTRONICS', 'DM  107', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:46', '1'),
-('17', 'DM1481', 'BASIC ELECTRONICS', 'DM  107', 'B', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056DM  107\"],\"synced_at\":\"2026-09-10 09:10:46\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:46', '0'),
-('18', 'NSTP', 'CWTS/LTS', 'NSTP       1', NULL, NULL, 'ABH', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:47', '1'),
-('19', 'NST195', 'CWTS/LTS', 'NSTP       1', 'C', '2', 'ABH', '{\"technopal_schedule_codes\":[\"043063NSTP       1\"],\"synced_at\":\"2026-09-10 09:10:47\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:47', '0'),
-('20', 'GECD4B', 'THE CONTEMPORARY WORLD', 'GEC  104', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043056GEC  104\"],\"synced_at\":\"2026-09-10 09:10:47\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:47', '0'),
-('21', 'GECF36', 'THE CONTEMPORARY WORLD', 'GEC  104', 'A', '2', 'IS', '{\"technopal_schedule_codes\":[\"043057GEC  104\"],\"synced_at\":\"2026-09-10 09:10:47\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:47', '0'),
-('22', 'GEC1', 'READINGS IN PHIL. HISTORY', 'GEC    102', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:50', '1'),
-('23', 'GEC925', 'READINGS IN PHIL. HISTORY', 'GEC    102', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043058GEC    102\"],\"synced_at\":\"2026-09-10 09:10:50\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:50', '0'),
-('24', 'NST2AE', 'CWTS/LTS', 'NSTP       1', 'B', '1', 'IS', '{\"technopal_schedule_codes\":[\"043063NSTP       1\"],\"synced_at\":\"2026-09-10 09:10:54\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:54', '0'),
-('25', 'DM10AE', 'BASIC ELECTRONICS', 'DM  107', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043057DM  107\"],\"synced_at\":\"2026-09-10 09:10:58\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:58', '0'),
-('26', 'GEC666', 'READINGS IN PHIL. HISTORY', 'GEC    102', 'B', '1', 'IS', '{\"technopal_schedule_codes\":[\"043063GEC    102\"],\"synced_at\":\"2026-09-10 09:10:58\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:58', '0'),
-('27', 'EDUC1', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', NULL, NULL, 'BSEDMATH', NULL, NULL, NULL, '0', NULL, 'p008', '2026-09-10 09:12:49', '1'),
-('28', 'EDU722', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'B', '1', 'BSEDMATH', '{\"technopal_schedule_codes\":[\"043347EDUC   1\"],\"synced_at\":\"2026-09-10 09:12:49\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:49', '0'),
-('29', 'EDUF86', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'C', '1', 'BPED', '{\"technopal_schedule_codes\":[\"043328EDUC   1\"],\"synced_at\":\"2026-09-10 09:12:52\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:52', '0'),
-('30', 'EDU170', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'A', '1', 'BSEDMATH', '{\"technopal_schedule_codes\":[\"043129EDUC   1\"],\"synced_at\":\"2026-09-10 09:12:56\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:56', '0'),
-('31', 'EDUBF0', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'A', '1', 'BSEDSS', '{\"technopal_schedule_codes\":[\"043387EDUC   1\"],\"synced_at\":\"2026-09-10 09:13:01\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:01', '0'),
-('32', 'EDUE45', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'B', '1', 'BSEDSS', '{\"technopal_schedule_codes\":[\"043388EDUC   1\"],\"synced_at\":\"2026-09-10 09:13:05\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:05', '0'),
-('33', 'EDU1C7', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC   1', 'C', '1', 'BSEDMAPEH', '{\"technopal_schedule_codes\":[\"043328EDUC   1\"],\"synced_at\":\"2026-09-10 09:13:09\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:09', '0');
-/*!40000 ALTER TABLE `classes` ENABLE KEYS */;
-UNLOCK TABLES;
+('8', 'ADV03', 'BUSINESS INTELLIGENCE', 'ADV 03', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:35', '1'),
+('9', 'ADV07B', 'BUSINESS INTELLIGENCE', 'ADV 03', 'B', '4', 'IS', '{\"technopal_schedule_codes\":[\"043059ADV  03\"],\"synced_at\":\"2026-09-17 17:45:23\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:35', '0'),
+('10', 'ADV7D5', 'BUSINESS INTELLIGENCE', 'ADV 03', 'A', '4', 'IS', '{\"technopal_schedule_codes\":[\"043060ADV  03\"],\"synced_at\":\"2026-09-17 17:45:23\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:38', '0'),
+('11', 'GEC109', 'ETHICS', 'GEC 109', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:38', '1'),
+('12', 'GEC630', 'ETHICS', 'GEC 109', 'A', '3', 'IS', '{\"technopal_schedule_codes\":[\"043062GEC  109\"],\"synced_at\":\"2026-09-17 17:45:23\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:38', '0'),
+('13', 'GECF31', 'ETHICS', 'GEC 109', 'B', '3', 'IS', '{\"technopal_schedule_codes\":[\"043061GEC  109\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:41', '0'),
+('14', 'GEC104', 'THE CONTEMPORARY WORLD', 'GEC 104', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:43', '1'),
+('15', 'GECD7A', 'THE CONTEMPORARY WORLD', 'GEC 104', 'B', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056GEC  104\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:43', '0'),
+('16', 'DM107', 'BASIC ELECTRONICS', 'DM 107', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:46', '1'),
+('17', 'DM1481', 'BASIC ELECTRONICS', 'DM 107', 'B', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056DM  107\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:46', '0'),
+('18', 'NSTP', 'CWTS/LTS', 'NSTP 1', NULL, NULL, 'ABH', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:47', '1'),
+('19', 'NST195', 'CWTS/LTS', 'NSTP 1', 'C', '2', 'ABH', '{\"technopal_schedule_codes\":[\"043063NSTP       1\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:47', '0'),
+('21', 'GECF36', 'THE CONTEMPORARY WORLD', 'GEC 104', 'A', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056GEC  104\",\"043057GEC  104\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:47', '0'),
+('22', 'GEC1', 'READINGS IN PHIL. HISTORY', 'GEC 102', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'p005', '2026-09-10 09:10:50', '1'),
+('23', 'GEC925', 'READINGS IN PHIL. HISTORY', 'GEC 102', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043058GEC    102\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:50', '0'),
+('24', 'NST2AE', 'CWTS/LTS', 'NSTP 1', 'B', '1', 'IS', '{\"technopal_schedule_codes\":[\"043063NSTP       1\"],\"synced_at\":\"2026-09-17 17:45:24\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:54', '0'),
+('25', 'DM10AE', 'BASIC ELECTRONICS', 'DM 107', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043057DM  107\"],\"synced_at\":\"2026-09-17 17:45:25\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:58', '0'),
+('26', 'GEC666', 'READINGS IN PHIL. HISTORY', 'GEC 102', 'B', '1', 'IS', '{\"technopal_schedule_codes\":[\"043063GEC    102\"],\"synced_at\":\"2026-09-17 17:45:25\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p005', '2026-09-10 09:10:58', '0'),
+('27', 'EDUC1', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', NULL, NULL, 'BSEDMATH', NULL, NULL, NULL, '0', NULL, 'p008', '2026-09-10 09:12:49', '1'),
+('28', 'EDU722', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'B', '1', 'BSEDMATH', '{\"technopal_schedule_codes\":[\"043347EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:25\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:49', '0'),
+('29', 'EDUF86', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'C', '1', 'BPED', '{\"technopal_schedule_codes\":[\"043328EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:26\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:52', '0'),
+('30', 'EDU170', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'A', '1', 'BSEDMATH', '{\"technopal_schedule_codes\":[\"043129EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:26\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:12:56', '0'),
+('31', 'EDUBF0', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'A', '1', 'BSEDSS', '{\"technopal_schedule_codes\":[\"043387EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:26\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:01', '0'),
+('32', 'EDUE45', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'B', '1', 'BSEDSS', '{\"technopal_schedule_codes\":[\"043388EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:26\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:05', '0'),
+('33', 'EDU1C7', 'THE CHILD AND ADOLESCENT LEARNERS AND LEARNING PRINCIPLES', 'EDUC 1', 'C', '1', 'BSEDMAPEH', '{\"technopal_schedule_codes\":[\"043328EDUC   1\"],\"synced_at\":\"2026-09-17 17:45:27\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'p008', '2026-09-10 09:13:09', '0'),
+('34', 'IS112', 'QUANTITATIVE METHODS', 'IS 112', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'P504', '2026-09-10 18:53:31', '1'),
+('35', 'IS1696', 'QUANTITATIVE METHODS', 'IS 112', 'B', '4', 'IS', '{\"technopal_schedule_codes\":[\"043059IS 112\"],\"synced_at\":\"2026-09-17 17:45:27\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:31', '0'),
+('36', 'IS1F42', 'QUANTITATIVE METHODS', 'IS 112', 'A', '4', 'IS', '{\"technopal_schedule_codes\":[\"043060IS 112\"],\"synced_at\":\"2026-09-17 17:45:28\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:32', '0'),
+('37', 'GEC116', 'THE ENTREPRENURIAL MIND', 'GEC 116', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'P504', '2026-09-10 18:53:35', '1'),
+('38', 'GEC7EE', 'THE ENTREPRENURIAL MIND', 'GEC 116', 'A', '3', 'IS', '{\"technopal_schedule_codes\":[\"043062GEC 116\"],\"synced_at\":\"2026-09-17 17:45:28\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:35', '0'),
+('39', 'GECF2D', 'THE ENTREPRENURIAL MIND', 'GEC 116', 'B', '3', 'IS', '{\"technopal_schedule_codes\":[\"043061GEC 116\"],\"synced_at\":\"2026-09-17 17:45:28\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:38', '0'),
+('40', 'CC101', 'INTRO TO COMPUTING', 'CC 101', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'P504', '2026-09-10 18:53:40', '1'),
+('41', 'CC1E4F', 'INTRO TO COMPUTING', 'CC 101', 'B', '2', 'IS', '{\"technopal_schedule_codes\":[\"043056CC 101\"],\"synced_at\":\"2026-09-17 17:45:28\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:40', '0'),
+('42', 'CC1CCD', 'INTRO TO COMPUTING', 'CC 101', 'A', '2', 'IS', '{\"technopal_schedule_codes\":[\"043057CC 101\"],\"synced_at\":\"2026-09-17 17:45:28\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:43', '0'),
+('43', 'GEC103', 'MATHEMATICS IN THE MODERN WORLD', 'GEC 103', NULL, NULL, 'IS', NULL, NULL, NULL, '0', NULL, 'P504', '2026-09-10 18:53:50', '1'),
+('44', 'GECBD2', 'MATHEMATICS IN THE MODERN WORLD', 'GEC 103', 'A', '1', 'IS', '{\"technopal_schedule_codes\":[\"043058GEC  103\"],\"synced_at\":\"2026-09-17 17:45:29\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:50', '0'),
+('45', 'GEC1AF', 'MATHEMATICS IN THE MODERN WORLD', 'GEC 103', 'B', '1', 'IS', '{\"technopal_schedule_codes\":[\"043063GEC  103\"],\"synced_at\":\"2026-09-17 17:45:29\",\"academic_year\":\"2026-2027\",\"semester\":\"1\"}', NULL, '2026-2027', '0', NULL, 'P504', '2026-09-10 18:53:54', '0');
 
 -- --------------------------------------------------------
--- Table structure for `live_admission`
+-- Table structure for table `live_admission`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `live_admission`;
@@ -1245,7 +1459,7 @@ CREATE TABLE `live_admission` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `live_attendance`
+-- Table structure for table `live_attendance`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `live_attendance`;
@@ -1262,19 +1476,24 @@ CREATE TABLE `live_attendance` (
   `score` decimal(4,2) DEFAULT 2.00,
   PRIMARY KEY (`id`),
   UNIQUE KEY `session_student_att` (`session_id`,`student_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `live_attendance`
-LOCK TABLES `live_attendance` WRITE;
-/*!40000 ALTER TABLE `live_attendance` DISABLE KEYS */;
+
 INSERT INTO `live_attendance` (`id`, `session_id`, `student_code`, `joined_at`, `left_at`, `duration_minutes`, `duration_seconds`, `participation_percent`, `status`, `score`) VALUES
 ('1', '1', '2023119490', '2026-08-13 22:53:24', '2026-08-13 22:55:03', '2', '99', '0.20', 'absent', '0.00'),
-('2', '4', '2023119490', '2026-09-10 01:01:27', '2026-09-10 01:28:48', '27', '1641', '78.30', 'present', '2.00');
-/*!40000 ALTER TABLE `live_attendance` ENABLE KEYS */;
-UNLOCK TABLES;
+('2', '4', '2023119490', '2026-09-10 01:01:27', '2026-09-10 01:28:48', '27', '1641', '78.30', 'present', '2.00'),
+('5', '8', '2023119490', '2026-09-11 09:54:58', '2026-09-12 00:06:05', '851', '51066', '100.00', 'present', '2.00'),
+('8', '8', '2023119494', '2026-09-11 23:47:11', '2026-09-12 00:06:05', '19', '1133', '2.20', 'absent', '0.00'),
+('17', '8', '2023119518', '2026-09-11 23:47:27', '2026-09-12 00:06:05', '19', '1117', '2.20', 'absent', '0.00'),
+('32', '8', '2023119519', '2026-09-12 00:04:19', '2026-09-12 00:06:05', '2', '105', '0.20', 'absent', '0.00'),
+('35', '8', '2023119587', '2026-09-12 00:04:21', '2026-09-12 00:06:05', '2', '103', '0.20', 'absent', '0.00'),
+('45', '13', '2023119490', '2026-09-16 22:52:33', '2026-09-16 23:56:35', '64', '3840', '72.00', 'present', '2.00'),
+('55', '14', '2023119735', '2026-09-17 18:08:44', NULL, '0', '0', '0.00', 'absent', '0.00'),
+('62', '14', '2023119494', '2026-09-17 18:23:59', NULL, '0', '0', '0.00', 'absent', '0.00');
 
 -- --------------------------------------------------------
--- Table structure for `live_peers`
+-- Table structure for table `live_peers`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `live_peers`;
@@ -1294,23 +1513,21 @@ CREATE TABLE `live_peers` (
   `last_heartbeat` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `session_user` (`session_id`,`user_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=45 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `live_peers`
-LOCK TABLES `live_peers` WRITE;
-/*!40000 ALTER TABLE `live_peers` DISABLE KEYS */;
+
 INSERT INTO `live_peers` (`id`, `session_id`, `user_code`, `peer_id`, `name`, `role`, `registered_at`, `last_seen`, `is_video_on`, `is_audio_on`, `is_screen_on`, `is_hand_raised`, `last_heartbeat`) VALUES
-('1', '1', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', '', 'TEACHER', '2026-08-13 08:31:55', '2026-08-13 22:54:34', '1', '1', '0', '0', '2026-09-10 09:39:40'),
-('2', '1', '2023119490', 'ff749cb9-0f46-42c2-baf1-f380c9804370', 'JOHN CARL DARA-UG', 'STUDENT', '2026-08-13 22:53:24', '2026-08-17 21:32:50', '1', '1', '0', '0', '2026-09-10 09:39:40'),
-('3', '2', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', '', 'TEACHER', '2026-08-13 22:55:38', '2026-08-17 21:32:50', '1', '1', '0', '0', '2026-09-10 09:39:40'),
-('4', '3', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', '', 'TEACHER', '2026-08-17 00:08:04', '2026-08-17 21:32:50', '1', '1', '0', '0', '2026-09-10 09:39:40'),
-('5', '4', 'teacher', 'cenlearn_3e415aa796501ed473326101bb8dc5f1', '', 'TEACHER', '2026-09-10 01:00:47', '2026-09-10 01:35:39', '1', '1', '0', '0', '2026-09-10 09:39:40'),
-('6', '4', '2023119490', '9cd1387c-56da-45d3-877a-455e3df87751', 'JOHN CARL DARA-UG', 'STUDENT', '2026-09-10 01:01:35', '2026-09-10 01:35:40', '1', '1', '0', '0', '2026-09-10 09:39:40');
-/*!40000 ALTER TABLE `live_peers` ENABLE KEYS */;
-UNLOCK TABLES;
+('11', '7', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'ALBERTO ALVAREZ', 'TEACHER', '2026-09-10 19:07:03', '2026-09-10 19:07:49', '1', '1', '1', '0', '2026-09-10 19:07:03'),
+('12', '8', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'ALBERTO ALVAREZ', 'TEACHER', '2026-09-11 09:54:45', '2026-09-11 10:31:48', '1', '1', '0', '0', '2026-09-11 09:54:45'),
+('15', '8', '2023119490', '66fa0ac4-593f-42c4-8543-5711954f10a5', 'JOHN CARL DARA-UG', 'STUDENT', '2026-09-11 10:14:56', '2026-09-11 10:31:53', '1', '1', '0', '0', '2026-09-11 10:14:56'),
+('18', '12', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'ALBERTO ALVAREZ', 'TEACHER', '2026-09-16 22:21:37', '2026-09-16 22:26:06', '1', '1', '0', '0', '2026-09-16 22:21:37'),
+('19', '13', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'ALBERTO ALVAREZ', 'TEACHER', '2026-09-16 22:32:52', '2026-09-16 23:57:00', '1', '1', '0', '0', '2026-09-16 22:32:52'),
+('32', '13', '2023119490', 'e1828187-df3b-49a9-830d-a0c1fd811daa', 'JOHN CARL DARA-UG', 'STUDENT', '2026-09-16 23:15:39', '2026-09-16 23:57:38', '1', '1', '0', '0', '2026-09-16 23:15:39'),
+('43', '14', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'ALBERTO ALVAREZ', 'TEACHER', '2026-09-17 00:36:25', '2026-09-17 00:42:37', '1', '1', '0', '0', '2026-09-17 00:36:25');
 
 -- --------------------------------------------------------
--- Table structure for `live_sessions`
+-- Table structure for table `live_sessions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `live_sessions`;
@@ -1330,21 +1547,19 @@ CREATE TABLE `live_sessions` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `class_id` (`class_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `live_sessions`
-LOCK TABLES `live_sessions` WRITE;
-/*!40000 ALTER TABLE `live_sessions` DISABLE KEYS */;
+
 INSERT INTO `live_sessions` (`id`, `class_id`, `teacher_code`, `room_id`, `title`, `scheduled_at`, `started_at`, `ended_at`, `status`, `term`, `present_threshold`, `late_threshold`, `created_at`) VALUES
-('1', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 08:31 AM', '2026-08-13 08:31:00', '2026-08-13 08:31:39', '2026-08-13 22:55:03', 'ended', 'midterm', 70, 30, '2026-08-13 08:31:31'),
-('2', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 13, 10:55 PM', '2026-08-13 22:55:00', '2026-08-13 22:55:34', '2026-08-13 23:16:03', 'ended', 'midterm', 70, 30, '2026-08-13 22:55:27'),
-('3', '4', 'teacher', 'cenlearn_27d80ed82d508e1373eebe9d778c6b39', 'Live Class: Aug 17, 12:07 AM', '2026-08-17 00:07:00', '2026-08-17 00:07:56', '2026-08-17 21:13:09', 'ended', 'midterm', 70, 30, '2026-08-17 00:07:50'),
-('4', '2', 'teacher', 'cenlearn_3e415aa796501ed473326101bb8dc5f1', 'Live Class: Sep 10, 01:00 AM', '2026-09-10 01:00:00', '2026-09-10 01:00:44', '2026-09-10 01:35:39', 'ended', 'midterm', 70, 30, '2026-09-10 01:00:37');
-/*!40000 ALTER TABLE `live_sessions` ENABLE KEYS */;
-UNLOCK TABLES;
+('7', '10', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'Online Class: Sep 10, 07:06 PM', '2026-09-10 19:06:00', '2026-09-10 19:06:59', '2026-09-10 19:07:48', 'ended', 'midterm', '70', '30', '2026-09-10 19:06:52'),
+('8', '10', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'Online Class: Sep 11, 09:54 AM', '2026-09-11 09:54:00', '2026-09-11 09:54:42', '2026-09-12 00:06:04', 'ended', 'midterm', '70', '30', '2026-09-11 09:54:38'),
+('12', '10', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'Live Class: Sep 16, 11:00 PM', '2026-09-16 23:00:00', '2026-09-16 22:21:30', '2026-09-16 22:27:22', 'ended', 'midterm', '70', '30', '2026-09-16 22:21:29'),
+('13', '10', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'Live Class: Sep 16, 11:00 PM', '2026-09-16 23:00:00', '2026-09-16 22:27:37', '2026-09-16 23:56:33', 'ended', 'midterm', '70', '30', '2026-09-16 22:27:35'),
+('14', '10', 'p005', 'cenlearn_3d0f485e0a4d4ea086d53077ee5e159c', 'Live Class: Sep 17, 01:00 AM', '2026-09-17 01:00:00', '2026-09-17 00:36:22', '2026-09-17 16:42:19', 'ended', 'midterm', '70', '30', '2026-09-17 00:36:19');
 
 -- --------------------------------------------------------
--- Table structure for `login_attempts`
+-- Table structure for table `login_attempts`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `login_attempts`;
@@ -1358,7 +1573,7 @@ CREATE TABLE `login_attempts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `material_repository`
+-- Table structure for table `material_repository`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `material_repository`;
@@ -1382,7 +1597,7 @@ CREATE TABLE `material_repository` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `published_grades`
+-- Table structure for table `published_grades`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `published_grades`;
@@ -1397,10 +1612,10 @@ CREATE TABLE `published_grades` (
   `published_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `class_student_term` (`class_id`,`student_code`,`term`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=61 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `quiz_attempts`
+-- Table structure for table `quiz_attempts`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `quiz_attempts`;
@@ -1421,18 +1636,15 @@ CREATE TABLE `quiz_attempts` (
   `start_time` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_quiz_student` (`quiz_id`,`student_code`,`status`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `quiz_attempts`
-LOCK TABLES `quiz_attempts` WRITE;
-/*!40000 ALTER TABLE `quiz_attempts` DISABLE KEYS */;
+
 INSERT INTO `quiz_attempts` (`id`, `quiz_id`, `student_code`, `started_at`, `last_heartbeat`, `total_paused_seconds`, `tab_switches`, `fullscreen_exits`, `answers`, `status`, `shuffle_seed`, `question_order`, `options_order`, `start_time`) VALUES
-('1', '1', '2023119490', '2026-08-10 00:01:43', '2026-08-10 00:04:03', '0', '1', '0', '{\"1\":\"Heart\",\"2\":\"H\\u2082O\",\"3\":\"true\",\"4\":\"true\",\"5\":\"true\",\"6\":\"true\",\"7\":\"elephant\",\"8\":\"sunflower\",\"10\":\"yellow, blue, red\"}', 'submitted', NULL, NULL, NULL, '2026-09-10 09:39:40');
-/*!40000 ALTER TABLE `quiz_attempts` ENABLE KEYS */;
-UNLOCK TABLES;
+('8', '13', '2023119490', '2026-09-15 23:36:21', '2026-09-15 23:36:41', '0', '0', '0', '{\"60\":\"opt-mcq-001-03\",\"61\":[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-02\"]}', 'submitted', '179056', '[60,61]', '{\"60\":[\"opt-mcq-001-04\",\"opt-mcq-001-02\",\"opt-mcq-001-01\",\"opt-mcq-001-03\"],\"61\":[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-02\",\"opt-msq-002-04\"]}', '2026-09-15 23:36:21');
 
 -- --------------------------------------------------------
--- Table structure for `quiz_questions`
+-- Table structure for table `quiz_questions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `quiz_questions`;
@@ -1464,62 +1676,18 @@ CREATE TABLE `quiz_questions` (
   `correct_replacement` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `quiz_id` (`quiz_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=58 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=62 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `quiz_questions`
-LOCK TABLES `quiz_questions` WRITE;
-/*!40000 ALTER TABLE `quiz_questions` DISABLE KEYS */;
+
 INSERT INTO `quiz_questions` (`id`, `quiz_id`, `topic`, `question_text`, `question_type`, `options`, `correct_answer`, `points`, `question_uid`, `options_data`, `correct_option_ids`, `acceptable_answers`, `matching_pairs`, `rubric_json`, `required_concepts`, `module_id`, `module_version`, `difficulty`, `explanation`, `case_sensitive`, `spelling_tolerance`, `order_matters`, `truth_value`, `incorrect_phrase`, `correct_replacement`) VALUES
-('1', '1', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'C. Heart', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('2', '1', 'General', 'What is the chemical symbol for water?', 'multiple_choice', '[\"CO\\u2082\",\"H\\u2082O\",\"O\\u2082\",\"NaCl\"]', 'B. H₂O', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('3', '1', 'General', 'The Earth revolves around the Sun.', 'true_false', '[]', 'True', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('4', '1', 'General', 'Fish can live without water.', 'true_false', '[]', 'False', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('5', '1', 'General', 'The capital of Japan is Beijing.', 'true_false', '[]', 'Tokyo', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('6', '1', 'General', 'Plants make their own food through photosynthesis.', 'true_false', '[]', 'True', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('7', '1', 'General', 'It is the largest land animal on Earth.', 'identification', '[]', 'Elephant', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('8', '1', 'General', 'It is the process by which plants make food using sunlight.', 'identification', '[]', 'Photosynthesis', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('9', '1', 'General', 'Name the three states of matter.', 'enumeration', '[]', 'Solid, Liquid, Gas', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('10', '1', 'General', 'Give two primary colors.', 'enumeration', '[]', 'Red, Blue (also Yellow)', '2', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('11', '1', 'General', 'Why is water important to living things? (2–3 sentences)', 'essay', '[]', 'Teacher Grading / Rubric', '10', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('12', '1', 'General', 'Explain why plants are important to humans. (2–3 sentences)', 'essay', '[]', 'Teacher Grading / Rubric', '10', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '1.0', 'medium', NULL, '0', '1', '0', NULL, NULL, NULL),
-('15', '3', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('16', '3', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'red, blue, yellow', '2', 'MSQ-002', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('17', '3', 'General', 'The Earth revolves around the Sun. True / False', 'true_false', '[]', 'True', '1', 'TF-003', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '1', '', ''),
-('18', '3', 'General', 'Photosynthesis occurs in the mitochondria of plant cells.', 'modified_true_false', '[]', 'False (Chloroplasts)', '2', 'MTF-004', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '0', '', 'Chloroplasts'),
-('19', '3', 'General', 'What is the largest land mammal on Earth?', 'identification', '[]', 'Elephant', '1', 'ID-005', '', '', '[\"Elephant\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('20', '3', 'General', 'Name the three states of matter.', 'enumeration', '[]', 'Solid, Liquid, Gas', '3', 'ENUM-006', '', '', '[\"Solid\",\"Liquid\",\"Gas\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('21', '3', 'General', 'Match Column A terms with Column B definitions.', 'matching', '[]', '1-B, 2-C, 3-A', '3', 'MATCH-007', '', '', '[]', '[{\"col_a_id\":\"a-1\",\"col_a_text\":\"Predictive Analytics\",\"col_b_id\":\"b-B\",\"col_b_text\":\"Predicts future outcomes\"},{\"col_a_id\":\"a-2\",\"col_a_text\":\"Descriptive Analytics\",\"col_b_id\":\"b-C\",\"col_b_text\":\"Explains historical events\"},{\"col_a_id\":\"a-3\",\"col_a_text\":\"Prescriptive Analytics\",\"col_b_id\":\"b-A\",\"col_b_text\":\"Recommends optimal actions\"}]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('22', '3', 'General', 'Explain why photosynthesis is essential for life on Earth. Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)', 'essay', '[]', 'Teacher Grading / Rubric', '10', 'ESSAY-008', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('23', '4', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('24', '4', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'red, blue, yellow', '2', 'MSQ-002', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('25', '4', 'General', 'The Earth revolves around the Sun. True / False', 'true_false', '[]', 'True', '1', 'TF-003', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '1', '', ''),
-('26', '4', 'General', 'Photosynthesis occurs in the mitochondria of plant cells.', 'modified_true_false', '[]', 'False (Chloroplasts)', '2', 'MTF-004', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '0', '', 'Chloroplasts'),
-('27', '4', 'General', 'What is the largest land mammal on Earth?', 'identification', '[]', 'Elephant', '1', 'ID-005', '', '', '[\"Elephant\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('28', '4', 'General', 'Name the three states of matter.', 'enumeration', '[]', 'Solid, Liquid, Gas', '3', 'ENUM-006', '', '', '[\"Solid\",\"Liquid\",\"Gas\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('29', '4', 'General', 'Match Column A terms with Column B definitions.', 'matching', '[]', '1-B, 2-C, 3-A', '3', 'MATCH-007', '', '', '[]', '[{\"col_a_id\":\"a-1\",\"col_a_text\":\"Predictive Analytics\",\"col_b_id\":\"b-B\",\"col_b_text\":\"Predicts future outcomes\"},{\"col_a_id\":\"a-2\",\"col_a_text\":\"Descriptive Analytics\",\"col_b_id\":\"b-C\",\"col_b_text\":\"Explains historical events\"},{\"col_a_id\":\"a-3\",\"col_a_text\":\"Prescriptive Analytics\",\"col_b_id\":\"b-A\",\"col_b_text\":\"Recommends optimal actions\"}]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('30', '4', 'General', 'Explain why photosynthesis is essential for life on Earth. Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)', 'essay', '[]', 'Teacher Grading / Rubric', '10', 'ESSAY-008', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('31', '5', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('32', '5', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'red, blue, yellow', '2', 'MSQ-002', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('33', '5', 'General', 'The Earth revolves around the Sun. True / False', 'true_false', '[]', 'True', '1', 'TF-003', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '1', '', ''),
-('34', '5', 'General', 'Photosynthesis occurs in the mitochondria of plant cells.', 'modified_true_false', '[]', 'False (Chloroplasts)', '2', 'MTF-004', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '0', '', 'Chloroplasts'),
-('35', '5', 'General', 'What is the largest land mammal on Earth?', 'identification', '[]', 'Elephant', '1', 'ID-005', '', '', '[\"Elephant\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('36', '5', 'General', 'Name the three states of matter.', 'enumeration', '[]', 'Solid, Liquid, Gas', '3', 'ENUM-006', '', '', '[\"Solid\",\"Liquid\",\"Gas\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('37', '5', 'General', 'Match Column A terms with Column B definitions.', 'matching', '[]', '1-B, 2-C, 3-A', '3', 'MATCH-007', '', '', '[]', '[{\"col_a_id\":\"a-1\",\"col_a_text\":\"Predictive Analytics\",\"col_b_id\":\"b-B\",\"col_b_text\":\"Predicts future outcomes\"},{\"col_a_id\":\"a-2\",\"col_a_text\":\"Descriptive Analytics\",\"col_b_id\":\"b-C\",\"col_b_text\":\"Explains historical events\"},{\"col_a_id\":\"a-3\",\"col_a_text\":\"Prescriptive Analytics\",\"col_b_id\":\"b-A\",\"col_b_text\":\"Recommends optimal actions\"}]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('38', '5', 'General', 'Explain why photosynthesis is essential for life on Earth. Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)', 'essay', '[]', 'Teacher Grading / Rubric', '10', 'ESSAY-008', '', '', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('49', '10', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '[{\"id\":\"opt-mcq-001-01\",\"text\":\"Brain\"},{\"id\":\"opt-mcq-001-02\",\"text\":\"Lungs\"},{\"id\":\"opt-mcq-001-03\",\"text\":\"Heart\"},{\"id\":\"opt-mcq-001-04\",\"text\":\"Liver\"}]', '[\"opt-mcq-001-03\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('50', '10', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'red, blue, yellow', '2', 'MSQ-002', '[{\"id\":\"opt-msq-002-01\",\"text\":\"Red\"},{\"id\":\"opt-msq-002-02\",\"text\":\"Green\"},{\"id\":\"opt-msq-002-03\",\"text\":\"Blue\"},{\"id\":\"opt-msq-002-04\",\"text\":\"Yellow\"}]', '[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-04\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('51', '10', 'General', 'The Earth revolves around the Sun. True / False', 'true_false', '[]', 'True', '1', 'TF-003', '[]', '[]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '1', '', ''),
-('52', '10', 'General', 'Photosynthesis occurs in the mitochondria of plant cells.', 'modified_true_false', '[]', 'False (Chloroplasts)', '2', 'MTF-004', '[]', '[]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', '0', '', 'Chloroplasts'),
-('53', '10', 'General', 'What is the largest land mammal on Earth?', 'identification', '[]', 'Elephant', '1', 'ID-005', '[]', '[]', '[\"Elephant\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('54', '10', 'General', 'Name the three states of matter.', 'enumeration', '[]', 'Solid, Liquid, Gas', '3', 'ENUM-006', '[]', '[]', '[\"Solid\",\"Liquid\",\"Gas\"]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('55', '10', 'General', 'Match Column A terms with Column B definitions.', 'matching', '[]', '1-B, 2-C, 3-A', '3', 'MATCH-007', '[]', '[]', '[]', '[{\"col_a_id\":\"a-1\",\"col_a_text\":\"Predictive Analytics\",\"col_b_id\":\"b-B\",\"col_b_text\":\"Predicts future outcomes\"},{\"col_a_id\":\"a-2\",\"col_a_text\":\"Descriptive Analytics\",\"col_b_id\":\"b-C\",\"col_b_text\":\"Explains historical events\"},{\"col_a_id\":\"a-3\",\"col_a_text\":\"Prescriptive Analytics\",\"col_b_id\":\"b-A\",\"col_b_text\":\"Recommends optimal actions\"}]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('56', '10', 'General', 'Explain why photosynthesis is essential for life on Earth. Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)', 'essay', '[]', 'Teacher Grading / Rubric', '10', 'ESSAY-008', '[]', '[]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
-('57', '11', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'C. Heart', '2', 'MCQ-001', '[{\"id\":\"opt-mcq-001-01\",\"text\":\"Brain\"},{\"id\":\"opt-mcq-001-02\",\"text\":\"Lungs\"},{\"id\":\"opt-mcq-001-03\",\"text\":\"Heart\"},{\"id\":\"opt-mcq-001-04\",\"text\":\"Liver\"}]', '[\"opt-mcq-001-03\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', '');
-/*!40000 ALTER TABLE `quiz_questions` ENABLE KEYS */;
-UNLOCK TABLES;
+('58', '12', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '[{\"id\":\"opt-mcq-001-01\",\"text\":\"Brain\"},{\"id\":\"opt-mcq-001-02\",\"text\":\"Lungs\"},{\"id\":\"opt-mcq-001-03\",\"text\":\"Heart\"},{\"id\":\"opt-mcq-001-04\",\"text\":\"Liver\"}]', '[\"opt-mcq-001-03\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
+('59', '12', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'A, C, D', '2', 'MSQ-002', '[{\"id\":\"opt-msq-002-01\",\"text\":\"Red\"},{\"id\":\"opt-msq-002-02\",\"text\":\"Green\"},{\"id\":\"opt-msq-002-03\",\"text\":\"Blue\"},{\"id\":\"opt-msq-002-04\",\"text\":\"Yellow\"}]', '[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-04\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
+('60', '13', 'General', 'Which organ pumps blood throughout the human body?', 'multiple_choice', '[\"Brain\",\"Lungs\",\"Heart\",\"Liver\"]', 'Heart', '2', 'MCQ-001', '[{\"id\":\"opt-mcq-001-01\",\"text\":\"Brain\"},{\"id\":\"opt-mcq-001-02\",\"text\":\"Lungs\"},{\"id\":\"opt-mcq-001-03\",\"text\":\"Heart\"},{\"id\":\"opt-mcq-001-04\",\"text\":\"Liver\"}]', '[\"opt-mcq-001-03\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', ''),
+('61', '13', 'General', 'Which of the following are primary colors? (Select all correct answers)', 'multi_select', '[\"Red\",\"Green\",\"Blue\",\"Yellow\"]', 'A, C, D', '2', 'MSQ-002', '[{\"id\":\"opt-msq-002-01\",\"text\":\"Red\"},{\"id\":\"opt-msq-002-02\",\"text\":\"Green\"},{\"id\":\"opt-msq-002-03\",\"text\":\"Blue\"},{\"id\":\"opt-msq-002-04\",\"text\":\"Yellow\"}]', '[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-04\"]', '[]', '[]', '[]', '[]', NULL, '1.0', 'medium', '', '0', '1', '0', NULL, '', '');
 
 -- --------------------------------------------------------
--- Table structure for `quiz_submissions`
+-- Table structure for table `quiz_submissions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `quiz_submissions`;
@@ -1541,20 +1709,19 @@ CREATE TABLE `quiz_submissions` (
   `final_score` decimal(6,2) DEFAULT NULL,
   `module_version_used` varchar(20) DEFAULT NULL,
   `essay_scores` text DEFAULT NULL,
+  `is_released` tinyint(1) NOT NULL DEFAULT 0,
+  `released_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `quiz_student` (`quiz_id`,`student_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `quiz_submissions`
-LOCK TABLES `quiz_submissions` WRITE;
-/*!40000 ALTER TABLE `quiz_submissions` DISABLE KEYS */;
-INSERT INTO `quiz_submissions` (`id`, `quiz_id`, `student_code`, `answers`, `score`, `total_points`, `tab_switches`, `fullscreen_exits`, `submitted_at`, `essay_feedback`, `rubric_scores`, `ai_suggested_scores`, `teacher_overrides`, `teacher_feedback`, `final_score`, `module_version_used`, `essay_scores`) VALUES
-('1', '1', '2023119490', '{\"1\":\"Heart\",\"2\":\"H\\u2082O\",\"3\":\"true\",\"4\":\"true\",\"5\":\"true\",\"6\":\"true\",\"7\":\"elephant\",\"8\":\"sunflower\",\"10\":\"yellow, blue, red\"}', '7.00', '40', '1', '0', '2026-08-10 00:04:06', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-/*!40000 ALTER TABLE `quiz_submissions` ENABLE KEYS */;
-UNLOCK TABLES;
+
+INSERT INTO `quiz_submissions` (`id`, `quiz_id`, `student_code`, `answers`, `score`, `total_points`, `tab_switches`, `fullscreen_exits`, `submitted_at`, `essay_feedback`, `rubric_scores`, `ai_suggested_scores`, `teacher_overrides`, `teacher_feedback`, `final_score`, `module_version_used`, `essay_scores`, `is_released`, `released_at`) VALUES
+('11', '13', '2023119490', '{\"60\":\"opt-mcq-001-03\",\"61\":[\"opt-msq-002-01\",\"opt-msq-002-03\",\"opt-msq-002-02\"]}', '2.00', '4', '0', '0', '2026-09-15 23:36:46', '{\"60\":\"\\ud83c\\udf1f What You Did Well\\nExcellent job! Your response demonstrates a strong and accurate grasp of General.\\n\\n\\ud83d\\udca1 What to Improve\\nTo further strengthen your mastery, consider how General connects to broader real-world applications.\\n\\n\\ud83d\\udcda Learning Tip\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\n\\n\\u270d\\ufe0f Try Again\\nChallenge yourself: Can you think of another practical scenario where this General principle applies?\\n\\n\\ud83d\\udcac Motivation\\n\\\"Curiosity is the engine of achievement\\u2014seeking out knowledge is where real mastery begins.\\\"\",\"61\":\"\\ud83c\\udf1f What You Did Well\\nThank you for submitting your response and sharing your thoughts.\\n\\n\\ud83d\\udca1 What to Improve\\nYour answer addresses a different topic. The question asks you to focus on: \\\"Which of the following are primary colors? (Select all correct answers)...\\\"\\n\\n\\ud83d\\udcda Learning Tip\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\n\\n\\u270d\\ufe0f Try Again\\nRe-read the question carefully and guide your answer specifically toward General.\\n\\n\\ud83d\\udcac Motivation\\n\\\"Curiosity is the engine of achievement\\u2014seeking out knowledge is where real mastery begins.\\\"\"}', '[]', '{\"60\":2,\"61\":0}', NULL, NULL, '2.00', '1.0', '{\"60\":2,\"61\":0}', '1', '2026-09-15 23:44:50');
 
 -- --------------------------------------------------------
--- Table structure for `quizzes`
+-- Table structure for table `quizzes`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `quizzes`;
@@ -1579,25 +1746,19 @@ CREATE TABLE `quizzes` (
   `module_version` varchar(20) DEFAULT '1.0',
   `grading_mode` varchar(50) DEFAULT 'exact',
   `multi_select_scoring_mode` varchar(50) DEFAULT 'partial_credit',
+  `scores_released` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `class_id` (`class_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `quizzes`
-LOCK TABLES `quizzes` WRITE;
-/*!40000 ALTER TABLE `quizzes` DISABLE KEYS */;
-INSERT INTO `quizzes` (`id`, `class_id`, `teacher_code`, `title`, `instructions`, `time_limit`, `due_date`, `is_active`, `shuffle_questions`, `shuffle_answers`, `term`, `created_at`, `start_date`, `shuffle_matching`, `shuffle_tf`, `randomize_student`, `module_id`, `module_version`, `grading_mode`, `multi_select_scoring_mode`) VALUES
-('1', '2', 'teacher', 'quiz1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-08-09 23:55:52', NULL, '0', '0', '0', NULL, '1.0', 'exact', 'partial_credit'),
-('3', '0', 'teacher', 'quiz1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-09-10 08:54:19', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit'),
-('4', '0', 'teacher', 'quiz1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-09-10 08:54:38', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit'),
-('5', '0', 'teacher', 'quiz1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-09-10 08:54:44', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit'),
-('10', '0', 'teacher', 'quiz1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-09-10 08:58:20', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit'),
-('11', '0', 'teacher', 'quiz2', '', '45', NULL, '1', '1', '1', 'midterm', '2026-09-10 08:59:33', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit');
-/*!40000 ALTER TABLE `quizzes` ENABLE KEYS */;
-UNLOCK TABLES;
+
+INSERT INTO `quizzes` (`id`, `class_id`, `teacher_code`, `title`, `instructions`, `time_limit`, `due_date`, `is_active`, `shuffle_questions`, `shuffle_answers`, `term`, `created_at`, `start_date`, `shuffle_matching`, `shuffle_tf`, `randomize_student`, `module_id`, `module_version`, `grading_mode`, `multi_select_scoring_mode`, `scores_released`) VALUES
+('12', '0', 'p005', 'quiz 1', '', '60', NULL, '1', '1', '1', 'midterm', '2026-09-11 20:23:22', NULL, '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit', '0'),
+('13', '10', 'p005', 'quiz 1', '', '60', '2026-09-19 20:23:00', '1', '1', '1', 'midterm', '2026-09-11 20:23:57', '2026-09-11 20:23:00', '1', '1', '1', NULL, '1.0', 'exact', 'partial_credit', '1');
 
 -- --------------------------------------------------------
--- Table structure for `student_study_plan_history`
+-- Table structure for table `student_study_plan_history`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `student_study_plan_history`;
@@ -1611,10 +1772,19 @@ CREATE TABLE `student_study_plan_history` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_student_plan` (`student_code`,`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Dumping data for table `student_study_plan_history`
+
+INSERT INTO `student_study_plan_history` (`id`, `student_code`, `overall_risk`, `risk_score`, `recommendations_json`, `topic_plans_json`, `created_at`) VALUES
+('1', '2023119490', 'on_track', '14', '[{\"type\":\"success\",\"icon\":\"fa-star\",\"title\":\"Excellent Academic Standing!\",\"desc\":\"You are performing incredibly well across all your enrolled courses. Keep up the consistent work, attend your live lectures, and maintain your excellent streak!\"}]', '{\"items\":[{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>ADV  03<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>8.3%<\\/strong> after 6 attempts. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":8.3,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":0,\"total\":4,\"overall_pct\":0,\"gap_pct\":100,\"essay_feedback\":\"[]\",\"submitted_at\":\"2026-09-11 21:40:30\"},{\"quiz_id\":1,\"quiz_title\":\"quiz1\",\"quiz_module_id\":0,\"class_name\":\"CAPSTONE PROJECT 01\",\"class_id\":2,\"earned\":7,\"total\":40,\"overall_pct\":17.5,\"gap_pct\":82.5,\"essay_feedback\":null,\"submitted_at\":\"2026-08-10 00:04:06\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":10,\"class_name\":\"BUSINESS INTELLIGENCE\",\"subject\":\"ADV  03\"},{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>CAPSTONE PROJECT 01<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>17.5%<\\/strong> after 1 attempt. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":17.5,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":0,\"total\":4,\"overall_pct\":0,\"gap_pct\":100,\"essay_feedback\":\"[]\",\"submitted_at\":\"2026-09-11 21:40:30\"},{\"quiz_id\":1,\"quiz_title\":\"quiz1\",\"quiz_module_id\":0,\"class_name\":\"CAPSTONE PROJECT 01\",\"class_id\":2,\"earned\":7,\"total\":40,\"overall_pct\":17.5,\"gap_pct\":82.5,\"essay_feedback\":null,\"submitted_at\":\"2026-08-10 00:04:06\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":2,\"class_name\":\"CAPSTONE PROJECT 01\",\"subject\":\"CAPSTONE PROJECT 01\"}],\"quote\":{\"title\":\"AI Diagnostic Coach: Critical Remediation Alert\",\"badge\":\"Action Required (Score: 8.3%)\",\"color\":\"#ef4444\",\"bg\":\"#fef2f2\",\"border\":\"#fecaca\",\"icon\":\"fa-exclamation-triangle\",\"quote\":\"\",\"message\":\"In your assessment on <strong>ADV  03<\\/strong> (General), your score is <strong>8.3%<\\/strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps. Don\'t get discouraged! We mapped your weak questions directly to source module <strong>connected learning module<\\/strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!\",\"action\":\"Study <strong>connected learning module<\\/strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.\",\"score\":8.3,\"topic\":\"General\",\"subject\":\"ADV  03\",\"module\":\"connected learning module\",\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\"}}', '2026-09-11 21:42:01'),
+('2', '2023119490', 'on_track', '15', '[{\"type\":\"success\",\"icon\":\"fa-star\",\"title\":\"Excellent Academic Standing!\",\"desc\":\"You are performing incredibly well across all your enrolled courses. Keep up the consistent work, attend your live lectures, and maintain your excellent streak!\"}]', '{\"items\":[{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>ADV  03<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>8.3%<\\/strong> after 6 attempts. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":8.3,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":0,\"total\":4,\"overall_pct\":0,\"gap_pct\":100,\"essay_feedback\":\"[]\",\"submitted_at\":\"2026-09-11 21:40:30\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":10,\"class_name\":\"BUSINESS INTELLIGENCE\",\"subject\":\"ADV  03\"}],\"quote\":{\"title\":\"AI Diagnostic Coach: Critical Remediation Alert\",\"badge\":\"Action Required (Score: 8.3%)\",\"color\":\"#ef4444\",\"bg\":\"#fef2f2\",\"border\":\"#fecaca\",\"icon\":\"fa-exclamation-triangle\",\"quote\":\"\",\"message\":\"In your assessment on <strong>ADV  03<\\/strong> (General), your score is <strong>8.3%<\\/strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps. Don\'t get discouraged! We mapped your weak questions directly to source module <strong>connected learning module<\\/strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!\",\"action\":\"Study <strong>connected learning module<\\/strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.\",\"score\":8.3,\"topic\":\"General\",\"subject\":\"ADV  03\",\"module\":\"connected learning module\",\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\"}}', '2026-09-12 00:36:09'),
+('3', '2023119490', 'on_track', '3', '[{\"type\":\"success\",\"icon\":\"fa-star\",\"title\":\"Excellent Academic Standing!\",\"desc\":\"You are performing incredibly well across all your enrolled courses. Keep up the consistent work, attend your live lectures, and maintain your excellent streak!\"}]', '{\"items\":[{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>ADV  03<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>14.3%<\\/strong> after 7 attempts. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":14.3,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":2,\"total\":4,\"overall_pct\":50,\"gap_pct\":50,\"essay_feedback\":\"{\\\"60\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nExcellent job! Your response demonstrates a strong and accurate grasp of General.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nTo further strengthen your mastery, consider how General connects to broader real-world applications.\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nChallenge yourself: Can you think of another practical scenario where this General principle applies?\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\",\\\"61\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nThank you for submitting your response and sharing your thoughts.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nYour answer addresses a different topic. The question asks you to focus on: \\\\\\\"Which of the following are primary colors? (Select all correct answers)...\\\\\\\"\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nRe-read the question carefully and guide your answer specifically toward General.\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\"}\",\"submitted_at\":\"2026-09-15 23:36:46\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":10,\"class_name\":\"BUSINESS INTELLIGENCE\",\"subject\":\"ADV  03\"}],\"quote\":{\"title\":\"AI Diagnostic Coach: Critical Remediation Alert\",\"badge\":\"Action Required (Score: 14.3%)\",\"color\":\"#ef4444\",\"bg\":\"#fef2f2\",\"border\":\"#fecaca\",\"icon\":\"fa-exclamation-triangle\",\"quote\":\"\",\"message\":\"In your assessment on <strong>ADV  03<\\/strong> (General), your score is <strong>14.3%<\\/strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps. Don\'t get discouraged! We mapped your weak questions directly to source module <strong>connected learning module<\\/strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!\",\"action\":\"Study <strong>connected learning module<\\/strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.\",\"score\":14.3,\"topic\":\"General\",\"subject\":\"ADV  03\",\"module\":\"connected learning module\",\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\"}}', '2026-09-15 23:45:09'),
+('4', '2023119490', 'on_track', '3', '[{\"type\":\"success\",\"icon\":\"fa-star\",\"title\":\"Excellent Academic Standing!\",\"desc\":\"You are performing incredibly well across all your enrolled courses. Keep up the consistent work, attend your live lectures, and maintain your excellent streak!\"}]', '{\"items\":[{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>ADV  03<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>14.3%<\\/strong> after 7 attempts. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":14.3,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":2,\"total\":4,\"overall_pct\":50,\"gap_pct\":50,\"essay_feedback\":\"{\\\"60\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nExcellent job! Your response demonstrates a strong and accurate grasp of General.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nTo further strengthen your mastery, consider how General connects to broader real-world applications.\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nChallenge yourself: Can you think of another practical scenario where this General principle applies?\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\",\\\"61\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nThank you for submitting your response and sharing your thoughts.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nYour answer addresses a different topic. The question asks you to focus on: \\\\\\\"Which of the following are primary colors? (Select all correct answers)...\\\\\\\"\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nRe-read the question carefully and guide your answer specifically toward General.\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\"}\",\"submitted_at\":\"2026-09-15 23:36:46\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":10,\"class_name\":\"BUSINESS INTELLIGENCE\",\"subject\":\"ADV  03\"}],\"quote\":{\"title\":\"AI Diagnostic Coach: Critical Remediation Alert\",\"badge\":\"Action Required (Score: 14.3%)\",\"color\":\"#ef4444\",\"bg\":\"#fef2f2\",\"border\":\"#fecaca\",\"icon\":\"fa-exclamation-triangle\",\"quote\":\"\",\"message\":\"In your assessment on <strong>ADV  03<\\/strong> (General), your score is <strong>14.3%<\\/strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps. Don\'t get discouraged! We mapped your weak questions directly to source module <strong>connected learning module<\\/strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!\",\"action\":\"Study <strong>connected learning module<\\/strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.\",\"score\":14.3,\"topic\":\"General\",\"subject\":\"ADV  03\",\"module\":\"connected learning module\",\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\"}}', '2026-09-16 00:19:58'),
+('5', '2023119490', 'on_track', '1', '[{\"type\":\"success\",\"icon\":\"fa-star\",\"title\":\"Excellent Academic Standing!\",\"desc\":\"You are performing incredibly well across all your enrolled courses. Keep up the consistent work, attend your live lectures, and maintain your excellent streak!\"}]', '{\"items\":[{\"type\":\"danger\",\"icon\":\"fa-exclamation-circle\",\"title\":\"Improve: General in <strong>ADV 03<\\/strong>\",\"desc\":\"In assessment <strong>quiz 1<\\/strong>, your score was <strong>14.3%<\\/strong> after 7 attempts. Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.\",\"score_pct\":14.3,\"topic\":\"General\",\"priority\":\"High\",\"ml_driven\":true,\"modules\":[],\"primary_module\":null,\"quiz_context\":[{\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"quiz_module_id\":0,\"class_name\":\"BUSINESS INTELLIGENCE\",\"class_id\":10,\"earned\":2,\"total\":4,\"overall_pct\":50,\"gap_pct\":50,\"essay_feedback\":\"{\\\"60\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nExcellent job! Your response demonstrates a strong and accurate grasp of General.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nTo further strengthen your mastery, consider how General connects to broader real-world applications.\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nChallenge yourself: Can you think of another practical scenario where this General principle applies?\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\",\\\"61\\\":\\\"\\\\ud83c\\\\udf1f What You Did Well\\\\nThank you for submitting your response and sharing your thoughts.\\\\n\\\\n\\\\ud83d\\\\udca1 What to Improve\\\\nYour answer addresses a different topic. The question asks you to focus on: \\\\\\\"Which of the following are primary colors? (Select all correct answers)...\\\\\\\"\\\\n\\\\n\\\\ud83d\\\\udcda Learning Tip\\\\nIn General, core principles require verified learning materials. When your teacher posts the class module, reviewing the key definitions will clarify this concept.\\\\n\\\\n\\\\u270d\\\\ufe0f Try Again\\\\nRe-read the question carefully and guide your answer specifically toward General.\\\\n\\\\n\\\\ud83d\\\\udcac Motivation\\\\n\\\\\\\"Curiosity is the engine of achievement\\\\u2014seeking out knowledge is where real mastery begins.\\\\\\\"\\\"}\",\"submitted_at\":\"2026-09-15 23:36:46\"}],\"quiz_id\":13,\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\",\"standard_ref\":{\"framework\":\"Bloom\'s Revised Taxonomy (2001) & ACM\\/IEEE CC2020 Curricula Standards\",\"bloom_level\":\"Level 1-2: Remember & Understand\",\"bloom_desc\":\"Cognitive Foundational Deficit (Fails recall & core conceptual definitions)\",\"standard_code\":\"BLOOM-L1-L2 \\/ ACM-CC2020-FND\",\"competency_name\":\"Core Conceptual Knowledge & Recall\",\"priority_label\":\"Critical Remediation Required\",\"standard_rec\":\"Student requires immediate foundational re-instruction aligned with Bloom\'s Taxonomy Level 1-2. Re-study primary module documents, define key terminology, and complete guided recall checks before re-attempting formative assessments.\",\"target_benchmark\":\">= 75% Mastery Benchmark (ABET SO-1\\/SO-2)\",\"remedial_steps\":{\"phase_1\":{\"phase\":\"Phase 1: Knowledge Re-Acquisition\",\"action\":\"Re-read tagged module material for \'General\' and extract fundamental definitions\\/rules.\",\"standard\":\"Bloom\'s Level 1 (Remembering)\"},\"phase_2\":{\"phase\":\"Phase 2: Diagnostic Error Analysis\",\"action\":\"Review specific quiz questions missed in \'General\' to resolve conceptual misconceptions.\",\"standard\":\"Diagnostic Formative Feedback (IEEE LOM Standard)\"},\"phase_3\":{\"phase\":\"Phase 3: Benchmark Mastery Target\",\"action\":\"Re-take topic practice quiz and target >= 75% accuracy to satisfy ABET SO-1 outcome.\",\"standard\":\"ABET Criteria SO-1 (Knowledge Application)\"}}},\"class_id\":10,\"class_name\":\"BUSINESS INTELLIGENCE\",\"subject\":\"ADV 03\"}],\"quote\":{\"title\":\"AI Diagnostic Coach: Critical Remediation Alert\",\"badge\":\"Action Required (Score: 14.3%)\",\"color\":\"#ef4444\",\"bg\":\"#fef2f2\",\"border\":\"#fecaca\",\"icon\":\"fa-exclamation-triangle\",\"quote\":\"\",\"message\":\"In your assessment on <strong>ADV 03<\\/strong> (General), your score is <strong>14.3%<\\/strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps. Don\'t get discouraged! We mapped your weak questions directly to source module <strong>connected learning module<\\/strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!\",\"action\":\"Study <strong>connected learning module<\\/strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.\",\"score\":14.3,\"topic\":\"General\",\"subject\":\"ADV 03\",\"module\":\"connected learning module\",\"quiz_title\":\"quiz 1\",\"missing_concepts\":\"\"}}', '2026-09-17 20:14:54');
 
 -- --------------------------------------------------------
--- Table structure for `student_weak_topics`
+-- Table structure for table `student_weak_topics`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `student_weak_topics`;
@@ -1633,7 +1803,7 @@ CREATE TABLE `student_weak_topics` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `summative_questions`
+-- Table structure for table `summative_questions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `summative_questions`;
@@ -1652,7 +1822,7 @@ CREATE TABLE `summative_questions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `summative_submissions`
+-- Table structure for table `summative_submissions`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `summative_submissions`;
@@ -1671,7 +1841,7 @@ CREATE TABLE `summative_submissions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `summative_tests`
+-- Table structure for table `summative_tests`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `summative_tests`;
@@ -1690,7 +1860,7 @@ CREATE TABLE `summative_tests` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
--- Table structure for `system_meta`
+-- Table structure for table `system_meta`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `system_meta`;
@@ -1702,15 +1872,40 @@ CREATE TABLE `system_meta` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `system_meta`
-LOCK TABLES `system_meta` WRITE;
-/*!40000 ALTER TABLE `system_meta` DISABLE KEYS */;
+
 INSERT INTO `system_meta` (`meta_key`, `meta_value`, `updated_at`) VALUES
-('schema_version', '18', '2026-09-10 09:49:14');
-/*!40000 ALTER TABLE `system_meta` ENABLE KEYS */;
-UNLOCK TABLES;
+('schema_version', '19', '2026-09-11 22:04:51');
 
 -- --------------------------------------------------------
--- Table structure for `teacher_violations`
+-- Table structure for table `teacher_study_recommendations`
+-- --------------------------------------------------------
+
+DROP TABLE IF EXISTS `teacher_study_recommendations`;
+CREATE TABLE `teacher_study_recommendations` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `class_id` int(11) NOT NULL,
+  `student_code` varchar(50) NOT NULL,
+  `topic` varchar(255) NOT NULL,
+  `predicted_priority` varchar(20) DEFAULT NULL,
+  `teacher_priority` varchar(20) DEFAULT NULL,
+  `predicted_learning_need` varchar(100) DEFAULT NULL,
+  `teacher_learning_need` varchar(100) DEFAULT NULL,
+  `predicted_hours` decimal(4,1) DEFAULT NULL,
+  `teacher_hours` decimal(4,1) DEFAULT NULL,
+  `predicted_days` int(11) DEFAULT NULL,
+  `teacher_days` int(11) DEFAULT NULL,
+  `teacher_action` enum('approved','modified','rejected') NOT NULL DEFAULT 'approved',
+  `teacher_remarks` text DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `reviewed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_rec_class_stu` (`class_id`,`student_code`),
+  KEY `idx_rec_topic` (`topic`),
+  KEY `idx_rec_action` (`teacher_action`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+-- Table structure for table `teacher_violations`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `teacher_violations`;
@@ -1731,16 +1926,8 @@ CREATE TABLE `teacher_violations` (
   KEY `violation_type` (`violation_type`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Dumping data for table `teacher_violations`
-LOCK TABLES `teacher_violations` WRITE;
-/*!40000 ALTER TABLE `teacher_violations` DISABLE KEYS */;
-INSERT INTO `teacher_violations` (`id`, `teacher_code`, `class_id`, `violation_type`, `description`, `related_topic`, `related_quiz_id`, `resolved_at`, `resolved_by`, `created_at`) VALUES
-('1', 'teacher', '2', 'missing_material', 'Quiz \'quiz1\' contains topic \'General\' but no module with this topic exists in the class.', 'General', '1', NULL, NULL, '2026-08-09 23:55:52');
-/*!40000 ALTER TABLE `teacher_violations` ENABLE KEYS */;
-UNLOCK TABLES;
-
 -- --------------------------------------------------------
--- Table structure for `topic_performance`
+-- Table structure for table `topic_performance`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `topic_performance`;
@@ -1764,18 +1951,15 @@ CREATE TABLE `topic_performance` (
   KEY `idx_class_id` (`class_id`),
   KEY `idx_student_code` (`student_code`),
   KEY `idx_topic` (`topic`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `topic_performance`
-LOCK TABLES `topic_performance` WRITE;
-/*!40000 ALTER TABLE `topic_performance` DISABLE KEYS */;
+
 INSERT INTO `topic_performance` (`id`, `class_id`, `student_code`, `topic`, `total_points_earned`, `total_points_available`, `attempts`, `last_attempt`, `created_at`, `updated_at`, `total_questions`, `correct_answers`, `score_pct`, `last_updated`) VALUES
-('1', '2', '2023119490', 'General', '7.00', '40.00', '1', '2026-08-10 00:04:06', '2026-08-10 00:04:06', '2026-08-17 21:32:50', '0', '0', '0.00', '2026-09-10 09:39:41');
-/*!40000 ALTER TABLE `topic_performance` ENABLE KEYS */;
-UNLOCK TABLES;
+('2', '10', '2023119490', 'General', '4.00', '28.00', '7', '2026-09-15 23:36:46', '2026-09-11 20:24:54', '2026-09-15 23:36:46', '0', '0', '0.00', '2026-09-15 23:36:46');
 
 -- --------------------------------------------------------
--- Table structure for `users`
+-- Table structure for table `users`
 -- --------------------------------------------------------
 
 DROP TABLE IF EXISTS `users`;
@@ -1809,11 +1993,10 @@ CREATE TABLE `users` (
   KEY `idx_department` (`department`),
   KEY `idx_user_group` (`user_group`),
   KEY `idx_program_code` (`program_code`)
-) ENGINE=InnoDB AUTO_INCREMENT=735 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1225 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Dumping data for table `users`
-LOCK TABLES `users` WRITE;
-/*!40000 ALTER TABLE `users` DISABLE KEYS */;
+
 INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
 ('1', 'TEMP-TEACHER-001', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'TEMP', NULL, 'TEACHER', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'TEACHER', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('2', 'TEACHER001', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'John', NULL, 'Doe', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'TEACHER', '1', NULL, NULL, NULL, NULL, NULL, '0'),
@@ -1827,7 +2010,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('10', '2023119520', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'HERNANI III', 'JALANDONI', 'BANEZ', NULL, '09952615253', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('11', '2023119521', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'JAYKIRT', 'MEDIANA', 'BETITA', 'KIRT344@GMAIL.COM', '09213533852', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('12', '2023119735', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ELAIZA ANNE', 'AUNZO', 'CEZAR', 'CYPHERHYPER903@GMAIL.COM', '09163931008', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
-('13', '2023119490', '$2y$10$oNwXWym71oukBt7E.U/rn.2xMQe02j9sUpte7cKIztWpoNnhcfCDi', 'JOHN CARL', 'MAGLIQUIANG', 'DARA-UG', '', '09633876065', 'HDA ALEGRIA, BRGY. LAG-ASAN, BAGO CITY', 'MALE', '4', 'A', 'IS', 'BACHELOR OF SCIENCE IN INFORMATION SYSTEMS', NULL, '2771724414', 'STUDENT', '1', '2026-09-10 02:51:08', NULL, NULL, NULL, '2026-08-16 22:59:28', '0'),
+('13', '2023119490', '$2y$10$oNwXWym71oukBt7E.U/rn.2xMQe02j9sUpte7cKIztWpoNnhcfCDi', 'JOHN CARL', 'MAGLIQUIANG', 'DARA-UG', '', '09633876065', 'HDA ALEGRIA, BRGY. LAG-ASAN, BAGO CITY', 'MALE', '4', 'A', 'IS', 'BACHELOR OF SCIENCE IN INFORMATION SYSTEMS', NULL, '2771724414', 'STUDENT', '1', '2026-09-17 20:14:33', NULL, NULL, '1c5d91f8df0afcce37c5878e0089cde29e2409cac031be635bdd06f969933898', '2026-08-16 22:59:28', '0'),
 ('14', '2023119495', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'MICO JOHN', 'DE LA TORRE', 'DELIMA', 'DELIMAMICOJOHN@GMAIL.COM', '09707425713', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('15', '2023119674', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'JOHN CARLO', 'MORALES', 'FAMULAGA', NULL, '09165080630', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('16', '2023119491', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'REX ANTHONY', 'SEGOVIA', 'GASTADOR', 'REXANTHONYGASTADOR@GMAIL.COM', '09309758934', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
@@ -1848,7 +2031,6 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('31', '2023119489', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'JANICA JADE', 'MARATA', 'SUMAGAYSAY', 'SUMAGAYSAYJANICA@GMAIL.COM', '09637572709', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('32', '2023119829', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'CHRISTIAN', 'BABOR', 'VELOSO', 'CHRISTIANVELOSO1471@GMAIL.COM', '09319092424', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
 ('33', '2023119527', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ANGEL', 'BRILLO', 'ZAMORA', 'ANGELBRILL04@GMAIL.COM', '09261232481', NULL, NULL, '3', 'A', 'IS', 'Bachelor of Science in Information Systems', NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, NULL, '0'),
-('34', 'teacher', '$2y$10$VcGfdFH.gJ2ZuBiAhToxPOahtHc/udIhgVxeWr7YEZCdc74/47F9C', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'TEACHER', '1', '2026-09-10 09:13:25', NULL, NULL, 'db5e3644a1838de2cb23817d0b7053cc71d11b529f1ed660490299c61056ca39', '2026-08-09 17:19:48', '0'),
 ('35', '2014106155', '$2y$10$mACaGkVzJYiCXoGXwKvRiOKO.pwqF1m3lEZWHOh9SKo.tjbXKjMGS', 'JENNE ROSE', 'ABARING', 'LACARTA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:36', '0'),
 ('36', '2023119500', '$2y$10$STX6FCXxj4dK/S/b5zL9vuLZ9erA8e26N33mjFFOo/bLkAhwIz2Oi', 'KIA GEE', 'JAVARRO', 'MARTIR', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:36', '0'),
 ('37', '2023119502', '$2y$10$aPZg/QEL2ar1z8mio12RuOiZSx1WEiyCdjdfcykUQNOvRhVitYc5K', 'JUSTIN', 'POTESTAS', 'REMEGIO', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:36', '0'),
@@ -1864,8 +2046,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('47', '2023119950', '$2y$10$toPI7HdCX5xerRDemU.UCOmMQYjyZ6qcKKPv5.wUMyiboSpOhiGw6', 'BEN MARK', 'CORDOVITO', 'REGALA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
 ('48', '2023119958', '$2y$10$RuG/GPr7FP5efm5.yfWWT.IsjJsaO9yN/H.8tcj/q62JcbfE6jUYm', 'TONIE', 'ACOSTA', 'LEONARDO', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
 ('49', '2023120253', '$2y$10$LnwnBlD7Rwp9PojucHZiMeg01Zz/XAc0QyNaf53.CRKOQkBvwkUKG', 'ASHLEY', 'TALABAN', 'CATUBIG', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
-('50', '2023120310', '$2y$10$R9PR5c6GKmh56k.WP3mpfuDCSA9uZFv215tzm3fRPgfCm5MtcLIvK', 'SAMANTHA', 'GESTANO', 'MONTALLANA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0');
-INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
+('50', '2023120310', '$2y$10$R9PR5c6GKmh56k.WP3mpfuDCSA9uZFv215tzm3fRPgfCm5MtcLIvK', 'SAMANTHA', 'GESTANO', 'MONTALLANA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
 ('51', '2023120314', '$2y$10$HNSjPNtisCtmgtygIy7C5.i1W0.eqaqj7nRO86z6WCXUkLDacnIai', 'NIVYLEE MAY', '', 'SUMUGAT', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
 ('52', '2023120326', '$2y$10$7GbKHxv5wcxgS6reSm8atehlKbqia2hmsa9G4aZkOiYTlSdLoPhzq', 'JANINE MARIE', 'AGUIRRE', 'BALBOA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
 ('53', '2023120375', '$2y$10$xPp2TR0qye.JeLK6u6xV3O2Oxp4WTYo/s6NpJECfxjM.uwUEuyUZq', 'KRYZL', 'PRESENTE', 'OMAÑA', NULL, NULL, NULL, NULL, '4', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:37', '0'),
@@ -1915,9 +2096,9 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('97', '2024103310', '$2y$10$bGgIUnQtoVb.JEjffra1FumD2bpqYL0WQ9IIWbQ0WES9uqr9FWXWu', 'RAIZA ANN', 'PADILLA', 'CADUHAY', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:41', '0'),
 ('98', '2024103334', '$2y$10$G6Nh0RTZhCl4tN1iRXIPUu7GU0V6TiQVFsZXkIjIZ/Qkvrt05gC/2', 'DENRE FRANZ', 'VILLAVICENCIO', 'MORTALES', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:41', '0'),
 ('99', '2024103349', '$2y$10$b0pxMGAgxgCdTL1MwmcSdOxINMQbFJOfM1d6gwVr0jsRpXPDcNNbC', 'THEO', 'JALOVER', 'MARTINEZ', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
-('100', '2024103384', '$2y$10$35zJLKrpFN4vYLvUD9Pkruxr1EZ/CiiXbL30DZQpnK3J2Z9AYWpUq', 'BRICANYL', 'GARROVILLO', 'ZAMORA', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0');
+('100', '2024103384', '$2y$10$35zJLKrpFN4vYLvUD9Pkruxr1EZ/CiiXbL30DZQpnK3J2Z9AYWpUq', 'BRICANYL', 'GARROVILLO', 'ZAMORA', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
+('101', '2024103611', '$2y$10$ulDwOLSbeknZF0Xnx7i0DuayhN1KiJ5yi315xbI0M86fqtMMjML6K', 'FRANCIS JR.', 'JEMOYA', 'DIVINO', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0');
 INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
-('101', '2024103611', '$2y$10$ulDwOLSbeknZF0Xnx7i0DuayhN1KiJ5yi315xbI0M86fqtMMjML6K', 'FRANCIS JR.', 'JEMOYA', 'DIVINO', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
 ('102', '2024104320', '$2y$10$8eua8eFQIlQeZddvh/sdN.i0OX5tJE6sUJ2aMCVC3sPSN5UcOWFbm', 'LYLE AHRON', 'LECANIEL', 'DELA CRUZ', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
 ('103', '2024104551', '$2y$10$DV6HysX/D9pWcTv8XopBsepkXQ0sHm/jMyc5JKLoIfBzvEAMNhH9K', 'JESICCA', 'SEPADA', 'CASTOLO', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
 ('104', '2024105057', '$2y$10$ZhlhlYyErZenODRV.eEOBuz7kVGZL6GWukW/Bat1laeMh3JsUg2Be', 'MARK DAVID', 'KABASHIMA', 'YANONG', NULL, NULL, NULL, NULL, '3', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:42', '0'),
@@ -1966,8 +2147,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('147', '2025229832', '$2y$10$bUbQAF0GH3/BgqqNIM8C4ulJcPZ8fy7MUj44Hi3IcEIwJql.NcYOi', 'JUSTINE', 'CUAMBOT', 'YEE', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
 ('148', '2025229850', '$2y$10$jyk7nCTn45C5733cri80n.XoGzRChKqdalFqiL3XcXWV9rW1skF6i', 'THERESE MARIE', 'DALIDA', 'ALCAZAREN', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
 ('149', '2025132369', '$2y$10$pJ.NkITqtRUggTS.AjyFVOCYQlHjcvkrQjqGyppbY6DrE4SjdYTTK', 'JOHN FLOYD', 'HARDER', 'ALVAREZ', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
-('150', '2025221086', '$2y$10$PHKOcZ1f4sgmMzQvXX6jEO2qsiJhWKAfk4GNrVHaJQaf7hhxcr7I2', 'ZACHARY', 'MAHILUM', 'MULA', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0');
-INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
+('150', '2025221086', '$2y$10$PHKOcZ1f4sgmMzQvXX6jEO2qsiJhWKAfk4GNrVHaJQaf7hhxcr7I2', 'ZACHARY', 'MAHILUM', 'MULA', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
 ('151', '2025229368', '$2y$10$fHUK0oOX.qMNak.wvgsafek6gqE440vTtAkVQscj7qncFPwpSNCxi', 'MARGARITH', 'DELA CRUZ', 'ROMERO', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
 ('152', '2025229706', '$2y$10$0DKadyzXPjx.NVY9YNwvMe68s6NZWyMYf14XmGeEJaapoI0htpZUu', 'JOEMEL', 'MEDECILO', 'FLOJEMON', NULL, NULL, NULL, NULL, '2', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:46', '0'),
 ('153', '2025132444', '$2y$10$k3yjaeLzzT/w0amGaVvJtu9xMnoBpdhzC0cK.9rG/ify3TeeOeq3K', 'MIKE', 'MOREÑO', 'CALO-OY', NULL, NULL, NULL, NULL, '2', 'C', 'ABH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:47', '0'),
@@ -2017,9 +2197,9 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('197', '2026133378', '$2y$10$y3KfojsfI0TYErzEqgv/veI3coOR/uR1SpK2cgH5qUSJjh05JmZ4S', 'JOHN DAVID', 'DELA CRUZ', 'AGUIRRE', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
 ('198', '2026133451', '$2y$10$qrpwt497oqD7lS29PKpb8eEuyWnwZPbT728R95/n0khD3dS7msvc6', 'ARGIE', 'BRIOSO', 'JIMENO', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
 ('199', '2026133465', '$2y$10$tDulorcleWnDw3Q819rACOAPJo5/xVyp9uXB2gpog6bnEChbHKzvS', 'JOHN LOUIE', 'BAYLON', 'AZUSANO', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
-('200', '2026133822', '$2y$10$h1EYal04QLT54qH6RsULTe9D0sbqJFRCq2FcK27xPHJTOprfr6zne', 'MANUELA NICA', 'ABARING', 'LACARTA', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0');
+('200', '2026133822', '$2y$10$h1EYal04QLT54qH6RsULTe9D0sbqJFRCq2FcK27xPHJTOprfr6zne', 'MANUELA NICA', 'ABARING', 'LACARTA', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
+('201', '2026134461', '$2y$10$17rZj6qml8RriP3HkSFl1ufh4d2CbTkmtvMdPVMq8lmt00UHkKTTG', 'REYKA JANE', 'OLAC', 'TRAYCO', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0');
 INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
-('201', '2026134461', '$2y$10$17rZj6qml8RriP3HkSFl1ufh4d2CbTkmtvMdPVMq8lmt00UHkKTTG', 'REYKA JANE', 'OLAC', 'TRAYCO', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
 ('202', '2026134542', '$2y$10$mRxkidORi4VhTD377tcq6.x.cLWtUU20oBdH.lZ2PDtusUifd0KiO', 'CLARIBELLE', 'EUCOGCO', 'TIZON', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:51', '0'),
 ('203', '2026134656', '$2y$10$Ucst8h6EII71w69LotPeG.AMQsVJCuM6vctBqck5YZSGUzTo.Wqca', 'DANIEL JAMES', 'BARCIBAL', 'ABACAHIN', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:52', '0'),
 ('204', '2026135190', '$2y$10$Mj8ESOXJB2j7KW/A3AlYBuxISqMdk0xplTwyKCMIsPvQihX0mvqe6', 'MADEL', 'MULA', 'ESTORIAS', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:52', '0'),
@@ -2068,8 +2248,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('247', '2026138264', '$2y$10$ryFinW2hbpd3wJkpyubIZe/qkxAbgAeIlpwrAl55iIf8177ys6Gdy', 'JUNEVIL', 'MORENO', 'JEREZA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
 ('248', '2026138490', '$2y$10$YmIGsHywJxIBjEZcYnzV2.9dtEqxSgXrNm0fBNAbqSGcstdZBFtCC', 'LOURENCE PAUL', 'DE LA CRUZ', 'JOLIPA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
 ('249', '2026138584', '$2y$10$jOgysq4E1GzFnX0gHv66i.GLg7NURjim3VG0mrA2J3qI6aPb8YB0.', 'CHRISTMAR', 'MANGA', 'CALPES', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
-('250', '2026138718', '$2y$10$GabXTz1hCXeY2al/6pssB.A4GmtqVvls.QLPGHq4Nr65GGCluOGIq', 'KINNETH', 'GONZALES', 'CHUA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0');
-INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
+('250', '2026138718', '$2y$10$GabXTz1hCXeY2al/6pssB.A4GmtqVvls.QLPGHq4Nr65GGCluOGIq', 'KINNETH', 'GONZALES', 'CHUA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
 ('251', '2026138761', '$2y$10$QSCkNdx0Q26D.a1.Oi5QMOemdaMxi.VapgqZIx8P5Ajev9zJQLrE2', 'JENNY', 'RENDON', 'MALLEN', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
 ('252', '2026138812', '$2y$10$GDPZRmhvh5cAWWk5LZwPZu/V4YjisClR7.sFMm918cuq3tQ8TCRaS', 'ERIC JOHN', 'BAYLON', 'ARGUELLES', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
 ('253', '2026138826', '$2y$10$revbSxBWO3vppWrLpSEHXee5owBmlGpK7nhQwp5Q.PNfnrBSBFqY6', 'ALEXANDER', 'ACUÑA', 'CANJA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:56', '0'),
@@ -2088,7 +2267,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('266', '2026142686', '$2y$10$GtGbH3m75j2SeeC0w5A2..bpUq9vOShY4aH6ielTPKCcmPSQBWKsy', 'BEN KAIZER', 'GALAS', 'ILUSTRAD', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:58', '0'),
 ('267', '2026140190', '$2y$10$Ib3oPVt3zFpAnfpLipoPNe4F7ntGFkEqd9q30Y6PdsRbapeFpk1y6', 'JETRO', 'PLATEROS', 'MERCADER', NULL, NULL, NULL, NULL, '1', 'A', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:58', '0'),
 ('268', '2026142529', '$2y$10$WgYpHINKIFyzVsZAPhnhsOAW1M/KvSiPYrwY4i..r8aGUvCNEQ8Ui', 'WALTER JR.', 'PACHECO', 'LAGANSOA', NULL, NULL, NULL, NULL, '1', 'B', 'IS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:10:58', '0'),
-('269', 'p005', '$2y$10$b7WzZWQQZWB/IF2vrGC6VONgD7RKSXg4hGzoA5eM3yl8R5X4.cIwy', 'ALBERTO', 'TUNA', 'ALVAREZ', '', '09466051194', 'XXX, BRGY. POBLACION, BAGO CITY', 'MALE', '0', '', '', '', NULL, '1775638646', 'TEACHER', '1', '2026-09-10 09:18:23', NULL, NULL, '1b114e174dfd650c49ee9466fb53c8fc03af86f324cc30370014431da0c5c602', '2026-09-10 09:17:58', '0'),
+('269', 'p005', '$2y$10$3cVXzL/tnVVAh27rHz7WLu3hP9IPXwSBkeYBgOY9MlEr6.nZg9QHS', 'ALBERTO', 'TUNA', 'ALVAREZ', '', '09466051194', 'XXX, BRGY. POBLACION, BAGO CITY', 'MALE', '0', '', '', '', NULL, '1775638646', 'TEACHER', '1', '2026-09-17 16:51:52', NULL, NULL, '15e8bf082bd31c88071089dfaf51476ae2a255419848328f317bed280a052689', '2026-09-10 09:17:58', '0'),
 ('270', 'p008', '$2y$10$Rj0JN3kuLU2wg1YB2Aw.A.BX5i3C24YgesPOwE5b3T5nhHlRAW8pC', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'TEACHER', '1', '2026-09-10 09:13:25', NULL, NULL, '9909637d61473cf0594797ab33f0e0e5ba5cb7501f0ba5d05b2d56b7dd80f6d7', '2026-09-10 09:12:48', '0'),
 ('271', '2026132630', '$2y$10$0DUAhnn93WAHeyW9H.A0cehQ3rAqKk3IKpxV6zki.1fEPRS5luPDq', 'FAITH RODELYN', 'LAGUNDAY', 'MONTAÑO', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:49', '0'),
 ('272', '2026132972', '$2y$10$N9MxqsKH/ZPkoszP6BWrSOQqBcJf3oue2n94Nk11J4TUdgPZ1kIU.', 'DIVINE GRACE', 'PONTE', 'PANGAROTAN', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:49', '0'),
@@ -2119,9 +2298,9 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('297', '2026139733', '$2y$10$R5UBKeaWk4hX6qZ4JjQTC.L51mEwMTgqVV5heEP0L.It0cKz4BWpC', 'MANDIE JR.', 'MAHILUM', 'ODRADA', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:51', '0'),
 ('298', '2026139863', '$2y$10$ujvbWsWValPNz9aJlPcwOOm/G7OJGr1RWOdTUMI9WPamxrMTEguNu', 'REYNALDO JR.', 'ESTELLOSO', 'VILLAFLORES,', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:51', '0'),
 ('299', '2026140071', '$2y$10$t6.DL8TRtEDe7c0R53sdIuypRjT24eLMiAdahyOwd55ZWsAAU9jiC', 'DENNIS JR.', 'TUPAL', 'SANCHO', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:51', '0'),
-('300', '2026140612', '$2y$10$oBiLIV7mr2iWMOHHfcW8sOAGvEB0J2gj8NIvgtAxPoTNr7scntu0S', 'MARIEL', 'LEONES', 'JAVIER', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:51', '0');
+('300', '2026140612', '$2y$10$oBiLIV7mr2iWMOHHfcW8sOAGvEB0J2gj8NIvgtAxPoTNr7scntu0S', 'MARIEL', 'LEONES', 'JAVIER', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:51', '0'),
+('301', '2026140619', '$2y$10$zqbQhdCL..43sf0Tv5T1iuDoEQF8taLem8KXP56McyuvlOlm6wJn6', 'KENT LORENZ', 'VILLAGRACIA', 'MAGALLANES', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:52', '0');
 INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
-('301', '2026140619', '$2y$10$zqbQhdCL..43sf0Tv5T1iuDoEQF8taLem8KXP56McyuvlOlm6wJn6', 'KENT LORENZ', 'VILLAGRACIA', 'MAGALLANES', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:52', '0'),
 ('302', '2026141073', '$2y$10$11r1v30GxUdCuWqbb1WxMe3uR6gg65rVHrjC8LzAnCTx5427l5p0y', 'JULIUS', 'CORDOVA', 'DELOTINA', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:52', '0'),
 ('303', '2026141084', '$2y$10$l/7POBPTu/Pgxu8sV.PUQOXtK4V2Wz6VMjIOlx1smJ6aaBLO3BlM.', 'RICO', 'DEPALOBOS', 'GALOMALIM', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:52', '0'),
 ('304', '2026141101', '$2y$10$N.izr338ijyeLdSn7wek1OKVxXKHcaJMei1Gw3pIqbnCAmXzaTQbm', 'LIYAN MARTEA', 'MURILLO', 'SUNGA', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:52', '0'),
@@ -2170,8 +2349,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('347', '2026140636', '$2y$10$6TxPpxgDprVrOdnVhtnPZ.3Smu6pvRSGeBJYfDBgWHtC/3RP2yqf.', 'CARIN', 'BUGNA', 'VECINDARIO', NULL, NULL, NULL, NULL, '1', 'C', 'BPED', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
 ('348', '2026142086', '$2y$10$LuILmmf8n98t0Uu4EQL68uyNBkXr//xOlBGKhXa26LYGfn5nPvTQ.', 'JOHN IRVIN', 'BERMEJO', 'SITCHON', NULL, NULL, NULL, NULL, '1', 'C', 'BPED', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
 ('349', '2026142469', '$2y$10$/zf4hvKqWbcyY7o7U7E4ne/4cSR6wRqisjJAVroTyCR7lGtom.gNi', 'JESSA', 'GERVACIO', 'PATERNAL', NULL, NULL, NULL, NULL, '1', 'C', 'BPED', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
-('350', '2026132646', '$2y$10$Uo8dwPxUJvovQYAwmzBEgeWsd/7ic2IzbtC3eSf6FLyMZtILx4nKO', 'MICHAELLA NICOLE', 'VENTURA', 'ARIAZA', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0');
-INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
+('350', '2026132646', '$2y$10$Uo8dwPxUJvovQYAwmzBEgeWsd/7ic2IzbtC3eSf6FLyMZtILx4nKO', 'MICHAELLA NICOLE', 'VENTURA', 'ARIAZA', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
 ('351', '2026132703', '$2y$10$5aya4uHzmlP4NzvyrGK5NO6f97qEQKwhHa2yqZ2ENTHhuL8EmwPea', 'HARIANNE ELISE', 'HERNAEZ', 'ARABIA', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
 ('352', '2026132784', '$2y$10$eXFO69d8tgTUEWIxJOihE.t.GxCTDiMgld.MlYk39EXRtRybmb6Xa', 'DANICA', 'FLORALDE', 'SAQUITAL', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
 ('353', '2026132953', '$2y$10$ako7on78NFjQIlnoAlQ3T.F6ys6rYEIj/zoKeqC/mfuaZAPPo1w3y', 'MARICAR', 'JALANDONI', 'DELA RAMOS', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDMATH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:12:56', '0'),
@@ -2221,9 +2399,9 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('397', '2026133283', '$2y$10$p7HRwTztFVwRUuTfRQXtWeTAk8Qlr6G9eE9fcYAMJBodHFOLp618S', 'ALTHEA', 'SANTILLAN', 'ALINCO', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
 ('398', '2026133610', '$2y$10$wgm/30UTiyx9Nq.W0xIV1OpxKYi/TMSQ7Vcywiyk60xYKui8IljGq', 'PIA MARIE', 'TEMBREVILLA', 'ABAGON', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
 ('399', '2026133764', '$2y$10$aLaWNhmepttnxoerdCORCujF3IDwVzkoKYQAl6mMgleN73a/98pp6', 'JULIE ANN', 'TABOL', 'AGUILAR', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
-('400', '2026133801', '$2y$10$32l0lgDTGVgfFDEth8wc2usl07sDG7.hJ.3vek4/dRpPj8KNMO4HS', 'PAULINE JOY', 'TORNO', 'SIAN', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0');
+('400', '2026133801', '$2y$10$32l0lgDTGVgfFDEth8wc2usl07sDG7.hJ.3vek4/dRpPj8KNMO4HS', 'PAULINE JOY', 'TORNO', 'SIAN', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
+('401', '2026133915', '$2y$10$aUmoXlvisuXw7uGYRv1oGu1L6Q7Qg8xPTof0XGIaQwnDiax/latiC', 'ORLANDO', 'PANGCOBILA', 'PANGCOBILA JR', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0');
 INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
-('401', '2026133915', '$2y$10$aUmoXlvisuXw7uGYRv1oGu1L6Q7Qg8xPTof0XGIaQwnDiax/latiC', 'ORLANDO', 'PANGCOBILA', 'PANGCOBILA JR', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
 ('402', '2026133929', '$2y$10$M2ZqKDjINDGzgdbBkDOYeur8AtKSXOndoySM4Pm4oJtQXJSzlpeGy', 'JUSTINE', 'ABELLA', 'MAGBANUA', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
 ('403', '2026133990', '$2y$10$QHscSM9fXUwybI.6TDXUuu8PBOuSAbxz60WoTFdyteoz9LBjZoNU6', 'JEDEN', 'SUSANA', 'BILLONES', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
 ('404', '2026134306', '$2y$10$/R/bOfrbphkcM09UcQafp.L1obQPAWl2bkEvaseiOzWaEjQaWTAVa', 'MACEY', 'MATILLANO', 'PADILLA', NULL, NULL, NULL, NULL, '1', 'A', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:02', '0'),
@@ -2272,8 +2450,7 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('447', '2026134754', '$2y$10$oezEhMAGUlrGJqZK/lDbe.jlOG0xx/KHpgWXirTl3YT/AZABDmeYe', 'RANDY', 'N/A', 'PASCUAL', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
 ('448', '2026134865', '$2y$10$3TXmR5ylhbwil83qY.v/CurNQZeWS3SiSl/7VcNyWZXHOlD3Le4ve', 'VIVILYN', 'MARFIL', 'DESTAR', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
 ('449', '2026135011', '$2y$10$h7hQmqDLm3o7Q/IzRG1cFuOljPpC3yP9SCayJAH.CVFMdiugOz9X6', 'MIKYLA', 'DACUTAN', 'VILLACRUSIS', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
-('450', '2026135171', '$2y$10$HAf59D9QxJ/htTMH/fP28evY0lI3ijwKRiSOhC7vQvy3CwVtEeF2O', 'EMAN', 'LEGASTE', 'TUMBOS', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0');
-INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_name`, `last_name`, `email_address`, `cp_number`, `address`, `gender`, `year_level`, `section`, `program_code`, `program_description`, `department`, `rfid`, `user_group`, `is_active`, `last_login`, `graduated_at`, `user_status`, `session_token`, `api_cached_at`, `admin_override`) VALUES
+('450', '2026135171', '$2y$10$HAf59D9QxJ/htTMH/fP28evY0lI3ijwKRiSOhC7vQvy3CwVtEeF2O', 'EMAN', 'LEGASTE', 'TUMBOS', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
 ('451', '2026135325', '$2y$10$dtvoQRjEFyREBFnmG2vQkevngtHnUScbj9CmBrQNqLKLz42nfDGq2', 'SUSAINE', 'JOCSON', 'ELEDIRA', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
 ('452', '2026135476', '$2y$10$kB2WVA3Tg.2Qce4MJxwW0ew9PNdTXok9dH5w.zoJ.J6oB1PKHmuJ.', 'CHARMEL', 'CONCEPCION', 'SOLIDUM', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
 ('453', '2026135841', '$2y$10$qi2opvvDe/Dlm7XwK7lBxOdNl20XnWTb603kxlqmAWPKKBSj/VRLy', 'ARNEL JR', 'BINI', 'OLVIDO', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:07', '0'),
@@ -2293,26 +2470,8 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('467', '2026140433', '$2y$10$8vRCIvCEsy513KUb4O2LXes1aC0tCttJJhsNzxhofne648CqMSYVK', 'TONI DYAN', 'VARON', 'RANARA', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:09', '0'),
 ('468', '2026140716', '$2y$10$KW3tzTvHJWxv0DXstaHO2ecWdGZtvGRvbLDqWaln3FgYOFVtDkE5O', 'SHANE', 'BRITANICO', 'FAMOSO', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:09', '0'),
 ('469', '2026142386', '$2y$10$652N8XzkHPIzjrGu7/xdvuQKpp5R4uVARQdhWMFpeCvkryy5OyEJq', 'URIEL', 'LEGADA', 'MUGDAN', NULL, NULL, NULL, NULL, '1', 'B', 'BSEDSS', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:09', '0'),
-('470', '2026139861', '$2y$10$SH3ESSEVY5iBu5ANSFlwIOsW2/f4u5uYHoBwYjxwStBT.0KOxTS3C', 'JOHN PAUL', 'MAGBANUA', 'GALVEZ', NULL, NULL, NULL, NULL, '1', 'C', 'BSEDMAPEH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:09', '0');
-/*!40000 ALTER TABLE `users` ENABLE KEYS */;
-UNLOCK TABLES;
+('470', '2026139861', '$2y$10$SH3ESSEVY5iBu5ANSFlwIOsW2/f4u5uYHoBwYjxwStBT.0KOxTS3C', 'JOHN PAUL', 'MAGBANUA', 'GALVEZ', NULL, NULL, NULL, NULL, '1', 'C', 'BSEDMAPEH', NULL, NULL, NULL, 'STUDENT', '1', NULL, NULL, NULL, NULL, '2026-09-10 09:13:09', '0'),
+('735', 'P504', '$2y$10$JN8.4Xuv9WXpXoQBgsql.udcWYfclonOJ8Gf2dv.8HluTa3R5LMyy', 'KHYCY JANZ', 'L', 'ALVAREZ', '', '', 'PRK MAGHILI-UGYON II, BRGY. SAMPINIT, BAGO CITY', 'FEMALE', '0', '', '', '', NULL, '', 'TEACHER', '1', '2026-09-11 20:10:11', NULL, NULL, NULL, '2026-09-10 18:53:29', '0'),
+('959', 'admin', '$2y$10$/8UxEp15CxUkZEzrX4IgMuglOC/ev2ekJ2WRFP0qCDVpOEWHWx5pK', 'john carl', 'm', 'daraug', 'Johncarlestopa24@gmail.com', '09633876065', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SUPERADMIN', '1', '2026-09-16 02:24:23', NULL, NULL, NULL, '2026-09-16 02:24:12', '0');
 
--- --------------------------------------------------------
--- Stored Procedure sp_resequence_all_ids
--- --------------------------------------------------------
-
-DROP PROCEDURE IF EXISTS `sp_resequence_all_ids`;
-DELIMITER ;;
-CREATE PROCEDURE `sp_resequence_all_ids`()
-BEGIN
-    SELECT 'Resequence aborted: Primary keys cannot be safely renumbered without cascading foreign keys.' AS `status`;
-END ;;
-DELIMITER ;
-
-/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
-/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
-/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
-/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+SET FOREIGN_KEY_CHECKS=1;

@@ -7,19 +7,14 @@ if (!headers_sent()) {
     header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
 }
 
-// Helper: redirect to login at the correct depth
+// Helper: redirect to login at the correct clean URL
 if (!function_exists('redirectToLogin')) {
     function redirectToLogin(){
-        $callerDir = str_replace('\\', '/', realpath(dirname($_SERVER['SCRIPT_FILENAME'])));
-        $systemDir = str_replace('\\', '/', realpath(__DIR__ . '/..'));
-        $rel       = ltrim(str_replace($systemDir, '', $callerDir), '/');
-        $depth     = ($rel === '') ? 0 : (substr_count($rel, '/') + 1);
-        $prefix    = str_repeat('../', $depth);
-        $query     = (strpos($callerDir, '/admin') !== false) ? '?from=admin' : '';
+        $query = (isset($_GET['from']) && $_GET['from'] === 'admin') ? '?from=admin' : '';
         if (!headers_sent()) {
-            header('location: ' . $prefix . 'index.php' . $query);
+            header('Location: /cenlearn/' . $query);
         } else {
-            echo "<script>window.location.href='" . $prefix . "index.php" . $query . "';</script>";
+            echo "<script>window.location.href='/cenlearn/" . $query . "';</script>";
         }
         exit;
     }
@@ -36,11 +31,11 @@ include_once __DIR__ . '/conn.php';
 $uc    = $conn->real_escape_string($_SESSION['user']['user_code'] ?? '');
 $token = $_SESSION['user']['session_token'] ?? '';
 
-if($uc && $token){
-    $tq = $conn->query("SELECT session_token FROM users WHERE user_code='$uc' LIMIT 1");
+if($uc){
+    $tq = $conn->query("SELECT session_token, user_group, department, program_description, first_name, last_name, email_address, cp_number FROM users WHERE user_code='$uc' LIMIT 1");
     if($tq && $tq->num_rows > 0){
-        $dbToken = $tq->fetch_assoc()['session_token'];
-        if($dbToken !== $token){
+        $dbUser = $tq->fetch_assoc();
+        if($token && !empty($dbUser['session_token']) && $dbUser['session_token'] !== $token){
             // Token mismatch — another device logged in, kill this session
             $_SESSION = [];
             if(ini_get('session.use_cookies')){
@@ -49,14 +44,18 @@ if($uc && $token){
             }
             session_destroy();
             // Redirect with a message flag
-            $callerDir = str_replace('\\', '/', realpath(dirname($_SERVER['SCRIPT_FILENAME'])));
-            $systemDir = str_replace('\\', '/', realpath(__DIR__ . '/..'));
-            $rel       = ltrim(str_replace($systemDir, '', $callerDir), '/');
-            $depth     = ($rel === '') ? 0 : (substr_count($rel, '/') + 1);
-            $prefix    = str_repeat('../', $depth);
-            header('location: ' . $prefix . 'index.php?kicked=1');
+            header('Location: /cenlearn/?kicked=1');
             exit;
         }
+
+        // Keep role, department, and metadata 100% in sync with database in real time
+        $_SESSION['user']['user_group']          = $dbUser['user_group'];
+        $_SESSION['user']['department']          = $dbUser['department'];
+        $_SESSION['user']['program_description'] = $dbUser['program_description'];
+        if(!empty($dbUser['first_name'])) $_SESSION['user']['first_name'] = $dbUser['first_name'];
+        if(!empty($dbUser['last_name']))  $_SESSION['user']['last_name']  = $dbUser['last_name'];
+        if(!empty($dbUser['email_address'])) $_SESSION['user']['email_address'] = $dbUser['email_address'];
+        if(!empty($dbUser['cp_number']))     $_SESSION['user']['cp_number']     = $dbUser['cp_number'];
     }
 }
 

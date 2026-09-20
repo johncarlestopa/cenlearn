@@ -51,10 +51,10 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Study Plan History — CenLearn</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: hidden; font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
@@ -82,13 +82,6 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
     .sb-nav li a:hover { background: rgba(255,255,255,.07); color: #fff; }
     .sb-nav li.active a { background: rgba(56,189,248,.12); color: #fff; border-left-color: #38bdf8; }
     .sb-nav li a i { width: 17px; text-align: center; font-size: 14px; }
-    .sb-footer { padding: 14px 22px; border-top: 1px solid rgba(255,255,255,.07); }
-    .sb-user { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .sb-av { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg,#1792bb,#0f5f80); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
-    .sb-meta strong { display: block; color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sb-meta span { color: rgba(255,255,255,.4); font-size: 10px; }
-    .sb-out { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; width: 100%; background: rgba(255,255,255,.07); color: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; font-size: 12px; font-weight: 500; text-decoration: none; transition: background .2s; }
-    .sb-out:hover { background: rgba(255,255,255,.13); color: #fff; }
 
     /* Main Area */
     .sd-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; }
@@ -143,11 +136,11 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
   <nav class="sb-nav">
     <div class="sb-section">Student Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li class="active"><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li class="active"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -158,7 +151,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
         <span>Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -172,7 +165,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <a href="dashboard.php" class="btn-primary-sm" style="background:#fff;color:#4f46e5;border:1.5px solid #c7d2fe;">
+      <a href="dashboard" class="btn-primary-sm" style="background:#fff;color:#4f46e5;border:1.5px solid #c7d2fe;">
         <i class="fa fa-arrow-left"></i> Dashboard
       </a>
       <button type="button" class="btn-primary-sm" onclick="window.print()" style="background:linear-gradient(135deg,#4f46e5,#3b82f6);">
@@ -274,7 +267,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       <p style="font-size:13px;color:#64748b;max-width:460px;margin:0 auto 16px;">
         Once you take quizzes and engage with subject modules, your personalized study plan snapshots will be automatically archived here.
       </p>
-      <a href="dashboard.php" class="btn-primary-sm" style="background:#4f46e5;color:#fff;">
+      <a href="dashboard" class="btn-primary-sm" style="background:#4f46e5;color:#fff;">
         <i class="fa fa-th-large"></i> Go to Dashboard
       </a>
     </div>
@@ -449,8 +442,8 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
   </footer>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script>
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }

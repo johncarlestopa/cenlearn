@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 $role = strtoupper($user['user_group']);
-if($role !== 'SUPERADMIN'){ header('location: index.php'); exit; }
+if($role !== 'SUPERADMIN'){ header('location: ../index.php'); exit; }
 
 $users = $conn->query("SELECT * FROM users ORDER BY user_group, user_code");
 $userRows = [];
@@ -35,11 +35,11 @@ foreach($userRows as $u){
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Super Admin</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
-  <link rel="stylesheet" href="../bower_components/datatables.net-bs/css/dataTables.bootstrap.min.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link rel="stylesheet" href="bower_components/datatables.net-bs/css/dataTables.bootstrap.min.css">
   <style>
     .dataTables_wrapper .dataTables_filter input { border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-family:'Inter',sans-serif;font-size:13px; }
     .dataTables_wrapper .dataTables_filter input:focus { outline:none;border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.12); }
@@ -74,24 +74,27 @@ foreach($userRows as $u){
     <div class="nav-section">Admin Menu</div>
     <ul style="list-style:none;margin:0;padding:0;">
       <li class="nav-item active">
-        <a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a>
+        <a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a>
       </li>
       <li class="nav-item">
-        <a href="students.php"><i class="fa fa-graduation-cap"></i> Student Management</a>
+        <a href="teachers"><i class="fa fa-users"></i> Teacher Management</a>
+      </li>
+      <li class="nav-item">
+        <a href="students"><i class="fa fa-graduation-cap"></i> Student Management</a>
       </li>
     </ul>
   </nav>
-  <div class="sidebar-footer">
-    <div class="user-info">
-      <div class="user-avatar" style="background:linear-gradient(135deg,#ef4444,#dc2626);">
-        <i class="fa fa-user"></i>
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av" style="background:linear-gradient(135deg,#ef4444,#dc2626);">
+        <?php echo htmlspecialchars($initials ?? 'SA'); ?>
       </div>
-      <div class="user-meta">
-        <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span>Super Admin</span>
+      <div class="sb-meta">
+        <strong><?php echo htmlspecialchars($displayName ?? ($user['first_name'].' '.$user['last_name'])); ?></strong>
+        <span style="color:#fca5a5;">Super Admin</span>
       </div>
     </div>
-    <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -200,7 +203,7 @@ foreach($userRows as $u){
           <button class="btn-cl btn-amber sm" id="btnRefreshAll" onclick="refreshAllStudents()">
             <i class="fa fa-refresh"></i> Refresh All from TechnoPal
           </button>
-          <a href="students.php" class="btn-cl btn-red sm">
+          <a href="students" class="btn-cl btn-red sm">
             <i class="fa fa-users"></i> Manage Students
           </a>
         </div>
@@ -377,11 +380,11 @@ foreach($userRows as $u){
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="../bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
-<script src="../bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
+<script src="bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 $(document).ready(function(){
   $('#usersTable').DataTable({ autoWidth:false, scrollX:true });

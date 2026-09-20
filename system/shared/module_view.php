@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 
 if (empty($_SESSION['user'])) {
@@ -157,39 +157,39 @@ $iconInfo = $fileIcons[$ext] ?? [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($mod['title'] ?? $filename); ?> — Module Viewer</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+    <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
     
     <!-- Document Viewers: JSZip, Docx-Preview, Mammoth, SheetJS, Marked -->
-    <script src="../plugins/doc_viewer/jszip.min.js"></script>
-    <script src="../plugins/doc_viewer/docx-preview.min.js"></script>
-    <script src="../plugins/doc_viewer/mammoth.browser.min.js"></script>
-    <script src="../plugins/doc_viewer/xlsx.full.min.js"></script>
-    <script src="../plugins/doc_viewer/marked.min.js"></script>
+    <script src="plugins/doc_viewer/jszip.min.js"></script>
+    <script src="plugins/doc_viewer/docx-preview.min.js"></script>
+    <script src="plugins/doc_viewer/mammoth.browser.min.js"></script>
+    <script src="plugins/doc_viewer/xlsx.full.min.js"></script>
+    <script src="plugins/doc_viewer/marked.min.js"></script>
     
     <!-- CDN Fallback in case local files are missing -->
     <script>
         if (typeof JSZip === 'undefined') {
-            document.write('<script src="../plugins/doc_viewer/jszip.min.js"><\/script>');
+            document.write('<script src="plugins/doc_viewer/jszip.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof docx === 'undefined') {
-            document.write('<script src="../plugins/doc_viewer/docx-preview.min.js"><\/script>');
+            document.write('<script src="plugins/doc_viewer/docx-preview.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof mammoth === 'undefined') {
-            document.write('<script src="../plugins/doc_viewer/mammoth.browser.min.js"><\/script>');
+            document.write('<script src="plugins/doc_viewer/mammoth.browser.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof XLSX === 'undefined') {
-            document.write('<script src="../plugins/doc_viewer/xlsx.full.min.js"><\/script>');
+            document.write('<script src="plugins/doc_viewer/xlsx.full.min.js"><\/script>');
         }
     </script>
     <script>
         if (typeof marked === 'undefined') {
-            document.write('<script src="../plugins/doc_viewer/marked.min.js"><\/script>');
+            document.write('<script src="plugins/doc_viewer/marked.min.js"><\/script>');
         }
     </script>
 

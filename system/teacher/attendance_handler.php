@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 
 // Session check
@@ -11,7 +11,7 @@ if(empty($_SESSION['user'])){
 }
 $user = $_SESSION['user'];
 $tc   = $conn->real_escape_string($user['user_code']);
-if(strtoupper($user['user_group']) !== 'TEACHER'){
+if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
     echo json_encode(['success'=>false,'msg'=>'Unauthorized access']); exit;
 }
 

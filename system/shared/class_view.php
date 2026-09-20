@@ -13,7 +13,7 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
+$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
 if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
@@ -202,14 +202,14 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — <?php echo htmlspecialchars($class['class_name']); ?></title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
-  <script src="../plugins/chart.umd.min.js"></script>
-  <script src="../bower_components/jquery/dist/jquery.min.js"></script>
-  <script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-  <script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <script src="plugins/chart.umd.min.js"></script>
+  <script src="bower_components/jquery/dist/jquery.min.js"></script>
+  <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+  <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
   <script>
     var CLASS_ID = <?php echo $class_id; ?>;
     
@@ -1339,23 +1339,23 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <nav class="sb-nav">
     <div class="sb-nav-sec">Main</div>
     <ul>
-      <li><a href="../teacher/dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active">
-        <a href="../teacher/classes.php"><i class="fa fa-book"></i> Classes</a>
+        <a href="classes"><i class="fa fa-book"></i> Classes</a>
         <ul class="sb-submenu" id="classSubmenu" style="display: block;">
-          <li class="<?php echo $tab==='materials'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
-          <li class="<?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
-          <li><a href="live_class.php?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
-          <li class="<?php echo $tab==='performance'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="class_record_detail.php?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
+          <li class="<?php echo $tab==='materials'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li class="<?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li><a href="live_class?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
+          <li class="<?php echo $tab==='performance'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="class_record_detail?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
         </ul>
       </li>
-      <li><a href="../teacher/quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="../teacher/assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="../teacher/class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="../teacher/analytics.php"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-      <li><a href="../teacher/subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -1363,10 +1363,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['display_name'] ?? ($user['first_name'].' '.$user['last_name'])); ?></strong>
-        <span>Teacher</span>
+        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? ('Dept Head (' . htmlspecialchars($user['department'] ?? '') . ')') : 'Teacher'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 <?php else: ?>
@@ -1380,10 +1380,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="nav-section">Class Navigation</div>
     <ul style="list-style:none;margin:0;padding:0;">
       <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="nav-item"><a href="../student/classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li class="nav-item <?php echo $tab==='materials'?'active':''; ?>"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
+      <li class="nav-item"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li class="nav-item <?php echo $tab==='materials'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
       <li class="nav-item <?php echo $tab==='classwork'?'active':''; ?>">
-        <a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+        <a href="class_view?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
           <span><i class="fa fa-tasks"></i> Classwork</span>
           <?php if(!$isTeacher && ($classPendingQuizCount + $classPendingAssignCount) > 0): ?>
             <span style="background:#f59e0b;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo ($classPendingQuizCount + $classPendingAssignCount); ?></span>
@@ -1391,7 +1391,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
         </a>
       </li>
       <li class="nav-item">
-        <a href="live_class.php?id=<?php echo $class_id;?>" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+        <a href="live_class?id=<?php echo $class_id;?>" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
           <span><i class="fa fa-video-camera"></i> Online Class</span>
           <?php if($classLiveSession): ?>
             <span style="background:#ef4444;color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:10px;margin-right:8px;animation:live-pulse 1.5s infinite;">LIVE</span>
@@ -1400,28 +1400,28 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <?php endif; ?>
         </a>
       </li>
-      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
       <li class="nav-item">
-        <a href="../student/quizzes.php" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
+        <a href="quizzes" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
           <span><i class="fa fa-question-circle"></i> My Quizzes</span>
           <?php if(!$isTeacher && $classPendingQuizCount > 0): ?>
             <span style="background:#8b5cf6;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo $classPendingQuizCount; ?></span>
           <?php endif; ?>
         </a>
       </li>
-      <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li class="nav-item"><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sidebar-footer">
-    <div class="user-info">
-      <div class="user-avatar" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);"><i class="fa fa-user"></i></div>
-      <div class="user-meta">
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);"><?php echo htmlspecialchars($initials); ?></div>
+      <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
+        <span style="color:#6ee7b7;"><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 <?php endif; ?>
@@ -1490,13 +1490,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <div style="margin-top:12px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(220,38,38,0.4);">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,0.7);animation:live-pulse 1.5s infinite;"></span>
             <strong style="font-size:12.5px;">LIVE Online Class is in progress!</strong>
-            <a href="live_class.php?id=<?php echo $class_id; ?>" style="background:#fff;color:#dc2626;font-weight:800;border-radius:6px;padding:3px 10px;font-size:11.5px;text-decoration:none;">Join Session &rarr;</a>
+            <a href="live_class?id=<?php echo $class_id; ?>" style="background:#fff;color:#dc2626;font-weight:800;border-radius:6px;padding:3px 10px;font-size:11.5px;text-decoration:none;">Join Session &rarr;</a>
           </div>
           <?php elseif($classNextSchedSession): ?>
           <div style="margin-top:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);color:#fff;padding:6px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:8px;font-size:12px;">
             <i class="fa fa-video-camera" style="color:#38bdf8;"></i>
             <span><strong>Upcoming Online Class:</strong> <?php echo date('M d, Y \a\t g:i A', strtotime($classNextSchedSession['scheduled_at'])); ?></span>
-            <a href="live_class.php?id=<?php echo $class_id; ?>" style="color:#7dd3fc;font-weight:700;margin-left:4px;text-decoration:none;">View &rarr;</a>
+            <a href="live_class?id=<?php echo $class_id; ?>" style="color:#7dd3fc;font-weight:700;margin-left:4px;text-decoration:none;">View &rarr;</a>
           </div>
           <?php endif; ?>
         <?php endif; ?>
@@ -1507,13 +1507,13 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
 
   <!-- Horizontal Navigation Tabs -->
   <nav class="cv-nav-tabs">
-    <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="cv-tab-item <?php echo $tab==='materials'?'active':''; ?>">
+    <a href="class_view?id=<?php echo $class_id;?>&tab=materials" class="cv-tab-item <?php echo $tab==='materials'?'active':''; ?>">
       <i class="fa fa-book"></i> Materials
     </a>
-    <a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" class="cv-tab-item <?php echo $tab==='classwork'?'active':''; ?>">
+    <a href="class_view?id=<?php echo $class_id;?>&tab=classwork" class="cv-tab-item <?php echo $tab==='classwork'?'active':''; ?>">
       <i class="fa fa-file-text-o"></i> Classwork
     </a>
-    <a href="live_class.php?id=<?php echo $class_id;?>" class="cv-tab-item">
+    <a href="live_class?id=<?php echo $class_id;?>" class="cv-tab-item">
       <i class="fa fa-video-camera"></i> Online Class
     </a>
     <a href="<?php echo $isTeacher ? 'class_view.php?id='.$class_id.'&tab=performance' : '../student/grades.php'; ?>" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
@@ -1534,7 +1534,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       <!-- INSIDE A FOLDER -->
       <div class="folder-nav-bar">
         <div class="folder-breadcrumb">
-          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials"><i class="fa fa-folder-open-o"></i> Class Materials</a>
+          <a href="class_view?id=<?php echo $class_id;?>&tab=materials"><i class="fa fa-folder-open-o"></i> Class Materials</a>
           <i class="fa fa-angle-right" style="color:#cbd5e1;"></i>
           <span><i class="fa fa-folder-open" style="color:#f59e0b;"></i> <?php echo htmlspecialchars($currentFolder['name']); ?></span>
           <span class="folder-tag-pill folder-tag-viewable"><i class="fa fa-eye"></i> Visible to All</span>
@@ -1549,7 +1549,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           </button>
           <?php endif; ?>
           <button class="btn-green-action" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
-          <a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+          <a href="class_view?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
             <i class="fa fa-arrow-left"></i> All Materials
           </a>
         </div>
@@ -1594,10 +1594,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             </div>
           </div>
           <div class="mod-card-actions">
-            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
+            <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
               <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
             </a>
-            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+            <a href="module_download?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
             <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
             <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
             <?php endif; ?>
@@ -1644,7 +1644,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       </div>
       <div class="folder-grid">
         <?php foreach($classFolders as $f): ?>
-        <div class="folder-card" onclick="window.location.href='class_view.php?id=<?php echo $class_id;?>&tab=materials&folder_id=<?php echo $f['id'];?>'">
+        <div class="folder-card" onclick="window.location.href='class_view?id=<?php echo $class_id;?>&tab=materials&folder_id=<?php echo $f['id'];?>'">
           <?php if($isTeacher): ?>
           <div class="folder-card-menu" onclick="event.stopPropagation();">
             <button type="button" class="folder-opt-btn" onclick="openEditFolderModal(<?php echo htmlspecialchars(json_encode($f), ENT_QUOTES, 'UTF-8'); ?>)" title="Edit Folder"><i class="fa fa-pencil"></i></button>
@@ -1694,10 +1694,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
             </div>
           </div>
           <div class="mod-card-actions">
-            <a href="module_view.php?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
+            <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank" class="btn-view" style="<?php echo $isPpt ? 'background:linear-gradient(135deg,#f97316,#ea580c);' : ''; ?>">
               <i class="fa <?php echo $isPpt ? 'fa-play-circle' : 'fa-eye'; ?>"></i> <?php echo $isPpt ? 'View Presentation' : 'View Module'; ?>
             </a>
-            <a href="module_download.php?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
+            <a href="module_download?id=<?php echo $m['id']; ?>" class="btn-download"><i class="fa fa-download"></i> Download</a>
             <?php if($isTeacher || ($m['uploaded_by'] === $user['user_code'])): ?>
             <button type="button" class="btn-icon-del" onclick="deleteModule(<?php echo (int)$m['id']; ?>)" title="Delete"><i class="fa fa-trash"></i></button>
             <?php endif; ?>
@@ -1824,7 +1824,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
               <?php if($mySub): ?>
                 <?php if(intval($mySub['is_released'] ?? 0) === 1 || intval($qz['scores_released'] ?? 0) === 1): ?>
                   <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
-                  <a href="../student/quizzes.php?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
+                  <a href="quizzes?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
                 <?php else: ?>
                   <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;"><i class="fa fa-clock-o"></i> Under Review</span>
                   <span style="font-size:12px;font-weight:600;color:#64748b;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-hourglass-half"></i> Awaiting Release</span>
@@ -2512,7 +2512,7 @@ Essay: (teacher grades)</pre>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <a id="btnPostSubmitViewScore" href="../student/quizzes.php" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 4px 14px rgba(2,132,199,0.35);transition:transform .15s;">
+          <a id="btnPostSubmitViewScore" href="quizzes" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 4px 14px rgba(2,132,199,0.35);transition:transform .15s;">
             <i class="fa fa-lightbulb-o"></i> View My Score &amp; AI Feedback
           </a>
           <button type="button" onclick="closePostSubmitModal()" style="padding:11px 18px;border-radius:10px;border:1.5px solid #e2e8f0;background:#f8fafc;color:#475569;font-weight:600;font-size:13px;cursor:pointer;">
@@ -2824,7 +2824,7 @@ document.getElementById('btnCreateAssign').addEventListener('click', function(){
   var btn = this;
   $.post('assignment_handler.php',{ action:'create', class_id:CLASS_ID, title:title, instructions:$('#aInstructions').val(), points:$('#aPoints').val(), due_date:$('#aDueDate').val(), term:$('#aTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create';
-    if(r.success){ showAlert('assignAlert','success','Assignment created!'); setTimeout(function(){ location.href='class_view.php?id='+CLASS_ID+'&tab=classwork'; },900); }
+    if(r.success){ showAlert('assignAlert','success','Assignment created!'); setTimeout(function(){ location.href='class_view?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('assignAlert','danger',r.msg||'Failed');
   },'json');
 });
@@ -2846,7 +2846,7 @@ function viewSubmissions(assignId, title){
     var html='<table class="sub-table"><thead><tr><th>Student</th><th>File</th><th>Remarks</th><th>Grade</th><th></th></tr></thead><tbody>';
     subs.forEach(function(s){
       html+='<tr><td><strong>'+s.student_name+'</strong></td>';
-      html+='<td>'+(s.file_name?'<a href="submission_download.php?id='+s.id+'" style="color:#1792bb;font-size:12px;"><i class="fa fa-download"></i> '+s.original_name+'</a>':'<span style="color:#94a3b8;font-size:12px;">No file</span>')+'</td>';
+      html+='<td>'+(s.file_name?'<a href="submission_download?id='+s.id+'" style="color:#1792bb;font-size:12px;"><i class="fa fa-download"></i> '+s.original_name+'</a>':'<span style="color:#94a3b8;font-size:12px;">No file</span>')+'</td>';
       html+='<td style="font-size:12px;color:#64748b;">'+(s.remarks||'—')+'</td>';
       html+='<td><input type="number" class="grade-input" id="grade_'+s.id+'" value="'+(s.grade!==null?s.grade:'')+'" min="0" placeholder="—"></td>';
       html+='<td><button onclick="saveGrade('+s.id+')" style="padding:5px 10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">Save</button></td></tr>';
@@ -3297,7 +3297,7 @@ if(_btnCQ) _btnCQ.addEventListener('click', function(){
   var shA = $('#qShuffleA').length ? ($('#qShuffleA').is(':checked') ? 1 : 0) : 1;
   $.post('quiz_handler.php',{ action:'create', class_id:CLASS_ID, title:title, time_limit:$('#qTimeLimit').val(), due_date:$('#qDueDate').val(), shuffle_questions:shQ, shuffle_answers:shA, questions:JSON.stringify(questions), term:$('#qTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create Quiz';
-    if(r.success){ showAlert('quizAlert','success','Quiz created!'); setTimeout(function(){ location.href='class_view.php?id='+CLASS_ID+'&tab=classwork'; },900); }
+    if(r.success){ showAlert('quizAlert','success','Quiz created!'); setTimeout(function(){ location.href='class_view?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('quizAlert','danger',r.msg||'Failed');
   },'json');
 });
@@ -5110,7 +5110,7 @@ $(document).ready(function(){
 
         var modBadge = '';
         if(t.matched_modules && t.matched_modules.length > 0) {
-          modBadge = '<div style="margin-top:3px;"><a href="module_view.php?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> Module: ' + t.matched_modules[0].title + '</a></div>';
+          modBadge = '<div style="margin-top:3px;"><a href="module_view?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> Module: ' + t.matched_modules[0].title + '</a></div>';
         }
 
         var quizBadge = '';

@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
 // Clear session token from DB so the account can log in again cleanly
 if(!empty($_SESSION['user']['user_code'])){
@@ -16,6 +16,6 @@ if(ini_get('session.use_cookies')){
 session_destroy();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
-header('location: index.php');
+header('Location: /cenlearn/');
 exit;
 ?>

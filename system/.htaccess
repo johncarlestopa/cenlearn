@@ -1,0 +1,19 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /cenlearn/
+
+    # Allow direct access to physical asset files
+    RewriteCond %{REQUEST_URI} \.(css|js|png|jpg|jpeg|gif|svg|woff|woff2|ttf|eot|pdf|mp4|webm)$ [NC]
+    RewriteRule ^ - [L]
+
+    # Redirect system/index.php and system/ to /cenlearn/
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/(?:index\.php)?[?\s] [NC]
+    RewriteRule ^ /cenlearn/ [R=301,L]
+
+    # Redirect system/logout.php to /cenlearn/logout
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/logout\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/logout [R=301,L]
+
+    # Delegate all other requests to root router.php
+    RewriteRule ^(.*)$ /cenlearn/router.php [QSA,L]
+</IfModule>

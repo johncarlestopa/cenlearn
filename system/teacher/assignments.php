@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 include_once '../includes/programs.php';
 
-if(strtoupper($user['user_group']) !== 'TEACHER'){
+if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
     header('location: ../index.php'); exit;
 }
 
@@ -145,10 +145,10 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn &mdash; Assignment Dashboard</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: hidden; }
@@ -393,25 +393,34 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li class="active"><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics.php"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li class="active"><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
+    <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+    <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <ul>
+      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+    </ul>
+    <?php endif; ?>
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($displayName); ?></strong>
-        <span>Teacher</span>
+        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? ('Dept Head (' . htmlspecialchars($user['department'] ?? '') . ')') : 'Teacher'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -814,9 +823,9 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
@@ -1068,7 +1077,7 @@ function renderSubmissionsList(subs) {
 
   subs.forEach(function(s){
     var studentName = s.first_name + ' ' + s.last_name + ' (' + s.student_code + ')';
-    var fileLink = s.file_name ? '<a href="../shared/submission_download.php?id='+s.id+'" class="btn btn-xs btn-outline-info" style="font-size:11px;font-weight:600;"><i class="fa fa-download"></i> '+ escapeHtml(s.original_name || 'Download File') +'</a>' : '<span class="text-muted" style="font-size:11px;">No File</span>';
+    var fileLink = s.file_name ? '<a href="submission_download?id='+s.id+'" class="btn btn-xs btn-outline-info" style="font-size:11px;font-weight:600;"><i class="fa fa-download"></i> '+ escapeHtml(s.original_name || 'Download File') +'</a>' : '<span class="text-muted" style="font-size:11px;">No File</span>';
     var gradeVal = s.grade !== null ? s.grade : '';
 
     html += '<tr>';

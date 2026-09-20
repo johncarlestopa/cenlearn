@@ -95,10 +95,10 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Teacher Dashboard</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -222,25 +222,34 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
     <ul>
-      <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics.php"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-      <li><a href="subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li class="active"><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
+    <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+    <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <ul>
+      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+    </ul>
+    <?php endif; ?>
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($displayName); ?></strong>
-        <span>Teacher</span>
+        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? ('Dept Head (' . htmlspecialchars($user['department'] ?? '') . ')') : 'Teacher'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 <div class="td-main">
@@ -262,7 +271,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
         <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Session Active</div>
         <div style="font-size:12px;color:rgba(255,255,255,.85);"><?php echo htmlspecialchars($liveSession['title']?:'Live Class'); ?> &mdash; <?php echo htmlspecialchars($liveSession['class_name']); ?></div>
       </div>
-      <a href="../shared/live_class.php?id=<?php echo $liveSession['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);"><i class="fa fa-video-camera"></i> Rejoin</a>
+      <a href="live_class?id=<?php echo $liveSession['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);"><i class="fa fa-video-camera"></i> Rejoin</a>
     </div>
     <?php endif; ?>
 
@@ -274,6 +283,9 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
           <h2><?php echo htmlspecialchars($displayName); ?></h2>
           <div class="uid"><?php echo htmlspecialchars($user['user_code']); ?></div>
           <div class="ph-pills">
+            <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+            <span class="phpill" style="background:rgba(245,158,11,.3);border-color:rgba(245,158,11,.5);color:#fef08a;"><i class="fa fa-shield"></i> Dept Head (<?php echo htmlspecialchars($user['department'] ?? ''); ?>)</span>
+            <?php endif; ?>
             <span class="phpill"><i class="fa fa-chalkboard-teacher"></i> Teacher</span>
             <?php if(!empty($user['email_address'])): ?>
             <span class="phpill"><i class="fa fa-envelope"></i><?php echo htmlspecialchars($user['email_address']); ?></span>
@@ -295,10 +307,10 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
       <div class="td-card">
         <div class="td-card-hdr"><h4><i class="fa fa-bolt" style="color:#f59e0b;"></i> Quick Actions</h4></div>
         <div class="qa-grid">
-          <a href="classes.php" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> Classes</a>
-          <a href="quizzes.php" class="qa-btn"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Quizzes</a>
-          <a href="subject_repository.php" class="qa-btn"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Past Subjects</a>
-          <a href="class_record.php" class="qa-btn"><i class="fa fa-table" style="color:#10b981;"></i> Class Record</a>
+          <a href="classes" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> Classes</a>
+          <a href="quizzes" class="qa-btn"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Quizzes</a>
+          <a href="subject_repository" class="qa-btn"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Past Subjects</a>
+          <a href="class_record" class="qa-btn"><i class="fa fa-table" style="color:#10b981;"></i> Class Record</a>
         </div>
       </div>
 

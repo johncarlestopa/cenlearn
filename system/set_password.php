@@ -1,7 +1,7 @@
 <?php
 // Self-service first-login password change
 // Shown when API is down and student is using the default placeholder password
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include 'includes/conn.php';
 
 $error   = '';

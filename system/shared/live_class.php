@@ -8,7 +8,7 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
+$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
 if($cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
@@ -39,10 +39,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CenLearn — Live Class</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
   <style>
     /* ── Base ── */
     *, *::before, *::after { box-sizing: border-box; }
@@ -534,20 +534,15 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       will-change: transform;
       image-rendering: -webkit-optimize-contrast;
     }
-    /* Natural view matching teacher & other participants (same perspective) */
+    /* Natural local self-view (mirrored like Google Meet / Zoom selfie camera) */
     #tile_local video,
     .video-tile.local-tile video {
-      transform: translateZ(0);
-      -webkit-transform: translateZ(0);
-      transition: transform 0.2s ease;
-    }
-    /* Optional user-toggled mirror mode */
-    #tile_local.mirrored-cam video,
-    .video-tile.local-tile.mirrored-cam video {
       transform: scaleX(-1) translateZ(0) !important;
       -webkit-transform: scaleX(-1) translateZ(0) !important;
+      transition: transform 0.2s ease;
     }
     /* Presentation, screen shares, and remote peers must never be mirrored */
+    .video-tile:not(.local-tile) video,
     .video-tile.screen-tile video,
     #tile_screen video,
     #tile_ppt video,
@@ -1531,34 +1526,43 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <nav class="sb-nav">
     <div class="sb-nav-sec">Main</div>
     <ul>
-      <li><a href="../teacher/dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active">
-        <a href="../teacher/classes.php"><i class="fa fa-book"></i> Classes</a>
+        <a href="classes"><i class="fa fa-book"></i> Classes</a>
         <ul class="sb-submenu" id="classSubmenu" style="display: block;">
-          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
-          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
-          <li class="active"><a href="live_class.php?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
-          <li><a href="class_view.php?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="class_record_detail.php?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
+          <li><a href="class_view?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li class="active"><a href="live_class?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
+          <li><a href="class_view?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="class_record_detail?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
         </ul>
       </li>
-      <li><a href="../teacher/quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="../teacher/assignments.php"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="../teacher/attendance.php"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="../teacher/class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="../teacher/analytics.php"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-      <li><a href="../teacher/subject_repository.php"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
+    <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+    <div class="sb-nav-sec" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <ul>
+      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+    </ul>
+    <?php endif; ?>
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['display_name'] ?? ($user['first_name'].' '.$user['last_name'])); ?></strong>
-        <span>Teacher</span>
+        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? ('Dept Head (' . htmlspecialchars($user['department'] ?? '') . ')') : 'Teacher'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 <?php else: ?>
@@ -1572,25 +1576,25 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <div class="nav-section">Class Navigation</div>
     <ul style="list-style:none;margin:0;padding:0;">
       <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="nav-item"><a href="../student/classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
-      <li class="nav-item"><a href="class_view.php?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
-      <li class="nav-item active"><a href="live_class.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
-      <li class="nav-item"><a href="../student/class_record.php?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
-      <li class="nav-item"><a href="../student/quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li class="nav-item"><a href="../student/study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="../student/grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
+      <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
+      <li class="nav-item active"><a href="live_class?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
+      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li class="nav-item"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li class="nav-item"><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sidebar-footer">
-    <div class="user-info">
-      <div class="user-avatar" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);"><i class="fa fa-user"></i></div>
-      <div class="user-meta">
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av"><?php echo strtoupper(substr($user['first_name'] ?? '',0,1).substr($user['last_name'] ?? '',0,1)); ?></div>
+      <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
       </div>
     </div>
-    <a href="../logout.php" class="btn-signout"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 <?php endif; ?>
@@ -1812,18 +1816,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           </button>
           <?php endif; ?>
 
-          <div class="lc-more-divider"></div>
-
-          <!-- Flip / Mirror My Video Toggle -->
-          <button type="button" class="lc-more-item" id="btnFlipCam" onclick="toggleCameraMirror();">
-            <span class="lc-more-icon-wrap" style="background:rgba(56,189,248,.16);color:#38bdf8;">
-              <i class="fa fa-exchange" id="flipCamIcon"></i>
-            </span>
-            <div class="lc-more-text">
-              <span class="lc-more-title">Mirror My Video</span>
-              <span class="lc-more-sub" id="flipCamStatus">Currently: Normal (Matches Teacher)</span>
-            </div>
-          </button>
+          <!-- Flip / Mirror My Video button hidden per request -->
         </div>
       </div>
 
@@ -2107,12 +2100,12 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/peerjs/peerjs.min.js"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/peerjs/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
-<script src="../plugins/pdf.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="plugins/pdf.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 /* ── Config ── */
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
@@ -2364,7 +2357,6 @@ function openAttendanceModal(){
 /* ── Schedule ── */
 function openScheduleModal(){
   var now = new Date();
-  now.setHours(now.getHours() + 1, 0, 0, 0);
 
   var yyyy = now.getFullYear();
   var mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -2374,8 +2366,13 @@ function openScheduleModal(){
 
   var dayEl = document.getElementById('sessDateDay');
   var timeEl = document.getElementById('sessDateTime');
-  if(dayEl) dayEl.value = yyyy + '-' + mm + '-' + dd;
-  if(timeEl) timeEl.value = hh + ':' + min;
+  if(dayEl) {
+    dayEl.value = yyyy + '-' + mm + '-' + dd;
+    dayEl.min = yyyy + '-' + mm + '-' + dd;
+  }
+  if(timeEl) {
+    timeEl.value = hh + ':' + min;
+  }
 
   $('#sessPresentThresh').val(70);
   $('#sessLateThresh').val(30);
@@ -5186,7 +5183,7 @@ function openPptModal() {
       CLASS_MODULES.forEach(function(m) {
         var fname = m.filename || m.file_name || '';
         var isPdf = fname.toLowerCase().endsWith('.pdf');
-        var fileUrl = '../uploads/modules/' + fname;
+        var fileUrl = 'uploads/modules/' + fname;
         html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #334155;gap:10px;">'
           + '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'
           + '<i class="fa ' + (isPdf ? 'fa-file-pdf-o' : 'fa-file-powerpoint-o') + '" style="color:' + (isPdf ? '#ef4444' : '#ea580c') + ';font-size:16px;"></i>'

@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json');
 
 $username  = trim($_POST['txtUserName']  ?? '');
@@ -438,33 +438,29 @@ if($cache_q && $cache_q->num_rows > 0){
     $hasHash = !empty($cached_row['password_hash']);
     $isVerified = $hasHash && password_verify($password, $cached_row['password_hash']);
     
-    // Check for default / initial credentials
-    $isDefaultPw = (!$isVerified && (
+    // Check if user entered default / initial credentials
+    $typedDefault = ($password === 'password' || $password === $cached_row['user_code']);
+    $hasDefaultHash = (
         ($hasHash && password_verify('password', $cached_row['password_hash'])) ||
         ($hasHash && password_verify($cached_row['user_code'], $cached_row['password_hash'])) ||
         $cached_row['password_hash'] === '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
-    ));
+    );
+    $isDefaultPw = ($typedDefault && $hasDefaultHash);
 
     if($isVerified || $isDefaultPw){
         if(!$cached_row['is_active']){
             echo json_encode(['is_valid'=>false,'err_msg'=>'ACCOUNT_DISABLED']); exit;
         }
 
-        if($isDefaultPw){
-            $newHash = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-            $conn->query("UPDATE users SET password_hash='$newHash', api_cached_at=NOW(), last_login=NOW() WHERE user_code='$u_esc'");
-            $cached_row['password_hash'] = $newHash;
-        } else {
-            $conn->query("UPDATE users SET last_login=NOW() WHERE user_code='$u_esc'");
-        }
+        $conn->query("UPDATE users SET last_login=NOW() WHERE user_code='$u_esc'");
 
         $ug      = normalizeRole($cached_row['user_group'] ?? 'STUDENT');
         $session = buildSession($conn, $cached_row['user_code'], $ug, buildDataFromRow($cached_row));
         
         if($session['user_group'] === 'STUDENT' && empty($session['graduated_at'])){
             autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
-        } elseif($session['user_group'] === 'TEACHER'){
-            // Ensure teacher has their classes synced
+        } elseif(in_array($session['user_group'], ['TEACHER', 'ADMIN'])){
+            // Ensure teacher/admin has their classes synced
             $chkClass = $conn->query("SELECT id FROM classes WHERE teacher_code='$u_esc' LIMIT 1");
             if(!$chkClass || $chkClass->num_rows === 0){
                 autoSyncTeacherClasses($conn, $cached_row['user_code']);
@@ -532,7 +528,7 @@ if($api_ok){
 
     if($session['user_group'] === 'STUDENT' && empty($session['graduated_at'])){
         autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
-    } elseif($session['user_group'] === 'TEACHER'){
+    } elseif(in_array($session['user_group'], ['TEACHER', 'ADMIN'])){
         autoSyncTeacherClasses($conn, $session['user_code']);
     }
 
@@ -541,49 +537,11 @@ if($api_ok){
     exit;
 }
 
-// ── Step 4: TechnoPal Faculty Verification & Auto-Provisioning ────────────
-if(checkTechnoPalFaculty($username)){
-    $pw_new  = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-    $now_new = date('Y-m-d H:i:s');
-    
-    $conn->query("INSERT INTO users 
-        (user_code, password_hash, user_group, is_active, last_login, api_cached_at)
-        VALUES ('$u_esc', '$pw_new', 'TEACHER', 1, '$now_new', '$now_new')
-        ON DUPLICATE KEY UPDATE 
-            password_hash = '$pw_new', 
-            last_login = '$now_new',
-            is_active = 1,
-            user_group = IF(user_group IN ('SUPERADMIN','ADMIN'), user_group, 'TEACHER')");
-
-    // Auto-sync their assigned subject schedules & student rosters
-    autoSyncTeacherClasses($conn, $username);
-
-    $qUser = $conn->query("SELECT * FROM users WHERE user_code='$u_esc' LIMIT 1");
-    $uRow = ($qUser && $qUser->num_rows > 0) ? $qUser->fetch_assoc() : ['user_code'=>$username];
-    
-    $session = buildSession($conn, $username, 'TEACHER', buildDataFromRow($uRow));
-    $_SESSION['user'] = $session;
-    echo json_encode($session);
+// ── Step 4: Fallback for Unreachable API ─────────────────────────────────
+if($api_data === null){
+    echo json_encode(['is_valid'=>false,'err_msg'=>'API_DOWN_NO_CACHE']);
     exit;
 }
 
-// ── Step 5: Unknown Student — auto-register if numeric student ID ─────────
-if(preg_match('/^\d{7,12}$/', $username)){
-    $pw_new = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-    $now_new = date('Y-m-d H:i:s');
-    $conn->query("INSERT IGNORE INTO users (user_code,password_hash,user_group,is_active,last_login,api_cached_at)
-        VALUES ('$u_esc','$pw_new','STUDENT',1,'$now_new','$now_new')");
-    if($conn->affected_rows > 0){
-        $session = buildSession($conn, $username, 'STUDENT', buildDataFromRow([
-            'user_code'=>$username,'first_name'=>'','middle_name'=>'','last_name'=>'',
-            'email_address'=>'','cp_number'=>'','address'=>'','gender'=>'',
-            'year_level'=>0,'section'=>'','program_code'=>'','program_description'=>'','rfid'=>'',
-        ]));
-        $_SESSION['user'] = $session;
-        echo json_encode($session);
-        exit;
-    }
-}
-
-// ── Step 6: Invalid Credentials ───────────────────────────────────────────
+// ── Step 5: Invalid Credentials ───────────────────────────────────────────
 echo json_encode(['is_valid'=>false,'err_msg'=>'INVALID_CREDENTIALS']);

@@ -2,7 +2,7 @@
 include '../includes/session.php';
 include '../includes/conn.php';
 
-if(strtoupper($user['user_group']) !== 'TEACHER'){
+if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
     header('location: ../index.php'); exit;
 }
 
@@ -28,10 +28,10 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn &mdash; Excel Auto-Paste Quiz Creator</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css">
   <style>
     :root {
       --bg-main: #f0f4f8;
@@ -241,10 +241,10 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> Classes</a></li>
-      <li class="active"><a href="quizzes.php"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="class_record.php"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -255,7 +255,7 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
         <span>Teacher</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -270,7 +270,7 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <button class="btn-theme-toggle" onclick="toggleDarkMode()"><i class="fa fa-moon-o"></i> Dark Mode</button>
-      <a href="quizzes.php" class="btn-act"><i class="fa fa-arrow-left"></i> Back to Quizzes</a>
+      <a href="quizzes" class="btn-act"><i class="fa fa-arrow-left"></i> Back to Quizzes</a>
       <button class="btn-parse-purple" onclick="saveQuizToDatabase()" style="padding:8px 18px;font-size:12px;"><i class="fa fa-paper-plane"></i> Publish Quiz</button>
     </div>
   </header>
@@ -423,7 +423,7 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
   <!-- Sticky Bottom Footer Bar -->
   <div class="creator-bottom-bar">
     <div style="display:flex;align-items:center;gap:12px;">
-      <button type="button" class="btn-cancel-out" onclick="window.location.href='quizzes.php'">Cancel</button>
+      <button type="button" class="btn-cancel-out" onclick="window.location.href='quizzes'">Cancel</button>
       <button type="button" class="btn-create-purple" onclick="saveQuizToDatabase()"><i class="fa fa-floppy-o"></i> Create Quiz</button>
     </div>
   </div>
@@ -705,9 +705,9 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 let questionsData = [];
 let historyStack = [];
@@ -1548,7 +1548,7 @@ function submitPublishQuiz() {
   $.post('../shared/quiz_handler.php', payload, function(res) {
     if(res.success) {
       alert('Quiz created and published successfully!');
-      window.location.href = 'quizzes.php';
+      window.location.href = 'quizzes';
     } else {
       alert(res.msg || 'Error saving quiz.');
     }

@@ -93,10 +93,10 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>CenLearn &mdash; My Quizzes</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -119,13 +119,6 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     .sb-nav li a:hover{background:rgba(255,255,255,.07);color:#fff;}
     .sb-nav li.active a{background:rgba(56,189,248,.12);color:#fff;border-left-color:#38bdf8;}
     .sb-nav li a i{width:17px;text-align:center;font-size:14px;}
-    .sb-footer{padding:14px 22px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#1792bb,#0f5f80);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .sb-meta span{color:rgba(255,255,255,.4);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:background .2s;}
-    .sb-out:hover{background:rgba(255,255,255,.13);color:#fff;}
 
     /* ── Main layout ── */
     .sd-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;}
@@ -651,11 +644,11 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
   <nav class="sb-nav">
     <div class="sb-section">Student Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li class="active"><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -666,7 +659,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
         <span>Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -679,7 +672,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
         <p>View and take quizzes across all your enrolled classes</p>
       </div>
     </div>
-    <a href="classes.php" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:#f0f9ff;color:#0369a1;border:1.5px solid #bae6fd;border-radius:9px;font-size:12px;font-weight:600;text-decoration:none;transition:all .18s;">
+    <a href="classes" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:#f0f9ff;color:#0369a1;border:1.5px solid #bae6fd;border-radius:9px;font-size:12px;font-weight:600;text-decoration:none;transition:all .18s;">
       <i class="fa fa-book"></i> My Classes
     </a>
   </header>
@@ -711,11 +704,11 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     <div class="class-filter-card">
       <h4><i class="fa fa-filter" style="color:#1792bb;"></i> Filter by Class</h4>
       <div class="class-pills">
-        <a href="quizzes.php" class="class-pill <?php echo $classFilter===0?'active':''; ?>">
+        <a href="quizzes" class="class-pill <?php echo $classFilter===0?'active':''; ?>">
           <i class="fa fa-th-large"></i> All Classes
         </a>
         <?php foreach($classes as $c): ?>
-        <a href="quizzes.php?class_id=<?php echo $c['id']; ?>" class="class-pill <?php echo $c['id']===$classFilter?'active':''; ?>">
+        <a href="quizzes?class_id=<?php echo $c['id']; ?>" class="class-pill <?php echo $c['id']===$classFilter?'active':''; ?>">
           <i class="fa fa-book"></i> <?php echo htmlspecialchars($c['class_name']); ?>
         </a>
         <?php endforeach; ?>
@@ -1968,7 +1961,7 @@ function executeFinalSubmit(){
       if(postModal){
         postModal.style.display = 'flex';
       } else {
-        window.location.href = 'quizzes.php';
+        window.location.href = 'quizzes';
       }
     } else {
       alert((r && r.msg) || 'Submission failed');
@@ -1983,7 +1976,7 @@ function executeFinalSubmit(){
 function closePostSubmitModal(){
   var m = document.getElementById('quizPostSubmitModal');
   if(m) m.style.display = 'none';
-  window.location.href = 'quizzes.php';
+  window.location.href = 'quizzes';
 }
 
 function showPendingReleaseNotice(quizTitle){

@@ -1,5 +1,15 @@
 <?php
-session_start();
+$reqUri = $_SERVER['REQUEST_URI'] ?? '';
+$parsedReq = parse_url($reqUri, PHP_URL_PATH);
+if (preg_match('#/(?:system/index\.php|index\.php)$#i', $parsedReq)) {
+    $queryString = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+    header('Location: /cenlearn/' . $queryString, true, 301);
+    exit;
+}
+
+if (session_status() === PHP_SESSION_NONE) {
+    if (session_status() === PHP_SESSION_NONE) session_start();
+}
 session_unset();
 session_destroy();
 ?>
@@ -350,7 +360,6 @@ session_destroy();
       <div class="nav-links">
         <a href="#about-section" class="nav-link" onclick="scrollToSection(event, 'about-section')">About</a>
         <a href="#contact-section" class="nav-link" onclick="scrollToSection(event, 'contact-section')">Contact</a>
-        <a href="register.php" class="nav-link" style="color:#2dd4bf;font-weight:600;"><i class="fa fa-user-plus"></i> Register</a>
         <button class="nav-btn" onclick="openLogin()">
           <i class="fa fa-sign-in"></i> Login
         </button>
@@ -454,12 +463,6 @@ session_destroy();
 
       <div id="errBox" class="lc-err"></div>
       <button id="btnLogin" type="submit" class="lc-btn-login">Log in</button>
-
-      <div style="margin-top:22px; padding-top:18px; border-top:1px solid rgba(255,255,255,0.12); text-align:center; font-size:13px; color:rgba(255,255,255,0.7);">
-        Don't have an account? Register as<br>
-        <a href="teacher/register.php" style="color:#2dd4bf; font-weight:700; text-decoration:none; margin-right:6px;"><i class="fa fa-graduation-cap"></i> Teacher</a> | 
-        <a href="superadmin/register.php" style="color:#c084fc; font-weight:700; text-decoration:none; margin-left:6px;"><i class="fa fa-shield"></i> Super Admin</a>
-      </div>
     </form>
 
   </div>
@@ -637,12 +640,12 @@ function login(){
         var profileIncomplete = role === 'STUDENT'
           && (!res.first_name || !res.program_code || !res.year_level || !res.section);
         
-        var targetUrl = 'student/dashboard.php';
-        if(role === 'STUDENT' && isGrad)                  targetUrl = 'student/graduated.php';
-        else if(role === 'STUDENT' && profileIncomplete)  targetUrl = 'complete_profile.php';
-        else if(role === 'STUDENT')                       targetUrl = 'student/dashboard.php';
-        else if(role === 'TEACHER' || role === 'FACULTY') targetUrl = 'teacher/dashboard.php';
-        else if(role === 'SUPERADMIN' || role === 'ADMIN') targetUrl = 'superadmin/dashboard.php';
+        var targetUrl = 'dashboard';
+        if(role === 'STUDENT' && isGrad)                  targetUrl = 'graduated';
+        else if(role === 'STUDENT' && profileIncomplete)  targetUrl = 'complete_profile';
+        else if(role === 'STUDENT')                       targetUrl = 'dashboard';
+        else if(role === 'TEACHER' || role === 'FACULTY' || role === 'ADMIN') targetUrl = 'dashboard';
+        else if(role === 'SUPERADMIN')                    targetUrl = 'dashboard';
 
         window.location.href = targetUrl;
       }

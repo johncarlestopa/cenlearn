@@ -1,6 +1,6 @@
 <?php
-session_start();
-include '../includes/conn.php';
+if(session_status() === PHP_SESSION_NONE) session_start();
+include_once __DIR__ . '/../includes/conn.php';
 header('Content-Type: application/json');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
@@ -10,7 +10,7 @@ $role = strtoupper($user['user_group']);
 
 // BUG 17 FIX: resolve accent colors here so sessions_list HTML builder can use them
 // (live_class.php has these too, but this file is a separate request)
-$_isTeacherRole = ($role === 'TEACHER');
+$_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']);
 $_accent   = $_isTeacherRole ? '#10b981' : '#1792bb';
 $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 
@@ -94,8 +94,8 @@ function _ensureLiveTablesExist($conn) {
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ── Teacher: Schedule a session ───────────────────────────────────────────
-if($action === 'schedule' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Schedule a session ─────────────────────────────────
+if($action === 'schedule' && $_isTeacherRole){
     _ensureLiveTablesExist($conn);
     $class_id    = intval($_POST['class_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
@@ -107,7 +107,7 @@ if($action === 'schedule' && $role === 'TEACHER'){
     $present_thresh = isset($_POST['present_threshold']) ? max(1, min(100, intval($_POST['present_threshold']))) : 70;
     $late_thresh    = isset($_POST['late_threshold']) ? max(0, min(99, intval($_POST['late_threshold']))) : 30;
 
-    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
     if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
     // Use NULL if no date provided, otherwise escape it
@@ -127,11 +127,11 @@ if($action === 'schedule' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Start session ────────────────────────────────────────────────
-if($action === 'start' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Start session ──────────────────────────────────────
+if($action === 'start' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
     // Get the class_id and room_id for this session
-    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc'");
+    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
     if($sr->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Session not found']); exit; }
     $sRow = $sr->fetch_assoc();
     $class_id_for_session = intval($sRow['class_id']);
@@ -147,11 +147,11 @@ if($action === 'start' && $role === 'TEACHER'){
 
 require_once __DIR__ . '/live_attendance_bridge.php';
 
-// ── Teacher: End session ──────────────────────────────────────────────────
-if($action === 'end' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: End session ────────────────────────────────────────
+if($action === 'end' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
-                  WHERE id=$session_id AND teacher_code='$uc'");
+                  WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
     // Mark all waiting/admitted as denied, close attendance
     $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$session_id AND status='waiting'");
     $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$session_id AND left_at IS NULL");
@@ -160,17 +160,14 @@ if($action === 'end' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Delete scheduled session ────────────────────────────────────
-if($action === 'delete_session' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Delete scheduled session ───────────────────────────
+if($action === 'delete_session' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
-    // BUG 18 FIX: verify ownership FIRST before deleting any related records.
-    // Previously, live_admission and live_attendance were deleted before the
-    // ownership check on live_sessions, allowing any teacher to wipe another's data.
-    $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
+    $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
     if(!$own || $own->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit; }
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_attendance WHERE session_id=$session_id");
-    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
+    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -234,7 +231,7 @@ if($action === 'session_status'){
 }
 
 // ── Get attendance for a session ──────────────────────────────────────────
-if($action === 'attendance' && $role === 'TEACHER'){
+if($action === 'attendance' && $_isTeacherRole){
     $session_id = intval($_GET['session_id'] ?? 0);
     $list = calculateSessionParticipation($conn, $session_id);
     echo json_encode(['success'=>true, 'attendance'=>$list]);
@@ -279,7 +276,7 @@ if($action === 'register_peer'){
     $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
     $reqRole    = trim($_POST['role'] ?? '');
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $r = ($role === 'TEACHER' || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
+    $r = ($_isTeacherRole || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
     $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role)
                   VALUES ($session_id,'$uc','$peer_id','$name','$r')
                   ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', last_seen=NOW()");

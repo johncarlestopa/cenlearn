@@ -167,7 +167,7 @@ $publishedGrades = $conn->query("
     SELECT pg.*, c.class_name, c.subject, u.first_name AS teacher_first, u.last_name AS teacher_last
     FROM published_grades pg
     JOIN classes c ON pg.class_id=c.id
-    LEFT JOIN users u ON c.teacher_code=u.user_code
+    LEFT JOIN users u ON UPPER(TRIM(c.teacher_code))=UPPER(TRIM(u.user_code))
     WHERE pg.student_code='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
@@ -208,10 +208,10 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Student Dashboard</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -234,13 +234,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     .sb-nav li a:hover{background:rgba(255,255,255,.07);color:#fff;}
     .sb-nav li.active a{background:rgba(56,189,248,.12);color:#fff;border-left-color:#38bdf8;}
     .sb-nav li a i{width:17px;text-align:center;font-size:14px;}
-    .sb-footer{padding:14px 22px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
-    .sb-av{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#1792bb,#0f5f80);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
-    .sb-meta strong{display:block;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .sb-meta span{color:rgba(255,255,255,.4);font-size:10px;}
-    .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;transition:background .2s;}
-    .sb-out:hover{background:rgba(255,255,255,.13);color:#fff;}
 
     /* ── Main ── */
     .sd-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;transition:margin 0s;}
@@ -483,11 +476,11 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
   <nav class="sb-nav">
     <div class="sb-section">Student Menu</div>
     <ul>
-      <li class="active"><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="active"><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -495,10 +488,10 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sb-av"><?php echo $initials; ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span>Student</span>
+        <span style="color:#6ee7b7;">Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -536,7 +529,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Class Now</div>
         <div style="font-size:12px;color:rgba(255,255,255,.85);"><?php echo htmlspecialchars($ls['title']?:'Live Class'); ?> &mdash; <?php echo htmlspecialchars($ls['class_name']); ?></div>
       </div>
-      <a href="../shared/live_class.php?id=<?php echo $ls['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">
+      <a href="live_class?id=<?php echo $ls['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">
         <i class="fa fa-sign-in"></i> Join Now
       </a>
     </div>
@@ -610,7 +603,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <div style="font-weight:800;font-size:13.5px;color:#0f172a;"><?php echo htmlspecialchars($ls['title'] ?: 'Live Class'); ?></div>
             <div style="font-size:11.5px;color:#64748b;margin-top:2px;"><i class="fa fa-book"></i> <?php echo htmlspecialchars($ls['class_name']); ?></div>
           </div>
-          <a href="../shared/live_class.php?id=<?php echo $ls['class_id']; ?>" style="background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 3px 10px rgba(239,68,68,0.3);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+          <a href="live_class?id=<?php echo $ls['class_id']; ?>" style="background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 3px 10px rgba(239,68,68,0.3);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
             <i class="fa fa-sign-in"></i> Join Live
           </a>
         </div>
@@ -626,7 +619,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <div style="font-weight:800;font-size:13.5px;color:#0f172a;"><?php echo htmlspecialchars($us['title'] ?: 'Live Class'); ?></div>
             <div style="font-size:11.5px;color:#64748b;margin-top:2px;"><i class="fa fa-book"></i> <?php echo htmlspecialchars($us['class_name']); ?></div>
           </div>
-          <a href="../shared/live_class.php?id=<?php echo $us['class_id']; ?>" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+          <a href="live_class?id=<?php echo $us['class_id']; ?>" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
             <i class="fa fa-calendar-check-o"></i> View
           </a>
         </div>
@@ -873,7 +866,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                 <div style="font-size:11px;color:#475569;line-height:1.35;">
                   Read this teacher-uploaded module to review the topics tested in your <?php echo $isAssignment ? 'assignment' : 'quiz'; ?>.
                 </div>
-                <a href="../shared/module_view.php?id=<?php echo $firstMod['id']; ?>" target="_blank"
+                <a href="module_view?id=<?php echo $firstMod['id']; ?>" target="_blank"
                    style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;background:#4f46e5;color:#fff;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;margin-top:2px;box-shadow:0 2px 6px rgba(79,70,229,.25);">
                   <i class="fa fa-file-text-o"></i> Open: <?php echo htmlspecialchars(mb_strimwidth($firstMod['title'], 0, 22, '…')); ?>
                 </a>
@@ -882,7 +875,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   Your teacher has not uploaded a learning module for <strong><?php echo htmlspecialchars($rec['class_name'] ?? $rec['subject'] ?? 'this class'); ?></strong> yet.
                   Ask your teacher to upload a module so you can review the topics for this <?php echo $isAssignment ? 'assignment' : 'quiz'; ?>.
                 </div>
-                <a href="classes.php" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#fef9c3;color:#92400e;border:1px solid #fde68a;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;margin-top:2px;">
+                <a href="classes" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#fef9c3;color:#92400e;border:1px solid #fde68a;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;margin-top:2px;">
                   <i class="fa fa-arrow-right"></i> View My Classes
                 </a>
                 <?php endif; ?>
@@ -910,12 +903,12 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   </a>
                   <?php else: ?>
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <a href="quizzes.php<?php echo $quizId ? '?review='.$quizId : ''; ?>"
+                    <a href="quizzes<?php echo $quizId ? '?review='.$quizId : ''; ?>"
                        style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#0284c7;color:#fff;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;box-shadow:0 2px 4px rgba(2,132,199,0.25);"
                        title="Review AI Educational Tutor feedback on this assessment">
                       <i class="fa fa-lightbulb-o"></i> Review AI Feedback
                     </a>
-                    <a href="quizzes.php<?php echo $quizId ? '?open_quiz='.$quizId : ''; ?>"
+                    <a href="quizzes<?php echo $quizId ? '?open_quiz='.$quizId : ''; ?>"
                        style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
                       <i class="fa fa-play-circle"></i> Retake Practice Quiz
                     </a>
@@ -956,7 +949,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   $mlTag = !empty($m['auto_matched']);
                   $mTopic = !empty($m['topic']) ? $m['topic'] : null;
                 ?>
-                <a href="../shared/module_view.php?id=<?php echo $m['id']; ?>" target="_blank"
+                <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank"
                    style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;background:<?php echo $mlTag?'#f5f3ff':'#eef2ff'; ?>;color:<?php echo $mlTag?'#5b21b6':'#4f46e5'; ?>;border:1px solid <?php echo $mlTag?'#c4b5fd':'#c7d2fe'; ?>;border-radius:7px;font-size:11.5px;font-weight:700;text-decoration:none;">
                   <i class="fa fa-file-text-o" style="font-size:11px;"></i>
                   <?php echo htmlspecialchars($m['title']); ?>
@@ -1003,7 +996,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   </div>
                 </div>
                 <div style="margin-top:8px;">
-                  <a href="quizzes.php" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
+                  <a href="quizzes" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-play-circle"></i> Practice Quizzes
                   </a>
                 </div>
@@ -1056,7 +1049,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                 <?php foreach(array_slice($allRecMods,0,4) as $m):
                   $mTopic = !empty($m['topic']) ? $m['topic'] : null;
                 ?>
-                <a href="../shared/module_view.php?id=<?php echo $m['id']; ?>" target="_blank"
+                <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank"
                    style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:7px;font-size:11.5px;font-weight:700;text-decoration:none;">
                   <i class="fa fa-file-text-o" style="font-size:11px;"></i>
                   <?php echo htmlspecialchars($m['title']); ?>
@@ -1086,7 +1079,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           <div style="font-size:11px;font-weight:700;color:#8b5cf6;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-question-circle"></i> Open Quizzes</div>
           <div style="font-size:24px;font-weight:800;color:#0f172a;"><?php echo $pendingQuiz->num_rows; ?> <span style="font-size:13px;color:#94a3b8;font-weight:500;">/ <?php echo $totalQuizzesCount; ?> Available</span></div>
         </div>
-        <a href="quizzes.php" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(139,92,246,.3);" title="Go to My Quizzes">
+        <a href="quizzes" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(139,92,246,.3);" title="Go to My Quizzes">
           <i class="fa fa-play" style="font-size:12px;"></i>
         </a>
       </div>
@@ -1096,7 +1089,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           <div style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-pencil-square-o"></i> Pending Tasks</div>
           <div style="font-size:24px;font-weight:800;color:#0f172a;"><?php echo $pendingAssign->num_rows; ?> <span style="font-size:13px;color:#94a3b8;font-weight:500;">/ <?php echo $totalAssignCount; ?> Total</span></div>
         </div>
-        <a href="classes.php" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(245,158,11,.3);" title="View Assignments">
+        <a href="classes" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;box-shadow:0 3px 10px rgba(245,158,11,.3);" title="View Assignments">
           <i class="fa fa-pencil" style="font-size:12px;"></i>
         </a>
       </div>
@@ -1129,7 +1122,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sd-card">
         <div class="sd-card-hdr">
           <h4><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Open Quizzes</h4>
-          <a href="quizzes.php" style="color:#8b5cf6;font-weight:700;text-decoration:none;font-size:12px;">View All Quizzes &rarr;</a>
+          <a href="quizzes" style="color:#8b5cf6;font-weight:700;text-decoration:none;font-size:12px;">View All Quizzes &rarr;</a>
         </div>
         <?php if($pendingQuiz->num_rows === 0): ?>
         <div class="empty-msg"><i class="fa fa-check-circle"></i>No open quizzes right now!</div>
@@ -1149,7 +1142,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <?php if($q['due_date']): ?>
             <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
             <?php endif; ?>
-            <a href="quizzes.php?take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
+            <a href="quizzes?take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
               <i class="fa fa-pencil"></i> Take Quiz
             </a>
           </div>
@@ -1162,7 +1155,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sd-card">
         <div class="sd-card-hdr">
           <h4><i class="fa fa-pencil-square-o" style="color:#f59e0b;"></i> Pending Assignments</h4>
-          <a href="classes.php" style="color:#f59e0b;font-weight:700;text-decoration:none;font-size:12px;">View All Classes &rarr;</a>
+          <a href="classes" style="color:#f59e0b;font-weight:700;text-decoration:none;font-size:12px;">View All Classes &rarr;</a>
         </div>
         <?php if($pendingAssign->num_rows === 0): ?>
         <div class="empty-msg"><i class="fa fa-check-circle"></i>All assignments completed!</div>
@@ -1182,7 +1175,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <?php if($a['due_date']): ?>
             <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',$soon?strtotime($a['due_date']):strtotime($a['due_date'])); ?></span>
             <?php endif; ?>
-            <a href="../shared/class_view.php?id=<?php echo $a['class_id']; ?>&tab=classwork" style="padding:6px 12px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+            <a href="class_view?id=<?php echo $a['class_id']; ?>&tab=classwork" style="padding:6px 12px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
               <i class="fa fa-upload"></i> Submit
             </a>
           </div>
@@ -1195,7 +1188,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sd-card" style="grid-column:1/-1;">
         <div class="sd-card-hdr" style="display:flex;align-items:center;justify-content:space-between;">
           <h4><i class="fa fa-bar-chart" style="color:#10b981;"></i> Recent Grades</h4>
-          <a href="grades.php" style="font-size:12px;font-weight:600;color:#1792bb;text-decoration:none;">Grades &rarr;</a>
+          <a href="grades" style="font-size:12px;font-weight:600;color:#1792bb;text-decoration:none;">Grades &rarr;</a>
         </div>
         <?php if($recentGrades->num_rows === 0): ?>
         <div class="empty-msg"><i class="fa fa-inbox"></i>No grades yet.</div>
@@ -1223,7 +1216,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <div class="sd-card" style="grid-column:1/-1; margin-top: 10px;">
         <div class="sd-card-hdr" style="background: linear-gradient(135deg,#0c1a2e,#1792bb); color: #fff; padding: 14px 18px; display:flex; align-items:center; justify-content:space-between;">
           <h4 style="color:#fff; margin:0;"><i class="fa fa-graduation-cap" style="color:#fff;"></i> Officially Released Term Grades</h4>
-          <a href="grades.php" style="font-size:12px;font-weight:600;color:#38bdf8;text-decoration:none;"><i class="fa fa-bar-chart"></i> View Full Grades &rarr;</a>
+          <a href="grades" style="font-size:12px;font-weight:600;color:#38bdf8;text-decoration:none;"><i class="fa fa-bar-chart"></i> View Full Grades &rarr;</a>
         </div>
         <div style="padding: 16px;">
           <?php if($publishedGrades->num_rows === 0): ?>
@@ -1496,7 +1489,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
       <!-- Modal Footer -->
       <div class="modal-footer" style="background:#fff;padding:12px 24px;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
-        <a href="study_plan_history.php" class="btn btn-sm" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-weight:600;font-size:12px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
+        <a href="study_plan_history" class="btn btn-sm" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-weight:600;font-size:12px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa fa-external-link"></i> Open Full History Report
         </a>
         <button type="button" class="btn btn-sm" data-dismiss="modal" style="background:#4f46e5;color:#fff;font-weight:700;font-size:12px;padding:7px 18px;border-radius:8px;border:none;">
@@ -1508,8 +1501,8 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script>
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
@@ -1534,7 +1527,7 @@ setInterval(function(){
              +  '    <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Class Now</div>'
              +  '    <div style="font-size:12px;color:rgba(255,255,255,.85);">' + ls.title + ' &mdash; ' + ls.class_name + '</div>'
              +  '  </div>'
-             +  '  <a href="../shared/live_class.php?id=' + ls.class_id + '" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">'
+             +  '  <a href="live_class?id=' + ls.class_id + '" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">'
              +  '    <i class="fa fa-sign-in"></i> Join Now'
              +  '  </a>'
              +  '</div>';

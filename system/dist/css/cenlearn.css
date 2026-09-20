@@ -47,6 +47,115 @@ body {
   --topbar-h: 60px;
 }
 
+/* ── Unified Sidebar User & Logout Footer (Exact Match to Picture 2) ── */
+.sb-footer, .sidebar-footer, .s-footer {
+  padding: 12px 16px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin-top: auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+}
+
+.sb-user, .sidebar-user, .s-user {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sb-av, .sidebar-av, .s-av {
+  width: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 10px !important;
+  background: #e67e22 !important;
+  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2) !important;
+  text-transform: uppercase !important;
+  line-height: 1 !important;
+}
+
+.sb-meta, .sidebar-meta, .s-meta {
+  min-width: 0 !important;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sb-meta strong, .sidebar-meta strong, .s-meta strong {
+  display: block !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.2px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sb-meta span, .sidebar-meta span, .s-meta span {
+  display: block !important;
+  color: #fcd34d !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  margin-top: 2px !important;
+  line-height: 1.2 !important;
+}
+
+.sb-out, .btn-signout, .s-out {
+  color: rgba(255, 255, 255, 0.65) !important;
+  font-size: 16px !important;
+  text-decoration: none !important;
+  padding: 6px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.2s !important;
+  flex-shrink: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  width: auto !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+}
+
+.sb-out:hover, .btn-signout:hover, .s-out:hover {
+  color: #ef4444 !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  transform: translateX(2px) !important;
+}
+
 /* ── Hamburger Button ── */
 .cl-hamburger {
   display: none;

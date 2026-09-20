@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 require_once __DIR__ . '/grading_engine.php';
 

@@ -186,6 +186,12 @@ if (isset($conn) && $conn) {
         'school_year'     => 'varchar(20) DEFAULT NULL',
         'schedule_json'   => 'text DEFAULT NULL'
     ]);
+    safeAddColumns($conn, 'users', [
+        'is_department_head'  => 'tinyint(1) NOT NULL DEFAULT 0',
+        'dept_head_course'    => 'varchar(50) DEFAULT NULL',
+        'program_description' => 'varchar(200) DEFAULT NULL',
+        'department'          => 'varchar(20) DEFAULT NULL'
+    ]);
     safeAddColumns($conn, 'quizzes', [
         'scores_released' => 'tinyint(1) NOT NULL DEFAULT 0'
     ]);

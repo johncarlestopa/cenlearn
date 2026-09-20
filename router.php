@@ -1,0 +1,246 @@
+<?php
+/**
+ * CenLearn Unified Clean URL Router & Dispatcher
+ * =========================================================
+ * Maps clean URLs (e.g. /cenlearn/dashboard, /cenlearn/classes)
+ * to their respective system portal scripts without exposing
+ * /system/, /teacher/, /student/, or .php extensions in the URL bar.
+ */
+
+if (session_status() === PHP_SESSION_NONE) {
+    if (session_status() === PHP_SESSION_NONE) session_start();
+}
+
+$requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+$baseFolder = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+
+// Extract URL path without base folder and query string
+$parsedPath = parse_url($requestUri, PHP_URL_PATH);
+if ($baseFolder !== '' && strpos($parsedPath, $baseFolder) === 0) {
+    $cleanPath = substr($parsedPath, strlen($baseFolder));
+} else {
+    $cleanPath = $parsedPath;
+}
+
+$cleanPath = trim($cleanPath, '/');
+
+// ── Static Asset Passthrough (fallback if Apache delegates to router.php) ──
+if (preg_match('/^(dist|bower_components|plugins|uploads|vendor)\/(.+)$/i', $cleanPath, $assetMatch)) {
+    $staticFilePath = __DIR__ . '/system/' . $cleanPath;
+    if (file_exists($staticFilePath) && is_file($staticFilePath)) {
+        $ext = strtolower(pathinfo($staticFilePath, PATHINFO_EXTENSION));
+        $mimeTypes = [
+            'css'   => 'text/css',
+            'js'    => 'application/javascript',
+            'png'   => 'image/png',
+            'jpg'   => 'image/jpeg',
+            'jpeg'  => 'image/jpeg',
+            'gif'   => 'image/gif',
+            'svg'   => 'image/svg+xml',
+            'woff'  => 'font/woff',
+            'woff2' => 'font/woff2',
+            'ttf'   => 'font/ttf',
+            'eot'   => 'application/vnd.ms-fontobject',
+            'otf'   => 'font/otf',
+            'json'  => 'application/json',
+            'pdf'   => 'application/pdf',
+            'mp4'   => 'video/mp4',
+            'webm'  => 'video/webm'
+        ];
+        $contentType = $mimeTypes[$ext] ?? 'application/octet-stream';
+        header('Content-Type: ' . $contentType);
+        header('Content-Length: ' . filesize($staticFilePath));
+        header('Cache-Control: public, max-age=86400');
+        readfile($staticFilePath);
+        exit;
+    }
+}
+
+// Strip .php extension if requested explicitly
+$cleanPath = preg_replace('/\.php$/i', '', $cleanPath);
+
+// ── Root System Routes ──
+$rootRoutes = [
+    ''                 => 'system/index.php',
+    'index'            => 'system/index.php',
+    'login'            => 'system/index.php',
+    'logout'           => 'system/logout.php',
+    'proxy'            => 'system/proxy.php',
+    'complete_profile' => 'system/complete_profile.php',
+    'set_password'     => 'system/set_password.php',
+    'save_profile'     => 'system/save_profile.php',
+    'test_login'       => 'system/test_login.php'
+];
+
+if (isset($rootRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $rootRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// Current logged in user context
+$user = $_SESSION['user'] ?? null;
+$role = strtoupper($user['user_group'] ?? '');
+
+// ── Shared Portal Views & API Handlers ──
+$sharedRoutes = [
+    'class_view'              => 'system/shared/class_view.php',
+    'live_class'              => 'system/shared/live_class.php',
+    'class_record_detail'     => 'system/shared/class_record_detail.php',
+    'class_record_handler'    => 'system/shared/class_record_handler.php',
+    'classwork_data'          => 'system/shared/classwork_data.php',
+    'live_handler'            => 'system/shared/live_handler.php',
+    'live_attendance_bridge'  => 'system/shared/live_attendance_bridge.php',
+    'grading_engine'          => 'system/shared/grading_engine.php',
+    'module_view'             => 'system/shared/module_view.php',
+    'module_download'         => 'system/shared/module_download.php',
+    'module_upload'           => 'system/shared/module_upload.php',
+    'module_delete'           => 'system/shared/module_delete.php',
+    'submission_download'     => 'system/shared/submission_download.php',
+    'class_students'          => 'system/shared/class_students.php',
+    'class_save'              => 'system/shared/class_save.php',
+    'class_archive'           => 'system/shared/class_archive.php',
+    'class_delete'            => 'system/shared/class_delete.php',
+    'assignment_handler'      => 'system/shared/assignment_handler.php',
+    'quiz_handler'            => 'system/shared/quiz_handler.php',
+    'quiz_relevance_engine'   => 'system/shared/quiz_relevance_engine.php',
+    'folder_handler'          => 'system/shared/folder_handler.php',
+    'material_analyzer'       => 'system/shared/material_analyzer.php',
+    'repository_handler'      => 'system/shared/repository_handler.php',
+    'student_record_data'     => 'system/shared/student_record_data.php',
+    'topic_analytics_handler' => 'system/shared/topic_analytics_handler.php',
+    'analytics_engine'        => 'system/shared/analytics_engine.php'
+];
+
+if (isset($sharedRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $sharedRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Super Admin Exclusive Routes ──
+$superadminRoutes = [
+    'superadmin'                      => 'system/superadmin/dashboard.php',
+    'superadmin/dashboard'            => 'system/superadmin/dashboard.php',
+    'admin_dashboard'                 => 'system/superadmin/dashboard.php',
+    'teachers'                        => 'system/superadmin/teachers.php',
+    'superadmin/teachers'             => 'system/superadmin/teachers.php',
+    'students'                        => 'system/superadmin/students.php',
+    'superadmin/students'             => 'system/superadmin/students.php',
+    'manage_user'                     => 'system/superadmin/manage_user.php',
+    'superadmin/manage_user'          => 'system/superadmin/manage_user.php',
+    'refresh_student'                 => 'system/superadmin/refresh_student.php',
+    'superadmin/refresh_student'      => 'system/superadmin/refresh_student.php',
+    'refresh_all_students'            => 'system/superadmin/refresh_all_students.php',
+    'superadmin/refresh_all_students' => 'system/superadmin/refresh_all_students.php'
+];
+
+if (isset($superadminRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $superadminRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Department Head Exclusive Routes ──
+$deptHeadRoutes = [
+    'dept_overview' => 'system/teacher/dept_overview.php',
+    'dept_teachers' => 'system/teacher/dept_teachers.php',
+    'dept_students' => 'system/teacher/dept_students.php',
+    'dept_reports'  => 'system/teacher/dept_reports.php'
+];
+
+if (isset($deptHeadRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $deptHeadRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Teacher-Exclusive Routes ──
+$teacherOnlyRoutes = [
+    'assignments'        => 'system/teacher/assignments.php',
+    'attendance'         => 'system/teacher/attendance.php',
+    'attendance_handler' => 'system/teacher/attendance_handler.php',
+    'analytics'          => 'system/teacher/analytics.php',
+    'subject_repository' => 'system/teacher/subject_repository.php',
+    'quiz_creator'       => 'system/teacher/quiz_creator.php',
+    'sync_subjects'      => 'system/teacher/sync_subjects.php'
+];
+
+if (isset($teacherOnlyRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $teacherOnlyRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Student-Exclusive Routes ──
+$studentOnlyRoutes = [
+    'grades'             => 'system/student/grades.php',
+    'program'            => 'system/student/program.php',
+    'study_plan_history' => 'system/student/study_plan_history.php',
+    'graduated'          => 'system/student/graduated.php'
+];
+
+if (isset($studentOnlyRoutes[$cleanPath])) {
+    $targetFile = __DIR__ . '/' . $studentOnlyRoutes[$cleanPath];
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Role-Aware Dynamic Routes (dashboard, classes, quizzes, class_record) ──
+$roleAwareRoutes = ['dashboard', 'classes', 'quizzes', 'class_record'];
+if (in_array($cleanPath, $roleAwareRoutes)) {
+    if ($role === 'SUPERADMIN') {
+        $targetFile = ($cleanPath === 'dashboard') 
+            ? __DIR__ . '/system/superadmin/dashboard.php' 
+            : __DIR__ . '/system/teacher/' . $cleanPath . '.php';
+    } elseif ($role === 'STUDENT') {
+        $targetFile = __DIR__ . '/system/student/' . $cleanPath . '.php';
+    } else {
+        // TEACHER or ADMIN (Dept Head) or unauthenticated fallback
+        $targetFile = __DIR__ . '/system/teacher/' . $cleanPath . '.php';
+    }
+
+    if (file_exists($targetFile)) {
+        chdir(dirname($targetFile));
+        require $targetFile;
+        exit;
+    }
+}
+
+// ── Direct legacy / relative script fallback ──
+$directCandidate = __DIR__ . '/' . $cleanPath . '.php';
+if (file_exists($directCandidate)) {
+    chdir(dirname($directCandidate));
+    require $directCandidate;
+    exit;
+}
+$systemCandidate = __DIR__ . '/system/' . $cleanPath . '.php';
+if (file_exists($systemCandidate)) {
+    chdir(dirname($systemCandidate));
+    require $systemCandidate;
+    exit;
+}
+
+// 404 Fallback -> redirect to clean dashboard entry point
+header('Location: ' . ($baseFolder ?: '') . '/dashboard');
+exit;
+

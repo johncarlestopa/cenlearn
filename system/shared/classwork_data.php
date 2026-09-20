@@ -91,8 +91,8 @@ if(!function_exists('evaluateEssayTopicRelevance')){
     }
 }
 
-// ── Assignment Submissions (teacher) ──────────────────────────────────────
-if($action === 'submissions' && $role === 'TEACHER'){
+// ── Assignment Submissions (teacher / dept head) ──────────────────────────
+if($action === 'submissions' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $assign_id = intval($_GET['assignment_id'] ?? 0);
     // Verify ownership
     $q = $conn->query("SELECT id FROM assignments WHERE id=$assign_id AND teacher_code='$uc'");
@@ -582,8 +582,8 @@ if($action === 'student_answers'){
     exit;
 }
 
-// ── Teacher: Save / Edit Student Essay Score ───────────────────────────────
-if($action === 'save_essay_score' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Save / Edit Student Essay Score ───────────────────
+if($action === 'save_essay_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $quiz_id      = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $student_code = $conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? '');
     $question_id  = intval($_POST['question_id'] ?? $_GET['question_id'] ?? 0);
@@ -686,8 +686,8 @@ if($action === 'save_essay_score' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Quizzes for Class (teacher) — used by create_quiz.php dashboard ──────────
-if($action === 'quizzes_for_class' && $role === 'TEACHER'){
+// ── Quizzes for Class (teacher / dept head) — used by create_quiz.php dashboard ──────────
+if($action === 'quizzes_for_class' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $class_id = intval($_GET['class_id'] ?? 0);
     // Verify teacher owns this class
     $own = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");

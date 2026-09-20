@@ -110,9 +110,9 @@ $my_classes = $conn->query("
            cat.subject AS cat_subject,
            cat.class_code AS cat_class_code
     FROM class_members cm JOIN classes c ON cm.class_id=c.id
-    LEFT JOIN users u ON c.teacher_code=u.user_code
+    LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code))
     LEFT JOIN classes cat ON cat.is_subject_only = 1 
-                         AND cat.teacher_code = c.teacher_code 
+                         AND UPPER(TRIM(cat.teacher_code)) = UPPER(TRIM(c.teacher_code))
                          AND (
                              UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
                              OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
@@ -134,9 +134,9 @@ $archived_classes = $conn->query("
            cat.subject AS cat_subject,
            cat.class_code AS cat_class_code
     FROM class_members cm JOIN classes c ON cm.class_id=c.id
-    LEFT JOIN users u ON c.teacher_code=u.user_code
+    LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code))
     LEFT JOIN classes cat ON cat.is_subject_only = 1 
-                         AND cat.teacher_code = c.teacher_code 
+                         AND UPPER(TRIM(cat.teacher_code)) = UPPER(TRIM(c.teacher_code))
                          AND (
                              UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
                              OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
@@ -164,7 +164,7 @@ if(!$isGraduated){
 
     $available_classes = $conn->query("
         SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last
-        FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code
+        FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code))
         WHERE c.teacher_code!='$uc'
           AND (c.is_archived=0 OR c.is_archived IS NULL)
           AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
@@ -187,10 +187,10 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>CenLearn — My Classes</title>
-  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -227,23 +227,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     .s-nav li a:hover { background: rgba(255,255,255,.06); color: #fff; }
     .s-nav li.active a { background: rgba(56,189,248,.12); color: #fff; border-left-color: #38bdf8; }
     .s-nav li a i { width: 16px; text-align: center; font-size: 13px; }
-    .s-footer { padding: 14px 20px; border-top: 1px solid rgba(255,255,255,.07); }
-    .s-user { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .s-av {
-      width: 36px; height: 36px; border-radius: 9px;
-      background: linear-gradient(135deg, #1792bb, #0f5f80);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0;
-    }
-    .s-meta strong { display: block; color: #fff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
-    .s-meta span { color: rgba(255,255,255,.38); font-size: 10px; }
-    .s-out {
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 8px; width: 100%; background: rgba(255,255,255,.06);
-      color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.1);
-      border-radius: 8px; font-size: 12px; font-weight: 500; text-decoration: none; transition: all .18s;
-    }
-    .s-out:hover { background: rgba(255,255,255,.12); color: #fff; }
 
     /* ── Main layout ── */
     .mc-main { margin-left:0; min-height: 100vh; display: flex; flex-direction: column; transition: margin 0s;}
@@ -668,22 +651,22 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   <nav class="s-nav">
     <div class="s-nav-sec">Student Menu</div>
     <ul>
-      <li><a href="dashboard.php"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active"><a href="classes.php"><i class="fa fa-book"></i> My Classes</a></li>
-      <li><a href="quizzes.php"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li><a href="study_plan_history.php"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li><a href="grades.php"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="s-footer">
-    <div class="s-user">
-      <div class="s-av"><?php echo $initials; ?></div>
-      <div class="s-meta">
+  <div class="sb-footer">
+    <div class="sb-user">
+      <div class="sb-av"><?php echo $initials; ?></div>
+      <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span>Student</span>
       </div>
     </div>
-    <a href="../logout.php" class="s-out"><i class="fa fa-sign-out"></i> Sign Out</a>
+    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
 
@@ -828,13 +811,13 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
               <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
                 <span style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: .5px;"><i class="fa fa-bell-o" style="color:#38bdf8;"></i> Activities:</span>
                 <?php if ($hasLive): ?>
-                  <a href="../shared/live_class.php?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:800;text-decoration:none;box-shadow:0 2px 8px rgba(239,68,68,0.4);">
+                  <a href="live_class?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:800;text-decoration:none;box-shadow:0 2px 8px rgba(239,68,68,0.4);">
                     <span class="live-dot-pulse"></span> LIVE Online Class Now &rarr;
                   </a>
                 <?php elseif ($hasSched): 
                   $sc = $schedSessionsMap[$cid][0];
                 ?>
-                  <a href="../shared/live_class.php?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                  <a href="live_class?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-video-camera" style="color:#0284c7;"></i> Upcoming Class: <?php echo date('M d, g:i A', strtotime($sc['scheduled_at'])); ?>
                   </a>
                 <?php endif; ?>
@@ -842,7 +825,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php if ($hasPendingQuiz): 
                   $qc = intval($pendingQuizzesMap[$cid]['count']);
                 ?>
-                  <a href="../shared/class_view.php?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#faf5ff;color:#7c3aed;border:1px solid #d8b4fe;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                  <a href="class_view?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#faf5ff;color:#7c3aed;border:1px solid #d8b4fe;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-question-circle" style="color:#9333ea;"></i> <?php echo $qc; ?> Coming Quiz<?php echo $qc > 1 ? 'zes' : ''; ?>
                   </a>
                 <?php endif; ?>
@@ -850,7 +833,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php if ($hasPendingAssign): 
                   $ac = intval($pendingAssignMap[$cid]['count']);
                 ?>
-                  <a href="../shared/class_view.php?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                  <a href="class_view?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-pencil-square-o" style="color:#d97706;"></i> <?php echo $ac; ?> Coming Assignment<?php echo $ac > 1 ? 's' : ''; ?>
                   </a>
                 <?php endif; ?>
@@ -860,7 +843,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           </div>
 
           <div class="crc-actions">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+            <a href="class_view?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
           </div>
@@ -932,7 +915,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           </div>
 
           <div class="crc-actions">
-            <a href="../shared/class_view.php?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+            <a href="class_view?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
           </div>
@@ -984,9 +967,9 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   </div>
 </div>
 
-<script src="../bower_components/jquery/dist/jquery.min.js"></script>
-<script src="../bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="../dist/js/cenlearn-dialog.js?v=2.6"></script>
+<script src="bower_components/jquery/dist/jquery.min.js"></script>
+<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){

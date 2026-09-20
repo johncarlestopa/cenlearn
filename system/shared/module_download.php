@@ -1,5 +1,5 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 
 if(empty($_SESSION['user'])){ header('location: index.php'); exit; }

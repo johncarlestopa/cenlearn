@@ -1,14 +1,43 @@
-# CenLearn Local Apache Root Handler
+# CenLearn Clean URL Apache Configuration
 <IfModule mod_rewrite.c>
-RewriteEngine On
-DirectoryIndex index.php
+    RewriteEngine On
+    RewriteBase /cenlearn/
 
-# Allow URLs without .php extension (e.g. /teacher/dashboard -> /teacher/dashboard.php)
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME}.php -f
-RewriteRule ^(.*)$ $1.php [QSA,L]
+    # 1. External 301 redirects: Strip system/ and .php from browser address bar
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/(?:system/)?index\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/ [R=301,L]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/logout\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/logout [R=301,L]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/(?:teacher|student|superadmin)/dashboard\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/dashboard [R=301,L]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/(?:teacher|student)/classes\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/classes [R=301,L]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/(?:teacher|student)/quizzes\.php[?\s] [NC]
+    RewriteRule ^ /cenlearn/quizzes [R=301,L]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/shared/class_view\.php(?:\?(.*))?[?\s] [NC]
+    RewriteRule ^ /cenlearn/class_view [R=301,L,QSA]
+
+    RewriteCond %{THE_REQUEST} \s/+cenlearn/system/shared/live_class\.php(?:\?(.*))?[?\s] [NC]
+    RewriteRule ^ /cenlearn/live_class [R=301,L,QSA]
+
+    # 2. Rewrite static assets from root to system folder
+    RewriteRule ^(dist|bower_components|uploads|plugins|vendor)/(.*)$ system/$1/$2 [L,NC]
+
+    # 3. Allow direct access to physical asset files only
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteCond %{REQUEST_URI} !\.(php|html)$ [NC]
+    RewriteRule ^ - [L]
+
+    # 4. Route all requests to router.php
+    RewriteRule ^(.*)$ router.php [QSA,L]
 </IfModule>
 
 <IfModule mod_negotiation.c>
-Options +MultiViews
+    Options -MultiViews
 </IfModule>
+
