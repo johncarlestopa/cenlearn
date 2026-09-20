@@ -7,14 +7,24 @@ if (!headers_sent()) {
     header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
 }
 
+// Helper: dynamic base path resolver
+if (!function_exists('cenlearn_base_url')) {
+    function cenlearn_base_url() {
+        $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+        $base = preg_replace('#/(?:system|student|teacher|superadmin|shared|admin).*$#i', '', $scriptDir);
+        return $base ?: '';
+    }
+}
+
 // Helper: redirect to login at the correct clean URL
 if (!function_exists('redirectToLogin')) {
     function redirectToLogin(){
         $query = (isset($_GET['from']) && $_GET['from'] === 'admin') ? '?from=admin' : '';
+        $target = cenlearn_base_url() . '/' . $query;
         if (!headers_sent()) {
-            header('Location: /cenlearn/' . $query);
+            header('Location: ' . $target);
         } else {
-            echo "<script>window.location.href='/cenlearn/" . $query . "';</script>";
+            echo "<script>window.location.href='" . htmlspecialchars($target, ENT_QUOTES) . "';</script>";
         }
         exit;
     }
@@ -44,7 +54,7 @@ if($uc){
             }
             session_destroy();
             // Redirect with a message flag
-            header('Location: /cenlearn/?kicked=1');
+            header('Location: ' . cenlearn_base_url() . '/?kicked=1');
             exit;
         }
 

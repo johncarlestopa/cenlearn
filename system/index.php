@@ -1,14 +1,16 @@
 <?php
 $reqUri = $_SERVER['REQUEST_URI'] ?? '';
 $parsedReq = parse_url($reqUri, PHP_URL_PATH);
-if (preg_match('#/(?:system/index\.php|index\.php)$#i', $parsedReq)) {
+if (preg_match('#/(?:system/index\.php)$#i', $parsedReq)) {
+    $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+    $base = preg_replace('#/system$#i', '', $scriptDir);
     $queryString = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
-    header('Location: /cenlearn/' . $queryString, true, 301);
+    header('Location: ' . ($base ?: '') . '/' . $queryString, true, 301);
     exit;
 }
 
 if (session_status() === PHP_SESSION_NONE) {
-    if (session_status() === PHP_SESSION_NONE) session_start();
+    session_start();
 }
 session_unset();
 session_destroy();
