@@ -3,16 +3,17 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
+include_once __DIR__ . '/../includes/conn.php';
+
 if(empty($_SESSION['user']) || !$_SESSION['user']['is_valid']){
-    header('location: ../index.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 $user = $_SESSION['user'];
 
 $isGrad = !empty($user['graduated_at']);
 // Only redirect away if NOT actually graduated — never infer graduation from missing fields
-if(!$isGrad){ header('location: dashboard.php'); exit; }
+if(!$isGrad){ header('Location: ' . cenlearn_base_url() . '/dashboard'); exit; }
 
-include '../includes/conn.php';
 $uc2     = $conn->real_escape_string($user['user_code']);
 $name    = htmlspecialchars(trim(($user['first_name']??'').' '.($user['last_name']??'')));
 $program = htmlspecialchars($user['program_code'] ?? '');

@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../includes/programs.php';
 
 if (!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])) {
-    header('location: ../index.php');
+    header('Location: ' . cenlearn_base_url() . '/');
     exit;
 }
 

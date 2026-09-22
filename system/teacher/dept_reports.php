@@ -7,7 +7,7 @@ $role   = strtoupper($user['user_group'] ?? '');
 $myDept = strtoupper(trim($user['department'] ?? ''));
 
 if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
-    header('location: dashboard.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
 $deptEsc = $conn->real_escape_string($myDept);

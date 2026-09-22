@@ -122,10 +122,10 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>CenLearn - Classes</title>
-  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
   <style>
     *,*::before,*::after{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -1171,7 +1171,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
 </div>
 <?php include_once __DIR__ . '/../includes/scripts.php'; ?>
 
-<script src="plugins/doc_viewer/xlsx.full.min.js"></script>
+<script src="<?php echo cenlearn_base_url(); ?>/plugins/doc_viewer/xlsx.full.min.js"></script>
 <script>
 const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 // ── Tab switching ──────────────────────────────────────────────────────────

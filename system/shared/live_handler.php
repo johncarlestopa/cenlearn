@@ -2,6 +2,9 @@
 if(session_status() === PHP_SESSION_NONE) session_start();
 include_once __DIR__ . '/../includes/conn.php';
 header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
@@ -149,12 +152,13 @@ require_once __DIR__ . '/live_attendance_bridge.php';
 
 // ── Teacher / Dept Head: End session ────────────────────────────────────────
 if($action === 'end' && $_isTeacherRole){
-    $session_id = intval($_POST['session_id'] ?? 0);
+    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
                   WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
     // Mark all waiting/admitted as denied, close attendance
     $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$session_id AND status='waiting'");
     $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$session_id AND left_at IS NULL");
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
     calculateSessionParticipation($conn, $session_id);
     echo json_encode(['success'=>true]);
     exit;
@@ -162,11 +166,12 @@ if($action === 'end' && $_isTeacherRole){
 
 // ── Teacher / Dept Head: Delete scheduled session ───────────────────────────
 if($action === 'delete_session' && $_isTeacherRole){
-    $session_id = intval($_POST['session_id'] ?? 0);
+    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
     $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
     if(!$own || $own->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit; }
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_attendance WHERE session_id=$session_id");
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
     echo json_encode(['success'=>true]);
     exit;
@@ -174,7 +179,7 @@ if($action === 'delete_session' && $_isTeacherRole){
 
 // ── Student: Record attendance on join ───────────────────────────────────
 if($action === 'record_attendance' && $role === 'STUDENT'){
-    $session_id = intval($_POST['session_id'] ?? 0);
+    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
 
     // Verify session is scheduled or live and get class_id
     $sq = $conn->query("SELECT ls.id, ls.class_id, ls.title, ls.term, COALESCE(ls.started_at, ls.scheduled_at, NOW()) AS started_at, ls.status
@@ -214,17 +219,40 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
 if($action === 'session_status'){
     $class_id = intval($_GET['class_id'] ?? 0);
     $session_id = intval($_GET['session_id'] ?? 0);
-    header('Cache-Control: private, max-age=2');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     if($session_id > 0){
-        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id, teacher_code
                             FROM live_sessions WHERE id=$session_id LIMIT 1");
     } else {
-        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id, teacher_code
                             FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
                             ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
     }
     if(!$sq || $sq->num_rows === 0){ echo json_encode(['status'=>'none']); exit; }
     $s = $sq->fetch_assoc();
+
+    // Auto-detect abandoned live session (teacher disconnected / closed tab without explicit end)
+    if($s['status'] === 'live' && !empty($s['started_at'])){
+        $startedTime = strtotime($s['started_at']);
+        // Allow a 35-second initial startup grace period
+        if(time() - $startedTime > 35){
+            $sessId = intval($s['id']);
+            $tCode = $conn->real_escape_string($s['teacher_code']);
+            $tCheck = $conn->query("SELECT id FROM live_peers
+                                    WHERE session_id=$sessId AND role='TEACHER'
+                                      AND last_seen > DATE_SUB(NOW(), INTERVAL 35 SECOND) LIMIT 1");
+            if(!$tCheck || $tCheck->num_rows === 0){
+                // Teacher has been absent for more than 35s — automatically end session
+                $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW() WHERE id=$sessId");
+                $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$sessId AND status='waiting'");
+                $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$sessId AND left_at IS NULL");
+                $conn->query("DELETE FROM live_peers WHERE session_id=$sessId");
+                calculateSessionParticipation($conn, $sessId);
+                $s['status'] = 'ended';
+            }
+        }
+    }
+
     echo json_encode(['status'=>$s['status'],'session_id'=>$s['id'],'title'=>$s['title'],
                       'scheduled_at'=>$s['scheduled_at'],'started_at'=>$s['started_at'],'room_id'=>$s['room_id']]);
     exit;

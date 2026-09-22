@@ -3,7 +3,7 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 require_once __DIR__ . '/../includes/conn.php';
 
 if (empty($_SESSION['user'])) {
-    header('location: ../index.php');
+    header('Location: ' . cenlearn_base_url() . '/');
     exit;
 }
 

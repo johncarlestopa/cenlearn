@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../includes/programs.php';
 
 if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
-    header('location: dashboard.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
 $tc = $conn->real_escape_string($user['user_code']);

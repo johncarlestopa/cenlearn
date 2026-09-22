@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../includes/session.php';
 
 if(empty($user) || $user['user_group'] !== 'SUPERADMIN'){
-    header('Location: ../index.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 
 $qStudents = $conn->query("SELECT u.* FROM users u WHERE u.user_group='STUDENT' GROUP BY u.user_code ORDER BY u.last_name, u.first_name");

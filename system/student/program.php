@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 if(empty($user) || strtoupper($user['user_group']) !== 'STUDENT'){
-    header('Location: ../index.php');
+    header('Location: ' . cenlearn_base_url() . '/');
     exit;
 }
 

@@ -134,6 +134,7 @@ class GradingEngine {
         $transmuted  = [];
         $weighted    = [];
         $hasAnyScore = false;
+        $activeWeight = 0;
 
         // 1. Process standard assessment components (written/quiz, performance, exam)
         foreach (['written', 'performance', 'exam'] as $comp) {
@@ -144,8 +145,9 @@ class GradingEngine {
                 $rawScores[$comp]  = null;
                 $totalItems[$comp] = 0;
                 $transmuted[$comp] = null;
-                $weighted[$comp]   = 0.00;
+                $weighted[$comp]   = null;
             } else {
+                $activeWeight += $components[$comp]['weight'];
                 $compRaw = 0;
                 $compMax = 0;
                 $compHas = false;
@@ -185,8 +187,9 @@ class GradingEngine {
             $rawScores['deportment']  = null;
             $totalItems['deportment'] = 0;
             $transmuted['deportment'] = null;
-            $weighted['deportment']   = 0.00;
+            $weighted['deportment']   = null;
         } else {
+            $activeWeight += $components['deportment']['weight'];
             $depRaw = 0;
             $depMax = 0;
             $depHas = false;
@@ -225,8 +228,9 @@ class GradingEngine {
             $rawScores['attendance']  = null;
             $totalItems['attendance'] = 0;
             $transmuted['attendance'] = null;
-            $weighted['attendance']   = 0.00;
+            $weighted['attendance']   = null;
         } else {
+            $activeWeight += $components['attendance']['weight'];
             $attRaw = 0;
             $attMax = 0;
             $attHas = false;
@@ -275,8 +279,9 @@ class GradingEngine {
                         $rawScores[$cKey]  = null;
                         $totalItems[$cKey] = 0;
                         $transmuted[$cKey] = null;
-                        $weighted[$cKey]   = 0.00;
+                        $weighted[$cKey]   = null;
                     } else {
+                        $activeWeight += $cWeight;
                         $cRaw = 0;
                         $cMax = 0;
                         $cHas = false;
@@ -307,21 +312,40 @@ class GradingEngine {
             }
         }
 
-        // 5. Calculate Final Grade = Sum of all weighted contributions
+        // 5. Calculate Final Grade
         $finalGrade = null;
         if ($hasAnyScore) {
-            $finalGrade = round(array_sum($weighted), 2);
+            $sumWeighted = 0;
+            foreach ($weighted as $wVal) {
+                if ($wVal !== null) $sumWeighted += floatval($wVal);
+            }
+
+            if ($activeWeight > 0 && $activeWeight < 100) {
+                // When only a subset of components have columns created, scale to active weight so students aren't penalized for uncreated categories
+                $finalGrade = round(($sumWeighted / $activeWeight) * 100, 2);
+            } else {
+                $finalGrade = round($sumWeighted, 2);
+            }
+        }
+
+        // Compatibility aliases for keys with _pct suffix
+        foreach (['written', 'performance', 'exam', 'deportment', 'attendance'] as $k) {
+            $rawScores[$k . '_pct']   = $rawScores[$k];
+            $totalItems[$k . '_pct']  = $totalItems[$k];
+            $transmuted[$k . '_pct']  = $transmuted[$k];
+            $weighted[$k . '_pct']    = $weighted[$k];
         }
 
         return [
-            'raw'         => $rawScores,
-            'total_items' => $totalItems,
-            'transmuted'  => $transmuted,
-            'components'  => $transmuted, // compatibility alias for pages reading components
-            'weighted'    => $weighted,
-            'final'       => $finalGrade,
-            'weights'     => $w,
-            'validation'  => $val
+            'raw'           => $rawScores,
+            'total_items'   => $totalItems,
+            'transmuted'    => $transmuted,
+            'components'    => $transmuted, // compatibility alias for pages reading components
+            'weighted'      => $weighted,
+            'final'         => $finalGrade,
+            'active_weight' => $activeWeight,
+            'weights'       => $w,
+            'validation'    => $val
         ];
     }
 }

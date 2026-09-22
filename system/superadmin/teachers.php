@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../includes/session.php';
 
 if(empty($user) || $user['user_group'] !== 'SUPERADMIN'){
-    header('Location: ../index.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 
 if(function_exists('safeAddColumns')){

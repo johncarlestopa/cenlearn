@@ -4,7 +4,7 @@ include '../includes/conn.php';
 require_once __DIR__ . '/../shared/grading_engine.php';
 
 if (strtoupper($user['user_group'] ?? '') !== 'STUDENT') {
-    header('location: dashboard.php');
+    header('Location: ' . cenlearn_base_url() . '/dashboard');
     exit;
 }
 

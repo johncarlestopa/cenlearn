@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../shared/analytics_engine.php';
 
 if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])) {
-    header('location: dashboard.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
 $tc = $conn->real_escape_string($user['user_code']);
@@ -693,7 +693,7 @@ function closeSidebar(){ document.getElementById('sidebar').classList.remove('op
 
 <?php if($selectedId): ?>
 $(document).ready(function(){
-  var topicUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : 'topic_analytics_handler';
+  var topicUrl = '<?php echo cenlearn_base_url(); ?>/system/shared/topic_analytics_handler.php';
   $.get(topicUrl, { action:'get_class_analytics', class_id:<?php echo $selectedId; ?> }, function(r){
     if(!r.success) {
       $('#classTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');

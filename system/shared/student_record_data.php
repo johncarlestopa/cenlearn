@@ -6,16 +6,24 @@ header('Content-Type: application/json');
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
 $tc   = $conn->real_escape_string($user['user_code']);
-if(strtoupper($user['user_group']) !== 'TEACHER'){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+$role = strtoupper($user['user_group'] ?? '');
+if(!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
 $class_id     = intval($_GET['class_id'] ?? 0);
 $student_code = $conn->real_escape_string($_GET['student_code'] ?? '');
 
 if(!$class_id || !$student_code){ echo json_encode(['success'=>false,'msg'=>'Invalid request']); exit; }
 
-// Verify teacher owns this class
-$cq = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$tc'");
-if($cq->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+// Verify authorization
+if ($role === 'SUPERADMIN') {
+    $cq = $conn->query("SELECT id FROM classes WHERE id=$class_id");
+} elseif ($role === 'ADMIN') {
+    $dept = $conn->real_escape_string($user['department'] ?? '');
+    $cq = $conn->query("SELECT c.id FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$tc' OR u.department='$dept' OR c.program_code='$dept')");
+} else {
+    $cq = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$tc'");
+}
+if(!$cq || $cq->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
 // Student profile
 $sq = $conn->query("SELECT user_code, first_name, middle_name, last_name, email_address, year_level, section, program_code, program_description FROM users WHERE user_code='$student_code'");

@@ -5,7 +5,7 @@ include_once __DIR__ . '/../includes/programs.php';
 
 
 if (!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])) {
-    header('location: dashboard.php');
+    header('Location: ' . cenlearn_base_url() . '/dashboard');
     exit;
 }
 

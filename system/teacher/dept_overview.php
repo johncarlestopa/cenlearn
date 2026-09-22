@@ -8,7 +8,7 @@ $myDept = strtoupper(trim($user['department'] ?? ''));
 
 // Only Department Heads (ADMIN) or SUPERADMIN with assigned department can access
 if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
-    header('location: dashboard.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
 $DEPT_NAMES = [

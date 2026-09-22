@@ -3,10 +3,10 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
-    header('location: ../index.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 
-header('location: quizzes?create=1');
+header('Location: ' . cenlearn_base_url() . '/quizzes?create=1');
 exit;
 
 $tc = $conn->real_escape_string($user['user_code']);

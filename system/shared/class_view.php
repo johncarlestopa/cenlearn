@@ -12,7 +12,7 @@ if($tab === 'topic_analytics') {
 $uc       = $conn->real_escape_string($user['user_code']);
 $role     = strtoupper($user['user_group']);
 
-if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
+if(!$class_id){ header('Location: ' . cenlearn_base_url() . '/classes'); exit; }
 
 if (in_array($role, ['SUPERADMIN'])) {
     $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id");
@@ -2653,6 +2653,14 @@ Essay: (teacher grades)</pre>
 </div>
 
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const CLASSWORK_DATA_URL = CENLEARN_BASE_URL + '/system/shared/classwork_data.php';
+const QUIZ_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/quiz_handler.php';
+const TOPIC_ANALYTICS_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/topic_analytics_handler.php';
+const FOLDER_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/folder_handler.php';
+const ASSIGNMENT_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/assignment_handler.php';
+const MODULE_DELETE_URL = CENLEARN_BASE_URL + '/system/shared/module_delete.php';
+const MODULE_UPLOAD_URL = CENLEARN_BASE_URL + '/system/shared/module_upload.php';
 
 // ── Upload Module & Folder Management ──────────────────────────────────────
 function openUploadModal(folderId){
@@ -2698,7 +2706,7 @@ function openUploadModal(folderId){
     document.getElementById('uplAlert').style.display='none'; 
     this.disabled=true;
     var xhr = new XMLHttpRequest(); 
-    xhr.open('POST','module_upload.php');
+    xhr.open('POST', MODULE_UPLOAD_URL);
     xhr.upload.onprogress=function(e){ if(e.lengthComputable){ var p=Math.round(e.loaded/e.total*100); document.getElementById('uplFill').style.width=p+'%'; document.getElementById('uplPct').textContent=p+'%'; } };
     xhr.onload=function(){ 
       document.getElementById('btnUpload').disabled=false; 
@@ -2740,7 +2748,7 @@ if(btnSaveF){
 
     this.disabled = true; this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Creating...';
     var btn = this;
-    $.post('folder_handler.php', {
+    $.post(FOLDER_HANDLER_URL, {
       action: 'create_folder',
       class_id: CLASS_ID,
       name: name,
@@ -2783,7 +2791,7 @@ if(btnUpdF){
 
     this.disabled = true; this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Saving...';
     var btn = this;
-    $.post('folder_handler.php', {
+    $.post(FOLDER_HANDLER_URL, {
       action: 'edit_folder',
       folder_id: fid,
       name: name,
@@ -2803,7 +2811,7 @@ if(btnUpdF){
 }
 
 function toggleFolderStudentView(fid){
-  $.post('folder_handler.php', { action: 'toggle_student_view', folder_id: fid }, function(r){
+  $.post(FOLDER_HANDLER_URL, { action: 'toggle_student_view', folder_id: fid }, function(r){
     if(r.success){
       location.reload();
     } else {
@@ -2814,7 +2822,7 @@ function toggleFolderStudentView(fid){
 
 function deleteFolder(fid){
   if(!confirm('Are you sure you want to delete this folder? Files inside will be kept in general class materials.')) return;
-  $.post('folder_handler.php', { action: 'delete_folder', folder_id: fid, delete_files: 0 }, function(r){
+  $.post(FOLDER_HANDLER_URL, { action: 'delete_folder', folder_id: fid, delete_files: 0 }, function(r){
     if(r.success){
       location.href = 'class_view.php?id=' + CLASS_ID + '&tab=materials';
     } else {
@@ -2826,7 +2834,7 @@ function deleteFolder(fid){
 // ── Delete Module ──────────────────────────────────────────────────────────
 function deleteModule(modId){
   if(!confirm('Delete this learning material / presentation?')) return;
-  $.post('module_delete.php', { id: modId }, function(r){
+  $.post(MODULE_DELETE_URL, { id: modId }, function(r){
     if(r.success){
       location.reload();
     } else {
@@ -2843,7 +2851,7 @@ document.getElementById('btnCreateAssign').addEventListener('click', function(){
   if(!title){ showAlert('assignAlert','danger','Title is required.'); return; }
   this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Saving...';
   var btn = this;
-  $.post('assignment_handler.php',{ action:'create', class_id:CLASS_ID, title:title, instructions:$('#aInstructions').val(), points:$('#aPoints').val(), due_date:$('#aDueDate').val(), term:$('#aTerm').val() },function(r){
+  $.post(ASSIGNMENT_HANDLER_URL,{ action:'create', class_id:CLASS_ID, title:title, instructions:$('#aInstructions').val(), points:$('#aPoints').val(), due_date:$('#aDueDate').val(), term:$('#aTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create';
     if(r.success){ showAlert('assignAlert','success','Assignment created!'); setTimeout(function(){ location.href='class_view?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('assignAlert','danger',r.msg||'Failed');
@@ -2852,7 +2860,7 @@ document.getElementById('btnCreateAssign').addEventListener('click', function(){
 
 function deleteAssignment(id){
   if(!confirm('Delete this assignment and all submissions?')) return;
-  $.post('assignment_handler.php',{action:'delete',id:id},function(r){ if(r.success) location.reload(); else alert(r.msg); },'json');
+  $.post(ASSIGNMENT_HANDLER_URL,{action:'delete',id:id},function(r){ if(r.success) location.reload(); else alert(r.msg); },'json');
 }
 
 // ── View Submissions ───────────────────────────────────────────────────────
@@ -2860,7 +2868,7 @@ function viewSubmissions(assignId, title){
   document.getElementById('subsModalTitle').innerHTML='<i class="fa fa-list"></i> '+title;
   document.getElementById('subsModalBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   openModal('subsModal');
-  $.get('classwork_data.php',{action:'submissions',assignment_id:assignId},function(r){
+  $.get(CLASSWORK_DATA_URL,{action:'submissions',assignment_id:assignId},function(r){
     if(!r.success){ document.getElementById('subsModalBody').innerHTML='<p style="color:#ef4444;">'+r.msg+'</p>'; return; }
     var subs = r.submissions;
     if(!subs.length){ document.getElementById('subsModalBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:10px;"></i>No submissions yet</div>'; return; }
@@ -2879,7 +2887,7 @@ function viewSubmissions(assignId, title){
 
 function saveGrade(subId){
   var g = document.getElementById('grade_'+subId).value;
-  $.post('assignment_handler.php',{action:'grade',sub_id:subId,grade:g},function(r){ if(r.success) alert('Grade saved!'); },'json');
+  $.post(ASSIGNMENT_HANDLER_URL,{action:'grade',sub_id:subId,grade:g},function(r){ if(r.success) alert('Grade saved!'); },'json');
 }
 
 // ── Smart Import Parser ────────────────────────────────────────────────────
@@ -3339,7 +3347,7 @@ function viewQuizResults(quizId, title){
   if(bodyEl) bodyEl.innerHTML = '<div style="text-align:center;padding:36px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13px;">Loading student submissions...</p></div>';
   openModal('quizResModal');
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
   
   $.ajax({
     url: postUrl,
@@ -3503,7 +3511,7 @@ function viewQuizResults(quizId, title){
 function releaseStudentScore(quizId, studentCode){
   if(!confirm('Verify and send this student\'s quiz score and AI feedback now?')) return;
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
 
   $.post(postUrl, { action: 'release_student_score', quiz_id: quizId, student_code: studentCode }, function(res){
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
@@ -3528,7 +3536,7 @@ function toggleQuizScoresRelease(quizId, currentStatus){
 
   if(!confirm(confirmMsg)) return;
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
 
   $.post(postUrl, { action: actionName, quiz_id: quizId }, function(res){
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
@@ -3551,7 +3559,7 @@ function allowStudentRetake(quizId, studentCode, studentName){
     return;
   }
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
 
   $.post(postUrl, { action: 'allow_retake', quiz_id: quizId, student_code: studentCode }, function(res){
     if(typeof res === 'string'){
@@ -3692,7 +3700,7 @@ function viewStudentAnswers(quizId, studentCode){
   document.getElementById('answersModalBody').innerHTML = '<div style="text-align:center;padding:36px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13px;">Loading student answers...</p></div>';
   openModal('answersModal');
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
   
   $.ajax({
     url: postUrl,
@@ -4292,7 +4300,7 @@ function saveTeacherEssayScore(quizId, studentCode, questionId){
     btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Saving...';
   }
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'classwork_data.php' : '../shared/classwork_data.php';
+  var postUrl = CLASSWORK_DATA_URL;
 
   $.post(postUrl, {
     action: 'save_essay_score',
@@ -4433,7 +4441,7 @@ function recordViolation(reason, type){
 
   showBlurShield(reason, _tabSwitches >= 3);
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+  var postUrl = QUIZ_HANDLER_URL;
   $.post(postUrl, {
     action: 'log_violation',
     quiz_id: _quizId,
@@ -4466,7 +4474,7 @@ function _onFsChange(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
   if(!document.fullscreenElement && !document.webkitFullscreenElement){
     _fsExits++;
-    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    var postUrl = QUIZ_HANDLER_URL;
     $.post(postUrl, { action: 'log_violation', quiz_id: _quizId, type: 'fullscreen_exit' });
     var bar = document.getElementById('quizViolationBar');
     var txt = document.getElementById('quizViolationMsg');
@@ -4687,7 +4695,7 @@ function takeQuiz(id){
   if(violEl) violEl.classList.remove('show');
   openModal('takeQuizModal');
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+  var postUrl = QUIZ_HANDLER_URL;
 
   if(_heartbeatInt) clearInterval(_heartbeatInt);
   _heartbeatInt = setInterval(function(){
@@ -4904,7 +4912,7 @@ function updateIdAnswer(qid, val){
 
 function saveDraftAnswers(){
   if(_quizId && _quizAnswers){
-    var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+    var postUrl = QUIZ_HANDLER_URL;
     $.post(postUrl, {
       action: 'save_draft',
       quiz_id: _quizId,
@@ -4938,7 +4946,7 @@ function executeFinalSubmit(){
   var btn = document.getElementById('btnSubmitQuiz');
   if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
 
-  var postUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'quiz_handler.php' : '../shared/quiz_handler.php';
+  var postUrl = QUIZ_HANDLER_URL;
   $.post(postUrl, {
     action: 'submit',
     quiz_id: _quizId,
@@ -5087,7 +5095,7 @@ function toggleBreakdown(idx){
 }
 
 $(document).ready(function(){
-  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+  var handlerUrl = TOPIC_ANALYTICS_HANDLER_URL;
   $.get(handlerUrl, { action:'get_class_analytics', class_id:<?php echo $class_id; ?> }, function(r){
     if(!r.success) {
       $('#classTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');
@@ -5233,7 +5241,7 @@ function submitTeacherStudyPlanDecision(action) {
   var teachDays = $('#msp_teacher_days').val();
   var remarks = $('#msp_teacher_remarks').val();
 
-  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+  var handlerUrl = TOPIC_ANALYTICS_HANDLER_URL;
 
   $.post(handlerUrl, {
     action: 'save_teacher_study_recommendation',
@@ -5278,7 +5286,7 @@ function submitTeacherStudyPlanDecision(action) {
 function quickTeacherStudyPlanDecision(idx, action) {
   if(!window._studyRecsData || !window._studyRecsData[idx]) return;
   var rec = window._studyRecsData[idx];
-  var handlerUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : '../shared/topic_analytics_handler.php';
+  var handlerUrl = TOPIC_ANALYTICS_HANDLER_URL;
 
   $.post(handlerUrl, {
     action: 'save_teacher_study_recommendation',

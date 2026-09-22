@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 $role = strtoupper($user['user_group']);
-if($role !== 'SUPERADMIN'){ header('location: ../index.php'); exit; }
+if($role !== 'SUPERADMIN'){ header('Location: ' . cenlearn_base_url() . '/'); exit; }
 
 $users = $conn->query("SELECT * FROM users ORDER BY user_group, user_code");
 $userRows = [];

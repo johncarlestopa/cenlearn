@@ -5,12 +5,12 @@ require_once __DIR__ . '/../shared/grading_engine.php';
 
 
 if(strtoupper($user['user_group']) !== 'STUDENT'){
-    header('location: dashboard.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
 $class_id = intval($_GET['id'] ?? 0);
 $uc = $conn->real_escape_string($user['user_code']);
-if(!$class_id){ header('location: classes.php'); exit; }
+if(!$class_id){ header('Location: ' . cenlearn_base_url() . '/classes'); exit; }
 
 // Validate enrollment
 $memQ = $conn->query("SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
@@ -157,6 +157,8 @@ if ($term === 'general') {
         ];
     }
 }
+
+$isTermPublished = ($term === 'general') ? ($publishedGrade !== null) : (($term === 'midterm') ? ($pubMidterm !== null) : ($pubFinal !== null));
 
 // Helper transmutation
 function transmuteGrade($grade) {
@@ -439,11 +441,11 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                 <tbody>
                   <?php
                   $componentsList = [
-                      'performance' => ['label' => 'Performance Task', 'key' => 'performance_pct', 'weight' => floatval($weights['performance_pct'] ?? 20)],
-                      'exam'        => ['label' => 'Exam',             'key' => 'exam_pct',        'weight' => floatval($weights['exam_pct'] ?? 40)],
-                      'written'     => ['label' => 'Quiz',             'key' => 'written_pct',     'weight' => floatval($weights['written_pct'] ?? 20)],
-                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment_pct',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
-                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance_pct',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
+                      'performance' => ['label' => 'Performance Task', 'key' => 'performance', 'weight' => floatval($weights['performance_pct'] ?? 20)],
+                      'exam'        => ['label' => 'Exam',             'key' => 'exam',        'weight' => floatval($weights['exam_pct'] ?? 40)],
+                      'written'     => ['label' => 'Quiz',             'key' => 'written',     'weight' => floatval($weights['written_pct'] ?? 20)],
+                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
+                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
                   ];
 
                   $extraWeightsList = json_decode($weights['extra_weights'] ?? '[]', true) ?: [];
@@ -581,11 +583,11 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                 <tbody>
                   <?php
                   $componentsList = [
-                      'performance' => ['label' => 'Performance Task', 'key' => 'performance_pct', 'weight' => floatval($weights['performance_pct'] ?? 20)],
-                      'exam'        => ['label' => 'Exam',             'key' => 'exam_pct',        'weight' => floatval($weights['exam_pct'] ?? 40)],
-                      'written'     => ['label' => 'Quiz',             'key' => 'written_pct',     'weight' => floatval($weights['written_pct'] ?? 20)],
-                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment_pct',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
-                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance_pct',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
+                      'performance' => ['label' => 'Performance Task', 'key' => 'performance', 'weight' => floatval($weights['performance_pct'] ?? 20)],
+                      'exam'        => ['label' => 'Exam',             'key' => 'exam',        'weight' => floatval($weights['exam_pct'] ?? 40)],
+                      'written'     => ['label' => 'Quiz',             'key' => 'written',     'weight' => floatval($weights['written_pct'] ?? 20)],
+                      'deportment'  => ['label' => 'Deportment',       'key' => 'deportment',  'weight' => floatval($weights['deportment_pct'] ?? 10)],
+                      'attendance'  => ['label' => 'Attendance',       'key' => 'attendance',  'weight' => floatval($weights['attendance_pct'] ?? 10)]
                   ];
 
                   $extraWeightsList = json_decode($weights['extra_weights'] ?? '[]', true) ?: [];
@@ -617,14 +619,20 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                   <tr>
                     <td><strong><?php echo htmlspecialchars($label); ?></strong></td>
                     <td style="text-align:center;font-weight:600;color:#475569;"><?php echo $weight; ?>%</td>
-                    <td style="text-align:center;"><?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?></td>
+                    <td style="text-align:center;">
+                      <?php if($termPubData): ?>
+                        <?php echo ($raw !== null && $total > 0) ? ($raw . ' / ' . $total) : '—'; ?>
+                      <?php else: ?>
+                        <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                      <?php endif; ?>
+                    </td>
                     <td style="text-align:center;background:#fcfdfd;">
                       <?php if($termPubData): ?>
                         <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;">
                           <span style="font-weight:700; color:<?php echo ($trans !== null && $trans >= 75) ? '#166534' : '#991b1b'; ?>; font-size:13px;">
                             <?php echo $trans !== null ? number_format($trans, 2).'%' : '—'; ?>
                           </span>
-                          <?php if($contrib !== null): ?>
+                          <?php if($contrib !== null && $trans !== null): ?>
                             <span style="font-size:11px; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:2px 7px; border-radius:5px;" title="Weighted Contribution">
                               <?php echo number_format($contrib, 2); ?>% pts
                             </span>
@@ -719,10 +727,24 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
-                <td><?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?></td>
-                <td style="font-weight:700;"><?php echo $pct !== null ? $pct.'%' : '—'; ?></td>
                 <td>
-                  <?php if($pct === null): ?>
+                  <?php if($isTermPublished): ?>
+                    <?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td style="font-weight:700;">
+                  <?php if($isTermPublished): ?>
+                    <?php echo $pct !== null ? $pct.'%' : '—'; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if(!$isTermPublished): ?>
+                    <span class="status-badge badge-pending">Pending Release</span>
+                  <?php elseif($pct === null): ?>
                     <span class="status-badge badge-pending">Pending Score</span>
                   <?php else: ?>
                     <span class="status-badge <?php echo $pct>=75?'badge-pass':'badge-fail'; ?>"><?php echo $pct>=75?'Passed':'Failed'; ?></span>
@@ -761,10 +783,24 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
-                <td><?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?></td>
-                <td style="font-weight:700;"><?php echo $pct !== null ? $pct.'%' : '—'; ?></td>
                 <td>
-                  <?php if($pct === null): ?>
+                  <?php if($isTermPublished): ?>
+                    <?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td style="font-weight:700;">
+                  <?php if($isTermPublished): ?>
+                    <?php echo $pct !== null ? $pct.'%' : '—'; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if(!$isTermPublished): ?>
+                    <span class="status-badge badge-pending">Pending Release</span>
+                  <?php elseif($pct === null): ?>
                     <span class="status-badge badge-pending">Pending Score</span>
                   <?php else: ?>
                     <span class="status-badge <?php echo $pct>=75?'badge-pass':'badge-fail'; ?>"><?php echo $pct>=75?'Passed':'Failed'; ?></span>
@@ -803,10 +839,24 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
-                <td><?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?></td>
-                <td style="font-weight:700;"><?php echo $pct !== null ? $pct.'%' : '—'; ?></td>
                 <td>
-                  <?php if($pct === null): ?>
+                  <?php if($isTermPublished): ?>
+                    <?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td style="font-weight:700;">
+                  <?php if($isTermPublished): ?>
+                    <?php echo $pct !== null ? $pct.'%' : '—'; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if(!$isTermPublished): ?>
+                    <span class="status-badge badge-pending">Pending Release</span>
+                  <?php elseif($pct === null): ?>
                     <span class="status-badge badge-pending">Pending Score</span>
                   <?php else: ?>
                     <span class="status-badge <?php echo $pct>=75?'badge-pass':'badge-fail'; ?>"><?php echo $pct>=75?'Passed':'Failed'; ?></span>
@@ -849,10 +899,16 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
                 <td><?php echo date('M d, Y', strtotime($col['created_at'])); ?></td>
                 <td style="text-align:center; font-weight:700;">
-                  <?php echo $sc !== null ? ($sc . ' / ' . $colMax) : '—'; ?>
+                  <?php if($isTermPublished): ?>
+                    <?php echo $sc !== null ? ($sc . ' / ' . $colMax) : '—'; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
                 </td>
                 <td style="text-align:center;">
-                  <?php if($sc !== null): 
+                  <?php if(!$isTermPublished): ?>
+                    <span class="status-badge badge-pending">Pending Release</span>
+                  <?php elseif($sc !== null): 
                     $pct = ($colMax > 0) ? ($sc / $colMax) * 100 : 0;
                   ?>
                     <span class="status-badge <?php echo $pct >= 75 ? 'badge-pass' : 'badge-fail'; ?>">
@@ -936,10 +992,24 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
               ?>
               <tr>
                 <td><strong><?php echo htmlspecialchars($col['title']); ?></strong></td>
-                <td><?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?></td>
-                <td style="font-weight:700;"><?php echo $pct !== null ? $pct.'%' : '—'; ?></td>
                 <td>
-                  <?php if($pct === null): ?>
+                  <?php if($isTermPublished): ?>
+                    <?php echo $sc !== null ? $sc : '—'; ?> / <?php echo (int)$col['max_score']; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td style="font-weight:700;">
+                  <?php if($isTermPublished): ?>
+                    <?php echo $pct !== null ? $pct.'%' : '—'; ?>
+                  <?php else: ?>
+                    <span style="color:#94a3b8; font-size:11px; font-weight:normal;">Pending release</span>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <?php if(!$isTermPublished): ?>
+                    <span class="status-badge badge-pending">Pending Release</span>
+                  <?php elseif($pct === null): ?>
                     <span class="status-badge badge-pending">Pending Score</span>
                   <?php else: ?>
                     <span class="status-badge <?php echo $pct>=75?'badge-pass':'badge-fail'; ?>"><?php echo $pct>=75?'Passed':'Failed'; ?></span>

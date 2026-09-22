@@ -3,7 +3,7 @@ include '../includes/session.php';
 include '../includes/conn.php';
 
 if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
-    header('location: ../index.php'); exit;
+    header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 
 $tc = $conn->real_escape_string($user['user_code']);
@@ -938,30 +938,15 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
   <div class="modal-dialog modal-lg" role="document" style="max-width:920px;">
     <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
       <div class="modal-header" style="background:linear-gradient(135deg,#0f2d4a,#1e3a5f);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;">
-        <h5 class="modal-title" id="subModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-list-alt" style="color:#60a5fa;"></i> Quiz Overview & Submissions</h5>
+        <h5 class="modal-title" id="subModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-list-alt" style="color:#60a5fa;"></i> Quiz Questions & Answer Key</h5>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;background:none;border:none;font-size:20px;">&times;</button>
       </div>
 
       <div class="modal-body" style="padding:20px 22px;background:#f8fafc;max-height:calc(85vh - 120px);overflow-y:auto;">
-        <!-- Submissions vs Questions Tabs -->
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
-          <button type="button" class="btn btn-sm" id="btnTabQuestions" onclick="switchSubModalTab('questions')" style="border-radius:8px;font-weight:700;padding:7px 16px;background:#4f46e5;color:#fff;border:none;">
-            <i class="fa fa-list-alt"></i> Questions & Answer Key
-          </button>
-          <button type="button" class="btn btn-sm" id="btnTabSubmissions" onclick="switchSubModalTab('submissions')" style="border-radius:8px;font-weight:700;padding:7px 16px;background:#e2e8f0;color:#475569;border:none;">
-            <i class="fa fa-users"></i> Student Submissions (<span id="subCountBadge">0</span>)
-          </button>
-        </div>
-
         <!-- Tab 1: Questions & Answer Key View -->
         <div id="tabQuestionsView">
           <div id="quizQuestionsStats" style="margin-bottom:16px;"></div>
           <div id="quizQuestionsContainer" style="display:flex;flex-direction:column;gap:12px;"></div>
-        </div>
-
-        <!-- Tab 2: Student Submissions View -->
-        <div id="tabSubmissionsView" style="display:none;">
-          <div id="quizSubmissionsContainer"></div>
         </div>
       </div>
 
@@ -2407,7 +2392,7 @@ function viewSubmissions(quizId) {
       return;
     }
     var qTitle = (res.quiz && res.quiz.title) ? res.quiz.title : 'Quiz';
-    $('#subModalTitle').html('<i class="fa fa-list-alt" style="color:#60a5fa;"></i> ' + escapeCqHtml(qTitle) + ' &bull; Overview & Submissions');
+    $('#subModalTitle').html('<i class="fa fa-list-alt" style="color:#60a5fa;"></i> ' + escapeCqHtml(qTitle) + ' &bull; Questions & Answer Key');
 
     var questions = res.questions || [];
     var subs = res.submissions || [];
@@ -2423,8 +2408,6 @@ function viewSubmissions(quizId) {
           <div><span style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;display:block;">Questions</span><strong style="font-size:18px;color:#0f172a;">${questions.length}</strong></div>
           <div style="width:1px;height:28px;background:#e2e8f0;"></div>
           <div><span style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;display:block;">Total Points</span><strong style="font-size:18px;color:#4f46e5;">${totalPoints} pts</strong></div>
-          <div style="width:1px;height:28px;background:#e2e8f0;"></div>
-          <div><span style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;display:block;">Submissions</span><strong style="font-size:18px;color:#10b981;">${subs.length}</strong></div>
         </div>
         <div>
           <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:5px 12px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px;">

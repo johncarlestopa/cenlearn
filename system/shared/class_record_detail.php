@@ -8,19 +8,30 @@ $class_id = intval($_GET['id'] ?? 0);
 $tc       = $conn->real_escape_string($user['user_code']);
 $role     = strtoupper($user['user_group']);
 
-if($role !== 'TEACHER'){
-    if($role === 'STUDENT' && $class_id > 0){
-        header('location: ../student/class_record.php?id=' . $class_id);
+if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+    if ($role === 'STUDENT' && $class_id > 0) {
+        header('Location: ' . cenlearn_base_url() . '/class_record?id=' . $class_id);
         exit;
     }
-    header('location: ../student/dashboard.php');
+    header('Location: ' . cenlearn_base_url() . '/dashboard');
     exit;
 }
-if(!$class_id){ header('location: ../teacher/dashboard.php'); exit; }
+if (!$class_id) {
+    header('Location: ' . cenlearn_base_url() . '/classes');
+    exit;
+}
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON c.teacher_code=u.user_code WHERE c.id=$class_id AND c.teacher_code='$tc'");
-if($cq->num_rows === 0){ die('Access denied.'); }
+if ($role === 'SUPERADMIN') {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id");
+} elseif ($role === 'ADMIN') {
+    $dept = $conn->real_escape_string($user['department'] ?? '');
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (UPPER(TRIM(c.teacher_code))=UPPER(TRIM('$tc')) OR u.department='$dept' OR c.program_code='$dept' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND UPPER(TRIM(user_code))=UPPER(TRIM('$tc'))))");
+} else {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND c.teacher_code='$tc'");
+}
+if (!$cq || $cq->num_rows === 0) { die('Access denied.'); }
 $class = $cq->fetch_assoc();
+$classTeacher = $conn->real_escape_string($class['teacher_code'] ?? $tc);
 
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
@@ -80,7 +91,7 @@ $students = $conn->query("
            u.program_code
     FROM class_members cm
     LEFT JOIN users u ON cm.user_code = u.user_code AND (u.user_group = 'STUDENT' OR u.user_group IS NULL OR u.user_group = '')
-    WHERE cm.class_id = $class_id AND cm.user_code != '$tc'
+    WHERE cm.class_id = $class_id AND cm.user_code != '$classTeacher'
     GROUP BY cm.user_code
     ORDER BY (COALESCE(u.last_name, '') = ''), u.last_name, u.first_name, cm.user_code
 ");

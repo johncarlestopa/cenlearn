@@ -1,9 +1,19 @@
 <?php
-$callerDir = str_replace('\\', '/', realpath(dirname($_SERVER['SCRIPT_FILENAME'] ?? __FILE__)));
-$systemDir = str_replace('\\', '/', realpath(__DIR__ . '/..'));
-$rel = ltrim(str_replace($systemDir, '', $callerDir), '/');
-$depth = ($rel === '') ? 0 : (substr_count($rel, '/') + 1);
-$assetPrefix = str_repeat('../', $depth);
+if (!function_exists('cenlearn_base_url')) {
+    function cenlearn_base_url() {
+        if (defined('CENLEARN_BASE_URL')) {
+            return rtrim(CENLEARN_BASE_URL, '/');
+        }
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+        if (empty($scriptName) || php_sapi_name() === 'cli') {
+            return '/cenlearn';
+        }
+        $dir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        $dir = preg_replace('/(\/system|\/teacher|\/student|\/superadmin|\/shared).*$/i', '', $dir);
+        return $dir ?: '';
+    }
+}
+$assetPrefix = cenlearn_base_url() . '/';
 ?>
 <!DOCTYPE html>
 <html lang="en">
