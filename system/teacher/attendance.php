@@ -11,18 +11,51 @@ $tc = $conn->real_escape_string($user['user_code']);
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
 
-$action = $_POST['action'] ?? $_GET['action'] ?? '';// Fetch active classes for this teacher
+$action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+if (!function_exists('cenlearn_get_exact_subject_code')) {
+    function cenlearn_get_exact_subject_code($c) {
+        $rawSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['subject'] ?? '')));
+        $className = trim((string)($c['class_name'] ?? ''));
+        $catSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['cat_subject'] ?? '')));
+        $catCode   = trim((string)($c['cat_class_code'] ?? ''));
+
+        if (!empty($rawSubj) && strcasecmp($rawSubj, $className) !== 0) {
+            return $rawSubj;
+        }
+        if (!empty($catSubj) && strcasecmp($catSubj, $className) !== 0) {
+            return $catSubj;
+        }
+        if (!empty($catCode)) {
+            return $catCode;
+        }
+        $base = preg_replace('/-[A-Za-z0-9]+$/', '', (string)($c['class_code'] ?? ''));
+        return !empty($base) ? $base : ($c['class_code'] ?? '');
+    }
+}
+
+// Fetch active classes for this teacher with master catalog details
 $classesQ = $conn->query("
     SELECT c.*,
-           COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS student_count
+           COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS student_count,
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
     FROM classes c
     LEFT JOIN class_members cm ON c.id = cm.class_id
     LEFT JOIN users u ON cm.user_code = u.user_code
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
     WHERE c.teacher_code = '$tc' AND (c.is_archived = 0 OR c.is_archived IS NULL) AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
     GROUP BY c.id ORDER BY c.created_at DESC
 ");
 $classes = [];
-while($r = $classesQ->fetch_assoc()) $classes[] = $r;
+if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 
 // Active selected class
 $selected_class_id = intval($_GET['class_id'] ?? ($classes[0]['id'] ?? 0));
@@ -172,44 +205,260 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .page-hero h2 { font-size: 16px; font-weight: 800; color: #fff; margin: 0 0 2px; }
     .page-hero p { font-size: 11px; color: rgba(255,255,255,.8); margin: 0; }
 
-    /* Filter Bar */
-    .filter-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.03); }
-    .filter-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; }
-    .filter-item { display: inline-flex; align-items: center; gap: 6px; }
-    .filter-label { font-size: 11px; font-weight: 700; color: #475569; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-    .select-custom { height: 32px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 7px; font-size: 11.5px; font-family: 'Inter',sans-serif; background: #fff; color: #0f172a; font-weight: 600; cursor: pointer; outline: none; transition: all .18s; max-width: 260px; text-overflow: ellipsis; }
-    .select-custom:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.12); }
-    .filter-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    /* Formal Executive Class Banner (Compact & Auto-fit) */
+    .formal-class-banner {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      box-shadow: 0 1px 6px rgba(0,0,0,.03);
+    }
+    .fcb-main-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+    .fcb-icon-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 8px rgba(16, 185, 129, 0.22);
+    }
+    .fcb-text-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+    .fcb-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 3px;
+    }
+    .fcb-class-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.25;
+      letter-spacing: -0.15px;
+    }
+    .fcb-change-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      height: 26px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .fcb-change-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: #94a3b8;
+    }
+    .fcb-meta-tags {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .fcb-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .fcb-tag-code {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+    }
+    .fcb-tag-prog {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+    }
+    .fcb-tag-sec {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #15803d;
+    }
+    .fcb-tag-students {
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+    .fcb-tag-muted {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #64748b;
+    }
+    .fcb-controls-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .fcb-term-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #f8fafc;
+      padding: 2px 4px;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      height: 28px;
+    }
+    .fcb-term-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding-left: 3px;
+    }
+    .term-toggle-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: #e2e8f0;
+      border-radius: 5px;
+      padding: 1.5px;
+    }
+    .term-pill-btn {
+      border: none;
+      background: transparent;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all .15s;
+      line-height: 1.2;
+    }
+    .term-pill-btn.active {
+      background: #ffffff;
+      color: #10b981;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    .term-pill-btn:hover:not(.active) {
+      color: #1e293b;
+    }
+
+    /* Modal Compact Styling */
+    .cr-modal.cr-modal-compact {
+      width: min(780px, 95vw) !important;
+      height: auto !important;
+      max-height: 85vh !important;
+      border-radius: 12px !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25) !important;
+    }
+    .cp-formal-table th {
+      padding: 8px 11px;
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: #475569;
+      background: #f8fafc;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    .cp-formal-table td {
+      padding: 8px 11px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      font-size: 11.5px;
+    }
+    .cp-row {
+      transition: background .15s ease;
+    }
+    .cp-row:hover {
+      background: #f8fafc !important;
+    }
+    .cp-row-current {
+      background: #f0fdf4 !important;
+    }
+    .btn-select-cp {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 10px;
+      height: 25px;
+      background: #10b981;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap;
+    }
+    .btn-select-cp:hover {
+      background: #059669;
+    }
 
     /* View Switcher */
-    .view-switcher { display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border-radius: 7px; padding: 2px; border: 1px solid #e2e8f0; height: 32px; }
-    .view-tab-btn { border: none; background: transparent; height: 100%; padding: 0 10px; border-radius: 5px; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 4px; font-family: 'Inter',sans-serif; white-space: nowrap; }
-    .view-tab-btn.active { background: #fff; color: #10b981; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .view-switcher { display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border-radius: 6px; padding: 2px; border: 1px solid #e2e8f0; height: 28px; }
+    .view-tab-btn { border: none; background: transparent; height: 100%; padding: 0 8px; border-radius: 4px; font-size: 10.5px; font-weight: 700; color: #64748b; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 3px; font-family: 'Inter',sans-serif; white-space: nowrap; }
+    .view-tab-btn.active { background: #fff; color: #10b981; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 
-    /* KPI Grid */
-    .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
-    .kpi-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.02); }
-    .kpi-box strong { display: block; font-size: 16px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
-    .kpi-box span { font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
+    /* KPI Grid (Auto-Fit Responsive) */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .kpi-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.02); }
+    .kpi-box strong { display: block; font-size: 15px; font-weight: 800; line-height: 1.1; margin-bottom: 2px; }
+    .kpi-box span { font-size: 8.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
 
-    @media(max-width: 768px) {
-      .page-hero { padding: 12px 14px !important; margin-bottom: 12px !important; }
-      .page-hero h2 { font-size: 15px !important; }
-      .page-hero p { font-size: 10.5px !important; }
-      .filter-card { flex-direction: column !important; align-items: stretch !important; padding: 10px 12px !important; gap: 10px !important; }
-      .filter-group { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 8px !important; width: 100% !important; }
-      .filter-item { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 4px !important; width: 100% !important; }
-      .select-custom { width: 100% !important; max-width: 100% !important; height: 34px !important; font-size: 11.5px !important; }
-      .filter-actions { width: 100% !important; justify-content: flex-start !important; gap: 6px !important; }
-      .filter-actions .btn-green, .filter-actions .btn-outline { flex: 1 !important; justify-content: center !important; min-width: 110px !important; height: 32px !important; font-size: 11px !important; }
-      .view-switcher { width: 100% !important; justify-content: center !important; }
-      .view-tab-btn { flex: 1 !important; justify-content: center !important; }
-      .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; margin-bottom: 12px !important; }
-      .kpi-box { padding: 8px 6px !important; border-radius: 8px !important; }
-      .kpi-box strong { font-size: 15px !important; }
-      .kpi-box span { font-size: 8.5px !important; }
+    @media(max-width: 820px) {
+      .formal-class-banner { flex-direction: column !important; align-items: stretch !important; padding: 10px 12px !important; }
+      .fcb-main-info { flex: 1 1 auto !important; width: 100% !important; }
+      .fcb-controls-group { justify-content: flex-start !important; width: 100% !important; gap: 6px !important; }
+      .fcb-controls-group > * { flex: 1 1 auto !important; }
+      .fcb-term-toggle { justify-content: space-between !important; }
+      .term-toggle-pills, .view-switcher { flex: 1 !important; display: flex !important; }
+      .term-pill-btn, .view-tab-btn { flex: 1 !important; text-align: center !important; justify-content: center !important; }
+      .btn-outline, .btn-green { height: 28px !important; font-size: 10.5px !important; padding: 0 8px !important; }
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)) !important; gap: 6px !important; margin-bottom: 10px !important; }
+      .kpi-box { padding: 6px 4px !important; border-radius: 7px !important; }
+      .kpi-box strong { font-size: 13.5px !important; }
+      .kpi-box span { font-size: 8px !important; }
       .calendar-card { padding: 10px !important; border-radius: 10px !important; }
-      .cal-day-cell { min-height: 55px !important; padding: 4px !important; }
+      .cal-day-cell { min-height: 52px !important; padding: 4px !important; }
       .cal-day-num { font-size: 11px !important; }
     }
 
@@ -273,10 +522,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .cr-modal { 
       background: #fff; 
       border-radius: 12px; 
-      width: 99vw; 
-      height: 98vh;
-      max-width: 100vw; 
-      max-height: 98vh; 
+      width: min(920px, 96vw); 
+      height: auto;
+      max-height: 92vh; 
       margin: auto; 
       box-shadow: 0 25px 70px rgba(0,0,0,.35); 
       transform: translateY(6px); 
@@ -284,6 +532,13 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       overflow: hidden; 
       display: flex; 
       flex-direction: column; 
+    }
+    .cr-modal.is-fullscreen {
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      border-radius: 0 !important;
     }
     .cr-modal-overlay.open .cr-modal { transform: translateY(0); }
     
@@ -413,8 +668,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li class="active"><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -462,54 +715,64 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       </div>
     </div>
 
-    <!-- Filter Card & View Switcher -->
-    <div class="filter-card">
-      <div class="filter-group">
-        <div class="filter-item">
-          <span class="filter-label"><i class="fa fa-book" style="color:#10b981;"></i> Select Class:</span>
-          <select class="select-custom" id="selectClassFilter" onchange="changeFilters()">
-            <?php foreach($classes as $c): 
-              $cName = trim($c['class_name'] ?? '');
-              $course = trim($c['program_code'] ?? '');
-              $yr = trim($c['year_level'] ?? '');
-              $sec = trim($c['section'] ?? '');
-              
-              $parts = [];
-              if ($course !== '') $parts[] = $course;
-              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
-              if ($sec !== '') $parts[] = 'Section ' . $sec;
-              
-              $detailStr = implode(' - ', $parts);
-              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
-            ?>
-              <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] == $selected_class_id ? 'selected' : ''; ?>>
-                <?php echo htmlspecialchars($displayLabel); ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
+    <!-- Formal Active Class Banner & Controls -->
+    <div class="formal-class-banner">
+      <div class="fcb-main-info">
+        <div class="fcb-icon-wrap">
+          <i class="fa fa-book"></i>
         </div>
-
-        <div class="filter-item">
-          <span class="filter-label"><i class="fa fa-clock-o" style="color:#3b82f6;"></i> Term:</span>
-          <select class="select-custom" id="selectTermFilter" onchange="changeFilters()">
-            <option value="midterm" <?php echo $active_term === 'midterm' ? 'selected' : ''; ?>>Midterm Term</option>
-            <option value="final" <?php echo $active_term === 'final' ? 'selected' : ''; ?>>Final Term</option>
-          </select>
+        <div class="fcb-text-wrap">
+          <div class="fcb-title-row">
+            <h3 class="fcb-class-title"><?php echo htmlspecialchars($currentClass['class_name'] ?? 'Select Class'); ?></h3>
+            <button type="button" class="fcb-change-btn" onclick="openClassPickerModal()" title="Choose another class">
+              <i class="fa fa-exchange"></i> Select / Change Class
+            </button>
+          </div>
+          <div class="fcb-meta-tags">
+            <?php if($currentClass): ?>
+              <span class="fcb-tag fcb-tag-code" title="Subject Code"><i class="fa fa-barcode"></i> <?php echo htmlspecialchars(cenlearn_get_exact_subject_code($currentClass)); ?></span>
+              <?php if(!empty($currentClass['program_code'])): ?>
+                <span class="fcb-tag fcb-tag-prog" title="Program"><i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($currentClass['program_code']); ?></span>
+              <?php endif; ?>
+              <?php 
+                $yr = trim($currentClass['year_level'] ?? '');
+                $sec = trim($currentClass['section'] ?? '');
+                $yrSec = ($yr !== '' ? ('Year ' . $yr) : '') . ($sec !== '' ? (' - Sec ' . $sec) : '');
+                if(!empty($yrSec)):
+              ?>
+                <span class="fcb-tag fcb-tag-sec" title="Year & Section"><i class="fa fa-users"></i> <?php echo htmlspecialchars($yrSec); ?></span>
+              <?php endif; ?>
+              <span class="fcb-tag fcb-tag-students" title="Total Enrolled Students"><i class="fa fa-id-card-o"></i> <?php echo count($studentRows); ?> Enrolled</span>
+            <?php else: ?>
+              <span class="fcb-tag fcb-tag-muted">No active class selected</span>
+            <?php endif; ?>
+          </div>
         </div>
       </div>
 
-      <div class="filter-actions">
-        <div class="view-switcher">
-          <button class="view-tab-btn active" id="btnTabCalendar" onclick="switchView('calendar')"><i class="fa fa-calendar"></i> Attendance Calendar</button>
-          <button class="view-tab-btn" id="btnTabMatrix" onclick="switchView('matrix')"><i class="fa fa-th"></i> Matrix Sheet</button>
+      <div class="fcb-controls-group">
+        <!-- Term Switcher -->
+        <div class="fcb-term-toggle">
+          <span class="fcb-term-lbl"><i class="fa fa-clock-o" style="color:#10b981;"></i> Term:</span>
+          <div class="term-toggle-pills">
+            <button type="button" class="term-pill-btn <?php echo $active_term === 'midterm' ? 'active' : ''; ?>" onclick="switchTerm('midterm')">Midterm</button>
+            <button type="button" class="term-pill-btn <?php echo $active_term === 'final' ? 'active' : ''; ?>" onclick="switchTerm('final')">Final</button>
+          </div>
         </div>
 
+        <!-- View Switcher -->
+        <div class="view-switcher">
+          <button type="button" class="view-tab-btn active" id="btnTabCalendar" onclick="switchView('calendar')"><i class="fa fa-calendar"></i> Calendar View</button>
+          <button type="button" class="view-tab-btn" id="btnTabMatrix" onclick="switchView('matrix')"><i class="fa fa-table"></i> Matrix Sheet</button>
+        </div>
+
+        <!-- Quick Actions -->
         <?php if($selected_class_id): ?>
           <a href="class_record_detail?id=<?php echo $selected_class_id; ?>&term=<?php echo $active_term; ?>" class="btn-outline">
-            <i class="fa fa-table" style="color:#10b981;"></i> Open Class Record
+            <i class="fa fa-file-text-o" style="color:#10b981;"></i> Class Record
           </a>
         <?php endif; ?>
-        <button class="btn-outline" onclick="exportAttendanceCSV()"><i class="fa fa-download"></i> Export CSV</button>
+        <button type="button" class="btn-outline" onclick="exportAttendanceCSV()"><i class="fa fa-download"></i> Export CSV</button>
       </div>
     </div>
 
@@ -777,11 +1040,113 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   </div>
 </div>
 
+<!-- Formal Class Picker Modal (Compact & Responsive) -->
+<div class="cr-modal-overlay" id="classPickerModal">
+  <div class="cr-modal cr-modal-compact">
+    <div class="cr-modal-head" style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; background: #f8fafc; border-radius: 12px 12px 0 0;">
+      <div>
+        <h4 style="margin:0;font-size:14px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:6px;">
+          <i class="fa fa-th-list" style="color:#10b981;"></i> Select Class for Attendance
+        </h4>
+        <p style="margin:2px 0 0;font-size:11px;color:#64748b;">Choose a class from your assigned subjects to view and track attendance.</p>
+      </div>
+      <button type="button" class="btn-outline" style="padding:3px 7px;font-size:11px;height:24px;" onclick="closeModal('classPickerModal')" title="Close"><i class="fa fa-times"></i></button>
+    </div>
+
+    <div class="cr-modal-body" style="padding: 12px 16px;">
+      <!-- Search Filter Bar -->
+      <div style="margin-bottom: 10px; position: relative;">
+        <i class="fa fa-search" style="position:absolute;left:10px;top:9px;color:#94a3b8;font-size:12px;"></i>
+        <input type="text" id="cpSearchInput" onkeyup="filterClassPickerRows()" placeholder="Quick search by subject, code, program, or year & section..." style="width:100%;height:32px;padding:0 10px 0 30px;border:1.5px solid #cbd5e1;border-radius:7px;font-size:11.5px;font-family:'Inter',sans-serif;outline:none;transition:border-color .18s;">
+      </div>
+
+      <!-- Formal Class List Table -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; max-height: 380px; overflow-y: auto; -webkit-overflow-scrolling: touch;">
+        <table class="cp-formal-table" style="width:100%; border-collapse: collapse; text-align: left; font-size: 12.5px;">
+          <thead>
+            <tr>
+              <th style="padding: 11px 16px;">Subject / Class Name</th>
+              <th style="padding: 11px 14px;">Subject Code</th>
+              <th style="padding: 11px 14px;">Program</th>
+              <th style="padding: 11px 14px;">Year &amp; Section</th>
+              <th style="padding: 11px 14px; text-align:center;">Students</th>
+              <th style="padding: 11px 16px; text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="cpTableBody">
+            <?php foreach($classes as $c): 
+              $cId = (int)$c['id'];
+              $isCurrent = ($cId === $selected_class_id);
+              $cSubjCode = cenlearn_get_exact_subject_code($c);
+              $cName = trim($c['class_name'] ?? '');
+              $cProg = trim($c['program_code'] ?? '—');
+              $cYr = trim($c['year_level'] ?? '');
+              $cSec = trim($c['section'] ?? '');
+              $yrSecStr = ($cYr !== '' ? ('Year ' . $cYr) : '') . ($cSec !== '' ? (' - Sec ' . $cSec) : '');
+              if(empty($yrSecStr)) $yrSecStr = '—';
+              $stCount = intval($c['student_count'] ?? 0);
+            ?>
+              <tr class="cp-row <?php echo $isCurrent ? 'cp-row-current' : ''; ?>" data-search="<?php echo htmlspecialchars(strtolower($cName . ' ' . $cSubjCode . ' ' . $cProg . ' ' . $yrSecStr)); ?>" style="border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="selectClassAndReload(<?php echo $cId; ?>)">
+                <td style="padding: 12px 16px; font-weight: 700; color: #0f172a;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="width:32px;height:32px;border-radius:8px;background:<?php echo $isCurrent ? 'linear-gradient(135deg,#10b981,#059669)' : '#f1f5f9'; ?>;color:<?php echo $isCurrent ? '#fff' : '#475569'; ?>;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">
+                      <i class="fa fa-book"></i>
+                    </div>
+                    <span><?php echo htmlspecialchars($cName); ?></span>
+                  </div>
+                </td>
+                <td style="padding: 12px 14px;">
+                  <span style="display:inline-block;padding:3px 8px;border-radius:6px;background:#f8fafc;color:#1e293b;font-weight:700;font-size:11px;border:1px solid #cbd5e1;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                    <?php echo htmlspecialchars($cSubjCode); ?>
+                  </span>
+                </td>
+                <td style="padding: 12px 14px; color: #1d4ed8; font-weight: 600;">
+                  <?php echo htmlspecialchars($cProg); ?>
+                </td>
+                <td style="padding: 12px 14px; color: #475569; font-weight: 600;">
+                  <?php echo htmlspecialchars($yrSecStr); ?>
+                </td>
+                <td style="padding: 12px 14px; text-align: center;">
+                  <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:11px;font-weight:600;color:#64748b;">
+                    <i class="fa fa-user" style="font-size:10px;"></i> <?php echo $stCount; ?>
+                  </span>
+                </td>
+                <td style="padding: 12px 16px; text-align: right;">
+                  <?php if($isCurrent): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;border-radius:7px;font-size:11.5px;font-weight:700;">
+                      <i class="fa fa-check-circle"></i> Active
+                    </span>
+                  <?php else: ?>
+                    <button type="button" class="btn-select-cp" onclick="event.stopPropagation(); selectClassAndReload(<?php echo $cId; ?>)">
+                      Select <i class="fa fa-arrow-right" style="font-size:10px;margin-left:4px;"></i>
+                    </button>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+            <tr id="cpNoResultsRow" style="display:none;">
+              <td colspan="6" style="text-align:center;padding:32px 16px;color:#94a3b8;">
+                <i class="fa fa-search" style="font-size:24px;display:block;margin-bottom:8px;opacity:.5;"></i>
+                No matching classes found.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cr-modal-foot" style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;">
+      <button type="button" class="btn-outline" onclick="closeModal('classPickerModal')">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 var CLASS_ID = <?php echo $selected_class_id; ?>;
+var ACTIVE_TERM = <?php echo json_encode($active_term); ?>;
 var STUDENTS = <?php echo json_encode(array_column($studentRows, 'user_code')); ?>;
 var SESSIONS_LIST = <?php echo json_encode($sessions); ?>;
 var ATT_MAP = <?php echo json_encode($attMap); ?>;
@@ -798,9 +1163,49 @@ function escapeHtml(text) {
       .replace(/'/g, "&#039;");
 }
 
+function switchTerm(term) {
+  window.location.href = '?class_id=' + CLASS_ID + '&term=' + term;
+}
+
+function selectClassAndReload(cid) {
+  window.location.href = '?class_id=' + cid + '&term=' + ACTIVE_TERM;
+}
+
+function openClassPickerModal() {
+  var input = document.getElementById('cpSearchInput');
+  if(input) input.value = '';
+  filterClassPickerRows();
+  openModal('classPickerModal');
+  setTimeout(function(){
+    var inp = document.getElementById('cpSearchInput');
+    if(inp) inp.focus();
+  }, 100);
+}
+
+function filterClassPickerRows() {
+  var q = (document.getElementById('cpSearchInput').value || '').toLowerCase().trim();
+  var rows = document.querySelectorAll('.cp-row');
+  var visibleCount = 0;
+  rows.forEach(function(row){
+    var searchText = row.getAttribute('data-search') || '';
+    if(!q || searchText.indexOf(q) !== -1) {
+      row.style.display = '';
+      visibleCount++;
+    } else {
+      row.style.display = 'none';
+    }
+  });
+  var noRes = document.getElementById('cpNoResultsRow');
+  if(noRes) {
+    noRes.style.display = (visibleCount === 0) ? '' : 'none';
+  }
+}
+
 function changeFilters() {
-  var cid = document.getElementById('selectClassFilter').value;
-  var term = document.getElementById('selectTermFilter').value;
+  var elC = document.getElementById('selectClassFilter');
+  var elT = document.getElementById('selectTermFilter');
+  var cid = elC ? elC.value : CLASS_ID;
+  var term = elT ? elT.value : ACTIVE_TERM;
   window.location.href = '?class_id=' + cid + '&term=' + term;
 }
 
@@ -1233,7 +1638,8 @@ function exportAttendanceCSV() {
   var blob = new Blob([csv.join('\n')], {type:'text/csv'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'Attendance_Class_' + CLASS_ID + '_' + document.getElementById('selectTermFilter').value + '.csv';
+  var currentTermVal = (document.getElementById('selectTermFilter') ? document.getElementById('selectTermFilter').value : '') || ACTIVE_TERM;
+  a.download = 'Attendance_Class_' + CLASS_ID + '_' + currentTermVal + '.csv';
   a.click();
 }
 

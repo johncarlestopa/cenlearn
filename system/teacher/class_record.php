@@ -1,7 +1,8 @@
 <?php
-include '../includes/session.php';
-include '../includes/conn.php';
-include '../includes/programs.php';
+include_once __DIR__ . '/../includes/session.php';
+include_once __DIR__ . '/../includes/conn.php';
+include_once __DIR__ . '/../includes/programs.php';
+
 
 if (!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])) {
     header('location: dashboard.php');
@@ -538,8 +539,6 @@ foreach ($classRows as $c) {
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li class="active"><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>

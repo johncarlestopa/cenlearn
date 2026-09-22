@@ -149,8 +149,6 @@ $displayName = $user['display_name'] ?? 'Teacher';
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li class="active"><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -354,6 +352,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const REPOSITORY_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/repository_handler.php';
+
 var rawSubjects = [];
 var myActiveClasses = [];
 var currentSubjectQuizzes = {};
@@ -368,7 +369,7 @@ $(document).ready(function(){
 });
 
 function loadMyClasses(){
-  $.get('../shared/repository_handler.php', { action:'get_my_active_classes' }, function(r){
+  $.get(REPOSITORY_HANDLER_URL, { action:'get_my_active_classes' }, function(r){
     if(r.success){
       myActiveClasses = r.classes || [];
       var sel = $('#clone_target_class');
@@ -397,7 +398,7 @@ function loadSubjects(){
     search: $('#searchInput').val().trim()
   };
 
-  $.get('../shared/repository_handler.php', params, function(r){
+  $.get(REPOSITORY_HANDLER_URL, params, function(r){
     if(!r.success){
       $('#subjectsContainer').html('<div class="an-empty"><p style="color:#ef4444;">'+escapeHtml(r.msg||'Failed to load subjects')+'</p></div>');
       return;
@@ -493,7 +494,7 @@ function openSubjectDetails(classId){
   $('#sdModalBody').html('<div style="text-align:center;padding:24px;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>');
   $('#subjectDetailModal').modal('show');
 
-  $.get('../shared/repository_handler.php', { action:'get_subject_details', class_id:classId }, function(r){
+  $.get(REPOSITORY_HANDLER_URL, { action:'get_subject_details', class_id:classId }, function(r){
     if(!r.success){
       $('#sdModalBody').html('<p style="color:#ef4444;">'+escapeHtml(r.msg||'Failed to load subject details')+'</p>');
       return;
@@ -513,7 +514,7 @@ function openSubjectDetails(classId){
       r.modules.forEach(function(m){
         var topicTag = m.topic ? '<span style="background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:600;margin-left:4px;"><i class="fa fa-tag"></i> '+escapeHtml(m.topic)+'</span>' : '';
         var fname = m.filename || m.file_name || '';
-        var dlUrl  = '../shared/module_download.php?id='+encodeURIComponent(m.id);
+        var dlUrl  = CENLEARN_BASE_URL + '/system/shared/module_download.php?id='+encodeURIComponent(m.id);
         var ext    = fname.split('.').pop().toLowerCase();
         var canView = ['pdf','jpg','jpeg','png','gif','webp'].indexOf(ext) !== -1;
         var viewBtn = canView
@@ -536,7 +537,7 @@ function openSubjectQuizzes(classId){
   $('#pqModalBody').html('<div style="text-align:center;padding:24px;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>');
   $('#pastQuizzesModal').modal('show');
 
-  $.get('../shared/repository_handler.php', { action:'get_subject_details', class_id:classId }, function(r){
+  $.get(REPOSITORY_HANDLER_URL, { action:'get_subject_details', class_id:classId }, function(r){
     if(!r.success){
       $('#pqModalBody').html('<p style="color:#ef4444;">'+escapeHtml(r.msg||'Failed to load quizzes')+'</p>');
       return;
@@ -580,7 +581,7 @@ function previewQuizQuestions(quizId){
   $('#prevQuizBody').html('<div style="text-align:center;padding:24px;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>');
   $('#previewQuizModal').modal('show');
 
-  $.get('../shared/repository_handler.php', { action:'preview_quiz', quiz_id:quizId }, function(r){
+  $.get(REPOSITORY_HANDLER_URL, { action:'preview_quiz', quiz_id:quizId }, function(r){
     if(!r.success){
       $('#prevQuizBody').html('<p style="color:#ef4444;">'+escapeHtml(r.msg||'Failed to preview quiz')+'</p>');
       return;
@@ -656,7 +657,7 @@ function submitCloneQuiz(){
 
   $('#btnSubmitClone').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Cloning...');
 
-  $.post('../shared/repository_handler.php', {
+  $.post(REPOSITORY_HANDLER_URL, {
     action: 'clone_quiz',
     source_quiz_id: srcId,
     target_class_id: trgId,

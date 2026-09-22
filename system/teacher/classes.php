@@ -1,6 +1,7 @@
 <?php
-include '../includes/session.php';
-include '../includes/conn.php';
+include __DIR__ . '/../includes/session.php';
+include __DIR__ . '/../includes/conn.php';
+
 
 $tc = $conn->real_escape_string($user['user_code']);
 
@@ -99,7 +100,8 @@ if ($subjects_query) {
     }
 }
 
-include '../includes/programs.php';
+include_once __DIR__ . '/../includes/programs.php';
+
 
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
@@ -458,35 +460,35 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       min-height: 34px;
     }
     .crc-btn.open-btn {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.25);
+      font-weight: 700;
+      padding: 8px 16px;
+      font-size: 13px;
+      border-radius: 9px;
+    }
+    .crc-btn.open-btn:hover {
+      background: #0369a1;
+      box-shadow: 0 5px 15px rgba(2, 132, 199, 0.35);
+      color: #ffffff;
+      text-decoration: none;
+    }
+    .crc-btn.record-btn {
       background: #059669;
       color: #ffffff;
       box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
       font-weight: 700;
-      padding: 8px 18px;
-      font-size: 13.5px;
+      padding: 8px 16px;
+      font-size: 13px;
       border-radius: 9px;
+      border: none;
     }
-    .crc-btn.open-btn:hover {
+    .crc-btn.record-btn:hover {
       background: #047857;
       box-shadow: 0 5px 15px rgba(5, 150, 105, 0.35);
       color: #ffffff;
-    }
-    .crc-btn.open-btn.close-state {
-      background: #475569;
-      box-shadow: 0 3px 10px rgba(71, 85, 105, 0.25);
-    }
-    .crc-btn.open-btn.close-state:hover {
-      background: #334155;
-      box-shadow: 0 5px 15px rgba(71, 85, 105, 0.35);
-    }
-    .crc-btn.record-btn {
-      border: 1px solid #ddd6fe;
-      background: #f5f3ff;
-      color: #7c3aed;
-    }
-    .crc-btn.record-btn:hover {
-      background: #ede9fe;
-      border-color: #c4b5fd;
+      text-decoration: none;
     }
     .crc-btn.leave-btn {
       border: 1px solid #fed7aa;
@@ -666,21 +668,10 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <div class="sb-nav-sec">Main</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active">
-        <a href="classes"><i class="fa fa-book"></i> Classes</a>
-        <ul class="sb-submenu" id="classSubmenu" style="display: none;">
-          <li><a href="#" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
-          <li><a href="#" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
-          <li><a href="#" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
-          <li><a href="#" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="#" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
-        </ul>
-      </li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -819,8 +810,14 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           </div>
 
           <div class="crc-actions">
-            <button onclick="toggleSidebarClass(<?php echo $c['id']; ?>, this)" class="crc-btn open-btn toggle-class-btn" data-class-id="<?php echo $c['id']; ?>">
-              <i class="fa fa-folder-open"></i> <span class="lbl-text">Open</span> <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+            <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
+              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+            </a>
+            <a href="class_record_detail?id=<?php echo $c['id']; ?>" class="crc-btn record-btn">
+              <i class="fa fa-table"></i> Open Record <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+            </a>
+            <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
+              <i class="fa fa-trash"></i>
             </button>
           </div>
         </div>
@@ -894,8 +891,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           </div>
 
           <div class="crc-actions">
-            <a href="class_view?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+            <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+            </a>
+            <a href="class_record_detail?id=<?php echo $c['id']; ?>" class="crc-btn record-btn">
+              <i class="fa fa-table"></i> Open Record <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
             <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
               <i class="fa fa-undo"></i>
@@ -1169,9 +1169,11 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     </div>
   </div>
 </div>
-<?php include '../includes/scripts.php'; ?>
+<?php include_once __DIR__ . '/../includes/scripts.php'; ?>
+
 <script src="plugins/doc_viewer/xlsx.full.min.js"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
@@ -1223,7 +1225,7 @@ $('#btnArchiveConfirm').on('click', function(){
   if(!_archiveId) return;
   var sy = $('#archiveYear').val().trim();
   $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i>');
-  $.post('../shared/class_archive.php',{action:'archive',class_id:_archiveId,school_year:sy},function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_archive.php',{action:'archive',class_id:_archiveId,school_year:sy},function(res){
     $('#btnArchiveConfirm').prop('disabled',false).html('<i class="fa fa-archive"></i> Archive');
     if(res.success){ $('#archiveModal').modal('hide'); location.reload(); }
     else alert(res.msg||'Failed to archive.');
@@ -1233,7 +1235,7 @@ $('#btnArchiveConfirm').on('click', function(){
 // ── Unarchive ──────────────────────────────────────────────────────────────
 function unarchiveClass(id, name){
   if(!confirm('Restore "'+name+'" to active classes?')) return;
-  $.post('../shared/class_archive.php',{action:'unarchive',class_id:id},function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_archive.php',{action:'unarchive',class_id:id},function(res){
     if(res.success) location.reload();
     else alert(res.msg||'Failed to restore.');
   },'json');
@@ -1438,7 +1440,7 @@ $('#btnCreate').on('click',function(){
   $('#btnCreate').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
 
   $.ajax({
-    url: '../shared/class_save.php',
+    url: CENLEARN_BASE_URL + '/system/shared/class_save.php',
     type: 'POST',
     data: fd,
     processData: false,
@@ -1573,7 +1575,7 @@ function confirmDelete(id,name){_deleteId=id;$('#deleteClassName').text(name);$(
 $('#btnDeleteConfirm').on('click',function(){
   if(!_deleteId)return;
   $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Deleting...');
-  $.post('../shared/class_delete.php',{class_id:_deleteId},function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_delete.php',{class_id:_deleteId},function(res){
     if(res.success){$('#deleteClassModal').modal('hide');setTimeout(function(){location.reload();},400);}
     else{$('#btnDeleteConfirm').prop('disabled',false).html('<i class="fa fa-trash"></i> Delete');showAlert('#deleteAlert','danger',res.msg);}
   },'json');
@@ -1583,7 +1585,7 @@ function leaveClass(id, name){
 }
 function archiveClass(id, name){
   if(!confirm('Are you sure you want to archive "' + name + '"?\nThis will move the class to your History / Past Subject Repository.')) return;
-  $.post('../shared/class_archive.php', { action: 'archive', class_id: id }, function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_archive.php', { action: 'archive', class_id: id }, function(res){
     if(res.success){
       location.reload();
     } else {
@@ -1595,7 +1597,7 @@ function archiveClass(id, name){
 }
 function unarchiveClass(id, name){
   if(!confirm('Restore "' + name + '" back to Active Classes?')) return;
-  $.post('../shared/class_archive.php', { action: 'unarchive', class_id: id }, function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_archive.php', { action: 'unarchive', class_id: id }, function(res){
     if(res.success){
       location.reload();
     } else {
@@ -1630,11 +1632,11 @@ function toggleSidebarClass(classId, btn) {
   }
 
   // Update submenu URLs dynamically
-  $('#subMaterials').attr('href', '../shared/class_view.php?id=' + classId + '&tab=materials');
-  $('#subClasswork').attr('href', '../shared/class_view.php?id=' + classId + '&tab=classwork');
-  $('#subLiveClass').attr('href', '../shared/live_class.php?id=' + classId);
-  $('#subPerformance').attr('href', '../shared/class_view.php?id=' + classId + '&tab=performance');
-  $('#subRecord').attr('href', '../shared/class_record_detail.php?id=' + classId);
+  $('#subMaterials').attr('href', 'class_view?id=' + classId + '&tab=materials');
+  $('#subClasswork').attr('href', 'class_view?id=' + classId + '&tab=classwork');
+  $('#subLiveClass').attr('href', 'live_class?id=' + classId);
+  $('#subPerformance').attr('href', 'class_view?id=' + classId + '&tab=performance');
+  $('#subRecord').attr('href', 'class_record_detail?id=' + classId);
 
   // Expand submenu
   submenu.slideDown(200);

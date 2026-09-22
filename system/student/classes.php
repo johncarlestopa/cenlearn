@@ -1,14 +1,16 @@
 <?php
-include '../includes/session.php';
-include '../includes/conn.php';
+include __DIR__ . '/../includes/session.php';
+include __DIR__ . '/../includes/conn.php';
+
 
 $uc = $conn->real_escape_string($user['user_code']);
 
 $pg_res = $conn->query("SELECT * FROM published_grades WHERE student_code='$uc'");
 $publishedGradesMap = [];
-while($r = $pg_res->fetch_assoc()) {
+if($pg_res) while($r = $pg_res->fetch_assoc()) {
     $publishedGradesMap[$r['class_id']][$r['term']] = $r;
 }
+
 
 // Active & Scheduled Live Sessions Map
 $liveSessionsMap = [];
@@ -728,7 +730,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
       <div id="classesGrid">
         <?php
-        while($c = $my_classes->fetch_assoc()):
+        if($my_classes) while($c = $my_classes->fetch_assoc()):
           $teacherName = trim($c['teacher_first'].' '.$c['teacher_last']);
           $exactSubjCode = cenlearn_get_exact_subject_code($c);
         ?>
@@ -843,7 +845,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           </div>
 
           <div class="crc-actions">
-            <a href="class_view?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+            <a href="class_view?id=<?php echo $c['id']; ?>&tab=classwork" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
           </div>
@@ -868,7 +870,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
       <div id="historyGrid">
         <?php
-        while($c = $archived_classes->fetch_assoc()):
+        if($archived_classes) while($c = $archived_classes->fetch_assoc()):
           $teacherName3 = trim($c['teacher_first'].' '.$c['teacher_last']);
         ?>
         <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$c['subject'].' '.$teacherName3.' '.($c['school_year']??''))); ?>" style="opacity:0.88;">
@@ -915,7 +917,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
           </div>
 
           <div class="crc-actions">
-            <a href="class_view?id=<?php echo $c['id']; ?>" class="crc-btn open-btn">
+            <a href="class_view?id=<?php echo $c['id']; ?>&tab=classwork" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
           </div>
@@ -971,6 +973,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+
 // ── Tab switching ──────────────────────────────────────────────────────────
 function switchTab(tabId, btn){
   document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
@@ -1000,7 +1004,7 @@ function filterHistory(){
 function quickJoin(classId, btn){
   btn.disabled = true;
   btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Joining…';
-  $.post('../shared/class_save.php', { action: 'join_by_id', class_id: classId }, function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php', { action: 'join_by_id', class_id: classId }, function(res){
     if(res.success){
       btn.innerHTML = '<i class="fa fa-check"></i> Joined!';
       setTimeout(function(){ location.reload(); }, 900);
@@ -1021,7 +1025,7 @@ function joinWithCode(){
   }
   var btn = $('#btnSubmitJoinCode');
   btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Joining…');
-  $.post('../shared/class_save.php', { action: 'join', class_code: code }, function(res){
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php', { action: 'join', class_code: code }, function(res){
     if(res.success){
       alert("Successfully joined '" + (res.class_name || code) + "'!");
       location.reload();
@@ -1037,7 +1041,7 @@ function joinWithCode(){
 
 function leaveClass(classId, className){
   if(confirm("Are you sure you want to leave '" + className + "'? You will no longer have access to this class.")){
-    $.post('../shared/class_save.php', { action: 'leave_class', class_id: classId }, function(res){
+    $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php', { action: 'leave_class', class_id: classId }, function(res){
       if(res.success){
         alert(res.msg || 'You have left the class.');
         location.reload();

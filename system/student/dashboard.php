@@ -898,7 +898,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                 </div>
                 <div style="margin-top:8px;">
                   <?php if($isAssignment): ?>
-                  <a href="<?php echo $recClassId > 0 ? ('../shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
+                  <a href="<?php echo $recClassId > 0 ? (cenlearn_base_url() . '/system/shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-upload"></i> Go to Assignments
                   </a>
                   <?php else: ?>
@@ -1013,7 +1013,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   </div>
                 </div>
                 <div style="margin-top:8px;">
-                  <a href="<?php echo $recClassId > 0 ? ('../shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
+                  <a href="<?php echo $recClassId > 0 ? (cenlearn_base_url() . '/system/shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-tasks"></i> View Assignments
                   </a>
                 </div>

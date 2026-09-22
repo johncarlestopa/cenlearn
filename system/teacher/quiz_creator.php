@@ -6,7 +6,7 @@ if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
     header('location: ../index.php'); exit;
 }
 
-header('location: quizzes.php?create=1');
+header('location: quizzes?create=1');
 exit;
 
 $tc = $conn->real_escape_string($user['user_code']);
@@ -20,7 +20,7 @@ $classesQ = $conn->query("
     ORDER BY class_name ASC
 ");
 $classes = [];
-while($r = $classesQ->fetch_assoc()) $classes[] = $r;
+if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -244,7 +244,6 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
       <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -709,6 +708,8 @@ while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const QUIZ_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/quiz_handler.php') : '../shared/quiz_handler.php';
 let questionsData = [];
 let historyStack = [];
 let historyIndex = -1;
@@ -1545,7 +1546,7 @@ function submitPublishQuiz() {
     questions: JSON.stringify(formattedQuestions)
   };
 
-  $.post('../shared/quiz_handler.php', payload, function(res) {
+  $.post(QUIZ_HANDLER_URL, payload, function(res) {
     if(res.success) {
       alert('Quiz created and published successfully!');
       window.location.href = 'quizzes';
@@ -1574,7 +1575,7 @@ function checkCreatorRelevance() {
     options: q.options
   }));
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'analyze_relevance',
     class_id: classId,
     questions: JSON.stringify(formattedQuestions)

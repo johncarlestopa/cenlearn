@@ -1,7 +1,8 @@
 <?php
-include '../includes/session.php';
-include '../includes/conn.php';
-include '../shared/analytics_engine.php';
+include_once __DIR__ . '/../includes/session.php';
+include_once __DIR__ . '/../includes/conn.php';
+include_once __DIR__ . '/../shared/analytics_engine.php';
+
 
 $class_id = intval($_GET['id'] ?? 0);
 $tab      = $_GET['tab'] ?? 'materials';
@@ -13,10 +14,30 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('location: '.($role==='TEACHER'?'../teacher/dashboard.php':'../student/dashboard.php')); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
-if($cq->num_rows === 0){ die('Access denied.'); }
+if (in_array($role, ['SUPERADMIN'])) {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id");
+} elseif (in_array($role, ['ADMIN'])) {
+    $dept = $conn->real_escape_string($user['department'] ?? '');
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (UPPER(TRIM(c.teacher_code))=UPPER(TRIM('$uc')) OR u.department='$dept' OR c.program_code='$dept' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc'))))");
+} else {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (UPPER(TRIM(c.teacher_code))=UPPER(TRIM('$uc')) OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc'))))");
+}
+
+if(!$cq || $cq->num_rows === 0){
+    $backLink = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) ? 'classes' : 'classes';
+    echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Class Access Restricted</title><link rel="stylesheet" href="dist/css/cenlearn.css"><link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"></head><body style="background:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;font-family:\'Inter\',sans-serif;">
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:36px;max-width:440px;width:90%;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,0.06);">
+            <div style="width:56px;height:56px;background:#fef2f2;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;color:#ef4444;font-size:24px;"><i class="fa fa-lock"></i></div>
+            <h3 style="font-size:18px;font-weight:800;color:#0f172a;margin:0 0 8px;">Class Access Restricted</h3>
+            <p style="font-size:13px;color:#64748b;line-height:1.6;margin:0 0 20px;">You are not enrolled in this class or do not have instructor permissions to view its materials and records.</p>
+            <a href="' . $backLink . '" style="display:inline-block;padding:10px 20px;background:#10b981;color:#fff;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;">&larr; Back to My Classes</a>
+        </div>
+    </body></html>';
+    exit;
+}
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+
 
 // Get performance data if teacher
 $students = [];
@@ -202,14 +223,14 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — <?php echo htmlspecialchars($class['class_name']); ?></title>
-  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn.css">
-  <script src="plugins/chart.umd.min.js"></script>
-  <script src="bower_components/jquery/dist/jquery.min.js"></script>
-  <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-  <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
+  <script src="<?php echo cenlearn_base_url(); ?>/plugins/chart.umd.min.js"></script>
+  <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
+  <script src="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+  <script src="<?php echo cenlearn_base_url(); ?>/dist/js/cenlearn-dialog.js?v=2.6"></script>
   <script>
     var CLASS_ID = <?php echo $class_id; ?>;
     
@@ -664,8 +685,9 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       .tb-search{max-width:none;}
       .risk-filter-pills{justify-content:space-between;}
     }
-    .cv-empty-ring { width:72px;height:72px;border-radius:50%;margin:0 auto 16px;background:linear-gradient(135deg,rgba(<?php echo $accentRgb;?>,.12),rgba(<?php echo $accentRgb;?>,.04));border:2px dashed rgba(<?php echo $accentRgb;?>,.25);display:flex;align-items:center;justify-content:center; }
-    .cv-empty-ring i { font-size:26px;color:rgba(<?php echo $accentRgb;?>,.5); }
+    .cv-empty { background:#fff;border:1.5px solid #f1f5f9;border-radius:14px;padding:40px 24px 36px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.04); }
+    .cv-empty-ring { width:80px;height:80px;border-radius:50%;margin:0 auto 16px;background:linear-gradient(135deg,rgba(<?php echo $accentRgb;?>,.15),rgba(<?php echo $accentRgb;?>,.05));border:2.5px dashed rgba(<?php echo $accentRgb;?>,.3);display:flex;align-items:center;justify-content:center; }
+    .cv-empty-ring i { font-size:28px;color:rgba(<?php echo $accentRgb;?>,.6); }
     .cv-empty h3 { font-size:16px;font-weight:700;color:#374151;margin:0 0 6px; }
     .cv-empty p  { font-size:13px;color:#94a3b8;margin:0 0 20px; }
 
@@ -1347,14 +1369,11 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
           <li class="<?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
           <li><a href="live_class?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
           <li class="<?php echo $tab==='performance'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="class_record_detail?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-book"></i> Subject Class Record</a></li>
         </ul>
       </li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
   </nav>
@@ -1505,7 +1524,8 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     </div>
   </div>
 
-  <!-- Horizontal Navigation Tabs -->
+  <!-- Horizontal Navigation Tabs (Students Only) -->
+  <?php if(!$isTeacher): ?>
   <nav class="cv-nav-tabs">
     <a href="class_view?id=<?php echo $class_id;?>&tab=materials" class="cv-tab-item <?php echo $tab==='materials'?'active':''; ?>">
       <i class="fa fa-book"></i> Materials
@@ -1516,13 +1536,14 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <a href="live_class?id=<?php echo $class_id;?>" class="cv-tab-item">
       <i class="fa fa-video-camera"></i> Online Class
     </a>
-    <a href="<?php echo $isTeacher ? 'class_view.php?id='.$class_id.'&tab=performance' : '../student/grades.php'; ?>" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
+    <a href="../student/grades.php" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
       <i class="fa fa-line-chart"></i> Performance &amp; Analytics
     </a>
-    <a href="<?php echo $isTeacher ? 'class_record_detail.php?id='.$class_id : '../student/class_record.php?id='.$class_id; ?>" class="cv-tab-item">
-      <i class="fa fa-<?php echo $isTeacher ? 'table' : 'bar-chart'; ?>"></i> <?php echo $isTeacher ? 'Class Record' : 'Grades'; ?>
+    <a href="../student/class_record.php?id=<?php echo $class_id; ?>" class="cv-tab-item">
+      <i class="fa fa-bar-chart"></i> Grades
     </a>
   </nav>
+  <?php endif; ?>
 
   <!-- Content -->
   <div class="cv-content" style="padding:22px 24px;">
@@ -4935,10 +4956,10 @@ function executeFinalSubmit(){
       var postModal = document.getElementById('quizPostSubmitModal');
       var viewBtn = document.getElementById('btnPostSubmitViewScore');
       if(postModal && viewBtn){
-        viewBtn.href = '../student/quizzes.php?review=' + submittedQuizId;
+        viewBtn.href = CENLEARN_BASE_URL + '/quizzes?review=' + submittedQuizId;
         postModal.style.display = 'flex';
       } else {
-        location.href = '../student/quizzes.php?review=' + submittedQuizId;
+        location.href = CENLEARN_BASE_URL + '/quizzes?review=' + submittedQuizId;
       }
     } else {
       document.getElementById('takeQuizBody').insertAdjacentHTML('beforeend',
@@ -5306,7 +5327,7 @@ function updateStudyPlanCellUI(idx, action, hours, days) {
 }
 <?php endif; ?>
 function takeQuiz(quizId) {
-  window.location.href = '../student/quizzes.php?take=' + quizId;
+  window.location.href = CENLEARN_BASE_URL + '/quizzes?take=' + quizId;
 }
 </script>
 </body>

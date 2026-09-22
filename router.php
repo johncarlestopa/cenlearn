@@ -7,8 +7,11 @@
  * /system/, /teacher/, /student/, or .php extensions in the URL bar.
  */
 
+// Disable PCRE JIT to prevent Windows security restriction warnings
+ini_set('pcre.jit', '0');
+
 if (session_status() === PHP_SESSION_NONE) {
-    if (session_status() === PHP_SESSION_NONE) session_start();
+    session_start();
 }
 
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';

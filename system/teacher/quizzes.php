@@ -10,17 +10,52 @@ $tc = $conn->real_escape_string($user['user_code']);
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
 
+if (!function_exists('cenlearn_get_exact_subject_code')) {
+    function cenlearn_get_exact_subject_code($c) {
+        $rawSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['subject'] ?? '')));
+        $className = trim((string)($c['class_name'] ?? ''));
+        $catSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['cat_subject'] ?? '')));
+        $catCode   = trim((string)($c['cat_class_code'] ?? ''));
+
+        if (!empty($rawSubj) && strcasecmp($rawSubj, $className) !== 0) {
+            return $rawSubj;
+        }
+        if (!empty($catSubj) && strcasecmp($catSubj, $className) !== 0) {
+            return $catSubj;
+        }
+        if (!empty($catCode)) {
+            return $catCode;
+        }
+        $base = preg_replace('/-[A-Za-z0-9]+$/', '', (string)($c['class_code'] ?? ''));
+        return !empty($base) ? $base : ($c['class_code'] ?? '');
+    }
+}
+
 // Fetch teacher's active created classes for filter and modal dropdowns (excluding Manage Subject templates)
 $classesQ = $conn->query("
-    SELECT id, class_name, subject, section, year_level, program_code
-    FROM classes
-    WHERE teacher_code = '$tc' 
-      AND (is_archived = 0 OR is_archived IS NULL)
-      AND (is_subject_only = 0 OR is_subject_only IS NULL)
-    ORDER BY class_name ASC, section ASC
+    SELECT c.*,
+           COUNT(DISTINCT CASE WHEN u.user_group='STUDENT' THEN cm.user_code END) AS student_count,
+           cat.subject AS cat_subject,
+           cat.class_code AS cat_class_code
+    FROM classes c
+    LEFT JOIN class_members cm ON c.id = cm.class_id
+    LEFT JOIN users u ON cm.user_code = u.user_code
+    LEFT JOIN classes cat ON cat.is_subject_only = 1 
+                         AND cat.teacher_code = c.teacher_code 
+                         AND (
+                             UPPER(TRIM(cat.class_name)) = UPPER(TRIM(c.class_name))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.subject)) = UPPER(TRIM(c.subject)))
+                             OR (c.subject IS NOT NULL AND c.subject != '' AND UPPER(TRIM(cat.class_code)) = UPPER(TRIM(c.subject)))
+                             OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
+                         )
+    WHERE c.teacher_code = '$tc' 
+      AND (c.is_archived = 0 OR c.is_archived IS NULL)
+      AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+    GROUP BY c.id
+    ORDER BY c.class_name ASC, c.section ASC
 ");
 $classes = [];
-while($r = $classesQ->fetch_assoc()) $classes[] = $r;
+if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 
 // Fetch teacher's uploaded learning modules for AI Quiz Generator
 $modulesQ = $conn->query("SELECT m.id, m.title, m.filename, m.topic, m.class_id, c.class_name FROM class_modules m LEFT JOIN classes c ON m.class_id=c.id WHERE m.teacher_code = '$tc' ORDER BY m.id DESC");
@@ -45,6 +80,7 @@ $quizzesQ = $conn->query("
            COALESCE(c.class_name, 'Unassigned Template') AS class_name, 
            COALESCE(c.subject, 'General') AS subject, 
            COALESCE(c.section, '') AS section,
+           COALESCE(c.year_level, '') AS year_level,
            COALESCE(
              (SELECT class_code FROM classes s WHERE (s.class_name = c.class_name OR s.subject = c.class_name OR s.class_name = c.subject) AND s.teacher_code = q.teacher_code AND s.is_subject_only = 1 LIMIT 1),
              c.class_code,
@@ -129,9 +165,11 @@ foreach($rawQuizzes as $row){
         $subKey = $dispCode . '___' . $cName . '___' . $cid;
         if(!isset($groupedQuizzes[$titleKey]['subjects'][$subKey])){
             $groupedQuizzes[$titleKey]['subjects'][$subKey] = [
+                'quiz_id' => intval($row['id']),
                 'class_id' => $cid,
                 'code' => $dispCode,
                 'name' => $cName,
+                'year_level' => trim($row['year_level'] ?? ''),
                 'section' => trim($row['section'] ?? '')
             ];
         }
@@ -540,6 +578,115 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .cq-btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
     .cq-btn-create { padding: 5px 16px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 2px 8px rgba(109,40,217,.28); transition: all .15s; white-space: nowrap; height: 30px; }
     .cq-btn-create:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(109,40,217,.38); }
+
+    /* Formal Target Class Picker Table Styling (Matching Attendance Selector Modal) */
+    .cp-formal-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+    .cp-formal-table th {
+      padding: 11px 14px;
+      font-weight: 700;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: #475569;
+      background: #f8fafc;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    .cp-formal-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      font-size: 12px;
+    }
+    .cp-row {
+      transition: background .15s ease;
+      cursor: pointer;
+    }
+    .cp-row:hover:not(.is-assigned) {
+      background: #f8fafc !important;
+    }
+    .cp-row.selected {
+      background: #f0fdf4 !important;
+    }
+    .cp-row.is-assigned {
+      opacity: 0.55;
+      background: #f8fafc !important;
+      cursor: not-allowed;
+    }
+    .cp-subject-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: all .15s;
+    }
+    .cp-row.selected .cp-subject-icon {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+    }
+    .btn-select-cp {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      height: 28px;
+      background: #10b981;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap;
+    }
+    .btn-select-cp:hover {
+      background: #059669;
+    }
+    .badge-assigned {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-selected {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .st-count-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+    }
   </style>
 </head>
 <body>
@@ -558,8 +705,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -858,59 +1003,124 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 <!-- ── Copy / Add Class Modal ── -->
 <div class="modal fade" id="copyQuizModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog" role="document" style="max-width:540px;">
-    <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);">
-      <div class="modal-header" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:16px 20px;">
-        <h5 class="modal-title" id="copyQuizModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-plus-circle"></i> Add Class &bull; Quiz</h5>
-        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;margin-top:-2px;">&times;</button>
+  <div class="modal-dialog modal-lg" role="document" style="max-width:820px;width:min(820px,95vw);">
+    <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 15px 35px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="background:#fff;border-bottom:1px solid #e2e8f0;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <h5 class="modal-title" id="copyQuizModalTitle" style="font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;margin:0;font-size:16px;">
+            <i class="fa fa-th-list" style="color:#10b981;"></i> Select Target Class to Assign
+          </h5>
+          <p style="margin:3px 0 0;font-size:12px;color:#64748b;">Choose an eligible class from your assigned subjects to assign or copy this quiz.</p>
+        </div>
+        <button type="button" class="close" data-dismiss="modal" style="font-size:22px;color:#94a3b8;opacity:1;outline:none;border:none;background:none;line-height:1;">&times;</button>
       </div>
-      <div class="modal-body" style="padding:20px;background:#f8fafc;">
+
+      <div class="modal-body" style="padding:16px 20px;background:#ffffff;">
         <input type="hidden" id="copySourceId">
-        <div class="form-group" style="margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:700;color:#1e293b;">Target Class to Add / Assign <span class="text-danger">*</span></label>
-          <select class="form-control" id="copyTargetClassId" required style="border-radius:8px;font-size:13px;height:40px;">
-            <option value="">Select Target Class...</option>
-            <?php foreach($classes as $c): 
-              $cName = trim($c['class_name'] ?? '');
-              $course = trim($c['program_code'] ?? '');
-              $yr = trim($c['year_level'] ?? '');
-              $sec = trim($c['section'] ?? '');
-              
-              $parts = [];
-              if ($course !== '') $parts[] = $course;
-              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
-              if ($sec !== '') $parts[] = 'Section ' . $sec;
-              
-              $detailStr = implode(' - ', $parts);
-              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
-            ?>
-              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
-            <?php endforeach; ?>
-          </select>
+        <input type="hidden" id="copyTargetClassId" value="">
+
+        <!-- Quick Search Filter -->
+        <div style="position:relative;margin-bottom:12px;">
+          <i class="fa fa-search" style="position:absolute;left:14px;top:12px;color:#94a3b8;font-size:13px;"></i>
+          <input type="text" id="copyTargetClassSearch" onkeyup="filterCopyTargetClasses()" placeholder="Quick search by subject, code, program, or year & section..." style="width:100%;height:38px;padding:0 14px 0 36px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;background:#fff;">
         </div>
 
-        <div class="row">
-          <div class="col-xs-12 col-sm-6" style="margin-bottom:14px;">
-            <label style="font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;">
-              <i class="fa fa-clock-o text-success"></i> Time to Start
-            </label>
-            <input type="datetime-local" class="form-control" id="copyStartDate" style="border-radius:8px;font-size:12px;height:38px;">
-            <small class="text-muted" style="font-size:10.5px;display:block;margin-top:4px;line-height:1.3;">Available to students on or after this time (Optional).</small>
-          </div>
-          <div class="col-xs-12 col-sm-6" style="margin-bottom:14px;">
-            <label style="font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;">
-              <i class="fa fa-hourglass-end text-danger"></i> Time to End / Expire
-            </label>
-            <input type="datetime-local" class="form-control" id="copyDueDate" style="border-radius:8px;font-size:12px;height:38px;">
-            <small class="text-muted" style="font-size:10.5px;display:block;margin-top:4px;line-height:1.3;">Quiz closes and expires after this time (Optional).</small>
+        <!-- Formal Class List Table (Matching Screenshot) -->
+        <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;max-height:340px;overflow-y:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.02);">
+          <table class="cp-formal-table" style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead>
+              <tr style="background:#f8fafc;border-bottom:1.5px solid #e2e8f0;color:#475569;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;">
+                <th style="padding:11px 16px;">Subject / Class Name</th>
+                <th style="padding:11px 14px;">Subject Code</th>
+                <th style="padding:11px 14px;">Program</th>
+                <th style="padding:11px 14px;">Year &amp; Section</th>
+                <th style="padding:11px 14px;text-align:center;">Students</th>
+                <th style="padding:11px 16px;text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="copyTargetClassTableBody">
+              <?php foreach($classes as $c): 
+                $cId = (int)$c['id'];
+                $cName = trim($c['class_name'] ?? '');
+                $cSubjCode = cenlearn_get_exact_subject_code($c);
+                $cProg = trim($c['program_code'] ?? '—');
+                $cYr = trim($c['year_level'] ?? '');
+                $cSec = trim($c['section'] ?? '');
+                $yrSecStr = ($cYr !== '' ? ('Year ' . $cYr) : '') . ($cSec !== '' ? (' - Sec ' . $cSec) : '');
+                if(empty($yrSecStr)) $yrSecStr = '—';
+                $stCount = intval($c['student_count'] ?? 0);
+              ?>
+                <tr class="cp-row" id="tcc_opt_<?php echo $cId; ?>" data-cid="<?php echo $cId; ?>" data-search="<?php echo htmlspecialchars(strtolower($cName . ' ' . $cSubjCode . ' ' . $cProg . ' ' . $yrSecStr)); ?>" style="border-bottom:1px solid #f1f5f9;" onclick="selectCopyTargetClass(<?php echo $cId; ?>, '<?php echo addslashes($cName . (!empty($yrSecStr) && $yrSecStr !== '—' ? ' ('.$yrSecStr.')' : '')); ?>')">
+                  <td style="padding:10px 16px;font-weight:700;color:#0f172a;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <div class="cp-subject-icon">
+                        <i class="fa fa-book"></i>
+                      </div>
+                      <span><?php echo htmlspecialchars($cName); ?></span>
+                    </div>
+                  </td>
+                  <td style="padding:10px 14px;">
+                    <span style="display:inline-block;padding:3px 8px;border-radius:6px;background:#f8fafc;color:#1e293b;font-weight:700;font-size:11px;border:1px solid #cbd5e1;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">
+                      <?php echo htmlspecialchars($cSubjCode); ?>
+                    </span>
+                  </td>
+                  <td style="padding:10px 14px;color:#1d4ed8;font-weight:600;">
+                    <?php echo htmlspecialchars($cProg); ?>
+                  </td>
+                  <td style="padding:10px 14px;color:#475569;font-weight:500;">
+                    <?php echo htmlspecialchars($yrSecStr); ?>
+                  </td>
+                  <td style="padding:10px 14px;text-align:center;">
+                    <span class="st-count-badge">
+                      <i class="fa fa-user" style="font-size:10px;"></i> <?php echo $stCount; ?>
+                    </span>
+                  </td>
+                  <td style="padding:10px 16px;text-align:right;">
+                    <span class="badge-assigned" id="tcc_badge_<?php echo $cId; ?>" style="display:none;"><i class="fa fa-check"></i> Added</span>
+                    <span class="badge-selected" id="tcc_selected_<?php echo $cId; ?>" style="display:none;"><i class="fa fa-check-circle"></i> Active</span>
+                    <button type="button" class="btn-select-cp" id="tcc_btn_<?php echo $cId; ?>" onclick="event.stopPropagation(); selectCopyTargetClass(<?php echo $cId; ?>, '<?php echo addslashes($cName . (!empty($yrSecStr) && $yrSecStr !== '—' ? ' ('.$yrSecStr.')' : '')); ?>')">
+                      Select <i class="fa fa-arrow-right" style="font-size:10px;margin-left:3px;"></i>
+                    </button>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+              <tr id="copyTargetClassNoResults" style="display:none;">
+                <td colspan="6" style="text-align:center;padding:28px 16px;color:#94a3b8;font-size:12px;">
+                  <i class="fa fa-search" style="font-size:20px;display:block;margin-bottom:6px;opacity:.5;"></i>
+                  No matching classes found.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="copySelectedClassSummary" style="display:none;margin-top:12px;padding:8px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:12px;color:#065f46;font-weight:700;"></div>
+
+        <!-- Optional Schedule Controls -->
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin-top:12px;">
+          <div class="row">
+            <div class="col-xs-12 col-sm-6" style="margin-bottom:6px;">
+              <label style="font-size:11.5px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+                <i class="fa fa-clock-o text-success"></i> Time to Start (Optional)
+              </label>
+              <input type="datetime-local" class="form-control" id="copyStartDate" style="border-radius:7px;font-size:12px;height:34px;background:#fff;">
+              <small class="text-muted" style="font-size:10px;display:block;margin-top:2px;">Available to students on or after this time.</small>
+            </div>
+            <div class="col-xs-12 col-sm-6" style="margin-bottom:6px;">
+              <label style="font-size:11.5px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+                <i class="fa fa-hourglass-end text-danger"></i> Time to End / Expire (Optional)
+              </label>
+              <input type="datetime-local" class="form-control" id="copyDueDate" style="border-radius:7px;font-size:12px;height:34px;background:#fff;">
+              <small class="text-muted" style="font-size:10px;display:block;margin-top:2px;">Quiz closes and expires after this time.</small>
+            </div>
           </div>
         </div>
 
-        <div id="copyAlert" style="display:none;margin-top:6px;font-size:12px;padding:8px 12px;border-radius:8px;"></div>
+        <div id="copyAlert" style="display:none;margin-top:10px;font-size:12px;padding:8px 12px;border-radius:8px;"></div>
       </div>
-      <div class="modal-footer" style="background:#fff;border-top:1px solid #e2e8f0;padding:12px 20px;">
-        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-weight:600;">Cancel</button>
-        <button type="button" class="btn btn-success" id="btnSubmitCopy" onclick="submitCopyQuiz()" style="border-radius:8px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);border:none;box-shadow:0 3px 10px rgba(16,185,129,.3);"><i class="fa fa-plus"></i> Add Class</button>
+      <div class="modal-footer" style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;">
+        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:7px;font-weight:600;">Close</button>
+        <button type="button" class="btn btn-success" id="btnSubmitCopy" onclick="submitCopyQuiz()" style="border-radius:7px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);border:none;box-shadow:0 3px 10px rgba(16,185,129,.25);padding:7px 18px;"><i class="fa fa-plus-circle"></i> Add Class to Quiz</button>
       </div>
     </div>
   </div>
@@ -1112,6 +1322,8 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const QUIZ_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/quiz_handler.php') : '../shared/quiz_handler.php';
 let questionCounter = 0;
 let pendingToggleId = null;
 
@@ -1123,7 +1335,7 @@ function applyFilters() {
   const cid = $('#filterClass').val();
   const term = $('#filterTerm').val();
   const status = $('#filterStatus').val();
-  window.location.href = `quizzes.php?class_id=${cid}&term=${term}&status=${status}`;
+  window.location.href = `quizzes?class_id=${cid}&term=${term}&status=${status}`;
 }
 
 function filterBySearch() {
@@ -1145,7 +1357,7 @@ function toggleActive(id, isActive, classId = 1) {
     return;
   }
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'toggle',
     id: id,
     is_active: isActive ? 1 : 0
@@ -1164,7 +1376,7 @@ function analyzeQuizRelevance(quizId, isPrePublishWarning = false) {
   $('#aiRelevanceBody').html('<div class="text-center py-4"><i class="fa fa-spinner fa-spin fa-2x text-info"></i><p class="mt-2 text-muted">Analyzing quiz against uploaded learning materials...</p></div>');
   $('#aiRelevanceModal').modal('show');
 
-  $.post('../shared/quiz_handler.php', { action: 'analyze_relevance', quiz_id: quizId }, function(res) {
+  $.post(QUIZ_HANDLER_URL, { action: 'analyze_relevance', quiz_id: quizId }, function(res) {
     if(!res.success || !res.analytics) {
       $('#aiRelevanceBody').html('<div class="alert alert-danger">Failed to evaluate quiz relevance.</div>');
       return;
@@ -1368,7 +1580,7 @@ function runAiQuizGeneration() {
   var btn = $('#btnRunAiGen');
   btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Analyzing Module & Generating Quiz...');
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'generate_quiz_from_module',
     module_id: modId,
     class_id: parseInt($('#cqQuizClass').val()) || 0,
@@ -2027,7 +2239,7 @@ function submitCqQuiz() {
   const btn = $('#cqBtnSubmit');
   if(btn.length) btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving Quiz...');
 
-  $.post('../shared/quiz_handler.php', payload, function(res) {
+  $.post(QUIZ_HANDLER_URL, payload, function(res) {
     if(res.success) {
       alert('Quiz created successfully with full AI, Seed Shuffle & Rubrics support!');
       location.reload();
@@ -2158,7 +2370,7 @@ function allowStudentRetake(quizId, studentCode, studentName){
   if(!confirm('Allow ' + displayName + ' (' + studentCode + ') to retake this quiz?\n\nThis will reset ONLY this student\'s submission and attempt records so they can take the quiz again.\n(Other students will remain submitted.)')){
     return;
   }
-  $.post('../shared/quiz_handler.php', { action: 'allow_retake', quiz_id: quizId, student_code: studentCode }, function(res){
+  $.post(QUIZ_HANDLER_URL, { action: 'allow_retake', quiz_id: quizId, student_code: studentCode }, function(res){
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
     if(res && res.success){
       alert(res.msg || 'Quiz attempt has been reset for ' + displayName + '. Only this student can now retake the quiz.');
@@ -2188,7 +2400,7 @@ function viewSubmissions(quizId) {
   switchSubModalTab('questions');
   $('#submissionsModal').modal('show');
 
-  $.post('../shared/quiz_handler.php', { action: 'get_submissions', quiz_id: quizId }, function(res) {
+  $.post(QUIZ_HANDLER_URL, { action: 'get_submissions', quiz_id: quizId }, function(res) {
     if(typeof res === 'string'){ try { res = JSON.parse(res.trim()); } catch(e){} }
     if(!res || !res.success) {
       $('#quizQuestionsContainer').html('<div class="alert alert-danger" style="margin:20px;">' + (res && res.msg ? res.msg : 'Failed to fetch quiz details') + '</div>');
@@ -2464,7 +2676,7 @@ function viewStudentAnswers(quizId, studentCode) {
   $('#submissionsModal').modal('hide');
   $('#studentAnswersModal').modal('show');
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'get_student_answers',
     quiz_id: quizId,
     student_code: studentCode
@@ -3093,7 +3305,7 @@ function saveEssayOverride(subId, qId, quizId, studentCode) {
   var score = parseFloat($('#overrideScore_' + qId).val()) || 0;
   var feedback = $('#overrideFb_' + qId).val() || '';
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'override_essay_grade',
     quiz_id: quizId,
     student_code: studentCode,
@@ -3122,7 +3334,7 @@ function toggleQuizScoresRelease(quizId, currentStatus) {
 
   if(!confirm(confirmMsg)) return;
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: actionName,
     quiz_id: quizId
   }, function(res){
@@ -3141,7 +3353,7 @@ function toggleQuizScoresRelease(quizId, currentStatus) {
 function releaseStudentScore(quizId, studentCode) {
   if(!confirm('Verify and send this student\'s quiz score and AI feedback now?')) return;
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'release_student_score',
     quiz_id: quizId,
     student_code: studentCode
@@ -3158,12 +3370,51 @@ function releaseStudentScore(quizId, studentCode) {
   });
 }
 
+function selectCopyTargetClass(cid, label) {
+  var row = document.getElementById('tcc_opt_' + cid);
+  if (!row || row.classList.contains('is-assigned')) return;
+
+  $('#copyTargetClassTableBody .cp-row').removeClass('selected');
+  $('#copyTargetClassTableBody .badge-selected').hide();
+  $('#copyTargetClassTableBody .cp-row:not(.is-assigned) .btn-select-cp').show();
+
+  $(row).addClass('selected');
+  $('#tcc_btn_' + cid).hide();
+  $('#tcc_selected_' + cid).show();
+
+  $('#copyTargetClassId').val(cid);
+  $('#copySelectedClassSummary').html('<i class="fa fa-check-circle"></i> Selected Target Class: <strong>' + escapeCqHtml(label) + '</strong>').show();
+}
+
+function filterCopyTargetClasses() {
+  var q = (document.getElementById('copyTargetClassSearch').value || '').toLowerCase().trim();
+  var rows = document.querySelectorAll('#copyTargetClassTableBody .cp-row');
+  var visibleCount = 0;
+
+  rows.forEach(function(row){
+    var searchText = row.getAttribute('data-search') || '';
+    if (!q || searchText.indexOf(q) !== -1) {
+      row.style.display = '';
+      visibleCount++;
+    } else {
+      row.style.display = 'none';
+    }
+  });
+
+  var noRes = document.getElementById('copyTargetClassNoResults');
+  if (noRes) noRes.style.display = (visibleCount === 0) ? '' : 'none';
+}
+
 function openCopyModal(quizId, quizTitle, startDate, dueDate, assignedClassIds) {
   $('#copySourceId').val(quizId);
   $('#copyStartDate').val(startDate || '');
   $('#copyDueDate').val(dueDate || '');
   $('#copyAlert').hide();
-  $('#copyQuizModalTitle').html('<i class="fa fa-plus-circle"></i> Add Class &bull; ' + escapeCqHtml(quizTitle));
+  $('#copyTargetClassSearch').val('');
+  $('#copySelectedClassSummary').hide().text('');
+  $('#copyTargetClassId').val('');
+  $('#copyTargetClassTableBody .cp-row').removeClass('selected');
+  $('#copyQuizModalTitle').html('<i class="fa fa-th-list" style="color:#10b981;"></i> Select Target Class to Assign &bull; ' + escapeCqHtml(quizTitle));
 
   var assignedSet = {};
   if (Array.isArray(assignedClassIds)) {
@@ -3172,41 +3423,38 @@ function openCopyModal(quizId, quizTitle, startDate, dueDate, assignedClassIds) 
     });
   }
 
-  var selectEl = document.getElementById('copyTargetClassId');
+  var rows = document.querySelectorAll('#copyTargetClassTableBody .cp-row');
   var availableCount = 0;
 
-  if (selectEl) {
-    selectEl.value = '';
-    for (var i = 0; i < selectEl.options.length; i++) {
-      var opt = selectEl.options[i];
-      if (!opt.value) continue;
-      var optCid = parseInt(opt.value);
+  rows.forEach(function(row){
+    var cid = parseInt(row.getAttribute('data-cid'));
+    var badgeAssigned = document.getElementById('tcc_badge_' + cid);
+    var badgeSelected = document.getElementById('tcc_selected_' + cid);
+    var btn = document.getElementById('tcc_btn_' + cid);
 
-      if (!opt.getAttribute('data-original-label')) {
-        opt.setAttribute('data-original-label', opt.textContent);
-      }
-      var origLabel = opt.getAttribute('data-original-label');
-
-      if (assignedSet[optCid]) {
-        opt.disabled = true;
-        opt.textContent = origLabel + ' — (Already Added)';
-        opt.style.color = '#94a3b8';
-        opt.style.backgroundColor = '#f8fafc';
-      } else {
-        opt.disabled = false;
-        opt.textContent = origLabel;
-        opt.style.color = '';
-        opt.style.backgroundColor = '';
-        availableCount++;
-      }
+    if (assignedSet[cid]) {
+      row.classList.add('is-assigned');
+      if (badgeAssigned) badgeAssigned.style.display = 'inline-flex';
+      if (badgeSelected) badgeSelected.style.display = 'none';
+      if (btn) btn.style.display = 'none';
+    } else {
+      row.classList.remove('is-assigned');
+      if (badgeAssigned) badgeAssigned.style.display = 'none';
+      if (badgeSelected) badgeSelected.style.display = 'none';
+      if (btn) btn.style.display = 'inline-flex';
+      availableCount++;
     }
-  }
+    row.style.display = '';
+  });
+
+  var noRes = document.getElementById('copyTargetClassNoResults');
+  if (noRes) noRes.style.display = 'none';
 
   if (availableCount === 0) {
-    $('#copyAlert').attr('class', 'alert alert-info').html('<i class="fa fa-info-circle"></i> This quiz has already been added to all of your available classes.').show();
+    $('#copyAlert').attr('class', 'alert alert-info').html('<i class="fa fa-info-circle"></i> This quiz has already been assigned to all of your available classes.').show();
     $('#btnSubmitCopy').prop('disabled', true);
   } else {
-    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-plus"></i> Add Class');
+    $('#btnSubmitCopy').prop('disabled', false).html('<i class="fa fa-check"></i> Assign to Class');
   }
 
   $('#copyQuizModal').modal('show');
@@ -3218,10 +3466,13 @@ function submitCopyQuiz() {
   const startDate = $('#copyStartDate').val();
   const dueDate = $('#copyDueDate').val();
 
-  const selectEl = document.getElementById('copyTargetClassId');
-  const selectedOpt = selectEl ? selectEl.options[selectEl.selectedIndex] : null;
+  if(!targetId) {
+    $('#copyAlert').attr('class','alert alert-danger').html('<i class="fa fa-exclamation-triangle"></i> Please select an eligible target class from the list above.').show();
+    return;
+  }
 
-  if(!targetId || (selectedOpt && selectedOpt.disabled)) {
+  var card = document.getElementById('tcc_opt_' + targetId);
+  if(card && card.classList.contains('is-assigned')) {
     $('#copyAlert').attr('class','alert alert-danger').text('Please select an eligible target class that does not already have this quiz.').show();
     return;
   }
@@ -3233,7 +3484,7 @@ function submitCopyQuiz() {
 
   $('#btnSubmitCopy').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Adding Class...');
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'copy',
     quiz_id: sourceId,
     target_class_id: targetId,
@@ -3268,18 +3519,34 @@ function viewAssignedClasses(title, subjectsData) {
   } else {
     realSubjects.forEach(function(s){
       let codeBadge = s.code ? `<span class="badge-code-green"><i class="fa fa-tag"></i> ${escapeCqHtml(s.code)}</span>` : '';
-      let classUrl = `../shared/class_view.php?id=${s.class_id}&tab=classwork`;
+      let classUrl = `${CENLEARN_BASE_URL}/system/shared/class_view.php?id=${s.class_id}&tab=classwork`;
+      let quizIdVal = parseInt(s.quiz_id || 0);
+
+      let yr = (s.year_level || '').toString().trim();
+      let sec = (s.section || '').toString().trim();
+      let yrSecParts = [];
+      if (yr && yr !== '0') {
+        yrSecParts.push('Year ' + escapeCqHtml(yr));
+      }
+      if (sec) {
+        yrSecParts.push('Section: <strong>' + escapeCqHtml(sec) + '</strong>');
+      }
+      let yrSecHtml = yrSecParts.join(' &bull; ');
+      let classDetailLabel = (yr && yr !== '0' ? ('Year ' + yr + ' ') : '') + (sec ? ('Section ' + sec) : '');
       
       html += `
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-          <div style="display:flex;align-items:center;gap:10px;">
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,0.03);gap:12px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
             ${codeBadge}
-            <div>
-              <h6 style="margin:0 0 2px 0;font-weight:700;color:#0f172a;font-size:13px;">${escapeCqHtml(s.name)}</h6>
-              ${s.section ? `<span style="font-size:11px;color:#64748b;"><i class="fa fa-users"></i> Section: <strong>${escapeCqHtml(s.section)}</strong></span>` : ''}
+            <div style="min-width:0;">
+              <h6 style="margin:0 0 3px 0;font-weight:700;color:#0f172a;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeCqHtml(s.name)}</h6>
+              ${yrSecHtml ? `<div style="font-size:11.5px;color:#64748b;display:flex;align-items:center;gap:4px;"><i class="fa fa-users" style="font-size:10px;color:#94a3b8;"></i> ${yrSecHtml}</div>` : ''}
             </div>
           </div>
-          <a href="${classUrl}" class="btn btn-xs btn-info" style="border-radius:6px;font-weight:700;padding:6px 14px;background:linear-gradient(135deg,#0284c7,#0369a1);border:none;box-shadow:0 2px 4px rgba(2,132,199,0.2);"><i class="fa fa-external-link"></i> Open Class</a>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <a href="${classUrl}" class="btn btn-xs btn-info" style="border-radius:6px;height:30px;font-weight:700;padding:0 12px;background:linear-gradient(135deg,#0284c7,#0369a1);border:none;box-shadow:0 2px 4px rgba(2,132,199,0.2);display:inline-flex;align-items:center;gap:5px;font-size:11.5px;"><i class="fa fa-external-link"></i> Open Class</a>
+            <button type="button" class="btn btn-xs btn-danger" onclick="deleteAssignedClassQuiz(${quizIdVal}, '${escapeCqHtml(s.name)}', '${escapeCqHtml(classDetailLabel)}')" style="border-radius:6px;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ef4444,#dc2626);border:none;box-shadow:0 2px 4px rgba(220,38,38,0.2);color:#fff;font-size:13px;" title="Delete quiz from this class"><i class="fa fa-trash-o"></i></button>
+          </div>
         </div>
       `;
     });
@@ -3290,16 +3557,39 @@ function viewAssignedClasses(title, subjectsData) {
   $('#assignedClassesModal').modal('show');
 }
 
-function deleteQuiz(quizId) {
-  if(!confirm('Are you sure you want to delete this quiz? All student submissions and scores will be permanently deleted.')) return;
+function deleteAssignedClassQuiz(quizId, className, classDetail) {
+  if (!quizId) {
+    alert('Error: Quiz ID not found for this class assignment.');
+    return;
+  }
+  var classLabel = className + (classDetail ? ' (' + classDetail + ')' : '');
+  if (!confirm('Are you sure you want to delete this quiz from ' + classLabel + '?\n\nAll student submissions and grades for this class section will be permanently deleted.')) {
+    return;
+  }
 
-  $.post('../shared/quiz_handler.php', { action: 'delete', id: quizId }, function(res) {
-    if(res.success) {
+  $.post(QUIZ_HANDLER_URL, { action: 'delete', id: quizId }, function(res) {
+    if (res && res.success) {
       location.reload();
     } else {
-      alert(res.msg || 'Failed to delete quiz.');
+      alert(res && res.msg ? res.msg : 'Failed to delete quiz from this class.');
     }
-  }, 'json');
+  }, 'json').fail(function(xhr, status, err) {
+    alert('Server error while deleting quiz: ' + (xhr.responseText || err || 'Network error'));
+  });
+}
+
+function deleteQuiz(quizId) {
+  if(!confirm('Are you sure you want to delete this quiz across all assigned classes? All student submissions and scores will be permanently deleted.')) return;
+
+  $.post(QUIZ_HANDLER_URL, { action: 'delete', id: quizId }, function(res) {
+    if(res && res.success) {
+      location.reload();
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to delete quiz.');
+    }
+  }, 'json').fail(function(xhr, status, err) {
+    alert('Server error while deleting quiz: ' + (xhr.responseText || err || 'Network error'));
+  });
 }
 </script>
 </body>

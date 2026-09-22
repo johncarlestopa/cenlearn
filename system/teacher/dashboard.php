@@ -227,8 +227,6 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -309,8 +307,8 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
         <div class="qa-grid">
           <a href="classes" class="qa-btn"><i class="fa fa-book" style="color:#10b981;"></i> Classes</a>
           <a href="quizzes" class="qa-btn"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Quizzes</a>
-          <a href="subject_repository" class="qa-btn"><i class="fa fa-archive" style="color:#0ea5e9;"></i> Past Subjects</a>
-          <a href="class_record" class="qa-btn"><i class="fa fa-table" style="color:#10b981;"></i> Class Record</a>
+          <a href="assignments" class="qa-btn"><i class="fa fa-tasks" style="color:#f59e0b;"></i> Assignments</a>
+          <a href="attendance" class="qa-btn"><i class="fa fa-calendar-check-o" style="color:#0ea5e9;"></i> Attendance</a>
         </div>
       </div>
 
@@ -427,8 +425,10 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
   </div>
 </div>
 
-<?php include '../includes/scripts.php'; ?>
+<?php include_once __DIR__ . '/../includes/scripts.php'; ?>
+
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 var rawManagedSubjects = <?php echo json_encode($managed_subjects); ?>;
 
 function filterSubjectsByProgram() {
@@ -500,7 +500,7 @@ $('#btnCreate').on('click', function(){
   var subject = $('#create_subject').val().trim();
   if(!subject){ showAlert('#createAlert','danger','Subject name is required.'); return; }
   $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
-  $.post('../shared/class_save.php',{
+  $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php',{
     action:'create', subject:subject,
     program_code:$('#create_program').val().trim().toUpperCase(),
     year_level:$('#create_year').val(),

@@ -20,7 +20,7 @@ $enrolledClassesQ = $conn->query("
     ORDER BY c.class_name ASC
 ");
 $classes = [];
-while($r = $enrolledClassesQ->fetch_assoc()) $classes[] = $r;
+if($enrolledClassesQ) while($r = $enrolledClassesQ->fetch_assoc()) $classes[] = $r;
 
 $classIds = array_column($classes, 'id');
 $classFilter = intval($_GET['class_id'] ?? 0);
@@ -960,8 +960,11 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
   </div>
 </div>
 
-<?php include '../includes/scripts.php'; ?>
+<?php include_once __DIR__ . '/../includes/scripts.php'; ?>
+
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const QUIZ_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/quiz_handler.php') : '../shared/quiz_handler.php';
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 
@@ -1056,7 +1059,7 @@ function recordViolation(reason, type){
 
   showBlurShield(reason, _tabSwitches >= 3);
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'log_violation',
     quiz_id: _quizId,
     type: type || 'tab_switch'
@@ -1088,7 +1091,7 @@ function _onFsChange(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
   if(!document.fullscreenElement && !document.webkitFullscreenElement){
     _fsExits++;
-    $.post('../shared/quiz_handler.php', { action: 'log_violation', quiz_id: _quizId, type: 'fullscreen_exit' });
+    $.post(QUIZ_HANDLER_URL, { action: 'log_violation', quiz_id: _quizId, type: 'fullscreen_exit' });
     var vBar = document.getElementById('quizViolationBar');
     var vMsg = document.getElementById('quizViolationMsg');
     if(vBar && vMsg){
@@ -1325,12 +1328,12 @@ function takeQuiz(id){
   if (_heartbeatInt) clearInterval(_heartbeatInt);
   _heartbeatInt = setInterval(function(){
     if (_quizId && document.getElementById('takeQuizModal') && document.getElementById('takeQuizModal').style.display === 'flex') {
-      $.post('../shared/quiz_handler.php', { action: 'heartbeat', quiz_id: _quizId });
+      $.post(QUIZ_HANDLER_URL, { action: 'heartbeat', quiz_id: _quizId });
     }
   }, 10000);
   document.getElementById('quizProgress').innerHTML = '<i class="fa fa-pencil-square-o"></i> 0/0 Answered';
 
-  $.post('../shared/quiz_handler.php', {action:'get_questions', quiz_id:id}, function(r){
+  $.post(QUIZ_HANDLER_URL, {action:'get_questions', quiz_id:id}, function(r){
     if(typeof r === 'string'){
       try { r = JSON.parse(r.trim()); } catch(e){ r = {success:false, msg:'Invalid data'}; }
     }
@@ -1862,7 +1865,7 @@ function updateCardAnswerStatus(isAns){
 
 function saveDraftAnswers(){
   if(_quizId && _answers){
-    $.post('../shared/quiz_handler.php', {
+    $.post(QUIZ_HANDLER_URL, {
       action: 'save_draft',
       quiz_id: _quizId,
       answers: JSON.stringify(_answers)
@@ -1945,7 +1948,7 @@ function executeFinalSubmit(){
   var btn = document.getElementById('btnSubmitQuiz');
   if(btn) { btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'submit',
     quiz_id: _quizId,
     answers: JSON.stringify(_answers),
@@ -1998,7 +2001,7 @@ function viewStudentQuizFeedback(quizId, quizTitle){
   body.innerHTML = '<div style="text-align:center;padding:60px 20px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:12px;font-weight:600;font-size:14px;">Loading your personalized educational feedback...</p></div>';
   modal.style.display = 'flex';
 
-  $.post('../shared/quiz_handler.php', {
+  $.post(QUIZ_HANDLER_URL, {
     action: 'get_student_answers',
     quiz_id: quizId
   }, function(res){

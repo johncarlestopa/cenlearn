@@ -398,8 +398,6 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li class="active"><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -827,6 +825,8 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
+const ASSIGNMENT_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/assignment_handler.php') : '../shared/assignment_handler.php';
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
 }
@@ -885,7 +885,7 @@ function submitCreateAssignment() {
 
   $('#btnSaveAssignment').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
 
-  $.post('../shared/assignment_handler.php', {
+  $.post(ASSIGNMENT_HANDLER_URL, {
     action: 'create',
     class_id: selectedClass,
     title: title,
@@ -915,7 +915,7 @@ function submitCreateAssignment() {
 
 function toggleActive(ids, isChecked) {
   var activeVal = isChecked ? 1 : 0;
-  $.post('../shared/assignment_handler.php', {
+  $.post(ASSIGNMENT_HANDLER_URL, {
     action: 'toggle_active',
     ids: ids,
     is_active: activeVal
@@ -937,7 +937,7 @@ function viewAssignedClasses(title, subjects) {
     html += '<div style="text-align:center;padding:24px 16px;color:#64748b;"><i class="fa fa-info-circle" style="font-size:24px;color:#94a3b8;margin-bottom:8px;display:block;"></i><p style="margin:0;font-size:13.5px;font-weight:500;">No classes assigned to this assignment yet.<br><span style="font-size:12px;color:#94a3b8;">Use the green <strong>+ (Add Class)</strong> button on the card to assign it to a class section.</span></p></div>';
   } else {
     realSubjects.forEach(function(s){
-      var classUrl = `../shared/class_view.php?id=${s.class_id}&tab=classwork`;
+      var classUrl = `${CENLEARN_BASE_URL}/system/shared/class_view.php?id=${s.class_id}&tab=classwork`;
       html += '<div class="list-group-item" style="border-radius:10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;padding:12px 16px;">';
       html += '<div>';
       html += '<h6 style="margin:0 0 3px 0;font-weight:700;color:#0f172a;font-size:13px;">' + escapeHtml(s.name) + '</h6>';
@@ -1018,7 +1018,7 @@ function submitCopyAssignment() {
 
   $('#btnSubmitCopy').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Assigning...');
 
-  $.post('../shared/assignment_handler.php', {
+  $.post(ASSIGNMENT_HANDLER_URL, {
     action: 'assign_to_class',
     assignment_id: assignmentId,
     target_class_id: targetClassId
@@ -1035,7 +1035,7 @@ function submitCopyAssignment() {
 
 function deleteAssignment(ids) {
   if(!confirm('Are you sure you want to delete this assignment and all associated student submissions?')) return;
-  $.post('../shared/assignment_handler.php', { action: 'delete', ids: ids }, function(res){
+  $.post(ASSIGNMENT_HANDLER_URL, { action: 'delete', ids: ids }, function(res){
     if(res.success){
       location.reload();
     } else {
@@ -1053,7 +1053,7 @@ function viewSubmissions(assignmentIds, title) {
   var idList = assignmentIds.toString().split(',');
   var firstId = idList[0];
 
-  $.get('../shared/assignment_handler.php', { action: 'get_submissions', assignment_id: firstId }, function(res){
+  $.get(ASSIGNMENT_HANDLER_URL, { action: 'get_submissions', assignment_id: firstId }, function(res){
     $('#submissionsLoading').hide();
     if(res.success) {
       renderSubmissionsList(res.submissions);
@@ -1104,7 +1104,7 @@ function saveGrade(subId) {
   var gradeVal = $('#grade_input_' + subId).val();
   if(gradeVal === '') { alert('Please enter a grade score.'); return; }
 
-  $.post('../shared/assignment_handler.php', { action: 'grade', sub_id: subId, grade: gradeVal }, function(res){
+  $.post(ASSIGNMENT_HANDLER_URL, { action: 'grade', sub_id: subId, grade: gradeVal }, function(res){
     if(res.success){
       alert('Grade saved successfully!');
     } else {
@@ -1117,7 +1117,7 @@ function analyzeAssignmentRelevance(assignmentId) {
   $('#relevanceModalBody').html('<div class="text-center py-4"><i class="fa fa-spinner fa-spin fa-2x text-info"></i><p class="mt-2 text-muted">Analyzing assignment structure & quality metrics...</p></div>');
   $('#relevanceModal').modal('show');
 
-  $.get('../shared/assignment_handler.php', { action: 'analyze_relevance', assignment_id: assignmentId }, function(res){
+  $.get(ASSIGNMENT_HANDLER_URL, { action: 'analyze_relevance', assignment_id: assignmentId }, function(res){
     if(res.success && res.analysis){
       var a = res.analysis;
       var html = '<div style="margin-bottom:20px; background:#fff; padding:16px; border-radius:12px; border:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between;">';

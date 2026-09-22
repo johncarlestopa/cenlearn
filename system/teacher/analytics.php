@@ -4,7 +4,7 @@ include '../includes/conn.php';
 include '../shared/analytics_engine.php';
 
 if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])) {
-    header('location: ../student/dashboard.php'); exit;
+    header('location: dashboard.php'); exit;
 }
 
 $tc = $conn->real_escape_string($user['user_code']);
@@ -18,7 +18,7 @@ $classesQ = $conn->query("
     ORDER BY c.created_at DESC
 ");
 $classes = [];
-while($c = $classesQ->fetch_assoc()) $classes[] = $c;
+if($classesQ) while($c = $classesQ->fetch_assoc()) $classes[] = $c;
 
 // Selected class
 $selectedId = intval($_GET['class_id'] ?? ($classes[0]['id'] ?? 0));
@@ -224,8 +224,6 @@ $displayName = $user['display_name'] ?? 'Teacher';
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li class="active"><a href="analytics"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
@@ -695,7 +693,8 @@ function closeSidebar(){ document.getElementById('sidebar').classList.remove('op
 
 <?php if($selectedId): ?>
 $(document).ready(function(){
-  $.get('../shared/topic_analytics_handler.php', { action:'get_class_analytics', class_id:<?php echo $selectedId; ?> }, function(r){
+  var topicUrl = (window.location.pathname.indexOf('/shared/') !== -1) ? 'topic_analytics_handler.php' : 'topic_analytics_handler';
+  $.get(topicUrl, { action:'get_class_analytics', class_id:<?php echo $selectedId; ?> }, function(r){
     if(!r.success) {
       $('#classTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');
       $('#studentTopicsArea').html('<p style="color:#ef4444;font-size:12px;">'+r.msg+'</p>');

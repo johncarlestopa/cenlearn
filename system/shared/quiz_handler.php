@@ -16,7 +16,8 @@ $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Helper: Call Python ML Microservice ──────────────────────────────────────
 function callQuizMlApi($endpoint, $payload, $timeout = 10) {
-    $url = "http://127.0.0.1:5000" . $endpoint;
+    $baseMlUrl = rtrim(getenv('ML_API_URL') ?: 'http://127.0.0.1:5000', '/');
+    $url = $baseMlUrl . $endpoint;
     $ch = curl_init($url);
     $jsonData = json_encode($payload);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonData);
@@ -1762,17 +1763,21 @@ if ($action === 'submit') {
     exit;
 }
 
-// ── Teacher: Delete Quiz ───────────────────────────────────────────────────
-if ($action === 'delete' && $role === 'TEACHER') {
+// ── Teacher / Admin: Delete Quiz ───────────────────────────────────────────
+if ($action === 'delete' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
     $rawIds = trim($_POST['id'] ?? '0');
     $idArr = array_map('intval', explode(',', $rawIds));
     $cleanIds = implode(',', array_filter($idArr));
     if (!$cleanIds) { echo json_encode(['success' => false, 'msg' => 'Invalid quiz ID']); exit; }
 
+    $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code='$uc'" : "";
+
     $conn->query("DELETE FROM quiz_questions WHERE quiz_id IN ($cleanIds)");
     $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($cleanIds)");
     $conn->query("DELETE FROM quiz_attempts WHERE quiz_id IN ($cleanIds)");
-    $conn->query("DELETE FROM quizzes WHERE id IN ($cleanIds) AND teacher_code='$uc'");
+    $conn->query("DELETE FROM class_record_scores WHERE column_id IN (SELECT id FROM class_record_columns WHERE quiz_id IN ($cleanIds))");
+    $conn->query("DELETE FROM class_record_columns WHERE quiz_id IN ($cleanIds)");
+    $conn->query("DELETE FROM quizzes WHERE id IN ($cleanIds) $teacherCheck");
     echo json_encode(['success' => true]);
     exit;
 }

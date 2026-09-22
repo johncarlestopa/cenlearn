@@ -1,4 +1,7 @@
 <?php
+// Disable PCRE JIT to prevent Windows security restriction warnings
+ini_set('pcre.jit', '0');
+
 // Set system timezone to ensure strict date & time synchronization across servers
 date_default_timezone_set('Asia/Manila');
 
@@ -153,6 +156,22 @@ if (!isset($conn)) {
     }
     $conn->set_charset('utf8mb4');
     @$conn->query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
+}
+
+// ── Global Helper for dynamic base URL resolution across web & clean routing ──
+if (!function_exists('cenlearn_base_url')) {
+    function cenlearn_base_url() {
+        if (defined('CENLEARN_BASE_URL')) {
+            return rtrim(CENLEARN_BASE_URL, '/');
+        }
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+        if (empty($scriptName) || php_sapi_name() === 'cli') {
+            return '/cenlearn';
+        }
+        $dir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        $dir = preg_replace('/(\/system|\/teacher|\/student|\/superadmin|\/shared).*$/i', '', $dir);
+        return $dir ?: '';
+    }
 }
 
 // ── Global Helper for safe dynamic column addition (cached & protected) ──────

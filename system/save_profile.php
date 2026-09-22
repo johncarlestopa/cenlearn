@@ -93,6 +93,7 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
     if($pc)  $where[] = "(c.program_code='' OR c.program_code IS NULL OR UPPER(c.program_code)='$pc')";
     if($yl)  $where[] = "(c.year_level=0 OR c.year_level IS NULL OR c.year_level=$yl)";
     if($sec) $where[] = "(c.section='' OR c.section IS NULL OR UPPER(c.section)='$sec')";
+    $where[] = "(c.schedule_json NOT LIKE '%technopal_schedule_codes%' OR c.schedule_json IS NULL)";
     $restrict = "((c.program_code!='' AND c.program_code IS NOT NULL) OR (c.year_level!=0 AND c.year_level IS NOT NULL) OR (c.section!='' AND c.section IS NOT NULL))";
     $clause = $restrict . (!empty($where) ? ' AND '.implode(' AND ',$where) : '');
     $res = $conn->query("
