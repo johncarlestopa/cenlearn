@@ -1,5 +1,6 @@
 <?php
 if(session_status() === PHP_SESSION_NONE) session_start();
+if(!ob_get_level()) ob_start();
 include_once __DIR__ . '/../includes/conn.php';
 header('Content-Type: application/json');
 
@@ -87,6 +88,305 @@ if(!function_exists('evaluateEssayTopicRelevance')){
             'is_related'   => $isRelated,
             'matched_count'=> $matchCount,
             'matched_words'=> array_keys($matched)
+        ];
+    }
+}
+
+if(!function_exists('evaluateQuizQuestionInClasswork')){
+    function evaluateQuizQuestionInClasswork($qr, $rawGiven, $essayScoresMap = [], $moduleTopics = [], $conn = null) {
+        $qId      = intval($qr['id']);
+        $type     = strtolower(trim($qr['question_type'] ?? 'multiple_choice'));
+        $pts      = floatval($qr['points'] ?? 1);
+        $correct  = trim((string)($qr['correct_answer'] ?? ''));
+
+        $mPairs = json_decode($qr['matching_pairs'] ?? '[]', true) ?: [];
+        $optsData = json_decode($qr['options_data'] ?? '[]', true) ?: [];
+        $rawOpts = $qr['options'] ?? '';
+        $opts = json_decode($rawOpts, true);
+        if(!is_array($opts) && !empty($rawOpts)){
+            if(strpos($rawOpts, ',') !== false){
+                $opts = array_map('trim', explode(',', $rawOpts));
+            } else {
+                $opts = [$rawOpts];
+            }
+        }
+        $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
+        if(empty($optsData) && !empty($opts)){
+            foreach($opts as $oi => $ot){
+                $optsData[] = ['id' => 'opt-' . $oi, 'text' => $ot];
+            }
+        } elseif(empty($opts) && !empty($optsData)){
+            $opts = array_column($optsData, 'text');
+        }
+
+        $correctOptionIds = json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [];
+        $acceptable = json_decode($qr['acceptable_answers'] ?? '[]', true) ?: [];
+
+        $isCorrect = false;
+        $earnedPts = 0.0;
+        $relevancePct = 0;
+
+        // Auto-detect matching format in correct_answer or prompt if marked as multi_select or matching
+        $hasMatchingPattern = (!empty($mPairs)) || (is_string($correct) && preg_match('/[0-9a-zA-Z_\-]+\s*[\-\:\=\>]\s*[0-9a-zA-Z_\-]+/', $correct));
+
+        if($type === 'essay'){
+            $qTopic = trim($qr['topic'] ?? '');
+            $qPrompt = trim($qr['question_text'] ?? '');
+            $essayAns = is_string($rawGiven) ? trim($rawGiven) : (is_array($rawGiven) ? json_encode($rawGiven) : '');
+
+            $eval = evaluateEssayTopicRelevance($essayAns, $qTopic, $qPrompt, $correct, $moduleTopics, $pts);
+            $relevancePct = $eval['pct'];
+
+            if(isset($essayScoresMap[$qId])){
+                $earnedPts = floatval($essayScoresMap[$qId]);
+                $isCorrect = ($earnedPts >= ($pts * 0.5));
+            } else {
+                $earnedPts = $eval['score'];
+                $isCorrect = $eval['is_related'];
+            }
+        } elseif($type === 'matching' || ($type === 'multi_select' && $hasMatchingPattern && empty($correctOptionIds))){
+            if(empty($mPairs) && !empty($correct)){
+                $pairsList = preg_split('/[,;\n]+/', $correct);
+                foreach($pairsList as $pIdx => $pStr){
+                    if(preg_match('/([0-9a-zA-Z_\-]+)\s*[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', trim($pStr), $m)){
+                        $mPairs[] = [
+                            'col_a_id'   => 'a-' . trim($m[1]),
+                            'col_b_id'   => 'b-' . strtoupper(trim($m[2])),
+                            'col_a_text' => trim($m[1]),
+                            'col_b_text' => trim($m[2])
+                        ];
+                    }
+                }
+            }
+
+            $givenMatches = [];
+            if(is_array($rawGiven)){
+                $givenMatches = $rawGiven;
+            } elseif(is_string($rawGiven) && $rawGiven !== ''){
+                $dec = json_decode($rawGiven, true);
+                if(is_array($dec)){
+                    $givenMatches = $dec;
+                } else {
+                    $pList = preg_split('/[,;\n]+/', $rawGiven);
+                    foreach($pList as $pStr){
+                        if(preg_match('/([0-9a-zA-Z_\-]+)\s*[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', trim($pStr), $m)){
+                            $givenMatches[trim($m[1])] = trim($m[2]);
+                            $givenMatches['a-' . trim($m[1])] = trim($m[2]);
+                        }
+                    }
+                }
+            }
+
+            $totalPairs = max(1, count($mPairs));
+            $pairPts    = $pts / $totalPairs;
+            $correctPairs = 0;
+
+            foreach($mPairs as $mpIdx => $mp){
+                $aId       = $mp['col_a_id'] ?? ($mp['item_id'] ?? ('a-' . ($mpIdx + 1)));
+                $aText     = $mp['col_a_text'] ?? ($mp['left'] ?? ('a-' . ($mpIdx + 1)));
+                $targetBId = $mp['col_b_id'] ?? ($mp['target_id'] ?? '');
+                $targetBText = strtolower(trim($mp['col_b_text'] ?? ($mp['right'] ?? '')));
+
+                $cleanAId = preg_replace('/^a\-/i', '', $aId);
+                $cleanAText = strtolower(trim($aText));
+                $studentChosen = $givenMatches[$aId] ?? ($givenMatches[$cleanAId] ?? ($givenMatches[$aText] ?? ($givenMatches[$cleanAText] ?? ($givenMatches[$mpIdx] ?? ($givenMatches['pair_' . $mpIdx] ?? '')))));
+
+                if(!$studentChosen && isset($givenMatches[$mpIdx]) && is_string($givenMatches[$mpIdx])){
+                    if(preg_match('/[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', $givenMatches[$mpIdx], $pm)){
+                        $studentChosen = trim($pm[1]);
+                    }
+                }
+
+                if($studentChosen){
+                    $studentChosenLower = strtolower(trim((string)$studentChosen));
+                    $cleanTargetBId = strtolower(preg_replace('/^b\-/i', '', $targetBId));
+                    $cleanStudentChosen = strtolower(preg_replace('/^b\-/i', '', $studentChosenLower));
+
+                    if($targetBId && (strcasecmp($studentChosen, $targetBId) === 0 || strcasecmp($cleanStudentChosen, $cleanTargetBId) === 0)){
+                        $correctPairs++;
+                    } elseif($targetBText && (strcasecmp($studentChosenLower, $targetBText) === 0 || strcasecmp($cleanStudentChosen, $targetBText) === 0 || (strlen($targetBText) > 2 && strpos($studentChosenLower, $targetBText) !== false))){
+                        $correctPairs++;
+                    }
+                }
+            }
+
+            $earnedPts = round($pairPts * $correctPairs, 2);
+            $isCorrect = ($correctPairs === count($mPairs) && count($mPairs) > 0);
+        } elseif($type === 'multi_select' || $type === 'multiple_answers'){
+            $selectedOpts = [];
+            if(is_array($rawGiven)){
+                if(array_keys($rawGiven) !== range(0, count($rawGiven) - 1)){
+                    $selectedOpts = array_values($rawGiven);
+                } else {
+                    $selectedOpts = $rawGiven;
+                }
+            } elseif(is_string($rawGiven) && $rawGiven !== ''){
+                $decoded = json_decode($rawGiven, true);
+                if(is_array($decoded)){
+                    $selectedOpts = (array_keys($decoded) !== range(0, count($decoded) - 1)) ? array_values($decoded) : $decoded;
+                } else {
+                    $selectedOpts = array_map('trim', explode(',', $rawGiven));
+                }
+            }
+
+            if(empty($correctOptionIds) && !empty($correct)){
+                $correctOptionIds = array_map('trim', explode(',', $correct));
+            }
+
+            $correctCount = 0;
+            $incorrectCount = 0;
+            foreach($selectedOpts as $so){
+                $soStr = trim((string)$so);
+                $isMatch = false;
+                foreach($correctOptionIds as $co){
+                    if(strcasecmp($soStr, trim((string)$co)) === 0){
+                        $isMatch = true; break;
+                    }
+                }
+                if($isMatch) $correctCount++;
+                else $incorrectCount++;
+            }
+
+            $isCorrect = (count($correctOptionIds) > 0 && $correctCount === count($correctOptionIds) && $incorrectCount === 0);
+            $earnedPts = $isCorrect ? $pts : 0.0;
+        } elseif($type === 'multiple_choice'){
+            $targetOptId = $correctOptionIds[0] ?? '';
+            $submittedOptId = is_string($rawGiven) ? trim($rawGiven) : '';
+
+            $parseIdx = function($val, $oList){
+                $s = trim((string)$val);
+                if(!$s) return -1;
+                if(strlen($s) === 1 && ctype_alpha($s)){
+                    $idx = ord(strtoupper($s)) - 65;
+                    if(isset($oList[$idx])) return $idx;
+                }
+                if(preg_match('/^([a-zA-Z])[\.\)\:\-\s]+/i', $s, $m)){
+                    $idx = ord(strtoupper($m[1])) - 65;
+                    if(isset($oList[$idx])) return $idx;
+                }
+                if(is_numeric($s) && isset($oList[intval($s)])){
+                    return intval($s);
+                }
+                $cleanVal = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $s)));
+                foreach($oList as $k => $optText){
+                    $cleanOpt = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $optText)));
+                    if(strcasecmp(trim($optText), $s) === 0 || $cleanOpt === $cleanVal || $cleanOpt === strtolower($s) || strtolower($optText) === $cleanVal){
+                        return $k;
+                    }
+                }
+                return -1;
+            };
+
+            if($targetOptId && strcasecmp($submittedOptId, $targetOptId) === 0){
+                $isCorrect = true;
+            } elseif(!empty($opts)){
+                $correctIdx = $parseIdx($correct, $opts);
+                $givenIdx   = $parseIdx($submittedOptId, $opts);
+                if($correctIdx >= 0 && $givenIdx >= 0 && $correctIdx === $givenIdx){
+                    $isCorrect = true;
+                } elseif(strcasecmp($submittedOptId, $correct) === 0 && $submittedOptId !== ''){
+                    $isCorrect = true;
+                }
+            } elseif(strcasecmp($submittedOptId, $correct) === 0 && $submittedOptId !== ''){
+                $isCorrect = true;
+            }
+            $earnedPts = $isCorrect ? $pts : 0;
+        } elseif($type === 'true_false'){
+            $truthVal = intval($qr['truth_value'] ?? 1);
+            $givenStr = strtolower(trim((string)$rawGiven));
+            $isGivenTrue = in_array($givenStr, ['true', 't', '1']);
+            $isGivenFalse = in_array($givenStr, ['false', 'f', '0']);
+
+            if(($truthVal == 1 && $isGivenTrue) || ($truthVal == 0 && $isGivenFalse)){
+                $isCorrect = true; $earnedPts = $pts;
+            } elseif(in_array(strtolower($correct), ['true', 't', '1']) && $isGivenTrue){
+                $isCorrect = true; $earnedPts = $pts;
+            } elseif(in_array(strtolower($correct), ['false', 'f', '0']) && $isGivenFalse){
+                $isCorrect = true; $earnedPts = $pts;
+            }
+        } elseif($type === 'modified_true_false'){
+            $truthVal = intval($qr['truth_value'] ?? 1);
+            $givenObj = is_array($rawGiven) ? $rawGiven : (is_string($rawGiven) ? json_decode($rawGiven, true) ?: ['truth' => $rawGiven] : []);
+            $givenTruth = strtolower(trim($givenObj['truth'] ?? ''));
+            $givenCorr  = strtolower(trim($givenObj['correction'] ?? ($givenObj['replacement'] ?? '')));
+
+            if($truthVal == 1){
+                if(in_array($givenTruth, ['true', 't', '1'])){ $isCorrect = true; $earnedPts = $pts; }
+            } else {
+                $halfPts = round($pts / 2.0, 2);
+                if(in_array($givenTruth, ['false', 'f', '0'])){
+                    $earnedPts += $halfPts;
+                    $expectedCorr = strtolower(trim($qr['correct_replacement'] ?? ''));
+                    if($expectedCorr && (strpos($givenCorr, $expectedCorr) !== false || levenshtein($givenCorr, $expectedCorr) <= 2)){
+                        $earnedPts += ($pts - $halfPts);
+                        $isCorrect = true;
+                    }
+                }
+            }
+        } elseif($type === 'identification'){
+            $givenText = strtolower(trim((string)$rawGiven));
+            $correctText = strtolower(trim($correct));
+            $accList = array_map('strtolower', array_map('trim', $acceptable));
+            $accList[] = $correctText;
+
+            foreach($accList as $acc){
+                if($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)){
+                    $isCorrect = true; $earnedPts = $pts;
+                    break;
+                }
+            }
+        } elseif($type === 'enumeration'){
+            $correctItems = !empty($acceptable) ? $acceptable : array_values(array_filter(array_map('trim', explode(',', strtolower($correct)))));
+            $givenItems   = is_array($rawGiven) ? $rawGiven : array_values(array_filter(array_map('trim', explode(',', strtolower((string)$rawGiven)))));
+            $matched = 0;
+            foreach($correctItems as $ci){
+                $ciClean = strtolower(trim($ci));
+                foreach($givenItems as $gi){
+                    $giClean = strtolower(trim($gi));
+                    if($ciClean === $giClean || strpos($giClean, $ciClean) !== false || levenshtein($giClean, $ciClean) <= 1){
+                        $matched++;
+                        break;
+                    }
+                }
+            }
+            $earnedPts = count($correctItems) > 0 ? round($pts * min(1.0, $matched / count($correctItems)), 2) : 0;
+            $isCorrect = ($earnedPts >= $pts);
+        } else {
+            $givenStr = is_string($rawGiven) ? trim($rawGiven) : (is_array($rawGiven) ? json_encode($rawGiven) : '');
+            $isCorrect = (strcasecmp($givenStr, $correct) === 0 && $givenStr !== '');
+            $earnedPts = $isCorrect ? $pts : 0;
+        }
+
+        // Apply Teacher Override if present
+        $teacherOverrideVal = isset($essayScoresMap[$qId]) && $essayScoresMap[$qId] !== null ? floatval($essayScoresMap[$qId]) : null;
+        if($teacherOverrideVal !== null){
+            $earnedPts = min($pts, max(0.0, $teacherOverrideVal));
+            if($type === 'essay'){
+                $isCorrect = ($earnedPts >= ($pts * 0.6));
+            } else {
+                $isCorrect = ($earnedPts >= $pts);
+            }
+        }
+
+        return [
+            'id'                => $qId,
+            'question_text'     => $qr['question_text'],
+            'topic'             => $qr['topic'] ?: 'General',
+            'question_type'     => $type,
+            'options'           => $opts,
+            'options_data'      => $optsData,
+            'correct_option_ids'=> $correctOptionIds,
+            'matching_pairs'    => $mPairs,
+            'truth_value'       => $qr['truth_value'] ?? null,
+            'correct_replacement'=> $qr['correct_replacement'] ?? null,
+            'incorrect_phrase'  => $qr['incorrect_phrase'] ?? null,
+            'correct_answer'    => $correct ?: ($type === 'essay' ? 'Teacher Grading / Rubric' : ''),
+            'points'            => $pts,
+            'given_answer'      => $rawGiven,
+            'is_correct'        => $isCorrect,
+            'earned_points'     => $earnedPts,
+            'teacher_score'     => $teacherOverrideVal,
+            'relevance_pct'     => $relevancePct
         ];
     }
 }
@@ -249,6 +549,9 @@ if($action === 'student_answers'){
 
     $essayScoresMap = json_decode($sub['essay_scores'] ?? '{}', true);
     if(!is_array($essayScoresMap)) $essayScoresMap = [];
+    $teacherOverrides = json_decode($sub['teacher_overrides'] ?? '{}', true);
+    if(!is_array($teacherOverrides)) $teacherOverrides = [];
+    $essayScoresMap = $teacherOverrides + $essayScoresMap;
 
     // Get class module topics to test essay connection
     $classId = intval($quiz['class_id'] ?? 0);
@@ -263,311 +566,20 @@ if($action === 'student_answers'){
         }
     }
 
-    // Helper for evaluating any question submission accurately
-    $evaluateQuestion = function($qr, $rawGiven, $essayScoresMap, $moduleTopics) use ($conn) {
-        $qId      = intval($qr['id']);
-        $type     = strtolower(trim($qr['question_type'] ?? 'multiple_choice'));
-        $pts      = floatval($qr['points'] ?? 1);
-        $correct  = trim((string)($qr['correct_answer'] ?? ''));
-
-        $mPairs = json_decode($qr['matching_pairs'] ?? '[]', true) ?: [];
-        $optsData = json_decode($qr['options_data'] ?? '[]', true) ?: [];
-        $rawOpts = $qr['options'] ?? '';
-        $opts = json_decode($rawOpts, true);
-        if(!is_array($opts) && !empty($rawOpts)){
-            if(strpos($rawOpts, ',') !== false){
-                $opts = array_map('trim', explode(',', $rawOpts));
-            } else {
-                $opts = [$rawOpts];
-            }
-        }
-        $opts = is_array($opts) ? array_values(array_filter($opts, function($o){ return $o !== ''; })) : [];
-        if(empty($optsData) && !empty($opts)){
-            foreach($opts as $oi => $ot){
-                $optsData[] = ['id' => 'opt-' . $oi, 'text' => $ot];
-            }
-        } elseif(empty($opts) && !empty($optsData)){
-            $opts = array_column($optsData, 'text');
-        }
-
-        $correctOptionIds = json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [];
-        $acceptable = json_decode($qr['acceptable_answers'] ?? '[]', true) ?: [];
-
-        $isCorrect = false;
-        $earnedPts = 0.0;
-        $relevancePct = 0;
-
-        // Auto-detect matching format in correct_answer or prompt if marked as multi_select or matching
-        $hasMatchingPattern = (!empty($mPairs)) || (is_string($correct) && preg_match('/[0-9a-zA-Z_\-]+\s*[\-\:\=\>]\s*[0-9a-zA-Z_\-]+/', $correct));
-
-        if($type === 'essay'){
-            $qTopic = trim($qr['topic'] ?? '');
-            $qPrompt = trim($qr['question_text'] ?? '');
-            $essayAns = is_string($rawGiven) ? trim($rawGiven) : (is_array($rawGiven) ? json_encode($rawGiven) : '');
-
-            $eval = evaluateEssayTopicRelevance($essayAns, $qTopic, $qPrompt, $correct, $moduleTopics, $pts);
-            $relevancePct = $eval['pct'];
-
-            if(isset($essayScoresMap[$qId])){
-                $earnedPts = floatval($essayScoresMap[$qId]);
-                $isCorrect = ($earnedPts >= ($pts * 0.5));
-            } else {
-                $earnedPts = $eval['score'];
-                $isCorrect = $eval['is_related'];
-            }
-        } elseif($type === 'matching' || ($type === 'multi_select' && $hasMatchingPattern && empty($correctOptionIds))){
-            // Build matching pairs from correct_answer if matching_pairs JSON is empty
-            if(empty($mPairs) && !empty($correct)){
-                $pairsList = preg_split('/[,;\n]+/', $correct);
-                foreach($pairsList as $pIdx => $pStr){
-                    if(preg_match('/([0-9a-zA-Z_\-]+)\s*[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', trim($pStr), $m)){
-                        $mPairs[] = [
-                            'col_a_id'   => 'a-' . trim($m[1]),
-                            'col_b_id'   => 'b-' . strtoupper(trim($m[2])),
-                            'col_a_text' => trim($m[1]),
-                            'col_b_text' => trim($m[2])
-                        ];
-                    }
-                }
-            }
-
-            $givenMatches = [];
-            if(is_array($rawGiven)){
-                $givenMatches = $rawGiven;
-            } elseif(is_string($rawGiven) && $rawGiven !== ''){
-                $dec = json_decode($rawGiven, true);
-                if(is_array($dec)){
-                    $givenMatches = $dec;
-                } else {
-                    // String like "1-B, 2-C, 3-A"
-                    $pList = preg_split('/[,;\n]+/', $rawGiven);
-                    foreach($pList as $pStr){
-                        if(preg_match('/([0-9a-zA-Z_\-]+)\s*[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', trim($pStr), $m)){
-                            $givenMatches[trim($m[1])] = trim($m[2]);
-                            $givenMatches['a-' . trim($m[1])] = trim($m[2]);
-                        }
-                    }
-                }
-            }
-
-            $totalPairs = max(1, count($mPairs));
-            $pairPts    = $pts / $totalPairs;
-            $correctPairs = 0;
-
-            foreach($mPairs as $mpIdx => $mp){
-                $aId       = $mp['col_a_id'] ?? ($mp['item_id'] ?? ('a-' . ($mpIdx + 1)));
-                $aText     = $mp['col_a_text'] ?? ($mp['left'] ?? ('a-' . ($mpIdx + 1)));
-                $targetBId = $mp['col_b_id'] ?? ($mp['target_id'] ?? '');
-                $targetBText = strtolower(trim($mp['col_b_text'] ?? ($mp['right'] ?? '')));
-
-                // Look up student selection under various key formats
-                $cleanAId = preg_replace('/^a\-/i', '', $aId);
-                $cleanAText = strtolower(trim($aText));
-                $studentChosen = $givenMatches[$aId] ?? ($givenMatches[$cleanAId] ?? ($givenMatches[$aText] ?? ($givenMatches[$cleanAText] ?? ($givenMatches[$mpIdx] ?? ($givenMatches['pair_' . $mpIdx] ?? '')))));
-
-                // Also handle array of pair strings like ["1-B", "2-C", "3-A"]
-                if(!$studentChosen && isset($givenMatches[$mpIdx]) && is_string($givenMatches[$mpIdx])){
-                    if(preg_match('/[\-\:\=\>]\s*([0-9a-zA-Z_\-]+)/i', $givenMatches[$mpIdx], $pm)){
-                        $studentChosen = trim($pm[1]);
-                    }
-                }
-
-                if($studentChosen){
-                    $studentChosenLower = strtolower(trim((string)$studentChosen));
-                    $cleanTargetBId = strtolower(preg_replace('/^b\-/i', '', $targetBId));
-                    $cleanStudentChosen = strtolower(preg_replace('/^b\-/i', '', $studentChosenLower));
-
-                    if($targetBId && (strcasecmp($studentChosen, $targetBId) === 0 || strcasecmp($cleanStudentChosen, $cleanTargetBId) === 0)){
-                        $correctPairs++;
-                    } elseif($targetBText && (strcasecmp($studentChosenLower, $targetBText) === 0 || strcasecmp($cleanStudentChosen, $targetBText) === 0 || (strlen($targetBText) > 2 && strpos($studentChosenLower, $targetBText) !== false))){
-                        $correctPairs++;
-                    }
-                }
-            }
-
-            $earnedPts = round($pairPts * $correctPairs, 2);
-            $isCorrect = ($correctPairs === count($mPairs) && count($mPairs) > 0);
-        } elseif($type === 'multi_select' || $type === 'multiple_answers'){
-            // Normalize selected option IDs
-            $selectedOpts = [];
-            if(is_array($rawGiven)){
-                if(array_keys($rawGiven) !== range(0, count($rawGiven) - 1)){
-                    $selectedOpts = array_values($rawGiven);
-                } else {
-                    $selectedOpts = $rawGiven;
-                }
-            } elseif(is_string($rawGiven) && $rawGiven !== ''){
-                $decoded = json_decode($rawGiven, true);
-                if(is_array($decoded)){
-                    $selectedOpts = (array_keys($decoded) !== range(0, count($decoded) - 1)) ? array_values($decoded) : $decoded;
-                } else {
-                    $selectedOpts = array_map('trim', explode(',', $rawGiven));
-                }
-            }
-
-            if(empty($correctOptionIds) && !empty($correct)){
-                $correctOptionIds = array_map('trim', explode(',', $correct));
-            }
-
-            $correctCount = 0;
-            $incorrectCount = 0;
-            foreach($selectedOpts as $so){
-                $soStr = trim((string)$so);
-                $isMatch = false;
-                foreach($correctOptionIds as $co){
-                    if(strcasecmp($soStr, trim((string)$co)) === 0){
-                        $isMatch = true; break;
-                    }
-                }
-                if($isMatch) $correctCount++;
-                else $incorrectCount++;
-            }
-
-            // Automatic zero points if any wrong selection or missed option (exact match required)
-            $isCorrect = (count($correctOptionIds) > 0 && $correctCount === count($correctOptionIds) && $incorrectCount === 0);
-            $earnedPts = $isCorrect ? $pts : 0.0;
-        } elseif($type === 'multiple_choice'){
-            $targetOptId = $correctOptionIds[0] ?? '';
-            $submittedOptId = is_string($rawGiven) ? trim($rawGiven) : '';
-
-            $parseIdx = function($val, $oList){
-                $s = trim((string)$val);
-                if(!$s) return -1;
-                if(strlen($s) === 1 && ctype_alpha($s)){
-                    $idx = ord(strtoupper($s)) - 65;
-                    if(isset($oList[$idx])) return $idx;
-                }
-                if(preg_match('/^([a-zA-Z])[\.\)\:\-\s]+/i', $s, $m)){
-                    $idx = ord(strtoupper($m[1])) - 65;
-                    if(isset($oList[$idx])) return $idx;
-                }
-                if(is_numeric($s) && isset($oList[intval($s)])){
-                    return intval($s);
-                }
-                $cleanVal = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $s)));
-                foreach($oList as $k => $optText){
-                    $cleanOpt = strtolower(trim(preg_replace('/^[a-zA-Z0-9][\.\)\:\-\s]+/i', '', $optText)));
-                    if(strcasecmp(trim($optText), $s) === 0 || $cleanOpt === $cleanVal || $cleanOpt === strtolower($s) || strtolower($optText) === $cleanVal){
-                        return $k;
-                    }
-                }
-                return -1;
-            };
-
-            if($targetOptId && strcasecmp($submittedOptId, $targetOptId) === 0){
-                $isCorrect = true;
-            } elseif(!empty($opts)){
-                $correctIdx = $parseIdx($correct, $opts);
-                $givenIdx   = $parseIdx($submittedOptId, $opts);
-                if($correctIdx >= 0 && $givenIdx >= 0 && $correctIdx === $givenIdx){
-                    $isCorrect = true;
-                } elseif(strcasecmp($submittedOptId, $correct) === 0 && $submittedOptId !== ''){
-                    $isCorrect = true;
-                }
-            } elseif(strcasecmp($submittedOptId, $correct) === 0 && $submittedOptId !== ''){
-                $isCorrect = true;
-            }
-            $earnedPts = $isCorrect ? $pts : 0;
-        } elseif($type === 'true_false'){
-            $truthVal = intval($qr['truth_value'] ?? 1);
-            $givenStr = strtolower(trim((string)$rawGiven));
-            $isGivenTrue = in_array($givenStr, ['true', 't', '1']);
-            $isGivenFalse = in_array($givenStr, ['false', 'f', '0']);
-
-            if(($truthVal == 1 && $isGivenTrue) || ($truthVal == 0 && $isGivenFalse)){
-                $isCorrect = true; $earnedPts = $pts;
-            } elseif(in_array(strtolower($correct), ['true', 't', '1']) && $isGivenTrue){
-                $isCorrect = true; $earnedPts = $pts;
-            } elseif(in_array(strtolower($correct), ['false', 'f', '0']) && $isGivenFalse){
-                $isCorrect = true; $earnedPts = $pts;
-            }
-        } elseif($type === 'modified_true_false'){
-            $truthVal = intval($qr['truth_value'] ?? 1);
-            $givenObj = is_array($rawGiven) ? $rawGiven : (is_string($rawGiven) ? json_decode($rawGiven, true) ?: ['truth' => $rawGiven] : []);
-            $givenTruth = strtolower(trim($givenObj['truth'] ?? ''));
-            $givenCorr  = strtolower(trim($givenObj['correction'] ?? ($givenObj['replacement'] ?? '')));
-
-            if($truthVal == 1){
-                if(in_array($givenTruth, ['true', 't', '1'])){ $isCorrect = true; $earnedPts = $pts; }
-            } else {
-                $halfPts = round($pts / 2.0, 2);
-                if(in_array($givenTruth, ['false', 'f', '0'])){
-                    $earnedPts += $halfPts;
-                    $expectedCorr = strtolower(trim($qr['correct_replacement'] ?? ''));
-                    if($expectedCorr && (strpos($givenCorr, $expectedCorr) !== false || levenshtein($givenCorr, $expectedCorr) <= 2)){
-                        $earnedPts += ($pts - $halfPts);
-                        $isCorrect = true;
-                    }
-                }
-            }
-        } elseif($type === 'identification'){
-            $givenText = strtolower(trim((string)$rawGiven));
-            $correctText = strtolower(trim($correct));
-            $accList = array_map('strtolower', array_map('trim', $acceptable));
-            $accList[] = $correctText;
-
-            foreach($accList as $acc){
-                if($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)){
-                    $isCorrect = true; $earnedPts = $pts;
-                    break;
-                }
-            }
-        } elseif($type === 'enumeration'){
-            $correctItems = !empty($acceptable) ? $acceptable : array_values(array_filter(array_map('trim', explode(',', strtolower($correct)))));
-            $givenItems   = is_array($rawGiven) ? $rawGiven : array_values(array_filter(array_map('trim', explode(',', strtolower((string)$rawGiven)))));
-            $matched = 0;
-            foreach($correctItems as $ci){
-                $ciClean = strtolower(trim($ci));
-                foreach($givenItems as $gi){
-                    $giClean = strtolower(trim($gi));
-                    if($ciClean === $giClean || strpos($giClean, $ciClean) !== false || levenshtein($giClean, $ciClean) <= 1){
-                        $matched++;
-                        break;
-                    }
-                }
-            }
-            $earnedPts = count($correctItems) > 0 ? round($pts * min(1.0, $matched / count($correctItems)), 2) : 0;
-            $isCorrect = ($earnedPts >= $pts);
-        } else {
-            $givenStr = is_string($rawGiven) ? trim($rawGiven) : (is_array($rawGiven) ? json_encode($rawGiven) : '');
-            $isCorrect = (strcasecmp($givenStr, $correct) === 0 && $givenStr !== '');
-            $earnedPts = $isCorrect ? $pts : 0;
-        }
-
-        return [
-            'id'                => $qId,
-            'question_text'     => $qr['question_text'],
-            'topic'             => $qr['topic'] ?: 'General',
-            'question_type'     => $type,
-            'options'           => $opts,
-            'options_data'      => $optsData,
-            'correct_option_ids'=> $correctOptionIds,
-            'matching_pairs'    => $mPairs,
-            'truth_value'       => $qr['truth_value'] ?? null,
-            'correct_replacement'=> $qr['correct_replacement'] ?? null,
-            'incorrect_phrase'  => $qr['incorrect_phrase'] ?? null,
-            'correct_answer'    => $correct ?: ($type === 'essay' ? 'Teacher Grading / Rubric' : ''),
-            'points'            => $pts,
-            'given_answer'      => $rawGiven,
-            'is_correct'        => $isCorrect,
-            'earned_points'     => $earnedPts,
-            'relevance_pct'     => $relevancePct
-        ];
-    };
-
     // Get questions with correct answers
     $qs = $conn->query("SELECT * FROM quiz_questions WHERE quiz_id=$actualQuizId OR quiz_id=$quiz_id ORDER BY id");
     $questions = [];
     while($r = $qs->fetch_assoc()){
         $qId = intval($r['id']);
         $rawGiven = $answers[$qId] ?? null;
-        $evalRes = $evaluateQuestion($r, $rawGiven, $essayScoresMap, $moduleTopics);
+        $evalRes = evaluateQuizQuestionInClasswork($r, $rawGiven, $essayScoresMap, $moduleTopics, $conn);
         $questions[] = $evalRes;
     }
 
     if(ob_get_length()) ob_clean();
     echo json_encode([
         'success'          => true,
+        'submission_id'    => intval($sub['id']),
         'quiz_id'          => $actualQuizId,
         'student_code'     => $student_code,
         'student_name'     => trim(($sub['first_name'] ?? '').' '.($sub['last_name'] ?? '')),
@@ -582,19 +594,20 @@ if($action === 'student_answers'){
     exit;
 }
 
-// ── Teacher / Dept Head: Save / Edit Student Essay Score ───────────────────
-if($action === 'save_essay_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+// ── Teacher / Dept Head: Save / Edit Student Question Score (All Question Types) ──
+if(($action === 'save_essay_score' || $action === 'save_question_score' || $action === 'override_question_grade') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $quiz_id      = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $student_code = $conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? '');
     $question_id  = intval($_POST['question_id'] ?? $_GET['question_id'] ?? 0);
-    $new_pts      = floatval($_POST['score'] ?? $_GET['score'] ?? 0);
+    $new_pts      = floatval($_POST['score'] ?? ($_POST['teacher_score'] ?? ($_GET['score'] ?? 0)));
 
     if(!$quiz_id || !$student_code || !$question_id){
+        if(ob_get_length()) ob_clean();
         echo json_encode(['success'=>false, 'msg'=>'Missing required parameters']);
         exit;
     }
 
-    $subQ = $conn->query("SELECT id, quiz_id, score, total_points, answers, essay_scores FROM quiz_submissions WHERE quiz_id=$quiz_id AND student_code='$student_code' LIMIT 1");
+    $subQ = $conn->query("SELECT id, quiz_id, score, total_points, answers, essay_scores, teacher_overrides FROM quiz_submissions WHERE quiz_id=$quiz_id AND student_code='$student_code' LIMIT 1");
     if(!$subQ || $subQ->num_rows === 0){
         // Try finding submission by linked quiz IDs
         $qz = $conn->query("SELECT title, teacher_code, class_id FROM quizzes WHERE id=$quiz_id LIMIT 1");
@@ -602,11 +615,12 @@ if($action === 'save_essay_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPER
         if($qInfo){
             $qTitle = $conn->real_escape_string($qInfo['title']);
             $tCode  = $conn->real_escape_string($qInfo['teacher_code']);
-            $subQ = $conn->query("SELECT s.id, s.quiz_id, s.score, s.total_points, s.answers, s.essay_scores FROM quiz_submissions s JOIN quizzes q ON s.quiz_id=q.id WHERE q.title='$qTitle' AND q.teacher_code='$tCode' AND s.student_code='$student_code' LIMIT 1");
+            $subQ = $conn->query("SELECT s.id, s.quiz_id, s.score, s.total_points, s.answers, s.essay_scores, s.teacher_overrides FROM quiz_submissions s JOIN quizzes q ON s.quiz_id=q.id WHERE q.title='$qTitle' AND q.teacher_code='$tCode' AND s.student_code='$student_code' LIMIT 1");
         }
     }
 
     if(!$subQ || $subQ->num_rows === 0){
+        if(ob_get_length()) ob_clean();
         echo json_encode(['success'=>false, 'msg'=>'Student submission not found']);
         exit;
     }
@@ -616,18 +630,27 @@ if($action === 'save_essay_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPER
     $actualQuizId = intval($sub['quiz_id']);
 
     // Check question max points
-    $qRow = $conn->query("SELECT points FROM quiz_questions WHERE id=$question_id LIMIT 1");
-    $maxPts = ($qRow && $qRow->num_rows > 0) ? floatval($qRow->fetch_assoc()['points']) : 10;
+    $qRow = $conn->query("SELECT points, question_type FROM quiz_questions WHERE id=$question_id LIMIT 1");
+    $qMeta = ($qRow && $qRow->num_rows > 0) ? $qRow->fetch_assoc() : [];
+    $maxPts = floatval($qMeta['points'] ?? 1);
+    if($maxPts <= 0) $maxPts = 1.0;
     if($new_pts < 0) $new_pts = 0;
     if($new_pts > $maxPts) $new_pts = $maxPts;
 
-    // Update essay_scores map
+    // Update essay_scores map & teacher_overrides
+    $overridesMap = json_decode($sub['teacher_overrides'] ?? '{}', true) ?: [];
     $essayScoresMap = json_decode($sub['essay_scores'] ?? '{}', true) ?: [];
+    $overridesMap[$question_id] = $new_pts;
     $essayScoresMap[$question_id] = $new_pts;
+    $overridesJson = $conn->real_escape_string(json_encode($overridesMap));
     $essayScoresJson = $conn->real_escape_string(json_encode($essayScoresMap));
 
     // Get class module topics to test essay connection if needed
-    $classId = intval($quiz['class_id'] ?? 0);
+    $classId = 0;
+    $qzInfo = $conn->query("SELECT class_id FROM quizzes WHERE id=$actualQuizId OR id=$quiz_id LIMIT 1");
+    if($qzInfo && $qzInfo->num_rows > 0){
+        $classId = intval($qzInfo->fetch_assoc()['class_id'] ?? 0);
+    }
     $moduleTopics = [];
     if($classId > 0){
         $mtq = $conn->query("SELECT title, topic, description FROM class_modules WHERE class_id=$classId");
@@ -644,44 +667,63 @@ if($action === 'save_essay_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPER
     $qs = $conn->query("SELECT * FROM quiz_questions WHERE quiz_id=$actualQuizId OR quiz_id=$quiz_id");
     $totalScore = 0;
     $totalPoints = 0;
+    $correctCount = 0;
+    $wrongCount = 0;
+    $targetIsCorrect = ($new_pts >= $maxPts);
+
+    $overridesCombined = $overridesMap + $essayScoresMap;
 
     while($qr = $qs->fetch_assoc()){
         $qId = intval($qr['id']);
         $rawGiven = $answers[$qId] ?? null;
-        $evalRes = $evaluateQuestion($qr, $rawGiven, $essayScoresMap, $moduleTopics);
+        $evalRes = evaluateQuizQuestionInClasswork($qr, $rawGiven, $overridesCombined, $moduleTopics, $conn);
         $totalScore += $evalRes['earned_points'];
         $totalPoints += floatval($qr['points'] ?? 1);
+
+        if($evalRes['is_correct']){
+            $correctCount++;
+        } else {
+            $wrongCount++;
+        }
+
+        if($qId === $question_id){
+            $targetIsCorrect = $evalRes['is_correct'];
+        }
     }
 
     $totalScore = round($totalScore, 2);
-    $conn->query("UPDATE quiz_submissions SET score=$totalScore, essay_scores='$essayScoresJson' WHERE id=$sub_id");
+    $conn->query("UPDATE quiz_submissions SET score=$totalScore, final_score=$totalScore, total_points=$totalPoints, teacher_overrides='$overridesJson', essay_scores='$essayScoresJson' WHERE id=$sub_id");
 
     // Sync to class_record_scores
-    $qzInfo = $conn->query("SELECT class_id FROM quizzes WHERE id=$actualQuizId LIMIT 1");
-    $cId = $qzInfo && $qzInfo->num_rows > 0 ? intval($qzInfo->fetch_assoc()['class_id']) : 0;
-    if($cId > 0){
-        $syncQ = $conn->query("SELECT id, max_score FROM class_record_columns WHERE quiz_id IN ($actualQuizId, $quiz_id) AND class_id=$cId LIMIT 1");
+    if($classId > 0){
+        $syncQ = $conn->query("SELECT id, max_score FROM class_record_columns WHERE quiz_id IN ($actualQuizId, $quiz_id) AND class_id=$classId LIMIT 1");
         if($syncQ && $syncQ->num_rows > 0){
             $sRow = $syncQ->fetch_assoc();
             $colId = intval($sRow['id']);
             $maxScore = floatval($sRow['max_score']);
             $scaled = ($totalPoints > 0 && $maxScore > 0) ? round(($totalScore / $totalPoints) * $maxScore, 2) : $totalScore;
             $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
-                          VALUES ($colId, $cId, '$student_code', $scaled)
+                          VALUES ($colId, $classId, '$student_code', $scaled)
                           ON DUPLICATE KEY UPDATE score = $scaled");
         }
     }
 
     $pct = $totalPoints > 0 ? round(($totalScore / $totalPoints) * 100, 1) : 0;
 
+    if(ob_get_length()) ob_clean();
     echo json_encode([
         'success'      => true,
-        'msg'          => 'Essay score saved successfully and synced to Class Record!',
+        'msg'          => 'Question score saved successfully and synced to Class Record!',
         'question_id'  => $question_id,
+        'teacher_score'=> $new_pts,
         'earned_points'=> $new_pts,
+        'is_correct'   => $targetIsCorrect,
+        'max_points'   => $maxPts,
         'new_score'    => $totalScore,
         'total_points' => $totalPoints,
-        'percentage'   => $pct
+        'percentage'   => $pct,
+        'correct_count'=> $correctCount,
+        'wrong_count'  => $wrongCount
     ]);
     exit;
 }

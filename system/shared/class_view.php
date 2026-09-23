@@ -3750,8 +3750,8 @@ function viewStudentAnswers(quizId, studentCode){
       + '<div style="min-width:70px;"><div id="saTopScore" style="font-size:15px;font-weight:800;color:#0f172a;line-height:1.2;">' + r.score + ' / ' + r.total_points + '</div><div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700;margin-top:2px;">Score</div></div>'
       + '<div style="min-width:70px;"><div id="saTopPct" style="font-size:15px;font-weight:800;color:#4f46e5;line-height:1.2;">' + pct + '%</div><div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700;margin-top:2px;">Percentage</div></div>'
       + '<div style="min-width:110px;"><div style="display:flex;align-items:center;justify-content:center;gap:4px;">'
-      + '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:800;"><i class="fa fa-check"></i> ' + correctCount + '</span>'
-      + '<span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:800;"><i class="fa fa-times"></i> ' + wrongCount + '</span>'
+      + '<span id="saTopCorrectBadge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:800;"><i class="fa fa-check"></i> ' + correctCount + '</span>'
+      + '<span id="saTopWrongBadge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:800;"><i class="fa fa-times"></i> ' + wrongCount + '</span>'
       + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Correct / Wrong</div></div>'
       + '<div style="min-width:110px;"><div style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + intBg + ';color:' + intClr + ';display:inline-block;">' + intTxt + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Integrity</div></div>'
       + '<div style="min-width:110px;"><div style="font-size:11.5px;font-weight:600;color:#475569;line-height:1.2;">' + r.submitted_at + '</div><div style="font-size:10px;color:#64748b;margin-top:2px;text-transform:uppercase;font-weight:700;">Submitted</div></div>'
@@ -3927,14 +3927,14 @@ function viewStudentAnswers(quizId, studentCode){
 
         var topicTag = (q.topic && q.topic !== 'General') ? '<span style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-size:9.5px;font-weight:700;"><i class="fa fa-tag"></i> ' + escapeCqHtml(q.topic) + '</span>' : '';
 
-        html += '<div style="background:#fff;border:1px solid ' + cardBorder + ';border-left:' + cardLeftBorder + ';border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.02);">'
+        html += '<div id="cvQuestionCard_' + q.id + '" style="background:#fff;border:1px solid ' + cardBorder + ';border-left:' + cardLeftBorder + ';border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.02);">'
           + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">'
           + '<div style="display:flex;align-items:center;gap:5px;">'
           + '<span style="background:#f1f5f9;color:#0f172a;padding:2px 6px;border-radius:5px;font-size:10.5px;font-weight:800;">#' + (i + 1) + '</span>'
           + '<span style="background:' + typeBg + ';color:' + typeClr + ';padding:2px 6px;border-radius:4px;font-size:9.5px;font-weight:800;text-transform:uppercase;">' + typeLabel + '</span>'
           + topicTag
           + '</div>'
-          + '<div>' + statusBadge + '</div>'
+          + '<div id="cvStatusBadge_' + q.id + '">' + statusBadge + '</div>'
           + '</div>'
           + '<div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.35;margin-bottom:8px;">' + escapeCqHtml(q.question_text) + '</div>';
 
@@ -4278,6 +4278,25 @@ function viewStudentAnswers(quizId, studentCode){
           }
         }
 
+        var halfPoints = Math.round((q.points / 2.0) * 10) / 10;
+        var curScore = (q.earned_points !== undefined) ? q.earned_points : (q.is_correct ? q.points : 0);
+
+        var adjustBarHtml = '<div id="cvAdjustBar_' + q.id + '" style="margin-top:10px;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">'
+          + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
+          + '<span style="font-size:11.5px;font-weight:700;color:#334155;display:flex;align-items:center;gap:4px;"><i class="fa fa-sliders" style="color:#6366f1;"></i> Adjust Points:</span>'
+          + '<button type="button" onclick="quickAdjustScoreClassView(' + (r.submission_id || 0) + ',' + q.id + ',' + (r.quiz_id || quizId) + ',\'' + escapeCqAttr(studentCode) + '\',' + q.points + ',' + q.points + ')" style="background:#16a34a;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(22,163,74,0.2);" title="Mark Correct (Full Points)"><i class="fa fa-check"></i> Correct (+' + q.points + ' pts)</button>'
+          + (q.points > 1 ? ('<button type="button" onclick="quickAdjustScoreClassView(' + (r.submission_id || 0) + ',' + q.id + ',' + (r.quiz_id || quizId) + ',\'' + escapeCqAttr(studentCode) + '\',' + halfPoints + ',' + q.points + ')" style="background:#eab308;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(234,179,8,0.2);" title="Mark Half Points"><i class="fa fa-adjust"></i> Half (' + halfPoints + ' pts)</button>') : '')
+          + '<button type="button" onclick="quickAdjustScoreClassView(' + (r.submission_id || 0) + ',' + q.id + ',' + (r.quiz_id || quizId) + ',\'' + escapeCqAttr(studentCode) + '\',0,' + q.points + ')" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(220,38,38,0.2);" title="Mark Wrong (0 Points)"><i class="fa fa-times"></i> Wrong (0 pts)</button>'
+          + '</div>'
+          + '<div style="display:flex;align-items:center;gap:5px;">'
+          + '<span style="font-size:11px;color:#64748b;font-weight:600;">Custom:</span>'
+          + '<input type="number" id="cvCustomScore_' + q.id + '" value="' + curScore + '" min="0" max="' + q.points + '" step="0.5" style="width:55px;padding:3px 5px;border:1.5px solid #cbd5e1;border-radius:5px;font-size:11.5px;font-weight:800;text-align:center;background:#fff;color:#0f172a;">'
+          + '<span style="font-size:11px;font-weight:700;color:#64748b;">/ ' + q.points + ' pts</span>'
+          + '<button type="button" id="cvBtnCustomScore_' + q.id + '" onclick="saveCustomScoreClassView(' + (r.submission_id || 0) + ',' + q.id + ',' + (r.quiz_id || quizId) + ',\'' + escapeCqAttr(studentCode) + '\',' + q.points + ')" style="background:#4f46e5;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:0 1px 2px rgba(79,70,229,0.2);"><i class="fa fa-save"></i> Set</button>'
+          + '</div>'
+          + '</div>';
+
+        html += adjustBarHtml;
         html += '</div>';
       });
     }
@@ -4286,6 +4305,109 @@ function viewStudentAnswers(quizId, studentCode){
     document.getElementById('answersModalBody').innerHTML = html;
   }).fail(function(xhr, status, err){
     document.getElementById('answersModalBody').innerHTML = '<div style="padding:30px;text-align:center;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Failed to load student answers. (' + (err || status) + ')</p></div>';
+  });
+}
+
+function quickAdjustScoreClassView(subId, qId, quizId, studentCode, scoreVal, maxPts){
+  var inp = document.getElementById('cvCustomScore_' + qId);
+  if(inp) inp.value = scoreVal;
+  saveCustomScoreClassView(subId, qId, quizId, studentCode, maxPts);
+}
+
+function saveCustomScoreClassView(subId, qId, quizId, studentCode, maxPts){
+  var inp = document.getElementById('cvCustomScore_' + qId);
+  var btn = document.getElementById('cvBtnCustomScore_' + qId);
+  var scoreVal = inp ? parseFloat(inp.value) : 0;
+  if(isNaN(scoreVal) || scoreVal < 0) scoreVal = 0;
+  if(scoreVal > maxPts) scoreVal = maxPts;
+
+  var origHtml = btn ? btn.innerHTML : '';
+  if(btn){
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+  }
+
+  $.ajax({
+    url: CLASSWORK_DATA_URL,
+    type: 'POST',
+    data: {
+      action: 'override_question_grade',
+      quiz_id: quizId,
+      student_code: studentCode,
+      submission_id: subId,
+      question_id: qId,
+      teacher_score: scoreVal,
+      score: scoreVal
+    },
+    dataType: 'text'
+  }).done(function(rawText){
+    var res;
+    try {
+      var jsonStart = rawText.indexOf('{');
+      var jsonEnd = rawText.lastIndexOf('}');
+      if(jsonStart !== -1 && jsonEnd !== -1){
+        res = JSON.parse(rawText.substring(jsonStart, jsonEnd + 1));
+      } else {
+        res = JSON.parse(rawText.trim());
+      }
+    } catch(e){
+      res = null;
+    }
+
+    if(btn){
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa fa-check"></i>';
+      btn.style.background = '#16a34a';
+      setTimeout(function(){
+        btn.innerHTML = origHtml || '<i class="fa fa-save"></i> Set';
+        btn.style.background = '#4f46e5';
+      }, 1500);
+    }
+
+    if(res && res.success){
+      var isCorr = res.is_correct;
+      var earned = res.teacher_score !== undefined ? res.teacher_score : (res.earned_points !== undefined ? res.earned_points : scoreVal);
+      var cardBorder = isCorr ? '#86efac' : (earned > 0 ? '#fde68a' : '#fca5a5');
+      var cardLeftBorder = isCorr ? '4px solid #22c55e' : (earned > 0 ? '4px solid #f59e0b' : '4px solid #ef4444');
+
+      var card = document.getElementById('cvQuestionCard_' + qId);
+      if(card){
+        card.style.border = '1px solid ' + cardBorder;
+        card.style.borderLeft = cardLeftBorder;
+      }
+
+      var badgeEl = document.getElementById('cvStatusBadge_' + qId);
+      if(badgeEl){
+        var badgeHtml = '';
+        if(isCorr){
+          badgeHtml = '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-check-circle" style="color:#16a34a;font-size:12px;"></i> CORRECT (+' + earned + '/' + maxPts + ' pts)</span>';
+        } else if(earned > 0){
+          badgeHtml = '<span style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-adjust" style="color:#d97706;font-size:12px;"></i> PARTIAL (+' + earned + '/' + maxPts + ' pts)</span>';
+        } else {
+          badgeHtml = '<span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-times-circle" style="color:#dc2626;font-size:12px;"></i> WRONG (0/' + maxPts + ' pts)</span>';
+        }
+        badgeEl.innerHTML = badgeHtml;
+      }
+
+      // Update header score displays
+      var scoreEl = document.getElementById('saTopScore');
+      var pctEl = document.getElementById('saTopPct');
+      if(scoreEl && res.new_score !== undefined) scoreEl.textContent = res.new_score + ' / ' + res.total_points;
+      if(pctEl && res.percentage !== undefined) pctEl.textContent = res.percentage + '%';
+
+      var cBadge = document.getElementById('saTopCorrectBadge');
+      var wBadge = document.getElementById('saTopWrongBadge');
+      if(cBadge && res.correct_count !== undefined) cBadge.innerHTML = '<i class="fa fa-check"></i> ' + res.correct_count;
+      if(wBadge && res.wrong_count !== undefined) wBadge.innerHTML = '<i class="fa fa-times"></i> ' + res.wrong_count;
+    } else {
+      alert(res && res.msg ? res.msg : 'Failed to save question score.');
+    }
+  }).fail(function(xhr, status, err){
+    if(btn){
+      btn.disabled = false;
+      btn.innerHTML = origHtml || '<i class="fa fa-save"></i> Set';
+    }
+    alert('Error saving score: ' + (err || status));
   });
 }
 

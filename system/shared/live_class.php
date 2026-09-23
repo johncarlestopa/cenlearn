@@ -1214,7 +1214,7 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       display: flex; align-items: center; justify-content: center;
-      z-index: 999999; opacity: 0; pointer-events: none;
+      z-index: 99999999 !important; opacity: 0; pointer-events: none;
       transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       padding: 16px;
     }
@@ -2285,6 +2285,7 @@ var peers = {}, dataChannels = {};
 var _prevStats = {};
 var micOn = true, camOn = true, screenOn = false;
 var currentSessionId = null, currentRoomId = null, inCall = false;
+var _leavingByUnload = false;
 var teacherPeerId = null;
 var currentPresenter = null; // { peerId, name, isTeacher, title }
 var statusPollInterval = null, sessRefreshInterval = null;
@@ -2508,39 +2509,41 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Auto-resume active session on page reload (preserves online class uninterrupted)
+  // Auto-resume active session on page reload (ONLY if the user was actively inside the call before reload)
   try {
     var savedSession = sessionStorage.getItem('cenlearn_active_live_' + CLASS_ID);
-    var targetSessId = 0, targetRoomId = '', savedRole = '';
     if(savedSession){
       var parsed = JSON.parse(savedSession);
-      if(parsed && parsed.sessionId){
-        targetSessId = parsed.sessionId;
-        targetRoomId = parsed.roomId || '';
-        savedRole = parsed.role || '';
+      var targetSessId = (parsed && parsed.sessionId) ? parseInt(parsed.sessionId, 10) : 0;
+      var targetRoomId = (parsed && parsed.roomId) ? parsed.roomId : '';
+      var savedRole    = (parsed && parsed.role) ? parsed.role : '';
+
+      if(targetSessId > 0){
+        $.ajax({
+          url: 'live_handler.php',
+          type: 'GET',
+          data: {action: 'session_status', session_id: targetSessId, class_id: CLASS_ID, _ts: Date.now()},
+          cache: false,
+          dataType: 'json',
+          success: function(r){
+            if(r && r.status === 'live' && r.session_id && r.room_id){
+              if(IS_TEACHER){
+                sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: r.session_id, roomId: r.room_id, role: 'TEACHER'}));
+                joinCall(r.session_id, r.room_id);
+              } else {
+                sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: r.session_id, roomId: r.room_id, role: 'STUDENT'}));
+                joinAsStudent(r.session_id, r.room_id);
+              }
+            } else {
+              sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID);
+            }
+          },
+          error: function(){
+            sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID);
+          }
+        });
       }
     }
-
-    $.ajax({
-      url: 'live_handler.php',
-      type: 'GET',
-      data: {action: 'session_status', session_id: targetSessId, class_id: CLASS_ID, _ts: Date.now()},
-      cache: false,
-      dataType: 'json',
-      success: function(r){
-        if(r && r.status === 'live' && r.session_id && r.room_id){
-          if(IS_TEACHER){
-            sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: r.session_id, roomId: r.room_id, role: 'TEACHER'}));
-            joinCall(r.session_id, r.room_id);
-          } else {
-            sessionStorage.setItem('cenlearn_active_live_' + CLASS_ID, JSON.stringify({sessionId: r.session_id, roomId: r.room_id, role: 'STUDENT'}));
-            joinAsStudent(r.session_id, r.room_id);
-          }
-        } else {
-          sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID);
-        }
-      }
-    });
   } catch(e){}
 });
 
@@ -2735,11 +2738,13 @@ function stopCall(){
 
   // 6. Stop student detection & engagement engines
   if(!IS_TEACHER){
-    stopFaceDetection();
-    stopActivityDetection();
-    stopConnMonitor();
-    if(currentSessionId && _leavingByUnload){
-      navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
+    try { stopFaceDetection(); } catch(e){}
+    try { stopActivityDetection(); } catch(e){}
+    try { stopConnMonitor(); } catch(e){}
+    if(currentSessionId && typeof _leavingByUnload !== 'undefined' && _leavingByUnload){
+      try {
+        navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
+      } catch(e){}
     }
   }
 
@@ -3600,10 +3605,13 @@ function terminateStudentCall(msg){
   if(myStream){ myStream.getTracks().forEach(function(t){ t.stop(); }); myStream = null; }
   if(screenStream){ screenStream.getTracks().forEach(function(t){ t.stop(); }); screenStream = null; }
   if(pptCanvasStream){ pptCanvasStream.getTracks().forEach(function(t){ t.stop(); }); pptCanvasStream = null; }
-  stopActivityDetection();
-  stopConnMonitor();
+  try { stopActivityDetection(); } catch(e){}
+  try { stopConnMonitor(); } catch(e){}
+  try { stopCall(); } catch(e){}
   showToast(msg || 'The teacher has ended the online class.', 'red');
-  setTimeout(function(){ stopCall(); location.reload(); }, 500);
+  setTimeout(function(){
+    window.location.href = 'class_view?id=' + CLASS_ID;
+  }, 1000);
 }
 
 /* ── Student Reconnect Helper with Zero-Cache Fast Verification ── */
@@ -4060,6 +4068,13 @@ function handleDataMsg(raw, peerId){
 
     if(data.type === 'session_ended'){
       terminateStudentCall('The teacher has ended the online class.');
+    }
+
+    if(data.type === 'peer_leave'){
+      removeTile(peerId || data.peerId, data.userCode, data.name);
+      if(IS_TEACHER && data.name){
+        showToast(escHtml(data.name) + ' left the class.', 'blue');
+      }
     }
 
     if(data.type === 'force_mute' && !IS_TEACHER){
@@ -5762,11 +5777,13 @@ function leaveCall(){
       type: 'danger',
       icon: 'fa-phone-slash',
       title: 'End Live Session?',
-      desc: 'Are you sure you want to end the live session for everyone? <strong>All connected students will be disconnected.</strong>',
+      desc: 'Are you sure you want to end the live session for everyone? <strong>All connected students will be disconnected immediately.</strong>',
       confirmText: 'Yes, End Session',
       confirmClass: 'lc-dialog-btn-confirm-danger',
       confirmIcon: 'fa-stop-circle',
       onConfirm: function(done) {
+        _sessionEndHandled = true;
+        try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
         if(currentSessionId){
           // Broadcast session_ended to all connected peers immediately
           Object.keys(dataChannels).forEach(function(pid){
@@ -5775,37 +5792,79 @@ function leaveCall(){
               try { dc.send(JSON.stringify({type:'session_ended', sessionId:currentSessionId})); } catch(e){}
             }
           });
-          try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
           $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
             done();
             setTimeout(function(){
-              stopCall(); location.reload();
-            }, 300);
+              stopCall();
+              showToast('Live session ended.', 'blue');
+              location.reload();
+            }, 200);
           }, 'json').fail(function(){
             done();
             setTimeout(function(){
-              stopCall(); location.reload();
-            }, 300);
+              stopCall();
+              showToast('Live session ended.', 'blue');
+              location.reload();
+            }, 200);
           });
         } else {
-          try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
           done();
-          stopCall(); location.reload();
+          stopCall();
+          location.reload();
         }
       }
     });
   } else {
-    var sid = currentSessionId;
-    try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
-    if(sid) $.post('live_handler.php', {action:'leave', session_id:sid}, function(){});
-    stopCall();
-    location.reload();
+    showLiveConfirm({
+      type: 'warning',
+      icon: 'fa-sign-out',
+      title: 'Leave Online Class?',
+      desc: 'Are you sure you want to leave this online class? You can rejoin anytime while the class is still active.',
+      confirmText: 'Yes, Leave Class',
+      confirmClass: 'lc-dialog-btn-confirm-danger',
+      confirmIcon: 'fa-sign-out',
+      onConfirm: function(done) {
+        _explicitStudentLeave = true;
+        _sessionEndHandled = true;
+        var sid = currentSessionId;
+        try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
+
+        // 1. Broadcast peer_leave to teacher & classmates immediately
+        Object.keys(dataChannels).forEach(function(pid){
+          var dc = dataChannels[pid];
+          if(dc && dc.readyState === 'open'){
+            try { dc.send(JSON.stringify({type:'peer_leave', peerId:MY_PEER_ID, userCode:MY_CODE, name:MY_NAME})); } catch(e){}
+          }
+        });
+
+        // 2. Fire Beacon & AJAX to record leave time in attendance
+        if(sid){
+          try {
+            if(navigator.sendBeacon){
+              navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:sid}));
+            }
+          } catch(e){}
+          try {
+            $.post('live_handler.php', {action:'leave', session_id:sid});
+          } catch(e){}
+        }
+
+        // 3. Close dialog & stop all streams
+        done();
+        try { stopCall(); } catch(e){}
+
+        // 4. Smoothly navigate the student back to class overview
+        setTimeout(function(){
+          window.location.href = 'class_view?id=' + CLASS_ID;
+        }, 150);
+      }
+    });
   }
 }
 
 /* ── beforeunload: confirm before accidental reload/exit while in active call ── */
 window.addEventListener('beforeunload', function(e){
-  if(inCall && currentSessionId){
+  if(inCall && currentSessionId && !_explicitStudentLeave && !_sessionEndHandled){
     // Keep active session in sessionStorage so page reload resumes seamlessly
     e.preventDefault();
     e.returnValue = 'You are in an active online class. Reloading will reconnect your call.';

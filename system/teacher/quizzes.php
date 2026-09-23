@@ -2697,12 +2697,12 @@ function viewStudentAnswers(quizId, studentCode) {
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:800;"><i class="fa fa-check"></i> ${correctCount} Correct</span>
-          <span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:800;"><i class="fa fa-times"></i> ${wrongCount} Wrong</span>
+          <span id="saCorrectCountBadge" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:800;"><i class="fa fa-check"></i> ${correctCount} Correct</span>
+          <span id="saWrongCountBadge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:800;"><i class="fa fa-times"></i> ${wrongCount} Wrong</span>
         </div>
         ${acAlert}
-        <span class="label ${pctBadge}" style="font-size:13px;padding:6px 12px;border-radius:8px;">
-          Score: <strong>${res.score}</strong> / ${res.total_points} (${pct}%)
+        <span id="saScoreDisplay" class="label ${pctBadge}" style="font-size:13px;padding:6px 12px;border-radius:8px;">
+          Score: <strong id="saTotalEarned">${res.score}</strong> / <span id="saTotalPossible">${res.total_points}</span> (<span id="saTotalPct">${pct}</span>%)
         </span>
         <button type="button" onclick="releaseStudentScore(currentActiveQuizId, '${escapeCqAttr(res.student_code)}')" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 4px rgba(2,132,199,0.25);" title="Verify and release score to this student">
           <i class="fa fa-paper-plane"></i> Send Score to Student
@@ -3259,21 +3259,55 @@ function viewStudentAnswers(quizId, studentCode) {
           `;
         }
 
+        const halfPts = Math.round((q.points / 2.0) * 10) / 10;
+        const curEarned = q.earned_points !== undefined ? q.earned_points : (isCorrect ? q.points : 0);
+
+        const pointAdjustBar = `
+          <div id="pointAdjustBar_${q.id}" style="margin-top:12px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:700;color:#334155;display:flex;align-items:center;gap:5px;">
+                <i class="fa fa-sliders" style="color:#6366f1;"></i> Adjust Points:
+              </span>
+              <button type="button" onclick="quickAdjustScore(${res.submission_id || 0}, ${q.id}, ${quizId}, '${escapeCqAttr(studentCode)}', ${q.points}, ${q.points})" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 2px rgba(22,163,74,0.2);" title="Mark Correct (Full Points)">
+                <i class="fa fa-check"></i> Correct (+${q.points} pts)
+              </button>
+              ${q.points > 1 ? `
+              <button type="button" onclick="quickAdjustScore(${res.submission_id || 0}, ${q.id}, ${quizId}, '${escapeCqAttr(studentCode)}', ${halfPts}, ${q.points})" style="background:#eab308;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 2px rgba(234,179,8,0.2);" title="Mark Half Points">
+                <i class="fa fa-adjust"></i> Half (${halfPts} pts)
+              </button>
+              ` : ''}
+              <button type="button" onclick="quickAdjustScore(${res.submission_id || 0}, ${q.id}, ${quizId}, '${escapeCqAttr(studentCode)}', 0, ${q.points})" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 2px rgba(220,38,38,0.2);" title="Mark Wrong (0 Points)">
+                <i class="fa fa-times"></i> Wrong (0 pts)
+              </button>
+            </div>
+            
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:11.5px;color:#64748b;font-weight:600;">Custom:</span>
+              <input type="number" id="customScore_${q.id}" value="${curEarned}" min="0" max="${q.points}" step="0.5" style="width:65px;padding:4px 6px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:800;text-align:center;background:#fff;color:#0f172a;">
+              <span style="font-size:11.5px;font-weight:700;color:#64748b;">/ ${q.points} pts</span>
+              <button type="button" id="btnCustomScore_${q.id}" onclick="saveCustomScore(${res.submission_id || 0}, ${q.id}, ${quizId}, '${escapeCqAttr(studentCode)}', ${q.points})" style="background:#4f46e5;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 2px rgba(79,70,229,0.2);">
+                <i class="fa fa-save"></i> Set Points
+              </button>
+            </div>
+          </div>
+        `;
+
         qHtml += `
-          <div style="background:#fff;border:1.5px solid ${cardBorder};border-left:${cardLeft};border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+          <div id="saQuestionCard_${q.id}" style="background:#fff;border:1.5px solid ${cardBorder};border-left:${cardLeft};border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
               <div style="display:flex;align-items:center;gap:6px;">
                 <span style="font-size:12px;font-weight:800;color:#0f172a;background:#f1f5f9;padding:2px 8px;border-radius:6px;">#${idx+1}</span>
                 <span style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">${typeFormatted}</span>
                 ${topicTag}
               </div>
-              <div>${statusBadge}</div>
+              <div id="saStatusBadge_${q.id}">${statusBadge}</div>
             </div>
             <div style="font-size:13.5px;font-weight:700;color:#0f172a;line-height:1.4;margin-bottom:6px;">
               ${escapeCqHtml(q.question_text)}
             </div>
             ${answerContent}
             ${aiEduBox}
+            ${pointAdjustBar}
           </div>
         `;
       });
@@ -3282,6 +3316,101 @@ function viewStudentAnswers(quizId, studentCode) {
 
     $('#saQuestionsList').html(qHtml);
   }, 'json');
+}
+
+function quickAdjustScore(subId, qId, quizId, studentCode, scoreVal, maxPts) {
+  $('#customScore_' + qId).val(scoreVal);
+  saveCustomScore(subId, qId, quizId, studentCode, maxPts);
+}
+
+function saveCustomScore(subId, qId, quizId, studentCode, maxPts) {
+  var scoreVal = parseFloat($('#customScore_' + qId).val());
+  if(isNaN(scoreVal) || scoreVal < 0) scoreVal = 0;
+  if(scoreVal > maxPts) scoreVal = maxPts;
+
+  var btn = $('#btnCustomScore_' + qId);
+  var origHtml = btn.html();
+  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
+
+  $.ajax({
+    url: QUIZ_HANDLER_URL,
+    type: 'POST',
+    data: {
+      action: 'override_question_grade',
+      quiz_id: quizId,
+      student_code: studentCode,
+      submission_id: subId,
+      question_id: qId,
+      teacher_score: scoreVal
+    },
+    dataType: 'text'
+  }).done(function(rawText) {
+    var res;
+    try {
+      var jsonStart = rawText.indexOf('{');
+      var jsonEnd = rawText.lastIndexOf('}');
+      if(jsonStart !== -1 && jsonEnd !== -1){
+        res = JSON.parse(rawText.substring(jsonStart, jsonEnd + 1));
+      } else {
+        res = JSON.parse(rawText.trim());
+      }
+    } catch(e) {
+      res = null;
+    }
+
+    btn.prop('disabled', false);
+    if(res && res.success) {
+      btn.html('<i class="fa fa-check"></i> Saved!').css('background', '#16a34a');
+      setTimeout(function(){
+        btn.html(origHtml).css('background', '#4f46e5');
+      }, 1500);
+
+      // Update question card visual state instantly
+      var isCorr = res.is_correct;
+      var earned = res.teacher_score;
+      var cardBorder = isCorr ? '#86efac' : (earned > 0 ? '#fde68a' : '#fca5a5');
+      var cardLeft = isCorr ? '5px solid #22c55e' : (earned > 0 ? '5px solid #f59e0b' : '5px solid #ef4444');
+
+      var badgeHtml = '';
+      if(isCorr) {
+        badgeHtml = '<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-check-circle" style="color:#16a34a;"></i> CORRECT (+' + earned + '/' + maxPts + ' pts)</span>';
+      } else if(earned > 0) {
+        badgeHtml = '<span style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-adjust" style="color:#d97706;"></i> PARTIAL (+' + earned + '/' + maxPts + ' pts)</span>';
+      } else {
+        badgeHtml = '<span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-times-circle" style="color:#dc2626;"></i> WRONG (0/' + maxPts + ' pts)</span>';
+      }
+
+      $('#saQuestionCard_' + qId).css({
+        'border-color': cardBorder,
+        'border-left': cardLeft
+      });
+      $('#saStatusBadge_' + qId).html(badgeHtml);
+
+      // Update header score displays
+      if(res.new_score !== undefined) {
+        $('#saTotalEarned').text(res.new_score);
+        $('#saTotalPossible').text(res.total_points);
+        $('#saTotalPct').text(res.percentage);
+
+        var pct = parseFloat(res.percentage || 0);
+        var scoreDisp = $('#saScoreDisplay');
+        scoreDisp.removeClass('label-success label-warning label-danger');
+        if(pct < 60) scoreDisp.addClass('label-danger');
+        else if(pct < 75) scoreDisp.addClass('label-warning');
+        else scoreDisp.addClass('label-success');
+      }
+      if(res.correct_count !== undefined) {
+        $('#saCorrectCountBadge').html('<i class="fa fa-check"></i> ' + res.correct_count + ' Correct');
+        $('#saWrongCountBadge').html('<i class="fa fa-times"></i> ' + res.wrong_count + ' Wrong');
+      }
+    } else {
+      btn.html(origHtml);
+      alert(res && res.msg ? res.msg : 'Failed to save score adjustment.');
+    }
+  }).fail(function(xhr, status, error){
+    btn.prop('disabled', false).html(origHtml);
+    alert('Request failed: ' + (xhr.responseText || error || 'Network error'));
+  });
 }
 
 function saveEssayOverride(subId, qId, quizId, studentCode) {

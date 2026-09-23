@@ -279,13 +279,15 @@ if($action === 'get_sessions'){
     exit;
 }
 
-// ── Student: Leave (record left_at) ──────────────────────────────────────
-if($action === 'leave' && $role === 'STUDENT'){
-    $session_id = intval($_POST['session_id'] ?? 0);
-    $conn->query("UPDATE live_attendance SET left_at=NOW()
-                  WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
-    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
-    calculateSessionParticipation($conn, $session_id, $uc);
+// ── Student / Participant: Leave (record left_at) ─────────────────────────
+if($action === 'leave'){
+    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
+    if($session_id > 0 && !empty($uc)){
+        $conn->query("UPDATE live_attendance SET left_at=NOW()
+                      WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
+        $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
+        calculateSessionParticipation($conn, $session_id, $uc);
+    }
     echo json_encode(['success'=>true]);
     exit;
 }

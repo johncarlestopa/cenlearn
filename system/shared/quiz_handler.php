@@ -1,11 +1,13 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    if (session_status() === PHP_SESSION_NONE) session_start();
+    session_start();
 }
+if (!ob_get_level()) ob_start();
 include_once __DIR__ . '/../includes/conn.php';
 header('Content-Type: application/json');
 
 if (empty($_SESSION['user'])) {
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success' => false, 'msg' => 'Not logged in']);
     exit;
 }
@@ -701,7 +703,7 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $eval = evaluateEssaySemantic($rawGiven, $modText, $q['question_text'], $reqConcepts, $rubric, $pts, $topicStr);
 
         if ($teacherSc !== null) {
-            $earnedPts = $teacherSc;
+            $earnedPts = min($pts, max(0.0, $teacherSc));
             $isCorrect = ($earnedPts >= ($pts * 0.6));
             $aiScore   = $eval['score'];
         } elseif (isset($aiSuggestedScores[$qId])) {
@@ -721,6 +723,10 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $modAvail     = $eval['module_available'] ?? $modAvail;
     } else {
         $aiScore = $earnedPts;
+        if ($teacherSc !== null) {
+            $earnedPts = min($pts, max(0.0, $teacherSc));
+            $isCorrect = ($earnedPts >= $pts);
+        }
         $fbData = cenlearn_generate_educational_feedback($q, $rawGiven, $isCorrect, $earnedPts, $pts, $modText);
         $aiFb         = $fbData['formatted_feedback'];
         $structuredFb = $fbData['structured_feedback'];
@@ -1254,8 +1260,8 @@ if ($action === 'regrade_module_essays' && $role === 'TEACHER') {
     exit;
 }
 
-// ── Teacher: Override Essay Grade & Rubric ──────────────────────────────────
-if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher: Override Question Grade & Feedback (All Question Types) ────────
+if (($action === 'override_essay_grade' || $action === 'override_question_grade' || $action === 'override_question_score') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
     $quiz_id       = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $submission_id = intval($_POST['submission_id'] ?? $_GET['submission_id'] ?? 0);
     $student_code  = $conn->real_escape_string(trim($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
@@ -1289,8 +1295,10 @@ if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', '
     $actualScode  = $conn->real_escape_string($sub['student_code']);
 
     // Check question max points
-    $qRow = $conn->query("SELECT points FROM quiz_questions WHERE id=$question_id LIMIT 1");
-    $maxPts = ($qRow && $qRow->num_rows > 0) ? floatval($qRow->fetch_assoc()['points']) : 10;
+    $qRow = $conn->query("SELECT points, question_type FROM quiz_questions WHERE id=$question_id LIMIT 1");
+    $qMeta = ($qRow && $qRow->num_rows > 0) ? $qRow->fetch_assoc() : [];
+    $maxPts = floatval($qMeta['points'] ?? 1);
+    if ($maxPts <= 0) $maxPts = 1.0;
     if ($teacher_score < 0) $teacher_score = 0;
     if ($teacher_score > $maxPts) $teacher_score = $maxPts;
 
@@ -1302,7 +1310,7 @@ if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', '
     if ($feedback !== '') $feedbacks[$question_id] = $feedback;
     if (!empty($rubric_scores)) $allRubric[$question_id] = $rubric_scores;
 
-    // Recalculate total submission score across all questions in the quiz
+    // Recalculate total submission score & counts across all questions in the quiz
     $qsQ = $conn->query("SELECT * FROM quiz_questions WHERE quiz_id=$actualQuizId ORDER BY id ASC");
     $aiScores = json_decode($sub['ai_suggested_scores'] ?? '{}', true) ?: (json_decode($sub['essay_scores'] ?? '{}', true) ?: []);
     $answers  = json_decode($sub['answers'] ?? '{}', true) ?: [];
@@ -1310,6 +1318,9 @@ if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', '
 
     $totalEarned = 0.0;
     $totalPossible = 0.0;
+    $correctCount = 0;
+    $wrongCount = 0;
+    $targetIsCorrect = ($teacher_score >= $maxPts);
 
     if ($qsQ) {
         while ($qr = $qsQ->fetch_assoc()) {
@@ -1321,6 +1332,16 @@ if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', '
             $rawGiven = $answers[$qid] ?? null;
             $evalRes = evaluateQuestionAuthoritative($qr, $rawGiven, '', $aiScores, $overrides, $allRubric, $feedbacksMap);
             $totalEarned += floatval($evalRes['earned_points']);
+
+            if ($evalRes['is_correct']) {
+                $correctCount++;
+            } else {
+                $wrongCount++;
+            }
+
+            if ($qid === $question_id) {
+                $targetIsCorrect = $evalRes['is_correct'];
+            }
         }
     }
 
@@ -1356,13 +1377,19 @@ if ($action === 'override_essay_grade' && in_array($role, ['TEACHER', 'ADMIN', '
 
     $pct = $totalPossible > 0 ? round(($finalScore / $totalPossible) * 100, 1) : 0;
 
+    if (ob_get_length()) ob_clean();
     echo json_encode([
         'success'       => true,
-        'msg'           => 'Teacher grade override saved successfully and synced to Class Record!',
+        'msg'           => 'Teacher score adjustment saved successfully and synced to Class Record!',
+        'question_id'   => $question_id,
         'teacher_score' => $teacher_score,
+        'is_correct'    => $targetIsCorrect,
+        'max_points'    => $maxPts,
         'new_score'     => $finalScore,
         'total_points'  => $totalPossible,
-        'percentage'    => $pct
+        'percentage'    => $pct,
+        'correct_count' => $correctCount,
+        'wrong_count'   => $wrongCount
     ]);
     exit;
 }
@@ -2065,6 +2092,7 @@ if ($action === 'get_student_answers') {
 
     echo json_encode([
         'success'          => true,
+        'submission_id'    => intval($sub['id']),
         'quiz_id'          => $quiz_id,
         'quiz_title'       => $quizTitle,
         'class_name'       => $className,
