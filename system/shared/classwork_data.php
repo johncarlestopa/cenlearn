@@ -449,11 +449,27 @@ if(!function_exists('evaluateQuizQuestionInClasswork')){
 }
 
 // ── Assignment Submissions (teacher / dept head) ──────────────────────────
-if($action === 'submissions' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+if($action === 'submissions' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'])){
     $assign_id = intval($_GET['assignment_id'] ?? 0);
-    // Verify ownership
-    $q = $conn->query("SELECT id FROM assignments WHERE id=$assign_id AND teacher_code='$uc'");
-    if($q->num_rows === 0){
+    // Verify access
+    $auth = false;
+    $asq = $conn->query("SELECT a.id, a.teacher_code, a.class_id FROM assignments a WHERE a.id=$assign_id LIMIT 1");
+    if($asq && $asRow = $asq->fetch_assoc()){
+        if($asRow['teacher_code'] === $uc || in_array($role, ['ADMIN', 'SUPERADMIN'])){
+            $auth = true;
+        } else {
+            $deptEsc = $conn->real_escape_string($user['department'] ?? '');
+            if(!empty($asRow['class_id'])){
+                $cChk = $conn->query("SELECT c.id FROM classes c JOIN users u ON c.teacher_code=u.user_code WHERE c.id={$asRow['class_id']} AND (u.department='$deptEsc' OR c.teacher_code='$uc') LIMIT 1");
+                if($cChk && $cChk->num_rows > 0) $auth = true;
+            }
+            if(!$auth && !empty($asRow['teacher_code'])){
+                $tChk = $conn->query("SELECT department FROM users WHERE user_code='{$asRow['teacher_code']}' AND department='$deptEsc' LIMIT 1");
+                if($tChk && $tChk->num_rows > 0) $auth = true;
+            }
+        }
+    }
+    if(!$auth){
         if(ob_get_length()) ob_clean();
         echo json_encode(['success'=>false,'msg'=>'Unauthorized']);
         exit;

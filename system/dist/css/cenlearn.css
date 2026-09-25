@@ -2234,4 +2234,187 @@ textarea,
   }
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   8. UNIVERSAL MOBILE AUTO-FIT, FLUID RESIZING & SMALL-SCREEN RESPONSIVE ENGINE
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Universal Box-Sizing & Viewport Containment */
+html, body {
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  -webkit-text-size-adjust: 100% !important;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Fluid Auto-Fit Grid Layouts */
+.class-grid,
+.classes-grid,
+.card-grid,
+.module-grid,
+.folder-grid,
+.assignments-grid,
+.kpi-grid,
+.stats-grid,
+.format-grid,
+.materials-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)) !important;
+  gap: clamp(10px, 2.5vw, 18px) !important;
+}
+
+@media (max-width: 580px) {
+  .class-grid,
+  .classes-grid,
+  .card-grid,
+  .module-grid,
+  .folder-grid,
+  .assignments-grid,
+  .format-grid,
+  .materials-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Auto-Fit Flex Toolbars & Controls on Mobile */
+@media (max-width: 768px) {
+  .qz-controls,
+  .cv-toolbar,
+  .actions-bar,
+  .filter-bar,
+  .search-filter-wrap,
+  .card-actions-bar,
+  .t-topbar,
+  .sd-topbar,
+  .cl-topbar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .qz-search-box,
+  .search-box,
+  .search-box-modern,
+  .filter-select,
+  .qz-select,
+  .cv-search-wrap {
+    min-width: 100% !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+
+  .qz-filter-group,
+  .filter-group,
+  .action-buttons-wrap {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .qz-filter-group > *,
+  .filter-group > * {
+    flex: 1 1 auto !important;
+    min-width: 120px !important;
+  }
+}
+
+/* Small Device Fluid Typography & Word Wrap Protection */
+.class-card h3,
+.class-card h4,
+.qrc-title,
+.mod-title,
+.folder-name,
+.ann-title,
+.dash-card-title,
+.stat-item strong,
+.card-title-clamp {
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  hyphens: auto !important;
+}
+
+/* Auto-Fit Mobile Modals & Popups */
+@media (max-width: 768px) {
+  .modal-dialog,
+  .cv-modal,
+  .cr-modal,
+  .cl-dialog-modal,
+  .lc-modal,
+  .swal2-popup {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+    border-radius: 12px !important;
+  }
+
+  .modal-content,
+  .cv-modal-content,
+  .lc-modal {
+    max-height: calc(100dvh - 30px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .modal-body,
+  .cv-modal-body,
+  .lc-modal-body {
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 12px 14px !important;
+  }
+
+  .modal-footer,
+  .cv-modal-foot,
+  .lc-modal-foot {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+  }
+
+  .modal-footer button,
+  .cv-modal-foot button,
+  .lc-modal-foot button {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-height: 40px !important;
+  }
+}
+
+/* Universal Table Auto-Fit & Touch Horizontal Scroll */
+.table-container,
+.table-responsive,
+.cl-table-wrap,
+.cr-table-wrap,
+.dataTables_wrapper {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior-x: contain !important;
+}
+
+table.dataTable,
+table.cl-table,
+table.cr-table,
+.cp-formal-table {
+  width: 100% !important;
+}
+
+/* Touch targets & Mobile Button Comfort */
+@media (hover: none) and (pointer: coarse) {
+  button,
+  .btn,
+  .btn-lc,
+  .ctrl-btn,
+  .qz-act-btn,
+  .nav-item a,
+  .sb-nav a {
+    min-height: 40px !important;
+    touch-action: manipulation !important;
+  }
+}
+
+
 

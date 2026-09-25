@@ -3,23 +3,38 @@ include '../includes/session.php';
 include '../includes/conn.php';
 include_once '../includes/programs.php';
 
-if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'])){
+if(!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'])){
     header('Location: ' . cenlearn_base_url() . '/'); exit;
 }
 
 $tc = $conn->real_escape_string($user['user_code']);
+$role = strtoupper($user['user_group'] ?? 'TEACHER');
+$isDeptHead = in_array($role, ['ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
+$deptEsc = $conn->real_escape_string($user['department'] ?? '');
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
 
 // Fetch teacher's active created classes for filter and modal dropdowns
-$classesQ = $conn->query("
-    SELECT id, class_name, subject, section, year_level, program_code
-    FROM classes
-    WHERE teacher_code = '$tc' 
-      AND (is_archived = 0 OR is_archived IS NULL)
-      AND (is_subject_only = 0 OR is_subject_only IS NULL)
-    ORDER BY class_name ASC, section ASC
-");
+if($isDeptHead && $deptEsc !== ''){
+    $classesQ = $conn->query("
+        SELECT DISTINCT c.id, c.class_name, c.subject, c.section, c.year_level, c.program_code
+        FROM classes c
+        LEFT JOIN users u ON c.teacher_code = u.user_code
+        WHERE (UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$tc')) OR u.department = '$deptEsc' OR c.program_code = '$deptEsc' OR '$role' = 'SUPERADMIN') 
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
+          AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+        ORDER BY c.class_name ASC, c.section ASC
+    ");
+} else {
+    $classesQ = $conn->query("
+        SELECT id, class_name, subject, section, year_level, program_code
+        FROM classes
+        WHERE UPPER(TRIM(teacher_code)) = UPPER(TRIM('$tc')) 
+          AND (is_archived = 0 OR is_archived IS NULL)
+          AND (is_subject_only = 0 OR is_subject_only IS NULL)
+        ORDER BY class_name ASC, section ASC
+    ");
+}
 $classes = [];
 if($classesQ){
     while($r = $classesQ->fetch_assoc()) $classes[] = $r;
@@ -30,7 +45,17 @@ $classFilter  = intval($_GET['class_id'] ?? 0);
 $termFilter   = trim($_GET['term'] ?? '');
 $statusFilter = isset($_GET['status']) && $_GET['status'] !== '' ? intval($_GET['status']) : -1;
 
-$whereConds = ["(a.teacher_code = '$tc' OR c.teacher_code = '$tc')", "(c.is_archived = 0 OR c.is_archived IS NULL)"];
+if($isDeptHead && $deptEsc !== ''){
+    $whereConds = [
+        "(UPPER(TRIM(a.teacher_code)) = UPPER(TRIM('$tc')) OR UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$tc')) OR u.department = '$deptEsc' OR c.program_code = '$deptEsc' OR '$role' = 'SUPERADMIN')",
+        "(c.is_archived = 0 OR c.is_archived IS NULL)"
+    ];
+} else {
+    $whereConds = [
+        "(UPPER(TRIM(a.teacher_code)) = UPPER(TRIM('$tc')) OR UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$tc')))",
+        "(c.is_archived = 0 OR c.is_archived IS NULL)"
+    ];
+}
 if($classFilter > 0)  $whereConds[] = "a.class_id = $classFilter";
 if(in_array($termFilter, ['midterm','final','none'])) $whereConds[] = "a.term = '$termFilter'";
 if($statusFilter === 1 || $statusFilter === 0) $whereConds[] = "a.is_active = $statusFilter";
@@ -48,6 +73,7 @@ $assignmentsQ = $conn->query("
            COALESCE(sub.avg_grade_pct, 0) AS avg_grade_pct
     FROM assignments a
     LEFT JOIN classes c ON a.class_id = c.id
+    LEFT JOIN users u ON (c.teacher_code = u.user_code OR a.teacher_code = u.user_code)
     LEFT JOIN (
         SELECT s.assignment_id, 
                COUNT(DISTINCT s.student_code) AS submission_count, 
@@ -176,6 +202,24 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
     .sb-meta span { color: rgba(255,255,255,.4); font-size: 9.5px; }
     .sb-out { display: block; width: 100%; text-align: center; padding: 6px; border-radius: 6px; background: rgba(239,68,68,.15); color: #fca5a5; font-size: 11px; text-decoration: none; font-weight: 600; border: 1px solid rgba(239,68,68,.3); }
     .sb-out:hover { background: #ef4444; color: #fff; text-decoration: none; }
+
+    /* ── Fullscreen Modal Mode ── */
+    .modal-dialog.modal-fullscreen {
+      max-width: 98vw !important;
+      width: 98vw !important;
+      height: 96vh !important;
+      margin: 2vh auto !important;
+    }
+    .modal-dialog.modal-fullscreen .modal-content {
+      height: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    .modal-dialog.modal-fullscreen .modal-body {
+      flex: 1 1 auto !important;
+      max-height: none !important;
+      overflow-y: auto !important;
+    }
 
     /* ── Main Layout ── */
     .td-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; transition: margin-left 0s; }
@@ -779,11 +823,16 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
 
 <!-- ── View Submissions & Grade Modal ── -->
 <div class="modal fade" id="submissionsModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog modal-lg" role="document">
+  <div class="modal-dialog modal-lg" role="document" id="submissionsModalDialog" style="transition:all 0.2s ease;">
     <div class="modal-content" style="border-radius:16px; border:none; overflow:hidden;">
-      <div class="modal-header" style="background:#0f172a; color:#fff; padding:18px 22px;">
-        <h5 class="modal-title" style="font-weight:700; color:#fff; display:flex; align-items:center; gap:8px;"><i class="fa fa-paper-plane"></i> Submissions & Grading: <span id="subModalTitle"></span></h5>
-        <button type="button" class="close" data-dismiss="modal" style="color:#fff; opacity:.8;">&times;</button>
+      <div class="modal-header" style="background:#0f172a; color:#fff; padding:16px 22px; display:flex; align-items:center; justify-content:space-between;">
+        <h5 class="modal-title" style="font-weight:700; color:#fff; display:flex; align-items:center; gap:8px; margin:0;"><i class="fa fa-paper-plane"></i> Submissions &amp; Grading: <span id="subModalTitle"></span></h5>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="btn btn-xs btn-outline-light" onclick="toggleSubmissionsModalFullscreen()" id="btnSubModalFs" title="Toggle Fullscreen" style="border-radius:6px; border:1px solid rgba(255,255,255,0.35); color:#fff; background:rgba(255,255,255,0.12); padding:4px 10px; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fa fa-expand" id="subFsIcon"></i> <span id="subFsText">Fullscreen</span>
+          </button>
+          <button type="button" class="close" data-dismiss="modal" style="color:#fff; opacity:.8; margin:0; font-size:22px;">&times;</button>
+        </div>
       </div>
       <div class="modal-body" style="padding:20px 24px; max-height:70vh; overflow-y:auto;">
         <div id="submissionsLoading" class="text-center py-4" style="display:none;">
@@ -794,6 +843,49 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
       </div>
       <div class="modal-footer" style="background:#f8fafc; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Full-Screen Submission Preview Modal ── -->
+<style>
+#submissionPreviewModal.modal {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+#submissionPreviewModal .modal-dialog.modal-fullscreen {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  z-index: 1060 !important;
+}
+#submissionPreviewModal .modal-content {
+  border-radius: 0 !important;
+  border: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: #090d16 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+</style>
+<div class="modal fade" id="submissionPreviewModal" tabindex="-1" role="dialog" style="z-index:1060;">
+  <div class="modal-dialog modal-fullscreen" role="document">
+    <div class="modal-content">
+      <div style="flex:1; width:100%; height:100%; padding:0; margin:0; overflow:hidden; position:relative; background:#090d16;">
+        <iframe id="spIframe" src="about:blank" style="width:100%; height:100%; border:none; display:block;" title="Submission Document Viewer"></iframe>
       </div>
     </div>
   </div>
@@ -886,24 +978,42 @@ function submitCreateAssignment() {
 
   $('#btnSaveAssignment').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
 
-  $.post(ASSIGNMENT_HANDLER_URL, {
-    action: 'create',
-    class_id: selectedClass,
-    title: title,
-    instructions: instructions,
-    points: points,
-    term: term,
-    due_date: due_date,
-    is_active: is_active
-  }, function(res){
+  $.ajax({
+    url: ASSIGNMENT_HANDLER_URL,
+    type: 'POST',
+    data: {
+      action: 'create',
+      class_id: selectedClass,
+      title: title,
+      instructions: instructions,
+      points: points,
+      term: term,
+      due_date: due_date,
+      is_active: is_active
+    },
+    dataType: 'text'
+  }).done(function(rawText){
     $('#btnSaveAssignment').prop('disabled', false).html('<i class="fa fa-save"></i> Save Assignment');
-    if(res.success){
+    var res = null;
+    try {
+      var jsonStart = rawText.indexOf('{');
+      var jsonEnd = rawText.lastIndexOf('}');
+      if (jsonStart !== -1 && jsonEnd !== -1) {
+        res = JSON.parse(rawText.substring(jsonStart, jsonEnd + 1));
+      } else {
+        res = JSON.parse(rawText.trim());
+      }
+    } catch(e) {
+      res = null;
+    }
+
+    if(res && res.success){
       alert('Assignment created successfully!');
       location.reload();
     } else {
-      alert(res.msg || 'Error creating assignment.');
+      alert(res && res.msg ? res.msg : 'Error creating assignment.');
     }
-  }, 'json').fail(function(xhr){
+  }).fail(function(xhr){
     $('#btnSaveAssignment').prop('disabled', false).html('<i class="fa fa-save"></i> Save Assignment');
     var msg = 'Failed to create assignment.';
     try {
@@ -1045,6 +1155,39 @@ function deleteAssignment(ids) {
   }, 'json');
 }
 
+function toggleSubmissionsModalFullscreen() {
+  var dialog = $('#submissionsModalDialog');
+  dialog.toggleClass('modal-fullscreen');
+  var isFs = dialog.hasClass('modal-fullscreen');
+  $('#subFsIcon').attr('class', isFs ? 'fa fa-compress' : 'fa fa-expand');
+  $('#subFsText').text(isFs ? ' Windowed' : ' Fullscreen');
+}
+
+var _activeAssignmentPreviewSubId = null;
+
+function escapeJs(str) {
+  return (str || '').toString().replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '');
+}
+
+function openSubmissionPreviewModal(subId, studentName, originalName, remarks, grade) {
+  _activeAssignmentPreviewSubId = subId;
+  var base = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL) ? CENLEARN_BASE_URL : '<?php echo cenlearn_base_url(); ?>';
+  var viewUrl = base + '/system/shared/submission_view.php?id=' + subId + '&embedded=1';
+
+  $('#spIframe').attr('src', viewUrl);
+  $('#submissionsModal').modal('hide');
+  $('#submissionPreviewModal').modal('show');
+}
+
+function closeSubmissionPreviewModal() {
+  $('#submissionPreviewModal').modal('hide');
+  $('#spIframe').attr('src', 'about:blank');
+  $('#submissionsModal').modal('show');
+  _activeAssignmentPreviewSubId = null;
+}
+
+window.closeSubmissionPreviewModal = closeSubmissionPreviewModal;
+
 function viewSubmissions(assignmentIds, title) {
   $('#subModalTitle').text(title || 'Student Submissions');
   $('#submissionsContainer').empty();
@@ -1078,7 +1221,19 @@ function renderSubmissionsList(subs) {
 
   subs.forEach(function(s){
     var studentName = s.first_name + ' ' + s.last_name + ' (' + s.student_code + ')';
-    var fileLink = s.file_name ? '<a href="submission_download?id='+s.id+'" class="btn btn-xs btn-outline-info" style="font-size:11px;font-weight:600;"><i class="fa fa-download"></i> '+ escapeHtml(s.original_name || 'Download File') +'</a>' : '<span class="text-muted" style="font-size:11px;">No File</span>';
+    var studentDisplayName = s.first_name + ' ' + s.last_name;
+    var fileLink = '<span class="text-muted" style="font-size:11px;">No File</span>';
+    if (s.file_name) {
+      var safeName = escapeHtml(s.original_name || s.file_name);
+      fileLink = '<div style="display:inline-flex;align-items:center;gap:8px;">' +
+        '<button type="button" class="btn btn-xs btn-primary" onclick="openSubmissionPreviewModal(' + s.id + ', \'' + escapeJs(studentDisplayName) + '\', \'' + escapeJs(s.original_name || s.file_name) + '\', \'' + escapeJs(s.remarks || '') + '\', ' + (s.grade !== null ? s.grade : 'null') + ')" style="font-size:11.5px;font-weight:700;background:linear-gradient(135deg,#0284c7,#0369a1);border:none;border-radius:6px;padding:5px 12px;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 4px rgba(2,132,199,0.3);">' +
+          '<i class="fa fa-eye"></i> View' +
+        '</button>' +
+        '<span style="font-size:11px;color:#64748b;font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;" title="' + safeName + '">' +
+          safeName +
+        '</span>' +
+      '</div>';
+    }
     var gradeVal = s.grade !== null ? s.grade : '';
 
     html += '<tr>';

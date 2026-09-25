@@ -94,9 +94,72 @@ if($action === 'update_max_score'){
     $col_id = intval($_POST['col_id'] ?? 0);
     $max_score = floatval($_POST['max_score'] ?? 100);
     if($max_score <= 0) $max_score = 100;
+
+    $colQ = $conn->query("SELECT id, max_score, component, quiz_id, assignment_id FROM class_record_columns WHERE id=$col_id AND class_id=$class_id LIMIT 1");
+    if(!$colQ || $colQ->num_rows === 0){
+        echo json_encode(['success'=>false, 'msg'=>'Column not found']);
+        exit;
+    }
+    $colRow = $colQ->fetch_assoc();
+    $old_max = floatval($colRow['max_score'] ?? 0);
+    $quiz_id = intval($colRow['quiz_id'] ?? 0);
+    $assignment_id = intval($colRow['assignment_id'] ?? 0);
+
+    // Update column max score
     $conn->query("UPDATE class_record_columns SET max_score=$max_score WHERE id=$col_id AND class_id=$class_id");
-    // Strictly clamp any existing student scores exceeding the new max_score
+
+    if($quiz_id > 0){
+        // Rescale quiz submissions to new column max score
+        $subsQ = $conn->query("SELECT student_code, score, total_points FROM quiz_submissions WHERE quiz_id=$quiz_id");
+        if($subsQ && $subsQ->num_rows > 0){
+            while($sub = $subsQ->fetch_assoc()){
+                $sub_uc = $conn->real_escape_string($sub['student_code']);
+                $sub_score = floatval($sub['score']);
+                $sub_total = floatval($sub['total_points']);
+                $scaled = ($sub_total > 0 && $max_score > 0) ? round(($sub_score / $sub_total) * $max_score, 2) : $sub_score;
+                if($scaled > $max_score) $scaled = $max_score;
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$sub_uc', $scaled)
+                              ON DUPLICATE KEY UPDATE score = $scaled");
+            }
+        } elseif($old_max > 0 && $old_max != $max_score){
+            $conn->query("UPDATE class_record_scores 
+                          SET score = LEAST($max_score, GREATEST(0, ROUND((score / $old_max) * $max_score, 2))) 
+                          WHERE column_id = $col_id AND score IS NOT NULL");
+        }
+    } elseif($assignment_id > 0){
+        // Rescale assignment submissions to new column max score
+        $asInfo = $conn->query("SELECT points FROM assignments WHERE id=$assignment_id LIMIT 1")->fetch_assoc();
+        $asPoints = floatval($asInfo['points'] ?? 0);
+        $subsQ = $conn->query("SELECT student_code, grade FROM assignment_submissions WHERE assignment_id=$assignment_id AND grade IS NOT NULL");
+        if($subsQ && $subsQ->num_rows > 0){
+            while($sub = $subsQ->fetch_assoc()){
+                $sub_uc = $conn->real_escape_string($sub['student_code']);
+                $sub_grade = floatval($sub['grade']);
+                $scaled = ($asPoints > 0 && $max_score > 0) ? round(($sub_grade / $asPoints) * $max_score, 2) : $sub_grade;
+                if($scaled > $max_score) $scaled = $max_score;
+                $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                              VALUES ($col_id, $class_id, '$sub_uc', $scaled)
+                              ON DUPLICATE KEY UPDATE score = $scaled");
+            }
+        } elseif($old_max > 0 && $old_max != $max_score){
+            $conn->query("UPDATE class_record_scores 
+                          SET score = LEAST($max_score, GREATEST(0, ROUND((score / $old_max) * $max_score, 2))) 
+                          WHERE column_id = $col_id AND score IS NOT NULL");
+        }
+    } else {
+        // Manual Performance Task, Exam, Quiz, Deportment, or Custom Component:
+        // Proportionally rescale all existing scores when max_score changes!
+        if($old_max > 0 && $old_max != $max_score){
+            $conn->query("UPDATE class_record_scores 
+                          SET score = LEAST($max_score, GREATEST(0, ROUND((score / $old_max) * $max_score, 2))) 
+                          WHERE column_id = $col_id AND score IS NOT NULL");
+        }
+    }
+
+    // Safety clamp: strictly ensure no scores exceed new max_score
     $conn->query("UPDATE class_record_scores SET score=$max_score WHERE column_id=$col_id AND score > $max_score");
+
     echo json_encode(['success'=>true, 'max_score'=>$max_score]);
     exit;
 }

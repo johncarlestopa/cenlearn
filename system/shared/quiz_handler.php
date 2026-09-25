@@ -14,6 +14,7 @@ if (empty($_SESSION['user'])) {
 $user = $_SESSION['user'];
 $uc   = $conn->real_escape_string($user['user_code']);
 $role = strtoupper($user['user_group']);
+$_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Helper: Call Python ML Microservice ──────────────────────────────────────
@@ -475,76 +476,6 @@ function deterministicArrayShuffle(&$items, $seed) {
     }
 }
 
-// ── Helper: Normalized Identification Matcher ────────────────────────────────
-function cenlearn_normalize_id_answer($str) {
-    $s = strtolower(trim((string)$str));
-    // Remove wrapping quotes and punctuation
-    $s = trim($s, " \t\n\r\0\x0B\"'.,;:!?()[]{}");
-    // Remove leading articles
-    $s = preg_replace('/^(the|a|an)\s+/i', '', $s);
-    // Normalize spaces and hyphens
-    $s = preg_replace('/[\-_]+/', ' ', $s);
-    $s = preg_replace('/\s+/', ' ', $s);
-    return trim($s);
-}
-
-function cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers = []) {
-    $list = is_array($acceptableAnswers) ? $acceptableAnswers : (json_decode((string)$acceptableAnswers ?: '[]', true) ?: []);
-    if (!empty($correctAnswer)) {
-        $corrStr = (string)$correctAnswer;
-        $list[] = $corrStr;
-        // Split by common delimiters: /, |, ;, \n, or " or "
-        $parts = preg_split('/[\/\|;\n\r]|\s+\bor\b\s+/i', $corrStr);
-        foreach ($parts as $p) {
-            $p = trim($p);
-            if ($p !== '') $list[] = $p;
-        }
-        // Extract parenthetical terms, e.g. "Random Access Memory (RAM)" -> "Random Access Memory" and "RAM"
-        if (preg_match('/^([^\(]+)\(([^\)]+)\)$/', $corrStr, $pm)) {
-            $mainPart = trim($pm[1]);
-            $parenPart = trim($pm[2]);
-            if ($mainPart !== '') $list[] = $mainPart;
-            if ($parenPart !== '') $list[] = $parenPart;
-        }
-    }
-    return array_values(array_unique(array_filter($list)));
-}
-
-function cenlearn_check_identification_match($rawGiven, $correctAnswer, $acceptableAnswers = []) {
-    $givenRaw = is_array($rawGiven) ? ($rawGiven['answer'] ?? ($rawGiven['text'] ?? implode(' ', $rawGiven))) : (string)$rawGiven;
-    $givenNorm = cenlearn_normalize_id_answer($givenRaw);
-    if ($givenNorm === '') return false;
-
-    $acceptableList = cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers);
-    foreach ($acceptableList as $acc) {
-        $accNorm = cenlearn_normalize_id_answer($acc);
-        if ($accNorm === '') continue;
-
-        // Exact match
-        if ($givenNorm === $accNorm) {
-            return true;
-        }
-        // Strict case-insensitive stripped match
-        if (strcasecmp($givenNorm, $accNorm) === 0) {
-            return true;
-        }
-        // Alphanumeric only match (e.g. "Wi-Fi" vs "WiFi")
-        $givenAlnum = preg_replace('/[^a-z0-9]/i', '', $givenNorm);
-        $accAlnum   = preg_replace('/[^a-z0-9]/i', '', $accNorm);
-        if ($givenAlnum !== '' && $givenAlnum === $accAlnum) {
-            return true;
-        }
-        // Levenshtein typo tolerance (1 typo for words >= 4 chars, 2 typos for words >= 8 chars)
-        $len = max(strlen($givenNorm), strlen($accNorm));
-        if ($len >= 8 && levenshtein($givenNorm, $accNorm) <= 2) {
-            return true;
-        } elseif ($len >= 4 && levenshtein($givenNorm, $accNorm) <= 1) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // ── Helper: Authoritative Question Evaluator (All 8 Question Types) ──────────
 function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggestedScores = [], $teacherOverrides = [], $rubricScoresMap = [], $essayFeedbacksMap = []) {
     $qId = intval($q['id'] ?? 0);
@@ -678,8 +609,26 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
     }
     // 5. Identification
     elseif ($type === 'identification') {
-        $isCorrect = cenlearn_check_identification_match($rawGiven, $q['correct_answer'] ?? '', $q['acceptable_answers'] ?? '[]');
-        $earnedPts = $isCorrect ? $pts : 0.0;
+        $givenText = strtolower(trim((string)$rawGiven));
+        $accList = array_map('strtolower', array_map('trim', json_decode($q['acceptable_answers'] ?? '[]', true) ?: []));
+        if (!empty($q['correct_answer'])) {
+            $corr = strtolower(trim((string)$q['correct_answer']));
+            $accList[] = $corr;
+            // Also split alternatives
+            $altParts = preg_split('/[\/\|]|\bor\b/i', $corr);
+            foreach ($altParts as $ap) {
+                $apClean = trim($ap);
+                if ($apClean !== '') $accList[] = $apClean;
+            }
+        }
+        $accList = array_unique(array_filter($accList));
+
+        foreach ($accList as $acc) {
+            if ($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)) {
+                $isCorrect = true; $earnedPts = $pts;
+                break;
+            }
+        }
     }
     // 6. Enumeration
     elseif ($type === 'enumeration') {
@@ -725,76 +674,22 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $pairPts    = $pts / $totalPairs;
         $correctPairs = 0;
 
-        // Pre-build position-indexed lookup for letter-based answer resolution (A=0, B=1, C=2...)
-        $colBByIndex = [];
-        foreach ($matchingPairs as $bIdx => $bMp) {
-            $colBByIndex[$bIdx] = [
-                'id'   => strtolower(trim(preg_replace('/^b\-/i', '', $bMp['col_b_id'] ?? ''))),
-                'text' => strtolower(trim($bMp['col_b_text'] ?? ''))
-            ];
-        }
-
         foreach ($matchingPairs as $mpIdx => $mp) {
             $aId = $mp['col_a_id'] ?? ($mp['item_id'] ?? ('a-' . ($mpIdx + 1)));
-            $aNum = preg_replace('/[^0-9]/', '', (string)$aId);
             $targetBId = $mp['col_b_id'] ?? ($mp['target_id'] ?? '');
-            $targetBIdClean = strtolower(trim(preg_replace('/^b\-/i', '', (string)$targetBId)));
             $targetBText = strtolower(trim($mp['col_b_text'] ?? ''));
+            $studentChosen = $givenMatches[$aId] ?? ($givenMatches[$mpIdx] ?? ($givenMatches['pair_' . $mpIdx] ?? ''));
 
-            // Look up student answer using flexible keys
-            $studentChosen = null;
-            $possibleKeys = [
-                $aId,
-                $aNum,
-                (string)$mpIdx,
-                (string)($mpIdx + 1),
-                'pair_' . $mpIdx,
-                'pair_' . ($mpIdx + 1),
-                strtolower(trim($mp['col_a_text'] ?? ''))
-            ];
-            foreach ($possibleKeys as $pk) {
-                if ($pk !== '' && isset($givenMatches[$pk]) && $givenMatches[$pk] !== '') {
-                    $studentChosen = $givenMatches[$pk];
-                    break;
-                }
-            }
-
-            if ($studentChosen !== null && $studentChosen !== '') {
+            if ($studentChosen) {
                 $studentChosenLower = strtolower(trim((string)$studentChosen));
-                $studentChosenClean = strtolower(trim(preg_replace('/^b\-/i', '', $studentChosenLower)));
-
-                // Resolve letter-based answer (A, B, C...) to actual col_b values
-                // e.g. student submits "A" -> column B item at index 0, "B" -> index 1, etc.
-                $resolvedBId   = "";
-                $resolvedBText = "";
-                if (preg_match('/^[A-Za-z]$/', $studentChosen)) {
-                    $letterIndex = ord(strtoupper($studentChosen)) - ord('A'); // A=0, B=1, C=2...
-                    if (isset($colBByIndex[$letterIndex])) {
-                        $resolvedBId   = $colBByIndex[$letterIndex]['id'];
-                        $resolvedBText = $colBByIndex[$letterIndex]['text'];
-                    }
-                }
-
-                if (
-                    ($targetBId && strcasecmp($studentChosen, $targetBId) === 0) ||
-                    ($targetBIdClean !== '' && strcasecmp($studentChosenClean, $targetBIdClean) === 0) ||
-                    ($targetBText !== '' && (
-                        strcasecmp($studentChosenLower, $targetBText) === 0 ||
-                        strcasecmp($studentChosenClean, $targetBText) === 0 ||
-                        strpos($studentChosenLower, $targetBText) !== false ||
-                        levenshtein($studentChosenLower, $targetBText) <= 1
-                    )) ||
-                    ($resolvedBId !== '' && strcasecmp($resolvedBId, $targetBIdClean) === 0) ||
-                    ($resolvedBText !== '' && $targetBText !== '' && (
-                        strcasecmp($resolvedBText, $targetBText) === 0 ||
-                        levenshtein($resolvedBText, $targetBText) <= 1
-                    ))
-                ) {
+                if ($targetBId && (strcasecmp($studentChosen, $targetBId) === 0 || strcasecmp($studentChosenLower, strtolower($targetBId)) === 0)) {
+                    $correctPairs++;
+                } elseif ($targetBText && (strpos($studentChosenLower, $targetBText) !== false || levenshtein($studentChosenLower, $targetBText) <= 1)) {
                     $correctPairs++;
                 }
             }
         }
-                $earnedPts = round($pairPts * $correctPairs, 2);
+        $earnedPts = round($pairPts * $correctPairs, 2);
         $isCorrect = ($correctPairs === count($matchingPairs) && count($matchingPairs) > 0);
     }
     // 8. Essay (Semantic AI Grading & Teacher Override)
@@ -809,7 +704,7 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $eval = evaluateEssaySemantic($rawGiven, $modText, $q['question_text'], $reqConcepts, $rubric, $pts, $topicStr);
 
         if ($teacherSc !== null) {
-            $earnedPts = min($pts, max(0.0, $teacherSc));
+            $earnedPts = $teacherSc;
             $isCorrect = ($earnedPts >= ($pts * 0.6));
             $aiScore   = $eval['score'];
         } elseif (isset($aiSuggestedScores[$qId])) {
@@ -829,10 +724,6 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $modAvail     = $eval['module_available'] ?? $modAvail;
     } else {
         $aiScore = $earnedPts;
-        if ($teacherSc !== null) {
-            $earnedPts = min($pts, max(0.0, $teacherSc));
-            $isCorrect = ($earnedPts >= $pts);
-        }
         $fbData = cenlearn_generate_educational_feedback($q, $rawGiven, $isCorrect, $earnedPts, $pts, $modText);
         $aiFb         = $fbData['formatted_feedback'];
         $structuredFb = $fbData['structured_feedback'];
@@ -855,8 +746,8 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
 }
 
 
-// ── Teacher: Create Quiz ────────────────────────────────────────────────────
-if ($action === 'create' && $role === 'TEACHER') {
+// ── Teacher / Dept Head: Create Quiz ─────────────────────────────────────────
+if ($action === 'create' && $_isTeacherRole) {
     $class_id         = intval($_POST['class_id'] ?? 0);
     $title            = trim($_POST['title'] ?? '');
     $instructions     = trim($_POST['instructions'] ?? '');
@@ -874,13 +765,13 @@ if ($action === 'create' && $role === 'TEACHER') {
     $grading_mode     = $conn->real_escape_string(trim($_POST['grading_mode'] ?? 'exact'));
     $ms_scoring_mode  = $conn->real_escape_string(trim($_POST['multi_select_scoring_mode'] ?? 'partial_credit'));
     $term             = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
-    if (!in_array($term, ['midterm', 'final', 'none'])) $term = 'midterm';
+    if (!in_array($term, ['midterm', 'final', 'midterm_exam', 'final_exam', 'exam', 'none'])) $term = 'midterm';
 
     if (!$title) { echo json_encode(['success' => false, 'msg' => 'Quiz Title is required']); exit; }
     if (empty($questions)) { echo json_encode(['success' => false, 'msg' => 'Add at least one question']); exit; }
 
     if ($class_id > 0) {
-        $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
+        $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role' IN ('ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'))");
         if ($chk->num_rows === 0) { echo json_encode(['success' => false, 'msg' => 'Unauthorized class selected']); exit; }
     }
 
@@ -896,7 +787,7 @@ if ($action === 'create' && $role === 'TEACHER') {
         $modSql = "SELECT m.id, m.title, m.topic, m.original_name, m.filename 
                    FROM class_modules m 
                    LEFT JOIN classes c ON m.class_id = c.id 
-                   WHERE m.teacher_code = '$uc' OR c.teacher_code = '$uc'";
+                   WHERE m.teacher_code = '$uc' OR c.teacher_code = '$uc' OR '$role' IN ('ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD')";
         if ($class_id > 0) {
             $modSql .= " OR m.class_id = $class_id";
         }
@@ -1105,8 +996,8 @@ if ($action === 'create' && $role === 'TEACHER') {
     exit;
 }
 
-// ── Teacher: AI Generate Quiz from Module ───────────────────────────────────
-if ($action === 'generate_quiz_from_module' && $role === 'TEACHER') {
+// ── Teacher / Dept Head: AI Generate Quiz from Module ───────────────────────
+if ($action === 'generate_quiz_from_module' && $_isTeacherRole) {
     $class_id        = intval($_POST['class_id'] ?? 0);
     $module_id       = intval($_POST['module_id'] ?? 0);
     $module_version  = trim($_POST['module_version'] ?? '1.0');
@@ -1170,8 +1061,8 @@ if ($action === 'generate_quiz_from_module' && $role === 'TEACHER') {
     exit;
 }
 
-// ── Teacher: Add Class / Assign Quiz to Target Class (Copy) ─────────────────
-if (($action === 'copy' || $action === 'assign_to_class') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Add Class / Assign Quiz to Target Class (Copy) ───────
+if (($action === 'copy' || $action === 'assign_to_class') && $_isTeacherRole) {
     $quiz_id         = intval($_POST['quiz_id'] ?? 0);
     $target_class_id = intval($_POST['target_class_id'] ?? 0);
     $start_date      = trim($_POST['start_date'] ?? '');
@@ -1312,10 +1203,10 @@ if (($action === 'copy' || $action === 'assign_to_class') && in_array($role, ['T
     exit;
 }
 
-// ── Teacher: Regrade Module Essays ──────────────────────────────────────────
-if ($action === 'regrade_module_essays' && $role === 'TEACHER') {
+// ── Teacher / Dept Head: Regrade Module Essays ──────────────────────────────
+if ($action === 'regrade_module_essays' && $_isTeacherRole) {
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
-    $qzQ = $conn->query("SELECT q.*, m.filename FROM quizzes q LEFT JOIN class_modules m ON q.module_id = m.id WHERE q.id=$quiz_id AND q.teacher_code='$uc'");
+    $qzQ = $conn->query("SELECT q.*, m.filename FROM quizzes q LEFT JOIN class_modules m ON q.module_id = m.id WHERE q.id=$quiz_id AND (q.teacher_code='$uc' OR '$role' IN ('ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'))");
     if (!$qzQ || $qzQ->num_rows === 0) {
         echo json_encode(['success' => false, 'msg' => 'Quiz not found or unauthorized']);
         exit;
@@ -1366,8 +1257,8 @@ if ($action === 'regrade_module_essays' && $role === 'TEACHER') {
     exit;
 }
 
-// ── Teacher: Override Question Grade & Feedback (All Question Types) ────────
-if (($action === 'override_essay_grade' || $action === 'override_question_grade' || $action === 'override_question_score') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Override Essay Grade & Rubric ───────────────────────
+if ($action === 'override_essay_grade' && $_isTeacherRole) {
     $quiz_id       = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $submission_id = intval($_POST['submission_id'] ?? $_GET['submission_id'] ?? 0);
     $student_code  = $conn->real_escape_string(trim($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
@@ -1401,10 +1292,8 @@ if (($action === 'override_essay_grade' || $action === 'override_question_grade'
     $actualScode  = $conn->real_escape_string($sub['student_code']);
 
     // Check question max points
-    $qRow = $conn->query("SELECT points, question_type FROM quiz_questions WHERE id=$question_id LIMIT 1");
-    $qMeta = ($qRow && $qRow->num_rows > 0) ? $qRow->fetch_assoc() : [];
-    $maxPts = floatval($qMeta['points'] ?? 1);
-    if ($maxPts <= 0) $maxPts = 1.0;
+    $qRow = $conn->query("SELECT points FROM quiz_questions WHERE id=$question_id LIMIT 1");
+    $maxPts = ($qRow && $qRow->num_rows > 0) ? floatval($qRow->fetch_assoc()['points']) : 10;
     if ($teacher_score < 0) $teacher_score = 0;
     if ($teacher_score > $maxPts) $teacher_score = $maxPts;
 
@@ -1416,7 +1305,7 @@ if (($action === 'override_essay_grade' || $action === 'override_question_grade'
     if ($feedback !== '') $feedbacks[$question_id] = $feedback;
     if (!empty($rubric_scores)) $allRubric[$question_id] = $rubric_scores;
 
-    // Recalculate total submission score & counts across all questions in the quiz
+    // Recalculate total submission score across all questions in the quiz
     $qsQ = $conn->query("SELECT * FROM quiz_questions WHERE quiz_id=$actualQuizId ORDER BY id ASC");
     $aiScores = json_decode($sub['ai_suggested_scores'] ?? '{}', true) ?: (json_decode($sub['essay_scores'] ?? '{}', true) ?: []);
     $answers  = json_decode($sub['answers'] ?? '{}', true) ?: [];
@@ -1424,9 +1313,6 @@ if (($action === 'override_essay_grade' || $action === 'override_question_grade'
 
     $totalEarned = 0.0;
     $totalPossible = 0.0;
-    $correctCount = 0;
-    $wrongCount = 0;
-    $targetIsCorrect = ($teacher_score >= $maxPts);
 
     if ($qsQ) {
         while ($qr = $qsQ->fetch_assoc()) {
@@ -1438,16 +1324,6 @@ if (($action === 'override_essay_grade' || $action === 'override_question_grade'
             $rawGiven = $answers[$qid] ?? null;
             $evalRes = evaluateQuestionAuthoritative($qr, $rawGiven, '', $aiScores, $overrides, $allRubric, $feedbacksMap);
             $totalEarned += floatval($evalRes['earned_points']);
-
-            if ($evalRes['is_correct']) {
-                $correctCount++;
-            } else {
-                $wrongCount++;
-            }
-
-            if ($qid === $question_id) {
-                $targetIsCorrect = $evalRes['is_correct'];
-            }
         }
     }
 
@@ -1483,19 +1359,13 @@ if (($action === 'override_essay_grade' || $action === 'override_question_grade'
 
     $pct = $totalPossible > 0 ? round(($finalScore / $totalPossible) * 100, 1) : 0;
 
-    if (ob_get_length()) ob_clean();
     echo json_encode([
         'success'       => true,
-        'msg'           => 'Teacher score adjustment saved successfully and synced to Class Record!',
-        'question_id'   => $question_id,
+        'msg'           => 'Teacher grade override saved successfully and synced to Class Record!',
         'teacher_score' => $teacher_score,
-        'is_correct'    => $targetIsCorrect,
-        'max_points'    => $maxPts,
         'new_score'     => $finalScore,
         'total_points'  => $totalPossible,
-        'percentage'    => $pct,
-        'correct_count' => $correctCount,
-        'wrong_count'   => $wrongCount
+        'percentage'    => $pct
     ]);
     exit;
 }
@@ -1896,8 +1766,8 @@ if ($action === 'submit') {
     exit;
 }
 
-// ── Teacher / Admin: Delete Quiz ───────────────────────────────────────────
-if ($action === 'delete' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Delete Quiz ────────────────────────────────────────
+if ($action === 'delete' && $_isTeacherRole) {
     $rawIds = trim($_POST['id'] ?? '0');
     $idArr = array_map('intval', explode(',', $rawIds));
     $cleanIds = implode(',', array_filter($idArr));
@@ -1915,21 +1785,22 @@ if ($action === 'delete' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']))
     exit;
 }
 
-// ── Teacher: Toggle active ─────────────────────────────────────────────────
-if ($action === 'toggle' && $role === 'TEACHER') {
+// ── Teacher / Dept Head: Toggle active ──────────────────────────────────────
+if ($action === 'toggle' && $_isTeacherRole) {
     $rawIds = trim($_POST['id'] ?? '0');
     $val = intval($_POST['is_active'] ?? 0);
     $idArr = array_map('intval', explode(',', $rawIds));
     $cleanIds = implode(',', array_filter($idArr));
     if (!$cleanIds) { echo json_encode(['success' => false, 'msg' => 'Invalid quiz ID']); exit; }
 
-    $conn->query("UPDATE quizzes SET is_active=$val WHERE id IN ($cleanIds) AND teacher_code='$uc'");
+    $teacherCheck = in_array($role, ['ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']) ? "" : " AND teacher_code='$uc'";
+    $conn->query("UPDATE quizzes SET is_active=$val WHERE id IN ($cleanIds) $teacherCheck");
     echo json_encode(['success' => true]);
     exit;
 }
 
-// ── Teacher: Release / Unrelease All Quiz Scores ───────────────────────────
-if ($action === 'release_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Release / Unrelease All Quiz Scores ─────────────────
+if ($action === 'release_all_scores' && $_isTeacherRole) {
     $rawQuizId = trim($_POST['quiz_id'] ?? '0');
     $idArr = array_map('intval', explode(',', $rawQuizId));
     $cleanIds = implode(',', array_filter($idArr));
@@ -1942,7 +1813,7 @@ if ($action === 'release_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SU
     exit;
 }
 
-if ($action === 'unrelease_all_scores' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+if ($action === 'unrelease_all_scores' && $_isTeacherRole) {
     $rawQuizId = trim($_POST['quiz_id'] ?? '0');
     $idArr = array_map('intval', explode(',', $rawQuizId));
     $cleanIds = implode(',', array_filter($idArr));
@@ -1955,8 +1826,8 @@ if ($action === 'unrelease_all_scores' && in_array($role, ['TEACHER', 'ADMIN', '
     exit;
 }
 
-// ── Teacher: Release Score to a Single Student ─────────────────────────────
-if ($action === 'release_student_score' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Release Score to a Single Student ───────────────────
+if ($action === 'release_student_score' && $_isTeacherRole) {
     $rawQuizId    = trim($_POST['quiz_id'] ?? '0');
     $idArr        = array_map('intval', explode(',', $rawQuizId));
     $cleanIds     = implode(',', array_filter($idArr));
@@ -2198,7 +2069,6 @@ if ($action === 'get_student_answers') {
 
     echo json_encode([
         'success'          => true,
-        'submission_id'    => intval($sub['id']),
         'quiz_id'          => $quiz_id,
         'quiz_title'       => $quizTitle,
         'class_name'       => $className,
@@ -2219,8 +2089,8 @@ if ($action === 'get_student_answers') {
 }
 
 
-// ── Teacher: Reset / Allow Retake ───────────────────────────────────────────
-if (($action === 'allow_retake' || $action === 'reset_student_quiz') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+// ── Teacher / Dept Head: Reset / Allow Retake ────────────────────────────────
+if (($action === 'allow_retake' || $action === 'reset_student_quiz') && $_isTeacherRole) {
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
     $student_code = $conn->real_escape_string(trim($_POST['student_code'] ?? ''));
 

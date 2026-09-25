@@ -1,10 +1,7 @@
 <?php
-if(session_status() === PHP_SESSION_NONE) session_start();
-include_once __DIR__ . '/../includes/conn.php';
+session_start();
+include '../includes/conn.php';
 header('Content-Type: application/json');
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
-header('Expires: 0');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 $user = $_SESSION['user'];
@@ -13,93 +10,14 @@ $role = strtoupper($user['user_group']);
 
 // BUG 17 FIX: resolve accent colors here so sessions_list HTML builder can use them
 // (live_class.php has these too, but this file is a separate request)
-$_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']);
+$_isTeacherRole = ($role === 'TEACHER');
 $_accent   = $_isTeacherRole ? '#10b981' : '#1792bb';
 $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 
-// ── Auto-ensure live class tables & columns exist on online database ──────
-function _ensureLiveTablesExist($conn) {
-    static $ensured = false;
-    if ($ensured) return;
-    $ensured = true;
-
-    $conn->query("CREATE TABLE IF NOT EXISTS `live_sessions` (
-      `id` int(11) NOT NULL AUTO_INCREMENT,
-      `class_id` int(11) NOT NULL,
-      `teacher_code` varchar(50) NOT NULL,
-      `room_id` varchar(100) NOT NULL,
-      `title` varchar(200) DEFAULT NULL,
-      `scheduled_at` datetime DEFAULT NULL,
-      `started_at` datetime DEFAULT NULL,
-      `ended_at` datetime DEFAULT NULL,
-      `status` enum('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',
-      `term` varchar(20) NOT NULL DEFAULT 'midterm',
-      `present_threshold` int(11) NOT NULL DEFAULT 70,
-      `late_threshold` int(11) NOT NULL DEFAULT 30,
-      `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-      PRIMARY KEY (`id`),
-      KEY `class_id` (`class_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-    $c1 = $conn->query("SHOW COLUMNS FROM `live_sessions` LIKE 'present_threshold'");
-    if($c1 && $c1->num_rows === 0){
-        @$conn->query("ALTER TABLE `live_sessions` ADD COLUMN `present_threshold` int(11) NOT NULL DEFAULT 70 AFTER `term`");
-    }
-    $c2 = $conn->query("SHOW COLUMNS FROM `live_sessions` LIKE 'late_threshold'");
-    if($c2 && $c2->num_rows === 0){
-        @$conn->query("ALTER TABLE `live_sessions` ADD COLUMN `late_threshold` int(11) NOT NULL DEFAULT 30 AFTER `present_threshold`");
-    }
-
-    $conn->query("CREATE TABLE IF NOT EXISTS `live_attendance` (
-      `id` int(11) NOT NULL AUTO_INCREMENT,
-      `session_id` int(11) NOT NULL,
-      `student_code` varchar(50) NOT NULL,
-      `joined_at` datetime NOT NULL DEFAULT current_timestamp(),
-      `left_at` datetime DEFAULT NULL,
-      `duration_minutes` int(11) DEFAULT 0,
-      `duration_seconds` int(11) DEFAULT 0,
-      `participation_percent` decimal(5,2) DEFAULT 0.00,
-      `status` varchar(20) NOT NULL DEFAULT 'present',
-      `score` decimal(4,2) DEFAULT 2.00,
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `session_student_att` (`session_id`,`student_code`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-    $conn->query("CREATE TABLE IF NOT EXISTS `live_peers` (
-      `id` int(11) NOT NULL AUTO_INCREMENT,
-      `session_id` int(11) NOT NULL,
-      `user_code` varchar(50) NOT NULL,
-      `peer_id` varchar(120) NOT NULL,
-      `name` varchar(120) NOT NULL,
-      `role` varchar(20) NOT NULL DEFAULT 'STUDENT',
-      `registered_at` datetime NOT NULL DEFAULT current_timestamp(),
-      `last_seen` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-      `is_video_on` tinyint(1) NOT NULL DEFAULT 1,
-      `is_audio_on` tinyint(1) NOT NULL DEFAULT 1,
-      `is_screen_on` tinyint(1) NOT NULL DEFAULT 0,
-      `is_hand_raised` tinyint(1) NOT NULL DEFAULT 0,
-      `last_heartbeat` datetime NOT NULL DEFAULT current_timestamp(),
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `session_user` (`session_id`,`user_code`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-    $conn->query("CREATE TABLE IF NOT EXISTS `live_admission` (
-      `id` int(11) NOT NULL AUTO_INCREMENT,
-      `session_id` int(11) NOT NULL,
-      `student_code` varchar(50) NOT NULL,
-      `status` enum('waiting','admitted','denied') NOT NULL DEFAULT 'waiting',
-      `requested_at` datetime NOT NULL DEFAULT current_timestamp(),
-      `admitted_at` datetime DEFAULT NULL,
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `session_student` (`session_id`,`student_code`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-}
-
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ── Teacher / Dept Head: Schedule a session ─────────────────────────────────
-if($action === 'schedule' && $_isTeacherRole){
-    _ensureLiveTablesExist($conn);
+// ── Teacher: Schedule a session ───────────────────────────────────────────
+if($action === 'schedule' && $role === 'TEACHER'){
     $class_id    = intval($_POST['class_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     if(!$title)  $title = $conn->real_escape_string('Online Class: ' . date('M d, g:i A'));
@@ -110,31 +28,23 @@ if($action === 'schedule' && $_isTeacherRole){
     $present_thresh = isset($_POST['present_threshold']) ? max(1, min(100, intval($_POST['present_threshold']))) : 70;
     $late_thresh    = isset($_POST['late_threshold']) ? max(0, min(99, intval($_POST['late_threshold']))) : 30;
 
-    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
+    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
     if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
 
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
 
-    $ins = $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
+    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
                   VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term',$present_thresh,$late_thresh)");
-    if(!$ins){
-        $ins = $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term)
-                      VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term')");
-    }
-    if($ins){
-        echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
-    } else {
-        echo json_encode(['success'=>false,'msg'=>'Database error: '.$conn->error]);
-    }
+    echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
     exit;
 }
 
-// ── Teacher / Dept Head: Start session ──────────────────────────────────────
-if($action === 'start' && $_isTeacherRole){
+// ── Teacher: Start session ────────────────────────────────────────────────
+if($action === 'start' && $role === 'TEACHER'){
     $session_id = intval($_POST['session_id'] ?? 0);
     // Get the class_id and room_id for this session
-    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
+    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc'");
     if($sr->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Session not found']); exit; }
     $sRow = $sr->fetch_assoc();
     $class_id_for_session = intval($sRow['class_id']);
@@ -150,36 +60,37 @@ if($action === 'start' && $_isTeacherRole){
 
 require_once __DIR__ . '/live_attendance_bridge.php';
 
-// ── Teacher / Dept Head: End session ────────────────────────────────────────
-if($action === 'end' && $_isTeacherRole){
-    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
+// ── Teacher: End session ──────────────────────────────────────────────────
+if($action === 'end' && $role === 'TEACHER'){
+    $session_id = intval($_POST['session_id'] ?? 0);
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
-                  WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN')");
+                  WHERE id=$session_id AND teacher_code='$uc'");
     // Mark all waiting/admitted as denied, close attendance
     $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$session_id AND status='waiting'");
     $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$session_id AND left_at IS NULL");
-    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
     calculateSessionParticipation($conn, $session_id);
     echo json_encode(['success'=>true]);
     exit;
 }
 
-// ── Teacher / Dept Head: Delete scheduled session ───────────────────────────
-if($action === 'delete_session' && $_isTeacherRole){
-    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
-    $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
+// ── Teacher: Delete scheduled session ────────────────────────────────────
+if($action === 'delete_session' && $role === 'TEACHER'){
+    $session_id = intval($_POST['session_id'] ?? 0);
+    // BUG 18 FIX: verify ownership FIRST before deleting any related records.
+    // Previously, live_admission and live_attendance were deleted before the
+    // ownership check on live_sessions, allowing any teacher to wipe another's data.
+    $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
     if(!$own || $own->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit; }
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_attendance WHERE session_id=$session_id");
-    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
-    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND (teacher_code='$uc' OR '$role'='SUPERADMIN') AND status='scheduled'");
+    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
     echo json_encode(['success'=>true]);
     exit;
 }
 
 // ── Student: Record attendance on join ───────────────────────────────────
 if($action === 'record_attendance' && $role === 'STUDENT'){
-    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
+    $session_id = intval($_POST['session_id'] ?? 0);
 
     // Verify session is scheduled or live and get class_id
     $sq = $conn->query("SELECT ls.id, ls.class_id, ls.title, ls.term, COALESCE(ls.started_at, ls.scheduled_at, NOW()) AS started_at, ls.status
@@ -218,48 +129,21 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
 // ── Get session status (polling) ──────────────────────────────────────────
 if($action === 'session_status'){
     $class_id = intval($_GET['class_id'] ?? 0);
-    $session_id = intval($_GET['session_id'] ?? 0);
-    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-    if($session_id > 0){
-        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id, teacher_code
-                            FROM live_sessions WHERE id=$session_id LIMIT 1");
-    } else {
-        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id, teacher_code
-                            FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
-                            ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
-    }
-    if(!$sq || $sq->num_rows === 0){ echo json_encode(['status'=>'none']); exit; }
+    // Add HTTP cache headers — browsers/proxies can cache for 5s
+    // This dramatically reduces DB load when 30 students poll simultaneously
+    header('Cache-Control: private, max-age=5');
+    $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+                        FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
+                        ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
+    if($sq->num_rows === 0){ echo json_encode(['status'=>'none']); exit; }
     $s = $sq->fetch_assoc();
-
-    // Auto-detect abandoned live session (teacher disconnected / closed tab without explicit end)
-    if($s['status'] === 'live' && !empty($s['started_at'])){
-        $startedTime = strtotime($s['started_at']);
-        // Allow a 35-second initial startup grace period
-        if(time() - $startedTime > 35){
-            $sessId = intval($s['id']);
-            $tCode = $conn->real_escape_string($s['teacher_code']);
-            $tCheck = $conn->query("SELECT id FROM live_peers
-                                    WHERE session_id=$sessId AND role='TEACHER'
-                                      AND last_seen > DATE_SUB(NOW(), INTERVAL 35 SECOND) LIMIT 1");
-            if(!$tCheck || $tCheck->num_rows === 0){
-                // Teacher has been absent for more than 35s — automatically end session
-                $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW() WHERE id=$sessId");
-                $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$sessId AND status='waiting'");
-                $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$sessId AND left_at IS NULL");
-                $conn->query("DELETE FROM live_peers WHERE session_id=$sessId");
-                calculateSessionParticipation($conn, $sessId);
-                $s['status'] = 'ended';
-            }
-        }
-    }
-
     echo json_encode(['status'=>$s['status'],'session_id'=>$s['id'],'title'=>$s['title'],
                       'scheduled_at'=>$s['scheduled_at'],'started_at'=>$s['started_at'],'room_id'=>$s['room_id']]);
     exit;
 }
 
 // ── Get attendance for a session ──────────────────────────────────────────
-if($action === 'attendance' && $_isTeacherRole){
+if($action === 'attendance' && $role === 'TEACHER'){
     $session_id = intval($_GET['session_id'] ?? 0);
     $list = calculateSessionParticipation($conn, $session_id);
     echo json_encode(['success'=>true, 'attendance'=>$list]);
@@ -279,15 +163,13 @@ if($action === 'get_sessions'){
     exit;
 }
 
-// ── Student / Participant: Leave (record left_at) ─────────────────────────
-if($action === 'leave'){
-    $session_id = intval($_POST['session_id'] ?? $_GET['session_id'] ?? 0);
-    if($session_id > 0 && !empty($uc)){
-        $conn->query("UPDATE live_attendance SET left_at=NOW()
-                      WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
-        $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
-        calculateSessionParticipation($conn, $session_id, $uc);
-    }
+// ── Student: Leave (record left_at) ──────────────────────────────────────
+if($action === 'leave' && $role === 'STUDENT'){
+    $session_id = intval($_POST['session_id'] ?? 0);
+    $conn->query("UPDATE live_attendance SET left_at=NOW()
+                  WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
+    calculateSessionParticipation($conn, $session_id, $uc);
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -305,11 +187,13 @@ if($action === 'register_peer'){
     $peer_id    = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
     $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
     $reqRole    = trim($_POST['role'] ?? '');
+    $isVideoOn  = isset($_POST['is_video_on']) ? intval($_POST['is_video_on']) : 1;
+    $isAudioOn  = isset($_POST['is_audio_on']) ? intval($_POST['is_audio_on']) : 1;
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $r = ($_isTeacherRole || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
-    $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role)
-                  VALUES ($session_id,'$uc','$peer_id','$name','$r')
-                  ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', last_seen=NOW()");
+    $r = ($role === 'TEACHER' || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
+    $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on)
+                  VALUES ($session_id,'$uc','$peer_id','$name','$r',$isVideoOn,$isAudioOn)
+                  ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', is_video_on=$isVideoOn, is_audio_on=$isAudioOn, last_seen=NOW()");
     
     if($r === 'TEACHER'){
         $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id AND teacher_code='$uc'");
@@ -322,7 +206,11 @@ if($action === 'register_peer'){
 if($action === 'get_peers'){
     $session_id = intval($_GET['session_id'] ?? 0);
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
-    $res = $conn->query("SELECT peer_id, name, role, user_code, COALESCE(is_screen_on, 0) AS is_screen_on FROM live_peers
+    $res = $conn->query("SELECT peer_id, name, role, user_code,
+                                COALESCE(is_screen_on, 0) AS is_screen_on,
+                                COALESCE(is_video_on, 1) AS is_video_on,
+                                COALESCE(is_audio_on, 1) AS is_audio_on
+                         FROM live_peers
                          WHERE session_id=$session_id
                            AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
                            AND user_code != '$uc'");
@@ -344,11 +232,16 @@ if($action === 'set_presenter'){
     exit;
 }
 
-// Peer registry: heartbeat to keep registration fresh
+// Peer registry: heartbeat to keep registration fresh and sync media state
 if($action === 'peer_heartbeat'){
     $session_id = intval($_POST['session_id'] ?? 0);
     if($session_id){
-        $conn->query("UPDATE live_peers SET last_seen=NOW()
+        $sets = ["last_seen=NOW()"];
+        if(isset($_POST['is_video_on']))  $sets[] = "is_video_on=" . intval($_POST['is_video_on']);
+        if(isset($_POST['is_audio_on']))  $sets[] = "is_audio_on=" . intval($_POST['is_audio_on']);
+        if(isset($_POST['is_screen_on'])) $sets[] = "is_screen_on=" . intval($_POST['is_screen_on']);
+        $sqlSet = implode(', ', $sets);
+        $conn->query("UPDATE live_peers SET $sqlSet
                       WHERE session_id=$session_id AND user_code='$uc'");
     }
     echo json_encode(['ok'=>true]);

@@ -103,6 +103,7 @@ $sharedRoutes = [
     'module_download'         => 'system/shared/module_download.php',
     'module_upload'           => 'system/shared/module_upload.php',
     'module_delete'           => 'system/shared/module_delete.php',
+    'submission_view'         => 'system/shared/submission_view.php',
     'submission_download'     => 'system/shared/submission_download.php',
     'class_students'          => 'system/shared/class_students.php',
     'class_save'              => 'system/shared/class_save.php',

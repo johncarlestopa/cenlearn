@@ -1185,6 +1185,23 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;" required>
           </div>
           <div>
+            <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-users" style="color:#0284c7;"></i> Assign to Class</label>
+            <select class="form-control" id="cqQuizClass" onchange="onCqClassChange(this.value)" style="height: 32px; font-size: 11.5px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 8px; color: #1e293b;">
+              <option value="0">Unassigned Template (Assign Later)</option>
+              <?php foreach($classes as $c): ?>
+                <option value="<?php echo $c['id']; ?>" <?php echo ($c['id'] == $classFilter) ? 'selected' : ''; ?>>
+                  <?php 
+                    $cName = trim($c['class_name'] ?? '');
+                    $cSec = trim($c['section'] ?? '');
+                    $cYr = trim($c['year_level'] ?? '');
+                    $lbl = $cName . ($cYr ? " (Yr $cYr" : "") . ($cSec ? " Sec $cSec)" : ($cYr ? ")" : ""));
+                    echo htmlspecialchars($lbl); 
+                  ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div>
             <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#64748b;"></i> Time Limit (min)</label>
             <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;">
           </div>
@@ -1199,6 +1216,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             </select>
           </div>
         </div>
+        <input type="hidden" id="cqQuizModule" value="0">
 
         <!-- Shuffle Controls Row (Clean & Responsive) -->
         <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px 14px; font-size: 11px;">
@@ -2213,8 +2231,8 @@ function submitCqQuiz() {
   let title = $('#cqQuizTitle').val() ? $('#cqQuizTitle').val().trim() : '';
   const term = $('#cqQuizTerm').val() || 'midterm';
   const timeLimit = parseInt($('#cqQuizTimeLimit').val()) || 0;
-  const classId = 0;
-  const moduleId = 0;
+  const classId = parseInt($('#cqQuizClass').val()) || 0;
+  const moduleId = parseInt($('#cqQuizModule').val() || $('#cqAiSelectModule').val()) || 0;
   const sq = $('#cqShuffleQuestions').is(':checked') ? 1 : 0;
   const sa = ($('#cqShuffleAnswers').length === 0 || $('#cqShuffleAnswers').is(':checked')) ? 1 : 0;
   const sm = $('#cqShuffleMatching').is(':checked') ? 1 : 0;
@@ -2228,8 +2246,16 @@ function submitCqQuiz() {
     return;
   }
 
+  // Auto-parse textarea if questions array is currently empty
   if(cqQuestionsData.length === 0) {
-    alert('Please add or parse questions first.');
+    var rawText = $('#cqPasteArea').val() ? $('#cqPasteArea').val().trim() : '';
+    if(rawText) {
+      parseAndPreviewCq();
+    }
+  }
+
+  if(cqQuestionsData.length === 0) {
+    alert('Please enter or paste at least one question in the editor, or click "Parse & Preview Questions".');
     return;
   }
 
@@ -2257,15 +2283,31 @@ function submitCqQuiz() {
   if(btn.length) btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving Quiz...');
 
   $.post(QUIZ_HANDLER_URL, payload, function(res) {
-    if(res.success) {
+    if(typeof res === 'string') {
+      try { res = JSON.parse(res.trim()); } catch(e){}
+    }
+    if(res && res.success) {
       alert('Quiz created successfully with full AI, Seed Shuffle & Rubrics support!');
       location.reload();
     } else {
-      alert(res.msg || 'Error saving quiz.');
+      alert(res && res.msg ? res.msg : 'Error saving quiz.');
       if(btn.length) btn.prop('disabled', false).html('<i class="fa fa-floppy-o"></i> Create Quiz');
     }
   }, 'json').fail(function(xhr, status, error){
-    alert('Request failed: ' + (xhr.responseText || error || 'Network error'));
+    var rawText = xhr.responseText ? xhr.responseText.trim() : '';
+    try {
+      var parsed = JSON.parse(rawText);
+      if(parsed && parsed.success) {
+        alert('Quiz created successfully!');
+        location.reload();
+        return;
+      } else if(parsed && parsed.msg) {
+        alert(parsed.msg);
+        if(btn.length) btn.prop('disabled', false).html('<i class="fa fa-floppy-o"></i> Create Quiz');
+        return;
+      }
+    } catch(e){}
+    alert('Request failed: ' + (rawText || error || 'Network error'));
     if(btn.length) btn.prop('disabled', false).html('<i class="fa fa-floppy-o"></i> Create Quiz');
   });
 }

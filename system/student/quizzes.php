@@ -336,63 +336,6 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
         padding: 16px 14px !important;
         border-radius: 12px !important;
       }
-      .quiz-row-card {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        padding: 12px 14px !important;
-        gap: 12px !important;
-      }
-      .qrc-left {
-        width: 100% !important;
-        gap: 10px !important;
-      }
-      .qrc-info {
-        width: 100% !important;
-      }
-      .qrc-title {
-        white-space: normal !important;
-        word-break: break-word !important;
-        font-size: 13.5px !important;
-      }
-      .qrc-right {
-        width: 100% !important;
-        justify-content: flex-end !important;
-        padding-top: 8px !important;
-        border-top: 1px solid #f1f5f9 !important;
-      }
-      .btn-take-quiz, .btn-view-results {
-        flex: 1 !important;
-        justify-content: center !important;
-      }
-      .stats-strip {
-        gap: 8px !important;
-      }
-      .stat-pill {
-        min-width: calc(50% - 4px) !important;
-        padding: 10px 12px !important;
-      }
-    }
-    @media (max-width: 480px) {
-      .stat-pill {
-        min-width: 100% !important;
-      }
-      .sd-topbar {
-        padding: 0 14px !important;
-      }
-      .sd-content {
-        padding: 16px 14px 36px !important;
-      }
-      .quiz-sec-header {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-      }
-      .quiz-tabs {
-        width: 100% !important;
-      }
-      .quiz-tab-btn {
-        flex: 1 !important;
-        text-align: center !important;
-      }
     }
 
     /* ── Single-Question Step-by-Step Layout ── */
@@ -1684,12 +1627,12 @@ function renderCurrentQuestion(){
       });
     }
 
-    html += '<div class="quiz-matching-tables-grid">'
+    html += '<div style="margin-top:14px;">'
       
-      // ── COLUMN A TABLE (Premises / Prompts) ────────
+      // ── COLUMN A TABLE ──────────────────────────────
       + '<div style="border:1.5px solid #93c5fd;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">'
-      + '  <div style="background:#eff6ff;color:#1e40af;font-size:14px;font-weight:800;text-align:center;padding:11px 14px;border-bottom:1.5px solid #93c5fd;letter-spacing:0.5px;display:flex;align-items:center;justify-content:center;gap:6px;">'
-      + '    <i class="fa fa-list-ol"></i> COLUMN A (Premises / Terms)'
+      + '  <div style="background:#eff6ff;color:#1e40af;font-size:15px;font-weight:800;text-align:center;padding:12px;border-bottom:1.5px solid #93c5fd;letter-spacing:0.5px;">'
+      + '    COLUMN A'
       + '  </div>'
       + '  <table style="width:100%;border-collapse:collapse;">'
       + '    <tbody>';
@@ -1704,13 +1647,13 @@ function renderCurrentQuestion(){
       var matchedDisplay = matchedOpt ? (matchedOpt.letter + '. ' + matchedOpt.text) : '';
 
       html += '<tr style="border-bottom:1.5px solid #dbeafe;background:' + (isMatched ? '#f8fafc' : '#fff') + ';">'
-        + '  <td style="width:44px;text-align:center;font-weight:800;font-size:14px;color:#0f172a;border-right:1.5px solid #bfdbfe;padding:14px 6px;vertical-align:middle;">' + (aIdx + 1) + '.</td>'
-        + '  <td style="padding:12px 14px;border-right:1.5px solid #bfdbfe;vertical-align:middle;">'
-        + '    <strong style="font-size:14px;color:#0f172a;display:block;">' + escapeCqHtml(itemA.text) + '</strong>'
-        + (isMatched ? '<span style="display:inline-flex;align-items:center;gap:4px;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;margin-top:4px;"><i class="fa fa-check-circle"></i> ' + escapeCqHtml(matchedDisplay) + '</span>' : '')
+        + '  <td style="width:52px;text-align:center;font-weight:800;font-size:15px;color:#0f172a;border-right:1.5px solid #bfdbfe;padding:16px 8px;vertical-align:middle;">' + (aIdx + 1) + '.</td>'
+        + '  <td style="padding:14px 18px;border-right:1.5px solid #bfdbfe;vertical-align:middle;">'
+        + '    <strong style="font-size:15px;color:#0f172a;display:block;">' + escapeCqHtml(itemA.text) + '</strong>'
+        + (isMatched ? '<span style="display:inline-flex;align-items:center;gap:4px;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;margin-top:6px;"><i class="fa fa-check-circle"></i> ' + escapeCqHtml(matchedDisplay) + '</span>' : '')
         + '  </td>'
-        + '  <td style="padding:10px 12px;width:200px;vertical-align:middle;">'
-        + '    <select class="form-control" style="border-radius:8px;font-size:13px;font-weight:700;height:38px;border:1.5px solid ' + (isMatched ? '#22c55e' : '#cbd5e1') + ';background:' + (isMatched ? '#f0fdf4' : '#fff') + ';color:' + (isMatched ? '#15803d' : '#334155') + ';cursor:pointer;" onchange="updateMatchingChoice(' + q.id + ',\'' + escapeCqAttr(pairKey) + '\',this.value)">'
+        + '  <td style="padding:12px 16px;width:240px;vertical-align:middle;">'
+        + '    <select class="form-control" style="border-radius:8px;font-size:13.5px;font-weight:700;height:40px;border:1.5px solid ' + (isMatched ? '#22c55e' : '#cbd5e1') + ';background:' + (isMatched ? '#f0fdf4' : '#fff') + ';color:' + (isMatched ? '#15803d' : '#334155') + ';cursor:pointer;" onchange="updateMatchingChoice(' + q.id + ',\'' + escapeCqAttr(pairKey) + '\',this.value)">'
         + '      <option value="">Select answer ▾</option>';
 
       colB.forEach(function(itemB){
@@ -1726,32 +1669,7 @@ function renderCurrentQuestion(){
     html += '    </tbody>'
       + '  </table>'
       + '</div>'
-
-      // ── COLUMN B TABLE (Options / Definitions Reference) ──
-      + '<div style="border:1.5px solid #cbd5e1;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">'
-      + '  <div style="background:#f8fafc;color:#334155;font-size:14px;font-weight:800;text-align:center;padding:11px 14px;border-bottom:1.5px solid #cbd5e1;letter-spacing:0.5px;display:flex;align-items:center;justify-content:center;gap:6px;">'
-      + '    <i class="fa fa-list-ul"></i> COLUMN B (Choices / Definitions)'
-      + '  </div>'
-      + '  <table style="width:100%;border-collapse:collapse;">'
-      + '    <tbody>';
-
-    colB.forEach(function(itemB, bIdx){
-      html += '<tr style="border-bottom:1px solid #f1f5f9;background:' + (bIdx % 2 === 0 ? '#fff' : '#fcfcfd') + ';">'
-        + '  <td style="width:44px;text-align:center;padding:12px 6px;vertical-align:middle;border-right:1px solid #f1f5f9;">'
-        + '    <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-weight:800;font-size:13px;">' + itemB.letter + '</span>'
-        + '  </td>'
-        + '  <td style="padding:12px 14px;color:#334155;font-size:13px;line-height:1.45;vertical-align:middle;">'
-        + '    ' + escapeCqHtml(itemB.text)
-        + '  </td>'
-        + '</tr>';
-    });
-
-    html += '    </tbody>'
-      + '  </table>'
-      + '</div>'
-
       + '</div>';
-  }
   }
   // 6. ENUMERATION
   else if(qtype === 'enumeration'){
@@ -2181,19 +2099,18 @@ function formatStudentAnswerDisplay(rawVal, options, type, pairs, optionsData){
       pairs.forEach(function(pair, pIdx){
         var aId = pair.col_a_id || ('a-' + (pIdx + 1));
         var aText = pair.col_a_text || ('Item ' + (pIdx + 1));
-        var aNum = String(aId).replace('a-', '');
-        var studentChoiceBId = givenMap[aId] !== undefined ? givenMap[aId] : (givenMap[aNum] !== undefined ? givenMap[aNum] : (givenMap[pIdx] !== undefined ? givenMap[pIdx] : ''));
+        var studentChoiceBId = givenMap[aId] || givenMap[pIdx] || '';
         var bText = '';
-        if(studentChoiceBId){
-          for(var k = 0; k < pairs.length; k++){
-            if(pairs[k].col_b_id === studentChoiceBId || ('b-' + pairs[k].col_b_id) === studentChoiceBId || pairs[k].col_b_text === studentChoiceBId || String.fromCharCode(65 + k) === studentChoiceBId){
-              bText = pairs[k].col_b_text;
-              break;
-            }
+        for(var k = 0; k < pairs.length; k++){
+          if(pairs[k].col_b_id === studentChoiceBId){
+            bText = pairs[k].col_b_text;
+            break;
           }
-          if(!bText) bText = studentChoiceBId;
         }
-        pairOutputs.push((pIdx + 1) + '. ' + aText + ' → ' + (bText || '(No match)'));
+        if(!bText && studentChoiceBId) bText = studentChoiceBId;
+        if(studentChoiceBId){
+          pairOutputs.push((pIdx + 1) + '. ' + aText + ' → ' + (bText || '(Unmatched)'));
+        }
       });
       if(pairOutputs.length > 0) return pairOutputs.join('\n');
     }
@@ -2350,12 +2267,6 @@ function renderStudentFeedbackContent(res){
         }
       } else if(q.question_type === 'multiple_choice'){
         corrStr = resolveOptionLabel(q.correct_answer, q.options, q.options_data);
-      } else if(q.question_type === 'matching' && Array.isArray(q.matching_pairs) && q.matching_pairs.length > 0){
-        corrStr = q.matching_pairs.map(function(mp, pIdx){
-          var aText = mp.col_a_text || ('Item ' + (pIdx + 1));
-          var bText = mp.col_b_text || ('Definition ' + (pIdx + 1));
-          return (pIdx + 1) + '. ' + aText + ' → ' + bText;
-        }).join('\n');
       } else if(q.correct_answer && q.question_type !== 'essay'){
         corrStr = String(q.correct_answer);
       }

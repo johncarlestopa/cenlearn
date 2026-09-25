@@ -118,14 +118,18 @@ if ($qzList) {
         $actualTerm = (strpos($qterm, 'final') !== false) ? 'final' : 'midterm';
         
         // Ensure column exists
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$qid LIMIT 1");
+        $colCheck = $conn->query("SELECT id, max_score FROM class_record_columns WHERE class_id=$class_id AND quiz_id=$qid LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, quiz_id)
                           VALUES ($class_id, '$comp', '$qtitle', $qmax, 0, '$actualTerm', $qid)");
             $col_id = $conn->insert_id;
+            $effectiveMax = $qmax;
         } else {
-            $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET component='$comp', max_score=$qmax, title='$qtitle', term='$actualTerm' WHERE id=$col_id");
+            $colData = $colCheck->fetch_assoc();
+            $col_id = intval($colData['id']);
+            $existingMax = floatval($colData['max_score'] ?? 0);
+            $effectiveMax = ($existingMax > 0) ? $existingMax : $qmax;
+            $conn->query("UPDATE class_record_columns SET component='$comp', title='$qtitle', term='$actualTerm' WHERE id=$col_id");
         }
         
         // Sync student submissions for this quiz
@@ -135,7 +139,8 @@ if ($qzList) {
                 $sub_uc = $conn->real_escape_string($sub['student_code']);
                 $sub_score = floatval($sub['score']);
                 $sub_total = floatval($sub['total_points']);
-                $scaledScore = ($sub_total > 0 && $qmax > 0) ? round(($sub_score / $sub_total) * $qmax, 2) : $sub_score;
+                $scaledScore = ($sub_total > 0 && $effectiveMax > 0) ? round(($sub_score / $sub_total) * $effectiveMax, 2) : $sub_score;
+                if ($scaledScore > $effectiveMax) $scaledScore = $effectiveMax;
                 $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
                               VALUES ($col_id, $class_id, '$sub_uc', $scaledScore)
                               ON DUPLICATE KEY UPDATE score = $scaledScore");
@@ -155,25 +160,31 @@ if ($asList) {
         if ($amax <= 0) $amax = 100;
         
         // Ensure column exists
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND assignment_id=$aid LIMIT 1");
+        $colCheck = $conn->query("SELECT id, max_score FROM class_record_columns WHERE class_id=$class_id AND assignment_id=$aid LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, assignment_id)
                           VALUES ($class_id, 'performance', '$atitle', $amax, 0, '$aterm', $aid)");
             $col_id = $conn->insert_id;
+            $effectiveMax = $amax;
         } else {
-            $col_id = intval($colCheck->fetch_assoc()['id']);
-            $conn->query("UPDATE class_record_columns SET max_score=$amax, title='$atitle', term='$aterm' WHERE id=$col_id");
+            $colData = $colCheck->fetch_assoc();
+            $col_id = intval($colData['id']);
+            $existingMax = floatval($colData['max_score'] ?? 0);
+            $effectiveMax = ($existingMax > 0) ? $existingMax : $amax;
+            $conn->query("UPDATE class_record_columns SET title='$atitle', term='$aterm' WHERE id=$col_id");
         }
         
-        // Sync student submissions for this assignment (graded only)
+        // Sync student submissions for this assignment (graded only) - scale proportionally just like Quiz
         $subsQ = $conn->query("SELECT student_code, grade FROM assignment_submissions WHERE assignment_id=$aid AND grade IS NOT NULL");
         if ($subsQ) {
             while ($sub = $subsQ->fetch_assoc()) {
                 $sub_uc = $conn->real_escape_string($sub['student_code']);
                 $sub_grade = floatval($sub['grade']);
+                $scaledScore = ($amax > 0 && $effectiveMax > 0) ? round(($sub_grade / $amax) * $effectiveMax, 2) : $sub_grade;
+                if ($scaledScore > $effectiveMax) $scaledScore = $effectiveMax;
                 $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
-                              VALUES ($col_id, $class_id, '$sub_uc', $sub_grade)
-                              ON DUPLICATE KEY UPDATE score = $sub_grade");
+                              VALUES ($col_id, $class_id, '$sub_uc', $scaledScore)
+                              ON DUPLICATE KEY UPDATE score = $scaledScore");
             }
         }
     }
@@ -1247,6 +1258,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                       style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
                       title="Adjust max score"
                       onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onkeydown="if(event.key==='Enter'){this.blur();}"
                       onclick="this.select()">
                   </div>
                   <?php if($colDate): ?>
@@ -1279,6 +1291,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                       style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
                       title="Adjust max score"
                       onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onkeydown="if(event.key==='Enter'){this.blur();}"
                       onclick="this.select()">
                   </div>
                   <?php if($colDate): ?>
@@ -1311,6 +1324,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                       style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
                       title="Adjust max score"
                       onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onkeydown="if(event.key==='Enter'){this.blur();}"
                       onclick="this.select()">
                   </div>
                   <?php if($colDate): ?>
@@ -1323,7 +1337,14 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
                 <!-- Quarterly Exams Header Columns -->
                 <?php foreach($termExamCols as $eIdx => $col): 
-                   $colDate = !empty($col['created_at']) ? date('M d', strtotime($col['created_at'])) : '';
+                   $colDate = '';
+                   if(!empty($col['quiz_id']) && !empty($col['quiz_created'])){
+                       $colDate = date('M d', strtotime($col['quiz_created']));
+                   } elseif(!empty($col['assignment_id']) && !empty($col['assign_created'])){
+                       $colDate = date('M d', strtotime($col['assign_created']));
+                   } elseif(!empty($col['created_at'])){
+                       $colDate = date('M d', strtotime($col['created_at']));
+                   }
                    $rawTitle = trim($col['title'] ?? '');
                    $cleanTitle = preg_replace('/^exam\s*/i', '', $rawTitle);
                    if ($cleanTitle === '' || strtolower($rawTitle) === 'exam') {
@@ -1338,6 +1359,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                       style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
                       title="Adjust max score"
                       onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onkeydown="if(event.key==='Enter'){this.blur();}"
                       onclick="this.select()">
                   </div>
                   <?php if($colDate): ?>
@@ -1371,6 +1393,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                       style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
                       title="Adjust max score"
                       onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                      onkeydown="if(event.key==='Enter'){this.blur();}"
                       onclick="this.select()">
                   </div>
                   <?php if($colDate): ?>
@@ -1541,14 +1564,28 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   $sc = $scores[$col['id']][$uc] ?? '';
                 ?>
                 <td>
-                  <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
-                    value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
-                    placeholder="—"
-                    data-col-id="<?php echo $col['id']; ?>"
-                    data-student="<?php echo htmlspecialchars($uc); ?>"
-                    onclick="this.select()"
-                    onfocus="this.select()"
-                    onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php if(!empty($col['quiz_id'])): ?>
+                    <?php if($sc !== ''): ?>
+                      <span style="display:inline-block;padding:3px 7px;background:#f3e8ff;color:#7e22ce;border-radius:6px;font-size:12px;font-weight:700;" title="Auto-synced"><?php echo htmlspecialchars($sc); ?></span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;font-size:12px;">—</span>
+                    <?php endif; ?>
+                  <?php elseif(!empty($col['assignment_id'])): ?>
+                    <?php if($sc !== ''): ?>
+                      <span style="display:inline-block;padding:3px 7px;background:#fef3c7;color:#d97706;border-radius:6px;font-size:12px;font-weight:700;" title="Auto-synced"><?php echo htmlspecialchars($sc); ?></span>
+                    <?php else: ?>
+                      <span style="color:#cbd5e1;font-size:12px;">—</span>
+                    <?php endif; ?>
+                  <?php else: ?>
+                    <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
+                      value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
+                      placeholder="—"
+                      data-col-id="<?php echo $col['id']; ?>"
+                      data-student="<?php echo htmlspecialchars($uc); ?>"
+                      onclick="this.select()"
+                      onfocus="this.select()"
+                      onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
                 <td class="grade-cell cell-exam-pct <?php echo $g['components']['exam']!==null&&$g['components']['exam']>=75?'grade-pass':'grade-fail'; ?>" style="background:#fdfbfe;">

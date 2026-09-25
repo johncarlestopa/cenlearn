@@ -1,19 +1,97 @@
 <?php
+ob_start();
 if (session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 header('Content-Type: application/json');
 
-if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
+if(empty($_SESSION['user'])){ 
+    if (ob_get_length()) ob_clean();
+    echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; 
+}
 $user = $_SESSION['user'];
 $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
+$_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
+$dept   = $conn->real_escape_string($user['department'] ?? '');
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ── Teacher: Create Assignment ────────────────────────────────────────────
-if($action === 'create' && $role === 'TEACHER'){
+// ── Permission Helper Functions ──────────────────────────────────────────
+function canTeacherAccessClass($conn, $cid, $uc, $role, $dept) {
+    $cid = intval($cid);
+    if ($cid <= 0) return false;
+    if ($role === 'SUPERADMIN') return true;
+    if (in_array($role, ['ADMIN', 'HEAD', 'DEPT_HEAD'])) {
+        $q = $conn->query("
+            SELECT c.id 
+            FROM classes c
+            LEFT JOIN users u ON c.teacher_code = u.user_code
+            WHERE c.id = $cid 
+              AND (
+                  UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$uc')) 
+                  OR c.program_code = '$dept' 
+                  OR u.department = '$dept'
+                  OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$cid AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc')))
+              )
+            LIMIT 1
+        ");
+        return ($q && $q->num_rows > 0);
+    }
+    // Standard Teacher
+    $q = $conn->query("
+        SELECT c.id 
+        FROM classes c
+        WHERE c.id = $cid 
+          AND (
+              UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$uc')) 
+              OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$cid AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc')))
+          )
+        LIMIT 1
+    ");
+    return ($q && $q->num_rows > 0);
+}
+
+function canTeacherAccessAssignment($conn, $asId, $uc, $role, $dept) {
+    $asId = intval($asId);
+    if ($asId <= 0) return false;
+    if ($role === 'SUPERADMIN') return true;
+    if (in_array($role, ['ADMIN', 'HEAD', 'DEPT_HEAD'])) {
+        $q = $conn->query("
+            SELECT a.id 
+            FROM assignments a 
+            LEFT JOIN classes c ON a.class_id = c.id 
+            LEFT JOIN users u ON (a.teacher_code = u.user_code OR c.teacher_code = u.user_code) 
+            WHERE a.id = $asId 
+              AND (
+                  UPPER(TRIM(a.teacher_code)) = UPPER(TRIM('$uc')) 
+                  OR UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$uc')) 
+                  OR u.department = '$dept' 
+                  OR c.program_code = '$dept'
+              )
+            LIMIT 1
+        ");
+        return ($q && $q->num_rows > 0);
+    }
+    // Standard Teacher
+    $q = $conn->query("
+        SELECT a.id 
+        FROM assignments a 
+        LEFT JOIN classes c ON a.class_id = c.id 
+        WHERE a.id = $asId 
+          AND (
+              UPPER(TRIM(a.teacher_code)) = UPPER(TRIM('$uc')) 
+              OR UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$uc'))
+          )
+        LIMIT 1
+    ");
+    return ($q && $q->num_rows > 0);
+}
+
+// ── Teacher / Department Head: Create Assignment ────────────────────────────
+if($action === 'create' && $_isTeacherRole){
     $title       = trim($_POST['title'] ?? '');
     $instructions= trim($_POST['instructions'] ?? '');
     $points      = intval($_POST['points'] ?? 100);
+    if($points <= 0) $points = 100;
     $due_date    = trim($_POST['due_date'] ?? '');
     $is_active   = isset($_POST['is_active']) ? (intval($_POST['is_active']) ? 1 : 0) : 1;
 
@@ -28,7 +106,9 @@ if($action === 'create' && $role === 'TEACHER'){
     $class_ids = array_filter($class_ids, function($v){ return $v > 0; });
 
     if(empty($class_ids) || !$title){
-        echo json_encode(['success'=>false,'msg'=>'Target class and assignment title are required']); exit;
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Target class and assignment title are required']); 
+        exit;
     }
 
     $t  = $conn->real_escape_string($title);
@@ -41,12 +121,14 @@ if($action === 'create' && $role === 'TEACHER'){
 
     $created_ids = [];
     foreach($class_ids as $cid){
-        // Verify ownership
-        $q = $conn->query("SELECT id FROM classes WHERE id=$cid AND teacher_code='$uc'");
-        if($q->num_rows === 0) continue;
+        if(!canTeacherAccessClass($conn, $cid, $uc, $role, $dept)) continue;
+
+        $cRow = $conn->query("SELECT teacher_code FROM classes WHERE id=$cid LIMIT 1")->fetch_assoc();
+        $classTc = !empty($cRow['teacher_code']) ? $conn->real_escape_string($cRow['teacher_code']) : $uc;
+        $authorTc = (in_array($role, ['ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']) && $classTc !== $uc) ? $classTc : $uc;
 
         $conn->query("INSERT INTO assignments (class_id,teacher_code,title,instructions,points,due_date,term,is_active)
-                      VALUES ($cid,'$uc','$t','$ins',$points,$dd,'$term',$is_active)");
+                      VALUES ($cid,'$authorTc','$t','$ins',$points,$dd,'$term',$is_active)");
         $assignment_id = $conn->insert_id;
         $created_ids[] = $assignment_id;
 
@@ -62,32 +144,44 @@ if($action === 'create' && $role === 'TEACHER'){
     }
 
     if(empty($created_ids)){
-        echo json_encode(['success'=>false,'msg'=>'No valid target classes authorized']); exit;
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'No valid target classes authorized. Please check your class access.']); 
+        exit;
     }
 
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true,'msg'=>'Assignment created successfully','ids'=>$created_ids,'id'=>$created_ids[0]]);
     exit;
 }
 
-// ── Teacher: Delete Assignment ────────────────────────────────────────────
-if($action === 'delete' && $role === 'TEACHER'){
+// ── Teacher / Department Head: Delete Assignment ────────────────────────────
+if($action === 'delete' && $_isTeacherRole){
     $idStr = trim($_POST['id'] ?? $_POST['ids'] ?? '0');
     $idArray = array_map('intval', explode(',', $idStr));
     $validIds = array_filter($idArray, function($v){ return $v > 0; });
-    if(empty($validIds)){ echo json_encode(['success'=>false,'msg'=>'Invalid assignment ID']); exit; }
-    $idList = implode(',', $validIds);
-
-    $q = $conn->query("SELECT id FROM assignments WHERE id IN ($idList) AND teacher_code='$uc'");
-    if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Not found']); exit; }
+    if(empty($validIds)){ 
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Invalid assignment ID']); exit; 
+    }
 
     $authIds = [];
-    while($r = $q->fetch_assoc()) $authIds[] = intval($r['id']);
+    foreach($validIds as $aid){
+        if(canTeacherAccessAssignment($conn, $aid, $uc, $role, $dept)){
+            $authIds[] = $aid;
+        }
+    }
+    if(empty($authIds)){ 
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Assignment not found or unauthorized']); exit; 
+    }
     $authList = implode(',', $authIds);
 
     // Delete submission files
     $subs = $conn->query("SELECT file_name FROM assignment_submissions WHERE assignment_id IN ($authList)");
-    while($s = $subs->fetch_assoc()){
-        if($s['file_name']) @unlink(__DIR__.'/../uploads/submissions/'.$s['file_name']);
+    if($subs){
+        while($s = $subs->fetch_assoc()){
+            if($s['file_name']) @unlink(__DIR__.'/../uploads/submissions/'.$s['file_name']);
+        }
     }
     $conn->query("DELETE FROM assignment_submissions WHERE assignment_id IN ($authList)");
     
@@ -104,47 +198,66 @@ if($action === 'delete' && $role === 'TEACHER'){
     }
 
     $conn->query("DELETE FROM assignments WHERE id IN ($authList)");
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true]);
     exit;
 }
 
-// ── Teacher: Toggle Active Status ──────────────────────────────────────────
-if($action === 'toggle_active' && $role === 'TEACHER'){
+// ── Teacher / Department Head: Toggle Active Status ──────────────────────────
+if($action === 'toggle_active' && $_isTeacherRole){
     $idStr = trim($_POST['ids'] ?? $_POST['id'] ?? '0');
     $is_active = isset($_POST['is_active']) ? (intval($_POST['is_active']) ? 1 : 0) : 1;
     $idArray = array_map('intval', explode(',', $idStr));
     $validIds = array_filter($idArray, function($v){ return $v > 0; });
 
-    if(!empty($validIds)){
-        $idList = implode(',', $validIds);
-        $conn->query("UPDATE assignments SET is_active=$is_active WHERE id IN ($idList) AND teacher_code='$uc'");
+    $authIds = [];
+    foreach($validIds as $aid){
+        if(canTeacherAccessAssignment($conn, $aid, $uc, $role, $dept)){
+            $authIds[] = $aid;
+        }
+    }
+
+    if(!empty($authIds)){
+        $idList = implode(',', $authIds);
+        $conn->query("UPDATE assignments SET is_active=$is_active WHERE id IN ($idList)");
+        if (ob_get_length()) ob_clean();
         echo json_encode(['success'=>true, 'is_active'=>$is_active]);
     } else {
-        echo json_encode(['success'=>false, 'msg'=>'Invalid assignment ID']);
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Invalid assignment ID or unauthorized']);
     }
     exit;
 }
 
-// ── Teacher: Assign / Copy Assignment to Another Class ───────────────────
-if($action === 'assign_to_class' && $role === 'TEACHER'){
+// ── Teacher / Department Head: Assign / Copy Assignment to Another Class ───
+if($action === 'assign_to_class' && $_isTeacherRole){
     $assignment_id = intval($_POST['assignment_id'] ?? 0);
     $target_class_id = intval($_POST['target_class_id'] ?? 0);
 
-    if(!$assignment_id || !$target_class_id){ echo json_encode(['success'=>false, 'msg'=>'Missing required parameters']); exit; }
+    if(!$assignment_id || !$target_class_id){ 
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Missing required parameters']); exit; 
+    }
 
-    // Check source assignment ownership
-    $asQ = $conn->query("SELECT * FROM assignments WHERE id=$assignment_id AND teacher_code='$uc' LIMIT 1");
-    if(!$asQ || $asQ->num_rows === 0){ echo json_encode(['success'=>false, 'msg'=>'Source assignment not found']); exit; }
-    $as = $asQ->fetch_assoc();
+    if(!canTeacherAccessAssignment($conn, $assignment_id, $uc, $role, $dept)){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Source assignment not found or unauthorized']); exit;
+    }
+    if(!canTeacherAccessClass($conn, $target_class_id, $uc, $role, $dept)){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Target class not found or unauthorized']); exit;
+    }
 
-    // Check target class ownership
-    $tcQ = $conn->query("SELECT id FROM classes WHERE id=$target_class_id AND teacher_code='$uc' LIMIT 1");
-    if(!$tcQ || $tcQ->num_rows === 0){ echo json_encode(['success'=>false, 'msg'=>'Target class not found']); exit; }
+    $as = $conn->query("SELECT * FROM assignments WHERE id=$assignment_id LIMIT 1")->fetch_assoc();
+    $targetClassRow = $conn->query("SELECT teacher_code FROM classes WHERE id=$target_class_id LIMIT 1")->fetch_assoc();
+    $targetTeacher = !empty($targetClassRow['teacher_code']) ? $conn->real_escape_string($targetClassRow['teacher_code']) : $uc;
+    $authorTc = (in_array($role, ['ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']) && $targetTeacher !== $uc) ? $targetTeacher : $uc;
 
     // Check if already assigned to target class
     $titleEsc = $conn->real_escape_string($as['title']);
-    $dupCheck = $conn->query("SELECT id FROM assignments WHERE class_id=$target_class_id AND title='$titleEsc' AND teacher_code='$uc' LIMIT 1");
+    $dupCheck = $conn->query("SELECT id FROM assignments WHERE class_id=$target_class_id AND title='$titleEsc' LIMIT 1");
     if($dupCheck && $dupCheck->num_rows > 0){
+        if (ob_get_length()) ob_clean();
         echo json_encode(['success'=>false, 'msg'=>'This assignment is already assigned to the target class']);
         exit;
     }
@@ -156,7 +269,7 @@ if($action === 'assign_to_class' && $role === 'TEACHER'){
     $act = intval($as['is_active'] ?? 1);
 
     $conn->query("INSERT INTO assignments (class_id, teacher_code, title, instructions, points, due_date, term, is_active)
-                  VALUES ($target_class_id, '$uc', '$titleEsc', '$ins', $pts, $due, '$term', $act)");
+                  VALUES ($target_class_id, '$authorTc', '$titleEsc', '$ins', $pts, $due, '$term', $act)");
     $new_id = $conn->insert_id;
 
     if($term !== 'none'){
@@ -164,22 +277,28 @@ if($action === 'assign_to_class' && $role === 'TEACHER'){
                       VALUES ($target_class_id, 'performance', '$titleEsc', $pts, 0, '$term', $new_id)");
     }
 
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true, 'msg'=>'Assignment assigned to target class successfully', 'new_id'=>$new_id]);
     exit;
 }
 
-// ── Teacher: AI Relevance & Quality Analytics ──────────────────────────────
-if($action === 'analyze_relevance' && $role === 'TEACHER'){
+// ── Teacher / Department Head: AI Relevance & Quality Analytics ────────────
+if($action === 'analyze_relevance' && $_isTeacherRole){
     $assignment_id = intval($_GET['assignment_id'] ?? $_POST['assignment_id'] ?? 0);
+    if(!canTeacherAccessAssignment($conn, $assignment_id, $uc, $role, $dept)){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Assignment not found or unauthorized']); exit;
+    }
     $q = $conn->query("
         SELECT a.*, c.class_name, c.subject
         FROM assignments a
         LEFT JOIN classes c ON a.class_id = c.id
-        WHERE a.id = $assignment_id AND (a.teacher_code = '$uc' OR c.teacher_code = '$uc')
+        WHERE a.id = $assignment_id
         LIMIT 1
     ");
 
     if(!$q || $q->num_rows === 0){
+        if (ob_get_length()) ob_clean();
         echo json_encode(['success'=>false, 'msg'=>'Assignment not found']); exit;
     }
     $as = $q->fetch_assoc();
@@ -215,6 +334,7 @@ if($action === 'analyze_relevance' && $role === 'TEACHER'){
 
     $suggestions[] = "Consider attaching a scoring rubric breakdown (e.g. Content 40%, Organization 30%, Formatting 30%).";
 
+    if (ob_get_length()) ob_clean();
     echo json_encode([
         'success' => true,
         'analysis' => [
@@ -234,9 +354,13 @@ if($action === 'analyze_relevance' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Get Assignment Submissions ────────────────────────────────────
-if(($action === 'get_submissions' || $action === 'get_submissions_json') && $role === 'TEACHER'){
+// ── Teacher / Department Head: Get Assignment Submissions ──────────────────
+if(($action === 'get_submissions' || $action === 'get_submissions_json') && $_isTeacherRole){
     $assignment_id = intval($_GET['assignment_id'] ?? $_POST['assignment_id'] ?? 0);
+    if(!canTeacherAccessAssignment($conn, $assignment_id, $uc, $role, $dept)){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Assignment not found or unauthorized']); exit;
+    }
     $subsQ = $conn->query("
         SELECT s.*, u.first_name, u.last_name, u.email, u.program_code, u.section
         FROM assignment_submissions s
@@ -248,14 +372,19 @@ if(($action === 'get_submissions' || $action === 'get_submissions_json') && $rol
     if($subsQ){
         while($r = $subsQ->fetch_assoc()) $subs[] = $r;
     }
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true, 'submissions'=>$subs]);
     exit;
 }
 
-// ── Teacher: Grade Submission ─────────────────────────────────────────────
-if($action === 'grade' && $role === 'TEACHER'){
+// ── Teacher / Department Head: Grade Submission ────────────────────────────
+if($action === 'grade' && $_isTeacherRole){
     $sub_id = intval($_POST['sub_id'] ?? 0);
     $grade  = floatval($_POST['grade'] ?? 0);
+    if($sub_id <= 0){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Invalid submission ID']); exit;
+    }
     $conn->query("UPDATE assignment_submissions SET grade=$grade WHERE id=$sub_id");
 
     // Auto-sync assignment score into class_record_scores
@@ -285,6 +414,7 @@ if($action === 'grade' && $role === 'TEACHER'){
         }
     }
 
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -294,11 +424,17 @@ if($action === 'submit' && $role === 'STUDENT'){
     $assign_id = intval($_POST['assignment_id'] ?? 0);
     $remarks   = trim($_POST['remarks'] ?? '');
 
-    if(!$assign_id){ echo json_encode(['success'=>false,'msg'=>'Invalid assignment']); exit; }
+    if(!$assign_id){ 
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Invalid assignment']); exit; 
+    }
 
     // Check already submitted
     $chk = $conn->query("SELECT id FROM assignment_submissions WHERE assignment_id=$assign_id AND student_code='$uc'");
-    if($chk->num_rows > 0){ echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; }
+    if($chk && $chk->num_rows > 0){ 
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; 
+    }
 
     $file_name = null; $orig_name = null; $file_size = 0;
 
@@ -306,12 +442,19 @@ if($action === 'submit' && $role === 'STUDENT'){
         $allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','zip','png','jpg','jpeg'];
         $orig    = $_FILES['file']['name'];
         $ext     = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
-        if(!in_array($ext, $allowed)){ echo json_encode(['success'=>false,'msg'=>'File type not allowed']); exit; }
-        if($_FILES['file']['size'] > 20*1024*1024){ echo json_encode(['success'=>false,'msg'=>'Max 20MB']); exit; }
+        if(!in_array($ext, $allowed)){ 
+            if (ob_get_length()) ob_clean();
+            echo json_encode(['success'=>false,'msg'=>'File type not allowed']); exit; 
+        }
+        if($_FILES['file']['size'] > 20*1024*1024){ 
+            if (ob_get_length()) ob_clean();
+            echo json_encode(['success'=>false,'msg'=>'Max 20MB']); exit; 
+        }
         $file_name = uniqid('sub_').'.'.$ext;
         $uploadDir = __DIR__.'/../uploads/submissions/';
         if(!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
         if(!move_uploaded_file($_FILES['file']['tmp_name'], $uploadDir.$file_name)){
+            if (ob_get_length()) ob_clean();
             echo json_encode(['success'=>false,'msg'=>'Upload failed']); exit;
         }
         $orig_name = $orig;
@@ -324,8 +467,11 @@ if($action === 'submit' && $role === 'STUDENT'){
 
     $conn->query("INSERT INTO assignment_submissions (assignment_id,student_code,file_name,original_name,file_size,remarks)
                   VALUES ($assign_id,'$uc',$fn,$on,$file_size,'$rem')");
+    if (ob_get_length()) ob_clean();
     echo json_encode(['success'=>true,'msg'=>'Assignment submitted successfully']);
     exit;
 }
 
+if (ob_get_length()) ob_clean();
 echo json_encode(['success'=>false,'msg'=>'Invalid action']);
+exit;

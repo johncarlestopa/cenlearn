@@ -213,7 +213,7 @@ $accent    = $isTeacher ? '#10b981' : '#1792bb';
 $accentDk  = $isTeacher ? '#059669' : '#0f5f80';
 $accentRgb = $isTeacher ? '16,185,129' : '23,146,187';
 $theme     = $isTeacher ? 'theme-green' : 'theme-blue';
-$dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php';
+$dashLink  = cenlearn_base_url() . '/dashboard';
 
 
 ?>
@@ -1538,10 +1538,10 @@ $dashLink  = $isTeacher ? '../teacher/dashboard.php' : '../student/dashboard.php
     <a href="live_class?id=<?php echo $class_id;?>" class="cv-tab-item">
       <i class="fa fa-video-camera"></i> Online Class
     </a>
-    <a href="../student/grades.php" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
+    <a href="<?php echo cenlearn_base_url(); ?>/grades" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
       <i class="fa fa-line-chart"></i> Performance &amp; Analytics
     </a>
-    <a href="../student/class_record.php?id=<?php echo $class_id; ?>" class="cv-tab-item">
+    <a href="<?php echo cenlearn_base_url(); ?>/class_record?id=<?php echo $class_id; ?>" class="cv-tab-item">
       <i class="fa fa-bar-chart"></i> Grades
     </a>
   </nav>
@@ -2385,14 +2385,88 @@ Essay: (teacher grades)</pre>
 <?php endif; ?>
 
 <!-- ═══════════ SUBMISSIONS MODAL ═══════════ -->
+<style>
+/* Submissions Modal Fullscreen Mode */
+#subsModal.is-fullscreen {
+  padding: 0 !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+#subsModal.is-fullscreen #subsModalDialog {
+  max-width: 100vw !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+#subsModal.is-fullscreen #subsModalBody {
+  flex: 1 1 auto !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+}
+#subsModal.is-fullscreen .sub-table {
+  width: 100% !important;
+}
+</style>
 <div class="cv-modal-overlay" id="subsModal">
-  <div class="cv-modal" style="max-width:700px;">
-    <div class="cv-modal-head" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
-      <h4 id="subsModalTitle"><i class="fa fa-list"></i> Submissions</h4>
-      <button class="cv-modal-x" onclick="closeModal('subsModal')">&times;</button>
+  <div class="cv-modal" id="subsModalDialog" style="max-width:750px;transition:all 0.2s ease;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:space-between;">
+      <h4 id="subsModalTitle" style="margin:0;font-weight:700;display:flex;align-items:center;gap:8px;"><i class="fa fa-list"></i> Submissions</h4>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn btn-xs" onclick="toggleSubsModalFullscreen()" id="btnSubsModalFs" title="Toggle Fullscreen" style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+          <i class="fa fa-expand" id="subsModalFsIcon"></i> <span id="subsModalFsText">Fullscreen</span>
+        </button>
+        <button class="cv-modal-x" onclick="closeModal('subsModal')">&times;</button>
+      </div>
     </div>
     <div class="cv-modal-body" id="subsModalBody"><div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div></div>
     <div class="cv-modal-foot"><button class="btn-modal-cancel" onclick="closeModal('subsModal')">Close</button></div>
+  </div>
+</div>
+
+<!-- ═══════════ FULL-SCREEN SUBMISSION PREVIEW MODAL ═══════════ -->
+<style>
+#submissionPreviewModal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #090d16 !important;
+  z-index: 999999 !important;
+  display: none;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+#submissionPreviewModal.open {
+  display: flex !important;
+}
+#submissionPreviewModal #submissionPreviewDialog {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: #090d16 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+</style>
+<div class="cv-modal-overlay" id="submissionPreviewModal">
+  <div class="cv-modal" id="submissionPreviewDialog">
+    <div style="flex:1; width:100%; height:100%; padding:0; margin:0; overflow:hidden; position:relative; background:#090d16;">
+      <iframe id="spModalIframe" src="about:blank" style="width:100%; height:100%; border:none; display:block;" title="Submission Document Viewer"></iframe>
+    </div>
   </div>
 </div>
 
@@ -2866,30 +2940,78 @@ function deleteAssignment(id){
 }
 
 // ── View Submissions ───────────────────────────────────────────────────────
+function toggleSubsModalFullscreen(){
+  var modal = document.getElementById('subsModal');
+  if(!modal) return;
+  modal.classList.toggle('is-fullscreen');
+  var isFs = modal.classList.contains('is-fullscreen');
+  var icon = document.getElementById('subsModalFsIcon');
+  var text = document.getElementById('subsModalFsText');
+  if(icon) icon.className = isFs ? 'fa fa-compress' : 'fa fa-expand';
+  if(text) text.textContent = isFs ? ' Windowed' : ' Fullscreen';
+}
+
+var _activePreviewSubId = null;
+
+function escapeJs(str){
+  return (str || '').toString().replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '');
+}
+
+function openSubmissionPreviewModal(subId, studentName, originalName, remarks, grade){
+  _activePreviewSubId = subId;
+  var base = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL) ? CENLEARN_BASE_URL : '<?php echo cenlearn_base_url(); ?>';
+  var viewUrl = base + '/system/shared/submission_view.php?id=' + subId + '&embedded=1';
+
+  document.getElementById('spModalIframe').src = viewUrl;
+  openModal('submissionPreviewModal');
+}
+
+function closeSubmissionPreviewModal(){
+  closeModal('submissionPreviewModal');
+  document.getElementById('spModalIframe').src = 'about:blank';
+  _activePreviewSubId = null;
+}
+
+window.closeSubmissionPreviewModal = closeSubmissionPreviewModal;
+
 function viewSubmissions(assignId, title){
-  document.getElementById('subsModalTitle').innerHTML='<i class="fa fa-list"></i> '+title;
+  document.getElementById('subsModalTitle').innerHTML='<i class="fa fa-list"></i> '+escapeCqHtml(title);
   document.getElementById('subsModalBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   openModal('subsModal');
   $.get(CLASSWORK_DATA_URL,{action:'submissions',assignment_id:assignId},function(r){
-    if(!r.success){ document.getElementById('subsModalBody').innerHTML='<p style="color:#ef4444;">'+r.msg+'</p>'; return; }
+    if(!r.success){ document.getElementById('subsModalBody').innerHTML='<p style="color:#ef4444;text-align:center;padding:20px;">'+(r.msg||'Failed to load submissions')+'</p>'; return; }
     var subs = r.submissions;
     if(!subs.length){ document.getElementById('subsModalBody').innerHTML='<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:10px;"></i>No submissions yet</div>'; return; }
-    var html='<table class="sub-table"><thead><tr><th>Student</th><th>File</th><th>Remarks</th><th>Grade</th><th></th></tr></thead><tbody>';
+    var html='<div style="overflow-x:auto;"><table class="sub-table" style="width:100%;"><thead><tr><th>Student</th><th>File</th><th>Remarks</th><th>Grade</th><th></th></tr></thead><tbody>';
     subs.forEach(function(s){
-      html+='<tr><td><strong>'+s.student_name+'</strong></td>';
-      html+='<td>'+(s.file_name?'<a href="submission_download?id='+s.id+'" style="color:#1792bb;font-size:12px;"><i class="fa fa-download"></i> '+s.original_name+'</a>':'<span style="color:#94a3b8;font-size:12px;">No file</span>')+'</td>';
-      html+='<td style="font-size:12px;color:#64748b;">'+(s.remarks||'—')+'</td>';
-      html+='<td><input type="number" class="grade-input" id="grade_'+s.id+'" value="'+(s.grade!==null?s.grade:'')+'" min="0" placeholder="—"></td>';
-      html+='<td><button onclick="saveGrade('+s.id+')" style="padding:5px 10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">Save</button></td></tr>';
+      var fileHtml = '<span style="color:#94a3b8;font-size:12px;">No file</span>';
+      if(s.file_name){
+        var safeOrigName = escapeCqHtml(s.original_name || s.file_name);
+        fileHtml = '<div style="display:inline-flex;align-items:center;gap:8px;">' +
+          '<button type="button" onclick="openSubmissionPreviewModal('+s.id+', \''+escapeJs(s.student_name)+'\', \''+escapeJs(s.original_name||s.file_name)+'\', \''+escapeJs(s.remarks||'')+'\', '+(s.grade!==null?s.grade:'null')+')" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 5px rgba(2,132,199,0.3);">' +
+            '<i class="fa fa-eye"></i> View' +
+          '</button>' +
+          '<span style="font-size:11px;color:#475569;font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;" title="'+safeOrigName+'">'+safeOrigName+'</span>' +
+        '</div>';
+      }
+      html+='<tr><td><strong>'+escapeCqHtml(s.student_name)+'</strong><br><small style="color:#64748b;">'+escapeCqHtml(s.student_code||'')+'</small></td>';
+      html+='<td>'+fileHtml+'</td>';
+      html+='<td style="font-size:12px;color:#64748b;max-width:180px;word-break:break-word;">'+(s.remarks?escapeCqHtml(s.remarks):'—')+'</td>';
+      html+='<td><input type="number" step="0.5" class="grade-input" id="grade_'+s.id+'" value="'+(s.grade!==null?s.grade:'')+'" min="0" placeholder="—" style="width:65px;padding:4px;text-align:center;border-radius:6px;border:1px solid #cbd5e1;font-weight:600;"></td>';
+      html+='<td><button onclick="saveGrade('+s.id+')" style="padding:5px 12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fa fa-check"></i> Save</button></td></tr>';
     });
-    html+='</tbody></table>';
+    html+='</tbody></table></div>';
     document.getElementById('subsModalBody').innerHTML=html;
   },'json');
 }
 
 function saveGrade(subId){
   var g = document.getElementById('grade_'+subId).value;
-  $.post(ASSIGNMENT_HANDLER_URL,{action:'grade',sub_id:subId,grade:g},function(r){ if(r.success) alert('Grade saved!'); },'json');
+  if(g === '' || isNaN(g)){ alert('Please enter a valid numeric grade.'); return; }
+  $.post(ASSIGNMENT_HANDLER_URL,{action:'grade',sub_id:subId,grade:g},function(r){ 
+    if(r.success) alert('Grade saved!'); 
+    else alert(r.msg||'Failed to save grade'); 
+  },'json');
 }
 
 // ── Smart Import Parser ────────────────────────────────────────────────────
