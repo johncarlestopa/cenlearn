@@ -562,6 +562,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     .cr-topbar{background:#fff;padding:0 20px;height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);gap:10px;flex-wrap:wrap;}
     .cr-topbar h3{font-size:14px;font-weight:700;color:#0f172a;margin:0;}
     .cr-topbar p{font-size:11px;color:#64748b;margin:0;}
+    .cr-back-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:9px;color:#475569;font-size:12px;font-weight:700;text-decoration:none;transition:all .15s ease;white-space:nowrap;flex-shrink:0;}
+    .cr-back-btn:hover{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a;text-decoration:none;transform:translateX(-1px);}
+    @media(max-width:600px){.cr-back-btn span{display:none;}.cr-back-btn{padding:7px 10px;}}
     .cr-content{padding:16px 20px 40px;flex:1;}
 
     /* Tab switcher */
@@ -902,18 +905,21 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
     /* Responsive */
     @media(max-width:1200px){
-      .kpi-row{grid-template-columns:repeat(3,1fr);}
+      .kpi-row, .kpi-row-4{grid-template-columns:repeat(3,1fr);}
     }
     @media(max-width:768px){
       .cr-wrap{margin-left:0;}
-      .cr-content{padding:10px;}
-      .kpi-row{grid-template-columns:repeat(2,1fr);}
+      .cr-content{padding:10px 12px 36px;}
+      .kpi-row, .kpi-row-4{grid-template-columns:repeat(2,1fr); gap:8px;}
+      .weights-bar{flex-direction:column; align-items:flex-start; gap:10px;}
       .cr-topbar{height:auto;padding:10px 12px;}
       .cr-topbar-actions{flex-wrap:wrap;gap:6px;}
       .tab-switcher{border-radius:8px;}
     }
     @media(max-width:480px){
-      .kpi-row{grid-template-columns:1fr;}
+      .kpi-row, .kpi-row-4{grid-template-columns:1fr;}
+      .kpi-card{padding:10px;}
+      .weights-bar input[type=number]{width:100%;}
     }
   </style>
 </head>
@@ -939,8 +945,10 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
           <li><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
           <li><a href="live_class?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
           <li><a href="class_view?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li class="active"><a href="class_record_detail?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-table"></i> Class Record</a></li>
         </ul>
       </li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
@@ -970,8 +978,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
 <div class="cr-wrap">
   <header class="cr-topbar">
-    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+      <a href="classes" class="cr-back-btn" title="Back to Classes">
+        <i class="fa fa-arrow-left"></i> <span>Back to Classes</span>
+      </a>
       <div style="min-width:0;">
         <h3><?php echo htmlspecialchars($class['class_name']); ?> — Class Record</h3>
         <?php $cleanSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? ''))); ?>

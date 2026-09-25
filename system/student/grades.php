@@ -407,6 +407,52 @@ $recentAssignments = $conn->query("
     }
     .btn-outline-cenlearn:hover { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
 
+    @media (max-width: 768px) {
+      .grades-hero-inner {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 16px !important;
+        padding: 20px 18px !important;
+      }
+      .hero-gwa-card {
+        width: 100% !important;
+        text-align: left !important;
+        align-items: flex-start !important;
+      }
+      .metric-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+      }
+      .card-top {
+        padding: 14px 16px !important;
+      }
+      .card-grades-body {
+        padding: 16px 14px !important;
+      }
+      .controls-bar {
+        padding: 12px 14px !important;
+      }
+      .search-box {
+        width: 100% !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .metric-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .grade-term-cols {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      .term-pill-group {
+        width: 100% !important;
+      }
+      .term-pill {
+        flex: 1 !important;
+        text-align: center !important;
+      }
+    }
+
     /* Print Styles */
     @media print {
       .sd-sidebar, .sd-topbar, .no-print, .controls-bar { display: none !important; }

@@ -8,7 +8,7 @@
  */
 
 if (!defined('CENLEARN_SCHEMA_VERSION')) {
-    define('CENLEARN_SCHEMA_VERSION', 19);
+    define('CENLEARN_SCHEMA_VERSION', 20);
 }
 
 if (!function_exists('cenlearn_sync_schema')) {
@@ -807,6 +807,31 @@ if (!function_exists('cenlearn_sync_schema')) {
                 $idxChk = $conn->query("SHOW INDEX FROM `classes` WHERE Key_name = 'idx_classes_archived'");
                 if ($idxChk && $idxChk->num_rows === 0) {
                     $conn->query("ALTER TABLE `classes` ADD INDEX `idx_classes_archived` (`is_archived`)");
+                }
+            } catch (\Throwable $e) {}
+
+            // ── Performance Indexes: Analytics & Gradebook Speed-Up ────────────────
+            // quiz_submissions: idx on student_code for fast per-student analytics queries
+            try {
+                $idxQ = $conn->query("SHOW INDEX FROM `quiz_submissions` WHERE Key_name = 'idx_qs_student'");
+                if ($idxQ && $idxQ->num_rows === 0) {
+                    $conn->query("ALTER TABLE `quiz_submissions` ADD INDEX `idx_qs_student` (`student_code`, `quiz_id`)");
+                }
+            } catch (\Throwable $e) {}
+
+            // assignment_submissions: idx on student_code for analytics join queries
+            try {
+                $idxA = $conn->query("SHOW INDEX FROM `assignment_submissions` WHERE Key_name = 'idx_as_student'");
+                if ($idxA && $idxA->num_rows === 0) {
+                    $conn->query("ALTER TABLE `assignment_submissions` ADD INDEX `idx_as_student` (`student_code`, `assignment_id`)");
+                }
+            } catch (\Throwable $e) {}
+
+            // topic_performance: idx on student_code + class_id for study plan queries
+            try {
+                $idxT = $conn->query("SHOW INDEX FROM `topic_performance` WHERE Key_name = 'idx_tp_student_class'");
+                if ($idxT && $idxT->num_rows === 0) {
+                    $conn->query("ALTER TABLE `topic_performance` ADD INDEX `idx_tp_student_class` (`student_code`, `class_id`)");
                 }
             } catch (\Throwable $e) {}
 

@@ -428,6 +428,37 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .qz-act-btn:hover { background: #0284c7; color: #fff; border-color: #0284c7; }
     .qz-act-btn.btn-danger:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
 
+    @media (max-width: 768px) {
+      .quiz-row-card {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        padding: 12px 14px !important;
+        gap: 12px !important;
+      }
+      .qrc-left {
+        width: 100% !important;
+        gap: 10px !important;
+      }
+      .qrc-info {
+        width: 100% !important;
+      }
+      .qrc-title {
+        font-size: 13.5px !important;
+        word-break: break-word !important;
+      }
+      .qrc-right {
+        width: 100% !important;
+        justify-content: space-between !important;
+        padding-top: 10px !important;
+        border-top: 1px solid #f1f5f9 !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+      .qz-actions {
+        margin-left: auto !important;
+      }
+    }
+
     /* Empty state */
     .qz-empty { text-align: center; padding: 60px 20px; background: #fff; border-radius: 16px; border: 1.5px dashed #cbd5e1; grid-column: 1 / -1; }
     .qz-empty i { font-size: 48px; color: #cbd5e1; margin-bottom: 14px; }
@@ -702,6 +733,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
@@ -2760,7 +2792,28 @@ function viewStudentAnswers(quizId, studentCode) {
               var c = parsed.correction ? (' — ' + parsed.correction) : '';
               return t + c;
             }
-            // Matching type object: keys are col_a_ids, values are col_b_ids — show values
+            // Matching type object
+            if(pairs && pairs.length){
+              var pairOutputs = [];
+              pairs.forEach(function(pair, pIdx){
+                var aId = pair.col_a_id || ('a-' + (pIdx + 1));
+                var aText = pair.col_a_text || ('Item ' + (pIdx + 1));
+                var aNum = String(aId).replace('a-', '');
+                var studentChoiceBId = parsed[aId] !== undefined ? parsed[aId] : (parsed[aNum] !== undefined ? parsed[aNum] : (parsed[pIdx] !== undefined ? parsed[pIdx] : ''));
+                var bText = '';
+                if(studentChoiceBId){
+                  for(var k = 0; k < pairs.length; k++){
+                    if(pairs[k].col_b_id === studentChoiceBId || ('b-' + pairs[k].col_b_id) === studentChoiceBId || pairs[k].col_b_text === studentChoiceBId || String.fromCharCode(65 + k) === studentChoiceBId){
+                      bText = pairs[k].col_b_text;
+                      break;
+                    }
+                  }
+                  if(!bText) bText = studentChoiceBId;
+                }
+                pairOutputs.push((pIdx + 1) + '. ' + aText + ' → ' + (bText || '(No match)'));
+              });
+              if(pairOutputs.length > 0) return pairOutputs.join('\n');
+            }
             var parts = Object.values(parsed);
             return parts.map(function(v){ return String(v); }).join(', ');
           }
@@ -3152,21 +3205,42 @@ function viewStudentAnswers(quizId, studentCode) {
             pairs.forEach((p, pIdx) => {
               const aId = p.col_a_id || ('a-' + (pIdx+1));
               const aText = p.col_a_text || ('Item ' + (pIdx+1));
-              const bText = p.col_b_text || ('Definition ' + (pIdx+1));
+              const aNum = String(aId).replace('a-', '');
               const targetBId = p.col_b_id || '';
-              const studentChoiceBId = givenMap[aId] || givenMap[pIdx] || '';
+              const targetBIdClean = String(targetBId).replace(/^b\-/i, '').toLowerCase();
+              const targetBText = p.col_b_text || ('Definition ' + (pIdx+1));
+              const studentChoiceBId = givenMap[aId] !== undefined ? givenMap[aId] : (givenMap[aNum] !== undefined ? givenMap[aNum] : (givenMap[pIdx] !== undefined ? givenMap[pIdx] : ''));
 
-              let isPairMatch = (targetBId && studentChoiceBId && targetBId === studentChoiceBId);
+              let studentChoiceBText = '';
+              if(studentChoiceBId){
+                for(var k = 0; k < pairs.length; k++){
+                  if(pairs[k].col_b_id === studentChoiceBId || ('b-' + pairs[k].col_b_id) === studentChoiceBId || pairs[k].col_b_text === studentChoiceBId || String.fromCharCode(65 + k) === studentChoiceBId){
+                    studentChoiceBText = pairs[k].col_b_text;
+                    break;
+                  }
+                }
+                if(!studentChoiceBText) studentChoiceBText = studentChoiceBId;
+              }
+
+              const studentChoiceClean = String(studentChoiceBId).replace(/^b\-/i, '').toLowerCase();
+              let isPairMatch = false;
+              if(targetBId && studentChoiceBId && (targetBId.toLowerCase() === studentChoiceBId.toLowerCase() || targetBIdClean === studentChoiceClean)){
+                isPairMatch = true;
+              } else if(studentChoiceBText && targetBText && (studentChoiceBText.toLowerCase() === targetBText.toLowerCase() || studentChoiceBText.toLowerCase().indexOf(targetBText.toLowerCase()) !== -1)){
+                isPairMatch = true;
+              }
+
               let pairBg = isPairMatch ? '#f0fdf4' : (studentChoiceBId ? '#fef2f2' : '#f8fafc');
               let pairBorder = isPairMatch ? '#86efac' : (studentChoiceBId ? '#fca5a5' : '#e2e8f0');
 
               answerContent += `
-                <div style="background:${pairBg};border:1px solid ${pairBorder};padding:8px 12px;border-radius:8px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                  <div><span style="color:#64748b;font-weight:700;">${pIdx+1}.</span> <strong>${escapeCqHtml(aText)}</strong></div>
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <i class="fa fa-arrow-right" style="color:${isPairMatch?'#10b981':'#ef4444'};"></i>
-                    <span style="background:#fff;border:1px solid ${pairBorder};padding:2px 10px;border-radius:6px;font-weight:700;color:${isPairMatch?'#15803d':'#991b1b'};">${escapeCqHtml(bText)}</span>
-                    ${isPairMatch ? '<i class="fa fa-check-circle text-success"></i>' : (studentChoiceBId ? '<i class="fa fa-times-circle text-danger"></i>' : '<span style="font-size:10px;color:#94a3b8;">(Blank)</span>')}
+                <div style="background:${pairBg};border:1px solid ${pairBorder};padding:9px 14px;border-radius:8px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <div style="flex:1;"><span style="color:#64748b;font-weight:700;">${pIdx+1}.</span> <strong>${escapeCqHtml(aText)}</strong></div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                    <span style="font-size:11px;color:#64748b;">Chosen:</span>
+                    <span style="background:#fff;border:1px solid ${pairBorder};padding:3px 10px;border-radius:6px;font-weight:700;color:${isPairMatch?'#15803d':'#991b1b'};">${escapeCqHtml(studentChoiceBText || '(No Answer)')}</span>
+                    ${!isPairMatch ? `<span style="font-size:11px;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:3px 8px;border-radius:6px;font-weight:600;">Target: ${escapeCqHtml(targetBText)}</span>` : ''}
+                    ${isPairMatch ? '<i class="fa fa-check-circle text-success" style="font-size:15px;"></i>' : (studentChoiceBId ? '<i class="fa fa-times-circle text-danger" style="font-size:15px;"></i>' : '<span style="font-size:10px;color:#94a3b8;">(Blank)</span>')}
                   </div>
                 </div>
               `;

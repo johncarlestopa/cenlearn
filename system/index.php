@@ -338,11 +338,30 @@ session_destroy();
     .modal-close:hover { background: rgba(255, 255, 255, 0.25); color: #ffffff; transform: scale(1.08); }
     .login-card { position: relative; }
 
+    @media(max-width:768px){
+      .about-section { padding: 48px 20px; }
+      .vision-mission-grid { grid-template-columns: 1fr; gap: 20px; }
+      .vm-card { padding: 28px 20px; }
+      .footer { padding: 48px 20px; }
+      .footer-container { grid-template-columns: 1fr; gap: 30px; }
+    }
     @media(max-width:480px){
-      .landing-nav { padding: 14px 20px; }
-      .hero-body { padding: 0 20px 36px; }
-      .features-strip { padding: 12px 20px; gap: 18px; }
+      .landing-nav { padding: 12px 16px; }
+      .nav-logo-text { font-size: 16px; }
+      .nav-logo-img { width: 38px; height: 38px; }
+      .hero-body { padding: 0 16px 28px; }
+      .hero-body h1 { font-size: 20px; }
+      .hero-body p { font-size: 12.5px; margin-bottom: 16px; }
+      .features-strip { padding: 10px 16px; gap: 14px; }
       .nav-link { display: none; }
+      .section-title { font-size: 22px; margin-bottom: 28px; }
+      .vm-title { font-size: 18px; margin-bottom: 12px; }
+      .vm-text { font-size: 14px; line-height: 1.6; }
+      .lc-left { padding: 28px 18px; }
+      .lc-logo { width: 48px; height: 48px; }
+      .lc-title { font-size: 22px; }
+      .lc-input { font-size: 14px; padding: 11px 14px; }
+      .lc-btn-login { width: 100%; text-align: center; }
     }
   </style>
 </head>

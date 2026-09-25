@@ -333,6 +333,9 @@ $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name']
   <header class="sd-topbar">
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+      <a href="classes" class="btn-primary-sm" style="background:#fff;color:#475569;border:1.5px solid #e2e8f0;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:9px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0;">
+        <i class="fa fa-arrow-left"></i> Back to Classes
+      </a>
       <div class="sd-topbar-title">
         <h3>My Grades</h3>
         <p><?php echo htmlspecialchars($class['class_name']); ?> &bull; Prof. <?php echo htmlspecialchars($teacherName); ?></p>

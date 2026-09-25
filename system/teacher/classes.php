@@ -668,7 +668,17 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <div class="sb-nav-sec">Main</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active"><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li class="active">
+        <a href="classes"><i class="fa fa-book"></i> Classes</a>
+        <ul class="sb-submenu" id="classSubmenu" style="display: none;">
+          <li><a href="class_view?id=0&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
+          <li><a href="class_view?id=0&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
+          <li><a href="live_class?id=0" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
+          <li><a href="class_view?id=0&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
+          <li><a href="class_record_detail?id=0" id="subRecord"><i class="fa fa-table"></i> Class Record</a></li>
+        </ul>
+      </li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
@@ -813,9 +823,6 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
             <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
-            <a href="class_record_detail?id=<?php echo $c['id']; ?>" class="crc-btn record-btn">
-              <i class="fa fa-table"></i> Open Record <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
-            </a>
             <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
               <i class="fa fa-trash"></i>
             </button>
@@ -893,9 +900,6 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
           <div class="crc-actions">
             <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
               <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
-            </a>
-            <a href="class_record_detail?id=<?php echo $c['id']; ?>" class="crc-btn record-btn">
-              <i class="fa fa-table"></i> Open Record <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
             </a>
             <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
               <i class="fa fa-undo"></i>

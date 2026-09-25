@@ -536,6 +536,7 @@ foreach ($classRows as $c) {
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li class="active"><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
       <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
@@ -574,7 +575,7 @@ foreach ($classRows as $c) {
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
       <a href="classes" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;font-weight:600;color:#475569;text-decoration:none;">
-        <i class="fa fa-book"></i> My Classes
+        <i class="fa fa-arrow-left"></i> Back to Classes
       </a>
     </div>
   </header>

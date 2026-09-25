@@ -14,6 +14,72 @@ $uc     = $conn->real_escape_string($user['user_code']);
 $role   = strtoupper($user['user_group']);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
+if(!function_exists('cenlearn_normalize_id_answer')){
+    function cenlearn_normalize_id_answer($str) {
+        $s = strtolower(trim((string)$str));
+        $s = trim($s, " \t\n\r\0\x0B\"'.,;:!?()[]{}");
+        $s = preg_replace('/^(the|a|an)\s+/i', '', $s);
+        $s = preg_replace('/[\-_]+/', ' ', $s);
+        $s = preg_replace('/\s+/', ' ', $s);
+        return trim($s);
+    }
+}
+
+if(!function_exists('cenlearn_extract_acceptable_answers')){
+    function cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers = []) {
+        $list = is_array($acceptableAnswers) ? $acceptableAnswers : (json_decode((string)$acceptableAnswers ?: '[]', true) ?: []);
+        if (!empty($correctAnswer)) {
+            $corrStr = (string)$correctAnswer;
+            $list[] = $corrStr;
+            $parts = preg_split('/[\/\|;\n\r]|\s+\bor\b\s+/i', $corrStr);
+            foreach ($parts as $p) {
+                $p = trim($p);
+                if ($p !== '') $list[] = $p;
+            }
+            if (preg_match('/^([^\(]+)\(([^\)]+)\)$/', $corrStr, $pm)) {
+                $mainPart = trim($pm[1]);
+                $parenPart = trim($pm[2]);
+                if ($mainPart !== '') $list[] = $mainPart;
+                if ($parenPart !== '') $list[] = $parenPart;
+            }
+        }
+        return array_values(array_unique(array_filter($list)));
+    }
+}
+
+if(!function_exists('cenlearn_check_identification_match')){
+    function cenlearn_check_identification_match($rawGiven, $correctAnswer, $acceptableAnswers = []) {
+        $givenRaw = is_array($rawGiven) ? ($rawGiven['answer'] ?? ($rawGiven['text'] ?? implode(' ', $rawGiven))) : (string)$rawGiven;
+        $givenNorm = cenlearn_normalize_id_answer($givenRaw);
+        if ($givenNorm === '') return false;
+
+        $acceptableList = cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers);
+        foreach ($acceptableList as $acc) {
+            $accNorm = cenlearn_normalize_id_answer($acc);
+            if ($accNorm === '') continue;
+
+            if ($givenNorm === $accNorm) {
+                return true;
+            }
+            if (strcasecmp($givenNorm, $accNorm) === 0) {
+                return true;
+            }
+            $givenAlnum = preg_replace('/[^a-z0-9]/i', '', $givenNorm);
+            $accAlnum   = preg_replace('/[^a-z0-9]/i', '', $accNorm);
+            if ($givenAlnum !== '' && $givenAlnum === $accAlnum) {
+                return true;
+            }
+            $len = max(strlen($givenNorm), strlen($accNorm));
+            if ($len >= 8 && levenshtein($givenNorm, $accNorm) <= 2) {
+                return true;
+            } elseif ($len >= 4 && levenshtein($givenNorm, $accNorm) <= 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
 if(!function_exists('evaluateEssayTopicRelevance')){
     function evaluateEssayTopicRelevance($essayText, $qTopic, $qPrompt, $qRubric, $moduleTopics, $maxPoints){
         $ans = trim((string)$essayText);
@@ -324,17 +390,8 @@ if(!function_exists('evaluateQuizQuestionInClasswork')){
                 }
             }
         } elseif($type === 'identification'){
-            $givenText = strtolower(trim((string)$rawGiven));
-            $correctText = strtolower(trim($correct));
-            $accList = array_map('strtolower', array_map('trim', $acceptable));
-            $accList[] = $correctText;
-
-            foreach($accList as $acc){
-                if($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)){
-                    $isCorrect = true; $earnedPts = $pts;
-                    break;
-                }
-            }
+            $isCorrect = cenlearn_check_identification_match($rawGiven, $correct, $acceptable);
+            $earnedPts = $isCorrect ? $pts : 0.0;
         } elseif($type === 'enumeration'){
             $correctItems = !empty($acceptable) ? $acceptable : array_values(array_filter(array_map('trim', explode(',', strtolower($correct)))));
             $givenItems   = is_array($rawGiven) ? $rawGiven : array_values(array_filter(array_map('trim', explode(',', strtolower((string)$rawGiven)))));

@@ -475,6 +475,76 @@ function deterministicArrayShuffle(&$items, $seed) {
     }
 }
 
+// ── Helper: Normalized Identification Matcher ────────────────────────────────
+function cenlearn_normalize_id_answer($str) {
+    $s = strtolower(trim((string)$str));
+    // Remove wrapping quotes and punctuation
+    $s = trim($s, " \t\n\r\0\x0B\"'.,;:!?()[]{}");
+    // Remove leading articles
+    $s = preg_replace('/^(the|a|an)\s+/i', '', $s);
+    // Normalize spaces and hyphens
+    $s = preg_replace('/[\-_]+/', ' ', $s);
+    $s = preg_replace('/\s+/', ' ', $s);
+    return trim($s);
+}
+
+function cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers = []) {
+    $list = is_array($acceptableAnswers) ? $acceptableAnswers : (json_decode((string)$acceptableAnswers ?: '[]', true) ?: []);
+    if (!empty($correctAnswer)) {
+        $corrStr = (string)$correctAnswer;
+        $list[] = $corrStr;
+        // Split by common delimiters: /, |, ;, \n, or " or "
+        $parts = preg_split('/[\/\|;\n\r]|\s+\bor\b\s+/i', $corrStr);
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if ($p !== '') $list[] = $p;
+        }
+        // Extract parenthetical terms, e.g. "Random Access Memory (RAM)" -> "Random Access Memory" and "RAM"
+        if (preg_match('/^([^\(]+)\(([^\)]+)\)$/', $corrStr, $pm)) {
+            $mainPart = trim($pm[1]);
+            $parenPart = trim($pm[2]);
+            if ($mainPart !== '') $list[] = $mainPart;
+            if ($parenPart !== '') $list[] = $parenPart;
+        }
+    }
+    return array_values(array_unique(array_filter($list)));
+}
+
+function cenlearn_check_identification_match($rawGiven, $correctAnswer, $acceptableAnswers = []) {
+    $givenRaw = is_array($rawGiven) ? ($rawGiven['answer'] ?? ($rawGiven['text'] ?? implode(' ', $rawGiven))) : (string)$rawGiven;
+    $givenNorm = cenlearn_normalize_id_answer($givenRaw);
+    if ($givenNorm === '') return false;
+
+    $acceptableList = cenlearn_extract_acceptable_answers($correctAnswer, $acceptableAnswers);
+    foreach ($acceptableList as $acc) {
+        $accNorm = cenlearn_normalize_id_answer($acc);
+        if ($accNorm === '') continue;
+
+        // Exact match
+        if ($givenNorm === $accNorm) {
+            return true;
+        }
+        // Strict case-insensitive stripped match
+        if (strcasecmp($givenNorm, $accNorm) === 0) {
+            return true;
+        }
+        // Alphanumeric only match (e.g. "Wi-Fi" vs "WiFi")
+        $givenAlnum = preg_replace('/[^a-z0-9]/i', '', $givenNorm);
+        $accAlnum   = preg_replace('/[^a-z0-9]/i', '', $accNorm);
+        if ($givenAlnum !== '' && $givenAlnum === $accAlnum) {
+            return true;
+        }
+        // Levenshtein typo tolerance (1 typo for words >= 4 chars, 2 typos for words >= 8 chars)
+        $len = max(strlen($givenNorm), strlen($accNorm));
+        if ($len >= 8 && levenshtein($givenNorm, $accNorm) <= 2) {
+            return true;
+        } elseif ($len >= 4 && levenshtein($givenNorm, $accNorm) <= 1) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ── Helper: Authoritative Question Evaluator (All 8 Question Types) ──────────
 function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggestedScores = [], $teacherOverrides = [], $rubricScoresMap = [], $essayFeedbacksMap = []) {
     $qId = intval($q['id'] ?? 0);
@@ -608,26 +678,8 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
     }
     // 5. Identification
     elseif ($type === 'identification') {
-        $givenText = strtolower(trim((string)$rawGiven));
-        $accList = array_map('strtolower', array_map('trim', json_decode($q['acceptable_answers'] ?? '[]', true) ?: []));
-        if (!empty($q['correct_answer'])) {
-            $corr = strtolower(trim((string)$q['correct_answer']));
-            $accList[] = $corr;
-            // Also split alternatives
-            $altParts = preg_split('/[\/\|]|\bor\b/i', $corr);
-            foreach ($altParts as $ap) {
-                $apClean = trim($ap);
-                if ($apClean !== '') $accList[] = $apClean;
-            }
-        }
-        $accList = array_unique(array_filter($accList));
-
-        foreach ($accList as $acc) {
-            if ($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)) {
-                $isCorrect = true; $earnedPts = $pts;
-                break;
-            }
-        }
+        $isCorrect = cenlearn_check_identification_match($rawGiven, $q['correct_answer'] ?? '', $q['acceptable_answers'] ?? '[]');
+        $earnedPts = $isCorrect ? $pts : 0.0;
     }
     // 6. Enumeration
     elseif ($type === 'enumeration') {
@@ -673,22 +725,76 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $pairPts    = $pts / $totalPairs;
         $correctPairs = 0;
 
+        // Pre-build position-indexed lookup for letter-based answer resolution (A=0, B=1, C=2...)
+        $colBByIndex = [];
+        foreach ($matchingPairs as $bIdx => $bMp) {
+            $colBByIndex[$bIdx] = [
+                'id'   => strtolower(trim(preg_replace('/^b\-/i', '', $bMp['col_b_id'] ?? ''))),
+                'text' => strtolower(trim($bMp['col_b_text'] ?? ''))
+            ];
+        }
+
         foreach ($matchingPairs as $mpIdx => $mp) {
             $aId = $mp['col_a_id'] ?? ($mp['item_id'] ?? ('a-' . ($mpIdx + 1)));
+            $aNum = preg_replace('/[^0-9]/', '', (string)$aId);
             $targetBId = $mp['col_b_id'] ?? ($mp['target_id'] ?? '');
+            $targetBIdClean = strtolower(trim(preg_replace('/^b\-/i', '', (string)$targetBId)));
             $targetBText = strtolower(trim($mp['col_b_text'] ?? ''));
-            $studentChosen = $givenMatches[$aId] ?? ($givenMatches[$mpIdx] ?? ($givenMatches['pair_' . $mpIdx] ?? ''));
 
-            if ($studentChosen) {
+            // Look up student answer using flexible keys
+            $studentChosen = null;
+            $possibleKeys = [
+                $aId,
+                $aNum,
+                (string)$mpIdx,
+                (string)($mpIdx + 1),
+                'pair_' . $mpIdx,
+                'pair_' . ($mpIdx + 1),
+                strtolower(trim($mp['col_a_text'] ?? ''))
+            ];
+            foreach ($possibleKeys as $pk) {
+                if ($pk !== '' && isset($givenMatches[$pk]) && $givenMatches[$pk] !== '') {
+                    $studentChosen = $givenMatches[$pk];
+                    break;
+                }
+            }
+
+            if ($studentChosen !== null && $studentChosen !== '') {
                 $studentChosenLower = strtolower(trim((string)$studentChosen));
-                if ($targetBId && (strcasecmp($studentChosen, $targetBId) === 0 || strcasecmp($studentChosenLower, strtolower($targetBId)) === 0)) {
-                    $correctPairs++;
-                } elseif ($targetBText && (strpos($studentChosenLower, $targetBText) !== false || levenshtein($studentChosenLower, $targetBText) <= 1)) {
+                $studentChosenClean = strtolower(trim(preg_replace('/^b\-/i', '', $studentChosenLower)));
+
+                // Resolve letter-based answer (A, B, C...) to actual col_b values
+                // e.g. student submits "A" -> column B item at index 0, "B" -> index 1, etc.
+                $resolvedBId   = "";
+                $resolvedBText = "";
+                if (preg_match('/^[A-Za-z]$/', $studentChosen)) {
+                    $letterIndex = ord(strtoupper($studentChosen)) - ord('A'); // A=0, B=1, C=2...
+                    if (isset($colBByIndex[$letterIndex])) {
+                        $resolvedBId   = $colBByIndex[$letterIndex]['id'];
+                        $resolvedBText = $colBByIndex[$letterIndex]['text'];
+                    }
+                }
+
+                if (
+                    ($targetBId && strcasecmp($studentChosen, $targetBId) === 0) ||
+                    ($targetBIdClean !== '' && strcasecmp($studentChosenClean, $targetBIdClean) === 0) ||
+                    ($targetBText !== '' && (
+                        strcasecmp($studentChosenLower, $targetBText) === 0 ||
+                        strcasecmp($studentChosenClean, $targetBText) === 0 ||
+                        strpos($studentChosenLower, $targetBText) !== false ||
+                        levenshtein($studentChosenLower, $targetBText) <= 1
+                    )) ||
+                    ($resolvedBId !== '' && strcasecmp($resolvedBId, $targetBIdClean) === 0) ||
+                    ($resolvedBText !== '' && $targetBText !== '' && (
+                        strcasecmp($resolvedBText, $targetBText) === 0 ||
+                        levenshtein($resolvedBText, $targetBText) <= 1
+                    ))
+                ) {
                     $correctPairs++;
                 }
             }
         }
-        $earnedPts = round($pairPts * $correctPairs, 2);
+                $earnedPts = round($pairPts * $correctPairs, 2);
         $isCorrect = ($correctPairs === count($matchingPairs) && count($matchingPairs) > 0);
     }
     // 8. Essay (Semantic AI Grading & Teacher Override)
