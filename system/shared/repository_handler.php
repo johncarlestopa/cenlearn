@@ -378,10 +378,10 @@ if ($action === 'clone_quiz') {
 // ── 5. Fetch teacher's active classes for the clone target dropdown ──────────
 if ($action === 'get_my_active_classes') {
     $myClassesQ = $conn->query("
-        SELECT id, class_name, subject, section, program_code
+        SELECT id, class_name, subject, section, year_level, program_code
         FROM classes
         WHERE teacher_code = '$uc' AND (is_archived = 0 OR is_archived IS NULL) AND (is_subject_only = 0 OR is_subject_only IS NULL)
-        ORDER BY class_name ASC, section ASC
+        ORDER BY CAST(NULLIF(year_level, '') AS UNSIGNED) DESC, year_level DESC, section ASC, class_name ASC
     ");
     $myClasses = [];
     if ($myClassesQ) {

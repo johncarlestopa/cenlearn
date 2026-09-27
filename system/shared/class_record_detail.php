@@ -1093,9 +1093,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 [$genStatus, $genSClr, $genSBg] = gradeStatus($genG);
                 $initials = (!empty($s['first_name']) || !empty($s['last_name']))
                   ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : strtoupper(substr($uc,0,2));
+                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
-                if ($nameDisplay === '') $nameDisplay = $uc;
+                if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr data-student="<?php echo htmlspecialchars($uc); ?>">
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
@@ -1104,7 +1104,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
                     <div>
                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
                     </div>
                   </div>
                 </td>
@@ -1422,9 +1421,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 [$overallStatus,$overallSClr,$overallSBg] = gradeStatus($overallGrade);
                 $initials = (!empty($s['first_name']) || !empty($s['last_name']))
                   ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : strtoupper(substr($uc,0,2));
+                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
-                if ($nameDisplay === '') $nameDisplay = $uc;
+                if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr data-student="<?php echo htmlspecialchars($uc); ?>">
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
@@ -1433,7 +1432,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
                     <div>
                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
                     </div>
                   </div>
                 </td>
@@ -1716,9 +1714,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 $attPct = ($termAttMaxTotal > 0) ? round(($earnedPoints / $termAttMaxTotal) * 100, 1) : null;
                 $initials = (!empty($s['first_name']) || !empty($s['last_name']))
                   ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : strtoupper(substr($uc,0,2));
+                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
-                if ($nameDisplay === '') $nameDisplay = $uc;
+                if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
@@ -1727,7 +1725,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
                     <div>
                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
                     </div>
                   </div>
                 </td>
@@ -1848,9 +1845,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 $avgPct = count($pcts) ? round(array_sum($pcts)/count($pcts),1) : null;
                 $initials = (!empty($s['first_name']) || !empty($s['last_name']))
                   ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : strtoupper(substr($uc,0,2));
+                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
-                if ($nameDisplay === '') $nameDisplay = $uc;
+                if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
@@ -1859,7 +1856,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
                     <div>
                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                      <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
                     </div>
                   </div>
                 </td>
@@ -1971,9 +1967,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 $avgPct = count($pcts) ? round(array_sum($pcts)/count($pcts),1) : null;
                 $initials = (!empty($s['first_name']) || !empty($s['last_name']))
                   ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : strtoupper(substr($uc,0,2));
+                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
-                if ($nameDisplay === '') $nameDisplay = $uc;
+                if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
@@ -1982,7 +1978,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                      <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
                      <div>
                        <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                       <div style="font-size:10px;color:#94a3b8;"><?php echo htmlspecialchars($uc); ?></div>
                      </div>
                   </div>
                 </td>

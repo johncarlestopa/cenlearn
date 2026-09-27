@@ -827,8 +827,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php if ($hasPendingQuiz): 
                   $qc = intval($pendingQuizzesMap[$cid]['count']);
                 ?>
-                  <a href="class_view?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#faf5ff;color:#7c3aed;border:1px solid #d8b4fe;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-question-circle" style="color:#9333ea;"></i> <?php echo $qc; ?> Coming Quiz<?php echo $qc > 1 ? 'zes' : ''; ?>
+                  <a href="class_view?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                    <i class="fa fa-question-circle" style="color:#10b981;"></i> <?php echo $qc; ?> Available Quiz<?php echo $qc > 1 ? 'zes' : ''; ?>
                   </a>
                 <?php endif; ?>
 
@@ -836,7 +836,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                   $ac = intval($pendingAssignMap[$cid]['count']);
                 ?>
                   <a href="class_view?id=<?php echo $cid; ?>&tab=classwork" style="display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-pencil-square-o" style="color:#d97706;"></i> <?php echo $ac; ?> Coming Assignment<?php echo $ac > 1 ? 's' : ''; ?>
+                    <i class="fa fa-pencil-square-o" style="color:#d97706;"></i> <?php echo $ac; ?> Pending Assignment<?php echo $ac > 1 ? 's' : ''; ?>
                   </a>
                 <?php endif; ?>
               </div>

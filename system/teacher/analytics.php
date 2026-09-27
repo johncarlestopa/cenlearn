@@ -15,7 +15,7 @@ $classesQ = $conn->query("
            (SELECT COUNT(DISTINCT cm.user_code) FROM class_members cm JOIN users u ON cm.user_code=u.user_code WHERE cm.class_id=c.id AND u.user_group='STUDENT') AS student_count
     FROM classes c
     WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-    ORDER BY c.created_at DESC
+    ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 $classes = [];
 if($classesQ) while($c = $classesQ->fetch_assoc()) $classes[] = $c;
@@ -716,16 +716,25 @@ $(document).ready(function(){
       $('#classTopicsArea').html('<div class="an-empty" style="padding:20px;"><i class="fa fa-inbox"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
     }
 
-    // Student weak topics table with International Standard Tracking
+    // Student weak topics table with International Standard Tracking & Decision Support
     if(r.student_weak_topics && r.student_weak_topics.length) {
-      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:540px;"><thead><tr><th>Student</th><th>Weak Topic &amp; Context</th><th>Mastery &amp; Standard</th><th>Recommended Remedial Action</th></tr></thead><tbody>';
-      r.student_weak_topics.forEach(function(t){
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:850px;"><thead><tr>'
+               + '<th>Student</th>'
+               + '<th>Focus Topic</th>'
+               + '<th>Current Mastery</th>'
+               + '<th>AI Recommendation</th>'
+               + '<th>Teacher Review</th>'
+               + '<th>Learning Outcome</th>'
+               + '<th>Action</th>'
+               + '</tr></thead><tbody>';
+
+      r.student_weak_topics.forEach(function(t, idx){
         var badge = t.risk_level === 'critical' ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🔴 Critical</span>' : (t.risk_level === 'warning' ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟡 Review</span>' : '<span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">🟢 Good</span>');
         var color = t.risk_level === 'critical' ? '#ef4444' : (t.risk_level === 'warning' ? '#f97316' : '#10b981');
         
         var modBadge = '';
         if(t.matched_modules && t.matched_modules.length > 0) {
-          modBadge = '<div style="margin-top:3px;"><a href="module_view?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> Module: ' + t.matched_modules[0].title + '</a></div>';
+          modBadge = '<div style="margin-top:3px;"><a href="module_view?id=' + t.matched_modules[0].id + '" target="_blank" style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:3px;"><i class="fa fa-book"></i> ' + t.matched_modules[0].title + '</a></div>';
         }
         
         var quizBadge = '';
@@ -734,16 +743,56 @@ $(document).ready(function(){
           quizBadge = '<div style="margin-top:2px;"><span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:600;"><i class="fa fa-question-circle"></i> ' + q.quiz_title + ' (' + q.earned + '/' + q.total + ' pts)</span></div>';
         }
 
-        var stdBadge = '';
-        if(t.standard_ref) {
-          stdBadge = '<div style="margin-top:3px;"><span style="background:#ede9fe;color:#5b21b6;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:700;" title="' + (t.standard_ref.standard_code || '') + '"><i class="fa fa-globe"></i> ' + (t.standard_ref.bloom_level ? t.standard_ref.bloom_level.split(':')[0] : "Bloom's Ref") + '</span></div>';
+        // AI Recommendation pill
+        var pClr = t.ai_priority === 'High' || t.ai_priority === 'HIGH' ? '#dc2626' : (t.ai_priority === 'Low' || t.ai_priority === 'LOW' ? '#16a34a' : '#d97706');
+        var pBg = t.ai_priority === 'High' || t.ai_priority === 'HIGH' ? '#fef2f2' : (t.ai_priority === 'Low' || t.ai_priority === 'LOW' ? '#f0fdf4' : '#fffbeb');
+        var aiCol = '<div style="line-height:1.4;">'
+                  + '<span style="background:'+pBg+';color:'+pClr+';border:1px solid '+pClr+';padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:800;">' + (t.ai_priority || 'MEDIUM') + '</span> '
+                  + '<span style="background:#ede9fe;color:#5b21b6;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:700;">' + (t.ai_learning_need || 'REINFORCEMENT') + '</span>'
+                  + '<div style="font-size:10.5px;color:#64748b;margin-top:3px;"><i class="fa fa-clock-o"></i> ' + (t.ai_hours || 2.5) + 'h/day, ' + (t.ai_days || 4) + 'd &bull; Conf: ' + (t.model_confidence || 88) + '%</div>'
+                  + '</div>';
+
+        // Teacher Review state
+        var tr = t.teacher_review || {};
+        var trBadge = '';
+        if(tr.has_reviewed && tr.teacher_action) {
+          var trAction = tr.teacher_action.toUpperCase();
+          var trClr = trAction === 'APPROVED' ? '#16a34a' : (trAction === 'REJECTED' ? '#dc2626' : '#d97706');
+          var trBg = trAction === 'APPROVED' ? '#dcfce7' : (trAction === 'REJECTED' ? '#fee2e2' : '#fef3c7');
+          trBadge = '<span style="background:'+trBg+';color:'+trClr+';padding:2px 8px;border-radius:99px;font-size:10px;font-weight:800;">' + trAction + '</span>';
+        } else {
+          trBadge = '<span style="background:#f1f5f9;color:#64748b;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">Pending Review</span>';
         }
 
-        html += '<tr>' +
+        // Learning Outcome state
+        var lo = t.learning_outcome;
+        var loCol = '';
+        if(lo && lo.has_outcome) {
+          var loSign = lo.improvement >= 0 ? '+' + lo.improvement : lo.improvement;
+          var loClr = lo.improvement >= 10 ? '#16a34a' : (lo.improvement > 0 ? '#d97706' : '#dc2626');
+          loCol = '<div style="font-size:11px;line-height:1.4;">'
+                + lo.pre_score + '% &rarr; <strong>' + lo.post_score + '%</strong> '
+                + '<span style="font-weight:800;color:'+loClr+';">(' + loSign + ' pts)</span>'
+                + '<div style="font-size:10px;color:#64748b;">Done: ' + lo.completion_rate + '% &bull; ' + lo.learning_gain + '</div>'
+                + '</div>';
+        } else {
+          loCol = '<span style="font-size:10.5px;color:#94a3b8;font-style:italic;">No post-assessment yet</span>';
+        }
+
+        var tDataJson = encodeURIComponent(JSON.stringify(t));
+
+        html += '<tr id="tr_stu_topic_' + idx + '">' +
                 '<td><strong>'+t.student_name+'</strong><div class="stu-id">'+t.student_code+'</div></td>' +
                 '<td><strong>'+t.topic+'</strong>' + modBadge + quizBadge + '</td>' +
-                '<td><span style="font-size:12.5px;font-weight:800;color:'+color+';">'+(t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score))+'%</span><br>' + badge + stdBadge + '</td>' +
-                '<td style="font-size:11px;color:#334155;line-height:1.4;">'+ (t.recommendation || 'Assign practice exercises') +'</td>' +
+                '<td><span style="font-size:13px;font-weight:800;color:'+color+';">'+(t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score))+'%</span><br>' + badge + '</td>' +
+                '<td>' + aiCol + '</td>' +
+                '<td id="cell_tr_' + idx + '">' + trBadge + '</td>' +
+                '<td>' + loCol + '</td>' +
+                '<td>' +
+                  '<button type="button" class="btn btn-xs" onclick="openTeacherReviewModal(' + idx + ', \'' + tDataJson + '\')" style="background:#4f46e5;color:#fff;font-weight:700;font-size:11px;padding:4px 10px;border-radius:6px;border:none;">' +
+                    '<i class="fa fa-check-square-o"></i> Review' +
+                  '</button>' +
+                '</td>' +
                 '</tr>';
       });
       html += '</tbody></table></div>';
@@ -753,7 +802,171 @@ $(document).ready(function(){
     }
   },'json');
 });
+
+// Teacher Study Plan Review Modal Handler
+var activeReviewData = null;
+var activeRowIdx = null;
+
+function openTeacherReviewModal(idx, encodedJson) {
+  activeRowIdx = idx;
+  activeReviewData = JSON.parse(decodeURIComponent(encodedJson));
+  var t = activeReviewData;
+  var tr = t.teacher_review || {};
+
+  $('#mStuName').text(t.student_name + ' (' + t.student_code + ')');
+  $('#mTopicName').text(t.topic);
+  $('#mCurrentMastery').text((t.mastery_score !== undefined ? t.mastery_score : (100 - t.weakness_score)) + '%');
+  $('#mAiSummary').text('AI Priority: ' + (t.ai_priority || 'MEDIUM') + ' | Need: ' + (t.ai_learning_need || 'REINFORCEMENT') + ' | ' + (t.ai_hours || 2.5) + ' hrs/day for ' + (t.ai_days || 4) + ' days (Confidence: ' + (t.model_confidence || 88) + '%)');
+
+  // Pre-fill action
+  var curAction = tr.teacher_action ? tr.teacher_action.toLowerCase() : 'approved';
+  $('#mAction').val(curAction);
+  $('#mPriority').val(tr.teacher_priority || t.ai_priority || 'MEDIUM');
+  $('#mNeed').val(tr.teacher_learning_need || t.ai_learning_need || 'REINFORCEMENT');
+  $('#mHours').val(tr.teacher_hours || t.ai_hours || 2.5);
+  $('#mDays').val(tr.teacher_days || t.ai_days || 4);
+  $('#mRemarks').val(tr.teacher_remarks || '');
+
+  onTeacherActionChange();
+  $('#teacherStudyPlanModal').modal('show');
+}
+
+function onTeacherActionChange() {
+  var act = $('#mAction').val();
+  if (act === 'modified') {
+    $('#modifyFieldsArea').slideDown(150);
+  } else {
+    $('#modifyFieldsArea').slideUp(150);
+  }
+}
+
+function submitTeacherReview() {
+  if (!activeReviewData) return;
+  var act = $('#mAction').val();
+  var p = $('#mPriority').val();
+  var n = $('#mNeed').val();
+  var h = parseFloat($('#mHours').val()) || 2.5;
+  var d = parseInt($('#mDays').val()) || 4;
+  var rem = $('#mRemarks').val().trim();
+
+  var btn = $('#btnSaveReview');
+  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
+
+  var topicUrl = '<?php echo cenlearn_base_url(); ?>/system/shared/topic_analytics_handler.php';
+  $.post(topicUrl, {
+    action: 'save_teacher_study_recommendation',
+    class_id: <?php echo $selectedId ?: 0; ?>,
+    student_code: activeReviewData.student_code,
+    topic: activeReviewData.topic,
+    teacher_action: act,
+    predicted_priority: activeReviewData.ai_priority || 'MEDIUM',
+    teacher_priority: p,
+    predicted_learning_need: activeReviewData.ai_learning_need || 'REINFORCEMENT',
+    teacher_learning_need: n,
+    predicted_hours: activeReviewData.ai_hours || 2.5,
+    teacher_hours: h,
+    predicted_days: activeReviewData.ai_days || 4,
+    teacher_days: d,
+    teacher_remarks: rem
+  }, function(res) {
+    btn.prop('disabled', false).html('<i class="fa fa-check"></i> Save Decision');
+    if (res && res.success) {
+      $('#teacherStudyPlanModal').modal('hide');
+      var actUpper = act.toUpperCase();
+      var clr = actUpper === 'APPROVED' ? '#16a34a' : (actUpper === 'REJECTED' ? '#dc2626' : '#d97706');
+      var bg  = actUpper === 'APPROVED' ? '#dcfce7' : (actUpper === 'REJECTED' ? '#fee2e2' : '#fef3c7');
+      $('#cell_tr_' + activeRowIdx).html('<span style="background:'+bg+';color:'+clr+';padding:2px 8px;border-radius:99px;font-size:10px;font-weight:800;">' + actUpper + '</span>');
+    } else {
+      alert(res && res.msg ? res.msg : 'Error saving decision.');
+    }
+  }, 'json');
+}
 <?php endif; ?>
 </script>
+
+<!-- Teacher Study Plan Review Modal -->
+<div class="modal fade" id="teacherStudyPlanModal" tabindex="-1" role="dialog" aria-labelledby="studyPlanModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document" style="max-width: 550px;">
+    <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 10px 25px rgba(0,0,0,0.15); overflow: hidden;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; padding: 16px 20px;">
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff; opacity:0.8; font-size:22px;"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title" id="studyPlanModalLabel" style="font-weight: 700; font-size: 16px; margin: 0;">
+          <i class="fa fa-graduation-cap text-warning"></i> Teacher Study Plan Review & Supervision
+        </h4>
+      </div>
+      <div class="modal-body" style="padding: 20px; font-size: 13px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
+          <div style="font-size: 14px; font-weight: 700; color: #0f172a;" id="mStuName">-</div>
+          <div style="color: #475569; margin-top: 4px;">
+            Focus Topic: <strong id="mTopicName" style="color: #1e293b;">-</strong> &bull; Current Mastery: <span id="mCurrentMastery" style="font-weight: 800; color: #dc2626;">-</span>
+          </div>
+          <div style="font-size: 11.5px; color: #64748b; margin-top: 6px;" id="mAiSummary">-</div>
+        </div>
+
+        <div class="form-group">
+          <label style="font-weight: 700; color: #334155;">Teacher Supervision Decision</label>
+          <select id="mAction" class="form-control" onchange="onTeacherActionChange()" style="border-radius: 6px; font-weight: 600;">
+            <option value="approved">Approve AI Study Plan (Recommendation is suitable)</option>
+            <option value="modified">Modify Plan (Adjust priority, learning need, or duration)</option>
+            <option value="rejected">Reject Plan (Not required or replaced by teacher)</option>
+          </select>
+        </div>
+
+        <div id="modifyFieldsArea" style="display: none; background: #fff; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+          <div style="font-weight: 700; font-size: 12px; color: #475569; margin-bottom: 10px; text-transform: uppercase;">
+            <i class="fa fa-pencil text-primary"></i> Custom Teacher Adjustments
+          </div>
+          <div class="row">
+            <div class="col-xs-6">
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label style="font-size: 11.5px; font-weight: 600; color: #475569;">Learning Need</label>
+                <select id="mNeed" class="form-control input-sm" style="border-radius: 6px;">
+                  <option value="REMEDIATION">Remediation</option>
+                  <option value="REINFORCEMENT">Reinforcement</option>
+                  <option value="ENRICHMENT">Enrichment</option>
+                </select>
+              </div>
+            </div>
+            <div class="col-xs-6">
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label style="font-size: 11.5px; font-weight: 600; color: #475569;">Priority</label>
+                <select id="mPriority" class="form-control input-sm" style="border-radius: 6px;">
+                  <option value="HIGH">HIGH</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="LOW">LOW</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-xs-6">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 11.5px; font-weight: 600; color: #475569;">Hours/Day</label>
+                <input type="number" step="0.5" min="0.5" max="8" id="mHours" class="form-control input-sm" style="border-radius: 6px;">
+              </div>
+            </div>
+            <div class="col-xs-6">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 11.5px; font-weight: 600; color: #475569;">Duration (Days)</label>
+                <input type="number" step="1" min="1" max="14" id="mDays" class="form-control input-sm" style="border-radius: 6px;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-weight: 700; color: #334155;">Teacher Feedback & Guidance Remarks</label>
+          <textarea id="mRemarks" class="form-control" rows="3" placeholder="Provide encouragement, specific module focus, or instructions for the student..." style="border-radius: 6px; font-size: 12.5px; resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 20px;">
+        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius: 6px; font-weight: 600;">Cancel</button>
+        <button type="button" id="btnSaveReview" class="btn btn-primary" onclick="submitTeacherReview()" style="border-radius: 6px; font-weight: 700; background: #4f46e5; border-color: #4f46e5;">
+          <i class="fa fa-check"></i> Save Decision
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 </body>
 </html>

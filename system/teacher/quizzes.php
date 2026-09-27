@@ -52,7 +52,7 @@ $classesQ = $conn->query("
       AND (c.is_archived = 0 OR c.is_archived IS NULL)
       AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
     GROUP BY c.id
-    ORDER BY c.class_name ASC, c.section ASC
+    ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 $classes = [];
 if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
@@ -508,17 +508,20 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .cq-input-field:focus { border-color: #8b5cf6; background: #ffffff; box-shadow: 0 0 0 3px rgba(139,92,246,0.12); }
     .cq-input-field::placeholder { color: #94a3b8; }
 
-    .cq-modal-body { padding: 16px 24px 24px; background: #f8fafc; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
-    .cq-main-row { display: flex; flex-wrap: wrap; gap: 20px; flex: 1; transition: all .3s ease; }
+    .cq-modal-body { padding: 14px 20px 16px; background: #f8fafc; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .cq-main-row { display: flex; flex-wrap: nowrap; gap: 16px; flex: 1; min-height: 0; height: 100%; overflow: hidden; transition: all .3s ease; }
     .cq-main-row.cq-row-swapped { flex-direction: row-reverse; }
-    .cq-left-pane { flex: 1; min-width: 320px; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; }
-    .cq-right-pane { flex: 1; min-width: 320px; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; height: 100%; }
+    .cq-left-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
+    .cq-right-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
 
     @media(max-width: 991px) {
-      .cq-main-row { flex-direction: column; }
+      .cq-modal-body { overflow-y: auto; height: auto; }
+      .cq-main-row { flex-direction: column; flex-wrap: wrap; height: auto; overflow: visible; }
       .cq-main-row.cq-row-swapped { flex-direction: column-reverse; }
-      .cq-modal-body { padding: 16px; }
-      .cq-config-strip { margin: 16px 16px 0; padding: 14px 16px; }
+      .cq-left-pane, .cq-right-pane { width: 100%; max-width: 100%; flex: 1 1 100%; height: auto; max-height: none; overflow: visible; }
+      .cq-cards-list { max-height: 520px; overflow-y: auto; }
+      .cq-modal-body { padding: 14px; }
+      .cq-config-strip { margin: 12px 12px 0; padding: 12px 14px; }
     }
     @media(max-width: 600px) {
       .cq-modal-header { padding: 8px 12px; gap: 6px; }
@@ -556,30 +559,30 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
     #cqTabContentPaste { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .cq-editor-label { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-    .cq-editor-container { border: 1.5px solid #cbd5e1; border-radius: 12px; background: #ffffff; overflow: hidden; margin-bottom: 12px; box-shadow: inset 0 1px 3px rgba(0,0,0,.02); flex: 1; display: flex; flex-direction: column; min-height: 300px; transition: border-color .2s; }
+    .cq-editor-container { border: 1.5px solid #cbd5e1; border-radius: 12px; background: #ffffff; overflow: hidden; margin-bottom: 10px; box-shadow: inset 0 1px 3px rgba(0,0,0,.02); flex: 1; display: flex; flex-direction: column; min-height: 280px; transition: border-color .2s; }
     .cq-editor-container:focus-within { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.12); }
     
     /* Resizable Spacious Editor Body */
-    .cq-editor-body { display: flex; min-height: 260px; height: calc(100vh - 380px); position: relative; flex: 1; resize: vertical; overflow: hidden; }
-    .cq-code-area { flex: 1; padding: 14px 16px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: transparent; color: #1e293b; resize: none; height: 100%; width: 100%; white-space: pre; word-wrap: normal; overflow: auto; box-sizing: border-box; }
+    .cq-editor-body { display: flex; min-height: 220px; position: relative; flex: 1; overflow: hidden; }
+    .cq-code-area { flex: 1; padding: 12px 14px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: transparent; color: #1e293b; resize: none; height: 100%; width: 100%; white-space: pre; word-wrap: normal; overflow-y: auto; box-sizing: border-box; }
     .cq-code-area::placeholder { color: #cbd5e1; }
     .cq-editor-footer { padding: 6px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #64748b; font-weight: 600; flex-shrink: 0; }
 
-    .cq-info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+    .cq-info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
     .cq-info-text { font-size: 11px; font-weight: 500; color: #1d4ed8; display: flex; align-items: center; gap: 5px; }
     .cq-btn-guide { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #ffffff; color: #1d4ed8; border: 1.5px solid #93c5fd; cursor: pointer; transition: all .15s; }
     .cq-btn-guide:hover { background: #dbeafe; }
 
-    .cq-left-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
-    .cq-btn-clear { padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; background: #ffffff; color: #e11d48; border: 1.5px solid #fca5a5; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .cq-left-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; flex-shrink: 0; margin-top: auto; padding-top: 6px; }
+    .cq-btn-clear { padding: 8px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: #ffffff; color: #e11d48; border: 1.5px solid #fca5a5; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
     .cq-btn-clear:hover { background: #ffe4e6; }
-    .cq-btn-parse { padding: 10px 22px; border-radius: 10px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(109,40,217,.3); transition: all .15s; }
+    .cq-btn-parse { padding: 9px 20px; border-radius: 10px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(109,40,217,.3); transition: all .15s; }
     .cq-btn-parse:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); }
 
-    .cq-preview-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1.5px solid #f1f5f9; margin-bottom: 16px; flex-shrink: 0; }
-    .cq-preview-title { font-size: 15px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+    .cq-preview-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1.5px solid #f1f5f9; margin-bottom: 12px; flex-shrink: 0; }
+    .cq-preview-title { font-size: 14.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
     .cq-detected-badge { background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 99px; border: 1px solid #bbf7d0; }
-    .cq-cards-list { flex: 1; overflow-y: auto; padding-right: 4px; min-height: 250px; }
+    .cq-cards-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 6px; }
 
     /* Empty Preview State (Matching Screenshot) */
     .cq-empty-preview { text-align: center; padding: 60px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 280px; }
@@ -814,23 +817,36 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <div class="qz-filter-group">
         <select class="qz-select" onchange="applyFilters()" id="filterClass">
           <option value="0">All Classes</option>
-          <?php foreach($classes as $c): 
-            $cName = trim($c['class_name'] ?? '');
-            $course = trim($c['program_code'] ?? '');
+          <?php 
+          $filterClassesByYear = [];
+          foreach($classes as $c) {
             $yr = trim($c['year_level'] ?? '');
-            $sec = trim($c['section'] ?? '');
-            
-            $parts = [];
-            if ($course !== '') $parts[] = $course;
-            if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
-            if ($sec !== '') $parts[] = 'Section ' . $sec;
-            
-            $detailStr = implode(' - ', $parts);
-            $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+            $yKey = ($yr !== '' && $yr !== '0') ? $yr : 'Other';
+            $filterClassesByYear[$yKey][] = $c;
+          }
+          foreach($filterClassesByYear as $yKey => $cList):
+            $grpTitle = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year Classes') : 'Other Classes';
           ?>
-            <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] === $classFilter ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($displayLabel); ?>
-            </option>
+            <optgroup label="<?php echo htmlspecialchars($grpTitle); ?>">
+              <?php foreach($cList as $c): 
+                $cName = trim($c['class_name'] ?? '');
+                $course = trim($c['program_code'] ?? '');
+                $yr = trim($c['year_level'] ?? '');
+                $sec = trim($c['section'] ?? '');
+                
+                $parts = [];
+                if ($course !== '') $parts[] = $course;
+                if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+                if ($sec !== '') $parts[] = 'Sec ' . $sec;
+                
+                $detailStr = implode(' - ', $parts);
+                $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+              ?>
+                <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] === $classFilter ? 'selected' : ''; ?>>
+                  <?php echo htmlspecialchars($displayLabel); ?>
+                </option>
+              <?php endforeach; ?>
+            </optgroup>
           <?php endforeach; ?>
         </select>
 
@@ -946,7 +962,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 
 <!-- ── Assigned Classes Dashboard Modal ── -->
-<div class="modal fade" id="assignedClassesModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="assignedClassesModal" tabindex="-1" role="dialog" style="z-index: 1060;">
   <div class="modal-dialog" role="document" style="max-width:560px;">
     <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);">
       <div class="modal-header" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;padding:16px 20px;">
@@ -1019,7 +1035,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 </div>
 
 <!-- ── Copy / Add Class Modal ── -->
-<div class="modal fade" id="copyQuizModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="copyQuizModal" tabindex="-1" role="dialog" style="z-index: 1060;">
   <div class="modal-dialog modal-lg" role="document" style="max-width:820px;width:min(820px,95vw);">
     <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 15px 35px rgba(0,0,0,0.18);">
       <div class="modal-header" style="background:#fff;border-bottom:1px solid #e2e8f0;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;">
@@ -1036,13 +1052,22 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
         <input type="hidden" id="copySourceId">
         <input type="hidden" id="copyTargetClassId" value="">
 
-        <!-- Quick Search Filter -->
-        <div style="position:relative;margin-bottom:12px;">
-          <i class="fa fa-search" style="position:absolute;left:14px;top:12px;color:#94a3b8;font-size:13px;"></i>
-          <input type="text" id="copyTargetClassSearch" onkeyup="filterCopyTargetClasses()" placeholder="Quick search by subject, code, program, or year & section..." style="width:100%;height:38px;padding:0 14px 0 36px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;background:#fff;">
+        <!-- Quick Search & Year Level Filter Chips -->
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+          <div style="position:relative;flex:1;min-width:220px;">
+            <i class="fa fa-search" style="position:absolute;left:14px;top:12px;color:#94a3b8;font-size:13px;"></i>
+            <input type="text" id="copyTargetClassSearch" onkeyup="filterCopyTargetClasses()" placeholder="Quick search by subject, code, program, or year & section..." style="width:100%;height:38px;padding:0 14px 0 36px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;background:#fff;">
+          </div>
+          <div class="target-year-chips" style="display:inline-flex;align-items:center;gap:6px;overflow-x:auto;">
+            <button type="button" class="btn-target-yr active" data-yfilter="all" onclick="selectCopyTargetYear('all', this)" style="padding:6px 12px;border-radius:20px;border:1px solid #0f172a;background:#0f172a;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s;">All Years</button>
+            <button type="button" class="btn-target-yr" data-yfilter="4" onclick="selectCopyTargetYear('4', this)" style="padding:6px 12px;border-radius:20px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s;">4th Year</button>
+            <button type="button" class="btn-target-yr" data-yfilter="3" onclick="selectCopyTargetYear('3', this)" style="padding:6px 12px;border-radius:20px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s;">3rd Year</button>
+            <button type="button" class="btn-target-yr" data-yfilter="2" onclick="selectCopyTargetYear('2', this)" style="padding:6px 12px;border-radius:20px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s;">2nd Year</button>
+            <button type="button" class="btn-target-yr" data-yfilter="1" onclick="selectCopyTargetYear('1', this)" style="padding:6px 12px;border-radius:20px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .15s;">1st Year</button>
+          </div>
         </div>
 
-        <!-- Formal Class List Table (Matching Screenshot) -->
+        <!-- Formal Class List Table (Grouped by Year Level: 4th Year -> 1st Year) -->
         <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;max-height:340px;overflow-y:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.02);">
           <table class="cp-formal-table" style="width:100%;border-collapse:collapse;text-align:left;">
             <thead>
@@ -1056,7 +1081,9 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               </tr>
             </thead>
             <tbody id="copyTargetClassTableBody">
-              <?php foreach($classes as $c): 
+              <?php 
+              $lastYearGroup = null;
+              foreach($classes as $c): 
                 $cId = (int)$c['id'];
                 $cName = trim($c['class_name'] ?? '');
                 $cSubjCode = cenlearn_get_exact_subject_code($c);
@@ -1066,8 +1093,29 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 $yrSecStr = ($cYr !== '' ? ('Year ' . $cYr) : '') . ($cSec !== '' ? (' - Sec ' . $cSec) : '');
                 if(empty($yrSecStr)) $yrSecStr = '—';
                 $stCount = intval($c['student_count'] ?? 0);
+                $yGroupKey = ($cYr !== '' && $cYr !== '0') ? $cYr : 'Other';
+
+                if ($lastYearGroup !== $yGroupKey):
+                  $lastYearGroup = $yGroupKey;
+                  $isNum = is_numeric($yGroupKey);
+                  $yTitle = $isNum ? ($yGroupKey . ($yGroupKey == 1 ? 'st' : ($yGroupKey == 2 ? 'nd' : ($yGroupKey == 3 ? 'rd' : 'th'))) . ' Year Classes') : 'Other Classes';
+                  $yBadgeBg = $yGroupKey == '4' ? '#e0e7ff;color:#4338ca' : ($yGroupKey == '3' ? '#e0f2fe;color:#0369a1' : ($yGroupKey == '2' ? '#dcfce7;color:#15803d' : ($yGroupKey == '1' ? '#fef3c7;color:#b45309' : '#f1f5f9;color:#475569')));
               ?>
-                <tr class="cp-row" id="tcc_opt_<?php echo $cId; ?>" data-cid="<?php echo $cId; ?>" data-search="<?php echo htmlspecialchars(strtolower($cName . ' ' . $cSubjCode . ' ' . $cProg . ' ' . $yrSecStr)); ?>" style="border-bottom:1px solid #f1f5f9;" onclick="selectCopyTargetClass(<?php echo $cId; ?>, '<?php echo addslashes($cName . (!empty($yrSecStr) && $yrSecStr !== '—' ? ' ('.$yrSecStr.')' : '')); ?>')">
+                <tr class="cp-year-header-row" data-year-group="<?php echo htmlspecialchars($yGroupKey); ?>" style="background:#f8fafc;border-top:1.5px solid #e2e8f0;border-bottom:1px solid #e2e8f0;">
+                  <td colspan="6" style="padding:8px 16px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <span style="display:inline-flex;align-items:center;gap:8px;">
+                        <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:6px;background:<?php echo $yBadgeBg; ?>;text-transform:uppercase;letter-spacing:.3px;">
+                          <?php echo htmlspecialchars($isNum ? ('Year ' . $yGroupKey) : 'General'); ?>
+                        </span>
+                        <strong style="font-size:12px;color:#0f172a;"><?php echo htmlspecialchars($yTitle); ?></strong>
+                      </span>
+                      <span class="cp-group-cnt" style="font-size:11px;color:#64748b;font-weight:600;"></span>
+                    </div>
+                  </td>
+                </tr>
+              <?php endif; ?>
+                <tr class="cp-row" id="tcc_opt_<?php echo $cId; ?>" data-cid="<?php echo $cId; ?>" data-year="<?php echo htmlspecialchars($yGroupKey); ?>" data-search="<?php echo htmlspecialchars(strtolower($cName . ' ' . $cSubjCode . ' ' . $cProg . ' ' . $yrSecStr)); ?>" style="border-bottom:1px solid #f1f5f9;" onclick="selectCopyTargetClass(<?php echo $cId; ?>, '<?php echo addslashes($cName . (!empty($yrSecStr) && $yrSecStr !== '—' ? ' ('.$yrSecStr.')' : '')); ?>')">
                   <td style="padding:10px 16px;font-weight:700;color:#0f172a;">
                     <div style="display:flex;align-items:center;gap:10px;">
                       <div class="cp-subject-icon">
@@ -1179,28 +1227,12 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
       <!-- Compact Responsive Config Strip -->
       <div style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 18px 8px;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; align-items: end;">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px 14px; align-items: end;">
           <div>
             <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;">Quiz Title <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;" required>
           </div>
-          <div>
-            <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-users" style="color:#0284c7;"></i> Assign to Class</label>
-            <select class="form-control" id="cqQuizClass" onchange="onCqClassChange(this.value)" style="height: 32px; font-size: 11.5px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 8px; color: #1e293b;">
-              <option value="0">Unassigned Template (Assign Later)</option>
-              <?php foreach($classes as $c): ?>
-                <option value="<?php echo $c['id']; ?>" <?php echo ($c['id'] == $classFilter) ? 'selected' : ''; ?>>
-                  <?php 
-                    $cName = trim($c['class_name'] ?? '');
-                    $cSec = trim($c['section'] ?? '');
-                    $cYr = trim($c['year_level'] ?? '');
-                    $lbl = $cName . ($cYr ? " (Yr $cYr" : "") . ($cSec ? " Sec $cSec)" : ($cYr ? ")" : ""));
-                    echo htmlspecialchars($lbl); 
-                  ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
+          <input type="hidden" id="cqQuizClass" value="<?php echo intval($classFilter ?: 0); ?>">
           <div>
             <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#64748b;"></i> Time Limit (min)</label>
             <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;">
@@ -1278,13 +1310,23 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 </div>
               </div>
 
+              <div style="margin-bottom: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 7px 12px; font-size: 11.5px; color: #166534; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <i class="fa fa-info-circle text-success" style="font-size: 13px;"></i>
+                  <span><strong>Assessment Standard:</strong> For Modified True/False, write <code>Answer: True</code> if factually true, or <code>Answer: False (Correction)</code> if false.</span>
+                </div>
+                <button type="button" onclick="openQuestionGuide('mtf')" class="btn btn-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;">
+                  <i class="fa fa-book"></i> View Rules
+                </button>
+              </div>
+
               <div class="cq-editor-label">
                 <i class="fa fa-keyboard-o" style="color:#7c3aed;"></i> Paste your questions here <span class="text-danger">*</span>
               </div>
 
               <div class="cq-editor-container">
                 <div class="cq-editor-body">
-                  <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2" oninput="updateCqEditorStats()"></textarea>
+                  <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. Photosynthesis occurs in the mitochondria of plant cells.&#10;Modified True or False&#10;Answer: False (Chloroplasts)&#10;points: 2" oninput="handleCqEditorInput()"></textarea>
                 </div>
                 <div class="cq-editor-footer">
                   <span id="cqEditorLines">Lines: 1</span>
@@ -1331,7 +1373,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
 <!-- ── Question Type Format Guide Modal (Matching Picture) ── -->
 <div class="modal fade" id="questionGuideModal" tabindex="-1" role="dialog" style="z-index: 1070;">
-  <div class="modal-dialog" role="document" style="max-width: 520px; margin: 50px auto;">
+  <div class="modal-dialog" role="document" style="max-width: 560px; margin: 50px auto;">
     <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 20px 45px -12px rgba(0,0,0,0.25); background: #ffffff; overflow: hidden;">
       <div class="modal-header" style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; background: #fff;">
         <h4 class="modal-title" style="font-size: 14px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 7px; margin: 0;">
@@ -1348,6 +1390,18 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <pre id="qgFormatPreview" style="margin: 0; background: transparent; border: none; font-family: 'Courier New', Courier, monospace; font-size: 13px; color: #334155; line-height: 1.65; white-space: pre-wrap; word-break: break-word;"></pre>
         </div>
         <div id="qgFormatHint" style="margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.45;"></div>
+        <div id="qgAcademicBox" style="margin-top: 12px; display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; font-size: 11.5px; color: #1e40af; line-height: 1.5;">
+          <i class="fa fa-shield text-primary" style="margin-right: 4px;"></i> <span id="qgAcademicContent"></span>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-default btn-sm" id="qgBtnCopy" onclick="copyGuideFormat()" style="border-radius: 6px; font-weight: 600; font-size: 12px;">
+          <i class="fa fa-clone"></i> Copy Format
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="insertQuestionFromGuide()" style="border-radius: 6px; font-weight: 700; font-size: 12px; background: #4f46e5; border-color: #4f46e5;">
+          <i class="fa fa-plus-circle"></i> Insert into Editor
+        </button>
       </div>
     </div>
   </div>
@@ -1646,8 +1700,25 @@ function runAiQuizGeneration() {
   });
 }
 
+let cqDebounceTimer = null;
+function handleCqEditorInput() {
+  updateCqEditorStats();
+  clearTimeout(cqDebounceTimer);
+  cqDebounceTimer = setTimeout(function() {
+    parseAndPreviewCq();
+  }, 350);
+}
+
+$(function() {
+  $('#cqPasteArea').on('paste', function() {
+    setTimeout(function() {
+      handleCqEditorInput();
+    }, 120);
+  });
+});
+
 function updateCqEditorStats() {
-  const text = $('#cqPasteArea').val();
+  const text = $('#cqPasteArea').val() || '';
   const lines = text.split('\n');
   const lineCount = lines.length;
   const charCount = text.length;
@@ -1661,8 +1732,8 @@ let currentGuideSnippet = '';
 const guideFormats = {
   'mc': {
     title: 'Single MCQ Format Guide',
-    snippet: `1. Which organ pumps blood throughout the human body?\nA. Brain\nB. Lungs\nC. Heart\nD. Liver\nAnswer: C. Heart\npoints: 2`,
-    hint: 'List choices A through D on separate lines. Specify the correct choice under <code>Answer:</code>.'
+    snippet: `1. What is the main purpose of Quantitative Methods?\nA. To use opinions in decision-making\nB. To use mathematical, statistical, and analytical techniques to solve problems\nC. To avoid numerical information\nD. To replace research with personal experience\nAnswer: To use mathematical, statistical, and analytical techniques to solve problems\npoints: 2`,
+    hint: 'List choices A through D on separate lines. Specify the full answer text or choice letter under <code>Answer:</code>.'
   },
   'msq': {
     title: 'Multi-Select MCQ Format Guide',
@@ -1671,32 +1742,33 @@ const guideFormats = {
   },
   'tf': {
     title: 'True / False Format Guide',
-    snippet: `3. The Earth revolves around the Sun.\nTrue / False\nAnswer: True\npoints: 1`,
+    snippet: `3. Quantitative Methods help reduce uncertainty in decision-making.\nAnswer: TRUE\npoints: 2`,
     hint: 'Specify either <code>True</code> or <code>False</code> under <code>Answer:</code>.'
   },
   'mtf': {
     title: 'Modified True / False Format Guide',
-    snippet: `4. Photosynthesis occurs in the mitochondria of plant cells.\nAnswer: False (Chloroplasts)\npoints: 2`,
-    hint: 'If False, provide the correction in parentheses, e.g. <code>False (Correct Word)</code>.'
+    snippet: `Modified True or False\n\n1. Quantitative Methods are evidence-based.\nAnswer: TRUE\npoints: 2\n\n2. Descriptive Models forecast future events.\nAnswer: FALSE\nCorrect answer: Predictive Models\npoints: 2`,
+    hint: 'If TRUE, write <code>Answer: TRUE</code>. If FALSE, specify <code>Answer: FALSE</code> with <code>Correct answer: [Replacement]</code> or write <code>Answer: False (Replacement)</code>.',
+    academicNote: '<strong>Academic Assessment Standard (Teacher & Dept Head):</strong><br>&bull; <strong>If Statement is TRUE:</strong> Write <code>Answer: True</code>. The statement is factually correct and requires no modification. Full points are awarded when the student selects "True".<br>&bull; <strong>If Statement is FALSE:</strong> Write <code>Answer: False</code> followed by <code>Correct answer: [Concept]</code> (or <code>Answer: False (Concept)</code>). Student identifies False (50% points) and provides the replacement concept (50% points).'
   },
   'id': {
     title: 'Identification Format Guide',
-    snippet: `5. What is the largest land mammal on Earth?\nAnswer: Elephant\npoints: 1`,
+    snippet: `5. It involves gathering numerical information.\nAnswer: Data Collection\npoints: 2`,
     hint: 'Provide the exact term or concept under <code>Answer:</code>.'
   },
   'enum': {
     title: 'Enumeration Format Guide',
-    snippet: `6. Name the three states of matter.\nAnswer: Solid, Liquid, Gas\npoints: 3`,
-    hint: 'List items separated by commas or on separate lines under <code>Answer:</code>.'
+    snippet: `6. Give five characteristics of Quantitative Methods.\nAnswer:\nObjective\nSystematic\nEvidence-based\nMeasurable\nReplicable\npoints: 5`,
+    hint: 'List items on separate lines below <code>Answer:</code>, or separated by commas on the same line.'
   },
   'match': {
     title: 'Matching Type Format Guide',
-    snippet: `7. Match Column A terms with Column B definitions.\nColumn A:\n1. Predictive Analytics\n2. Descriptive Analytics\n3. Prescriptive Analytics\nColumn B:\nA. Recommends optimal actions\nB. Predicts future outcomes\nC. Explains historical events\nAnswer: 1-B, 2-C, 3-A\npoints: 3`,
-    hint: 'List numbered Column A items, lettered Column B items, and answer pairs like <code>1-B, 2-C</code>.'
+    snippet: `Match Column A with Column B.\nColumn A\tColumn B\n11. Forecasting \tA. Identifies the best solution\n12. Optimization\tB. Predicts future outcomes\nAnswers:\n11. Forecasting → Predicts future outcomes\n12. Optimization → Identifies the best solution\npoints: 2`,
+    hint: 'Columns can be tab-separated or separate blocks. Answer pairs can use arrows (<code>→</code>, <code>-></code>), hyphens, or colons.'
   },
   'essay': {
     title: 'Essay (Rubric) Format Guide',
-    snippet: `8. Explain why photosynthesis is essential for life on Earth.\nRubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)\npoints: 10`,
+    snippet: `13. Why are Quantitative Methods important in decision-making?\nRubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)\npoints: 10`,
     hint: 'Include rubric criteria points in parentheses under <code>Rubric:</code>.'
   }
 };
@@ -1707,6 +1779,14 @@ function openQuestionGuide(type) {
   $('#qgModalTitle').text(g.title);
   $('#qgFormatPreview').text(g.snippet);
   $('#qgFormatHint').html('<i class="fa fa-info-circle text-primary"></i> ' + g.hint);
+  
+  if(g.academicNote) {
+    $('#qgAcademicContent').html(g.academicNote);
+    $('#qgAcademicBox').show();
+  } else {
+    $('#qgAcademicBox').hide();
+  }
+  
   $('#qgBtnCopy').html('<i class="fa fa-clone"></i> Copy Format');
   $('#questionGuideModal').modal('show');
 }
@@ -1782,26 +1862,107 @@ Modified True or False
 Answer: False (Chloroplasts)
 points: 2
 
+5. The adult human body contains 206 bones in the skeletal system.
+Answer: True
+points: 2
+
 Identification
 
-5. It is the largest land mammal on Earth.
+6. It is the largest land mammal on Earth.
 Answer: Elephant
 points: 1
 
 Enumeration
 
-6. Name the three states of matter.
+7. Name the three primary states of matter.
 Answer: Solid, Liquid, Gas
+points: 3
+
+Matching
+
+8. Match Column A terms with Column B definitions.
+Column A:
+1. Predictive Analytics
+2. Descriptive Analytics
+3. Prescriptive Analytics
+Column B:
+A. Recommends optimal actions
+B. Predicts future outcomes
+C. Explains historical events
+Answer: 1-B, 2-C, 3-A
 points: 3
 
 Essay
 
-7. Explain why photosynthesis is essential for life on Earth. (2–3 sentences)
+9. Explain why photosynthesis is essential for life on Earth. (2–3 sentences)
+Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)
 points: 10`;
 
   $('#cqPasteArea').val(sampleText);
   updateCqEditorStats();
   parseAndPreviewCq();
+}
+
+function findMatchingOptionIndicesCq(options, correctAnswer) {
+  if(!options || !options.length || !correctAnswer) return [];
+  const cRaw = String(correctAnswer).trim();
+  const cLower = cRaw.toLowerCase();
+
+  // 1. Exact match with full option text (case-insensitive)
+  for(let i = 0; i < options.length; i++) {
+    const optText = String(options[i]).trim();
+    const optLower = optText.toLowerCase();
+    const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
+    if(optLower === cLower || cleanOpt === cLower) {
+      return [i];
+    }
+  }
+
+  // 2. Exact match with single letter (e.g. "B", "b", "Option B", "B.")
+  const singleLetterMatch = cRaw.match(/^(?:option\s+)?([a-zA-Z])[\.\)]?$/i);
+  if(singleLetterMatch) {
+    const lIdx = singleLetterMatch[1].toUpperCase().charCodeAt(0) - 65;
+    if(lIdx >= 0 && lIdx < options.length) {
+      return [lIdx];
+    }
+  }
+
+  // 3. Answer starts with letter followed by text: "B. To use mathematical..." or "B - To use..."
+  const letterPlusMatch = cRaw.match(/^([a-zA-Z])[\.\)\:\-\s]+(.+)/i);
+  if(letterPlusMatch) {
+    const lIdx = letterPlusMatch[1].toUpperCase().charCodeAt(0) - 65;
+    const remainder = letterPlusMatch[2].trim().toLowerCase();
+    if(lIdx >= 0 && lIdx < options.length) {
+      return [lIdx];
+    }
+    for(let i = 0; i < options.length; i++) {
+      const cleanOpt = String(options[i]).replace(/^[a-z][\.\)\:\-\s]+/i, '').trim().toLowerCase();
+      if(cleanOpt === remainder) return [i];
+    }
+  }
+
+  // 4. Multi-answer splitting (commas, semicolons, '&', 'and') ONLY if no single match found
+  const parts = cRaw.split(/[,;&]|\band\b/i).map(s => s.trim().toLowerCase()).filter(Boolean);
+  const matchedIndices = [];
+  parts.forEach(p => {
+    const pLetter = p.match(/^([a-zA-Z])$/i);
+    if(pLetter) {
+      const idx = pLetter[1].toUpperCase().charCodeAt(0) - 65;
+      if(idx >= 0 && idx < options.length && !matchedIndices.includes(idx)) {
+        matchedIndices.push(idx);
+        return;
+      }
+    }
+    options.forEach((optText, oIdx) => {
+      const optLower = String(optText).trim().toLowerCase();
+      const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
+      if((optLower === p || cleanOpt === p) && !matchedIndices.includes(oIdx)) {
+        matchedIndices.push(oIdx);
+      }
+    });
+  });
+
+  return matchedIndices;
 }
 
 function parseAndPreviewCq() {
@@ -1812,18 +1973,19 @@ function parseAndPreviewCq() {
     return;
   }
 
-  const lines = text.split(/\r?\n/);
   cqQuestionsData = [];
   let qCounter = 1;
 
-  const blocks = text.split(/\n\s*\n/);
+  // Normalize line endings
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rawBlocks = normalized.split(/\n\s*\n/);
+  let currentSection = '';
 
-  blocks.forEach(block => {
-    const bLines = block.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+  rawBlocks.forEach(block => {
+    let bLines = block.split('\n').map(l => l.trim()).filter(l => l !== '');
     if(bLines.length === 0) return;
 
-    // Check for section headers
-    let currentSection = '';
+    // Check for standalone section headers
     const firstLineLower = bLines[0].toLowerCase();
     if(bLines.length <= 2 && !bLines[0].match(/^\d+[\.\)]/)) {
       if(firstLineLower.includes('multi-select') || firstLineLower.includes('multiple answers')) { currentSection = 'msq'; if(bLines.length === 1) return; }
@@ -1839,9 +2001,8 @@ function parseAndPreviewCq() {
     const blockText = bLines.join('\n');
     const isMatchingBlock = currentSection === 'match' ||
       /matching/i.test(firstLineLower) ||
-      /column\s*a/i.test(blockText) ||
-      /column\s*b/i.test(blockText) ||
-      /answer:\s*\d+[\-\:\=][a-zA-Z]/i.test(blockText);
+      (/column\s*a/i.test(blockText) && /column\s*b/i.test(blockText)) ||
+      /answer[s]?\s*:\s*\d+.*[→\-\=\>\:]+[a-zA-Z]/i.test(blockText);
 
     let qStatement = '';
     let options = [];
@@ -1849,175 +2010,332 @@ function parseAndPreviewCq() {
     let points = 1;
     let topic = 'General';
     let matchingPairs = [];
+    let rubricText = '';
+    let rubricJson = [];
+    let correctReplacement = '';
+    let answerItems = [];
+    let inAnswerBlock = false;
 
     if(isMatchingBlock) {
-      // Parse Matching Type
-      let inColA = false;
-      let inColB = false;
-      let colAMap = {};
-      let colBMap = {};
+      // ══ MATCHING TYPE PARSER ══
+      let colAMap = {}; // key -> text
+      let colBMap = {}; // key -> text
       let mainTitle = '';
+      let answerPairsRaw = [];
+      let inAnswersSection = false;
 
       bLines.forEach(l => {
         const lowerL = l.toLowerCase();
         if(lowerL === 'matching type' || lowerL === 'matching') return;
 
-        if(lowerL.startsWith('answer:')) {
-          correctAnswer = l.substring(7).trim();
-          inColA = false; inColB = false;
-        } else if(lowerL.startsWith('points:')) {
-          points = parseFloat(l.substring(7).trim()) || 1;
-          inColA = false; inColB = false;
-        } else if(lowerL.startsWith('topic:')) {
+        if(lowerL.startsWith('points:') || lowerL.startsWith('point:') || lowerL.startsWith('pts:')) {
+          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：]\s*/i, '').trim()) || 1;
+          inAnswersSection = false;
+          return;
+        }
+        if(lowerL.startsWith('topic:')) {
           topic = l.substring(6).trim() || 'General';
-          inColA = false; inColB = false;
-        } else if(lowerL.startsWith('column a:') || lowerL === 'column a') {
-          inColA = true; inColB = false;
-        } else if(lowerL.startsWith('column b:') || lowerL === 'column b') {
-          inColB = true; inColA = false;
-        } else if(inColA) {
-          const matchA = l.match(/^(\d+)[\.\)]\s*(.+)/i);
-          if(matchA) {
-            colAMap[matchA[1]] = matchA[2].trim();
-          } else {
-            const nextIdx = Object.keys(colAMap).length + 1;
-            colAMap[nextIdx] = l.replace(/^\d+[\.\)]\s*/, '').trim();
-          }
-        } else if(inColB) {
-          const matchB = l.match(/^([a-zA-Z])[\.\)]\s*(.+)/i);
-          if(matchB) {
-            colBMap[matchB[1].toUpperCase()] = matchB[2].trim();
-          } else {
-            const nextLetter = String.fromCharCode(65 + Object.keys(colBMap).length);
-            colBMap[nextLetter] = l.replace(/^[a-zA-Z][\.\)]\s*/, '').trim();
+          inAnswersSection = false;
+          return;
+        }
+        if(lowerL.startsWith('answers:') || lowerL.startsWith('answer:')) {
+          inAnswersSection = true;
+          const inlineAns = l.replace(/^answers?\s*[:：]\s*/i, '').trim();
+          if(inlineAns) answerPairsRaw.push(inlineAns);
+          return;
+        }
+        if(inAnswersSection) {
+          answerPairsRaw.push(l);
+          return;
+        }
+
+        // Header like "Match Column A with Column B."
+        if(lowerL.startsWith('match ') || lowerL.includes('column a with column b')) {
+          mainTitle = l;
+          return;
+        }
+
+        // Column header line: "Column A\tColumn B" or "Column A   Column B"
+        if(/column\s*a/i.test(l) && /column\s*b/i.test(l)) {
+          return;
+        }
+
+        // Line contains both Column A item and Column B item separated by tab or 2+ spaces
+        // e.g. "11. Forecasting \tA. Identifies the best solution"
+        let colAPart = '';
+        let colBPart = '';
+        if(l.includes('\t')) {
+          const parts = l.split('\t').map(s => s.trim()).filter(Boolean);
+          if(parts.length >= 2) {
+            colAPart = parts[0];
+            colBPart = parts[1];
           }
         } else {
-          const directMatch = l.match(/^\d+[\.\)]\s*([^=\-\:]+)\s*[\-\=\:]\s*([a-zA-Z])[\.\)]\s*(.+)/i);
-          if(directMatch) {
-            const itemNum = Object.keys(colAMap).length + 1;
-            const letter = directMatch[2].toUpperCase();
-            colAMap[itemNum] = directMatch[1].trim();
-            colBMap[letter] = directMatch[3].trim();
-            if(!correctAnswer) correctAnswer = itemNum + '-' + letter;
-            else correctAnswer += ', ' + itemNum + '-' + letter;
-          } else {
-            const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
-            if(cleanL && !cleanL.toLowerCase().startsWith('column a') && !cleanL.toLowerCase().startsWith('column b')) {
-              mainTitle = mainTitle ? (mainTitle + ' ' + cleanL) : cleanL;
-            }
+          const dualMatch = l.match(/^(\d+[\.\)]\s*.+?)\s{2,}([a-zA-Z][\.\)]\s*.+)/);
+          if(dualMatch) {
+            colAPart = dualMatch[1].trim();
+            colBPart = dualMatch[2].trim();
           }
+        }
+
+        if(colAPart && colBPart) {
+          const mA = colAPart.match(/^(\d+)[\.\)]\s*(.+)/);
+          if(mA) colAMap[mA[1]] = mA[2].trim();
+          else colAMap[Object.keys(colAMap).length + 1] = colAPart.replace(/^\d+[\.\)]\s*/, '').trim();
+
+          const mB = colBPart.match(/^([a-zA-Z])[\.\)]\s*(.+)/);
+          if(mB) colBMap[mB[1].toUpperCase()] = mB[2].trim();
+          else colBMap[String.fromCharCode(65 + Object.keys(colBMap).length)] = colBPart.replace(/^[a-zA-Z][\.\)]\s*/, '').trim();
+          return;
+        }
+
+        // Column A item alone
+        const singleA = l.match(/^(\d+)[\.\)]\s*(.+)/);
+        if(singleA && !/^[a-zA-Z][\.\)]/.test(singleA[2])) {
+          colAMap[singleA[1]] = singleA[2].trim();
+          return;
+        }
+
+        // Column B item alone
+        const singleB = l.match(/^([a-zA-Z])[\.\)]\s*(.+)/);
+        if(singleB) {
+          colBMap[singleB[1].toUpperCase()] = singleB[2].trim();
+          return;
+        }
+
+        // Direct pair inline: e.g. "1. Term - A. Def"
+        const directMatch = l.match(/^\d+[\.\)]\s*([^=\-\:→]+)\s*[\-\=\:→]\s*([a-zA-Z])[\.\)]\s*(.+)/i);
+        if(directMatch) {
+          const itemNum = Object.keys(colAMap).length + 1;
+          const letter = directMatch[2].toUpperCase();
+          colAMap[itemNum] = directMatch[1].trim();
+          colBMap[letter] = directMatch[3].trim();
+          answerPairsRaw.push(itemNum + ' → ' + letter);
+          return;
+        }
+
+        const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
+        if(cleanL && !cleanL.toLowerCase().startsWith('column a') && !cleanL.toLowerCase().startsWith('column b')) {
+          mainTitle = mainTitle ? (mainTitle + ' ' + cleanL) : cleanL;
         }
       });
 
       qStatement = mainTitle || 'Match Column A terms with Column B definitions.';
 
-      // Parse answer pairs: "1-C, 2-A, 3-B" or "1:C, 2:A, 3:B"
-      if(correctAnswer) {
-        const pairRegex = /(\d+)\s*[\-\:\=]\s*([a-zA-Z])/g;
-        let pMatch;
-        while((pMatch = pairRegex.exec(correctAnswer)) !== null) {
-          const aKey = pMatch[1];
-          const bKey = pMatch[2].toUpperCase();
-          const aText = colAMap[aKey] || ('Item ' + aKey);
-          const bText = colBMap[bKey] || ('Definition ' + bKey);
-          matchingPairs.push({
-            col_a_id: 'a-' + aKey,
-            col_a_text: aText,
-            col_b_id: 'b-' + bKey,
-            col_b_text: bText
-          });
-        }
+      // Process answer pairs (supporting arrows →, ->, —, -, :, =)
+      const aKeys = Object.keys(colAMap);
+      const bKeys = Object.keys(colBMap);
+
+      if(answerPairsRaw.length > 0) {
+        answerPairsRaw.forEach(pairStr => {
+          const arrowParts = pairStr.split(/[→\u2192\u21d2]|->|—|--|=(?!=)/);
+          if(arrowParts.length >= 2) {
+            const leftRaw = arrowParts[0].trim();
+            const rightRaw = arrowParts[1].trim();
+
+            const mNum = leftRaw.match(/^(\d+)[\.\)]?\s*(.*)/);
+            const numPart = mNum ? mNum[1] : '';
+            const leftText = mNum ? mNum[2].trim() : leftRaw;
+
+            const mLet = rightRaw.match(/^([a-zA-Z])[\.\)]?\s*(.*)/);
+            const letPart = mLet ? mLet[1].toUpperCase() : '';
+            const rightText = mLet ? mLet[2].trim() : rightRaw;
+
+            let aKey = numPart;
+            let aText = colAMap[numPart] || leftText;
+
+            let bKey = letPart;
+            let bText = '';
+            if(letPart && colBMap[letPart]) {
+              bText = colBMap[letPart];
+            } else {
+              for(let k in colBMap) {
+                if(colBMap[k].toLowerCase() === rightRaw.toLowerCase() || colBMap[k].toLowerCase().includes(rightRaw.toLowerCase()) || rightRaw.toLowerCase().includes(colBMap[k].toLowerCase())) {
+                  bKey = k;
+                  bText = colBMap[k];
+                  break;
+                }
+              }
+              if(!bText) bText = rightRaw;
+            }
+
+            matchingPairs.push({
+              col_a_id: 'a-' + (aKey || (matchingPairs.length + 1)),
+              col_a_text: aText,
+              col_b_id: 'b-' + (bKey || String.fromCharCode(65 + matchingPairs.length)),
+              col_b_text: bText
+            });
+          }
+        });
       }
 
-      if(matchingPairs.length === 0 && Object.keys(colAMap).length > 0) {
-        Object.keys(colAMap).forEach((k, idx) => {
-          const bKey = String.fromCharCode(65 + idx);
+      // Fallback matching if pairs not fully resolved
+      if(matchingPairs.length === 0 && aKeys.length > 0) {
+        aKeys.forEach((k, idx) => {
+          const bKey = bKeys[idx] || String.fromCharCode(65 + idx);
           matchingPairs.push({
             col_a_id: 'a-' + k,
             col_a_text: colAMap[k],
             col_b_id: 'b-' + bKey,
-            col_b_text: colBMap[bKey] || colBMap[Object.keys(colBMap)[idx]] || ('Option ' + bKey)
+            col_b_text: colBMap[bKey] || ('Definition ' + bKey)
           });
         });
       }
 
-      if(points <= 1 && matchingPairs.length > 0) {
+      if(matchingPairs.length > 0 && points <= 1) {
         points = matchingPairs.length * 2;
       }
     } else {
+      // ══ STANDARD QUESTIONS (MCQ, MSQ, TF, MTF, ID, ENUM, ESSAY) ══
       bLines.forEach(l => {
         const lowerL = l.toLowerCase();
-        if(lowerL === 'true or false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') return;
+        if(lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'modified true or false' || lowerL === 'modified true / false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') return;
 
-        if(lowerL.startsWith('answer:')) {
-          correctAnswer = l.substring(7).trim();
-        } else if(lowerL.startsWith('points:') || lowerL.startsWith('point:')) {
-          points = parseFloat(l.replace(/^points?:/i, '').trim()) || 1;
-        } else if(lowerL.startsWith('topic:')) {
+        // Points
+        if(lowerL.startsWith('points:') || lowerL.startsWith('point:') || lowerL.startsWith('pts:')) {
+          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：]\s*/i, '').trim()) || 1;
+          inAnswerBlock = false;
+          return;
+        }
+
+        // Topic
+        if(lowerL.startsWith('topic:')) {
           topic = l.substring(6).trim() || 'General';
-        } else if(l.match(/^[a-z][\.\)]\s*/i)) {
-          options.push(l.replace(/^[a-z][\.\)]\s*/i, '').trim());
-        } else {
-          const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
-          if(cleanL && !cleanL.toLowerCase().startsWith('answer:') && !cleanL.toLowerCase().startsWith('point:') && !cleanL.toLowerCase().startsWith('points:')) {
-            qStatement = qStatement ? (qStatement + ' ' + cleanL) : cleanL;
+          inAnswerBlock = false;
+          return;
+        }
+
+        // Rubric / Rubrics line (e.g. "Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)")
+        const rubricMatch = l.match(/^rubrics?\s*[:：\-]\s*(.+)/i);
+        if(rubricMatch) {
+          rubricText = rubricMatch[1].trim();
+          inAnswerBlock = false;
+          const criteriaParts = rubricText.split(/[,;]/);
+          criteriaParts.forEach(cp => {
+            const mCrit = cp.match(/(.+?)\s*[\(\[]\s*(\d+(?:\.\d+)?)\s*(?:pts?|points?)?\s*[\)\]]/i);
+            if(mCrit) {
+              rubricJson.push({
+                criterion: mCrit[1].trim(),
+                points: parseFloat(mCrit[2]) || 1
+              });
+            }
+          });
+          return;
+        }
+
+        // Correct replacement line for Modified T/F (e.g. "Correct answer: Predictive Models" or "Correction: Predictive Models")
+        const repMatch = l.match(/^(?:correct\s*answer|correction|replacement|replace\s*with|should\s*be)\s*[:：\-]\s*(.+)/i);
+        if(repMatch) {
+          correctReplacement = repMatch[1].trim();
+          inAnswerBlock = false;
+          return;
+        }
+
+        // Answer line
+        if(lowerL.startsWith('answer:') || lowerL.startsWith('answers:') || lowerL.startsWith('ans:')) {
+          const ansContent = l.replace(/^(?:answers?|ans)\s*[:：]\s*/i, '').trim();
+          correctAnswer = ansContent;
+          inAnswerBlock = true;
+          return;
+        }
+
+        // Options: e.g. "A. Option Text", "B) Option Text"
+        if(l.match(/^[a-zA-Z][\.\)]\s+/)) {
+          options.push(l.replace(/^[a-zA-Z][\.\)]\s+/, '').trim());
+          inAnswerBlock = false;
+          return;
+        }
+
+        // In Answer Block (Multi-line answers for Enumeration)
+        if(inAnswerBlock) {
+          const cleanItem = l.replace(/^\d+[\.\)]\s*/, '').trim();
+          if(cleanItem) {
+            answerItems.push(cleanItem);
           }
+          return;
+        }
+
+        // Question Statement
+        const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
+        if(cleanL) {
+          qStatement = qStatement ? (qStatement + ' ' + cleanL) : cleanL;
         }
       });
     }
 
     if(!qStatement) return;
 
+    // Check for explicit question tag at start of question (e.g. [MTF], [TF], [MC], [MSQ])
+    const tagMatch = qStatement.match(/^\[(MC|MSQ|TF|MTF|ID|ENUM|MATCH|ESSAY|TRUE_FALSE|MODIFIED_TRUE_FALSE|IDENTIFICATION|ENUMERATION|MATCHING)\]\s*/i);
+    let explicitTagType = '';
+    if(tagMatch) {
+      const tag = tagMatch[1].toUpperCase();
+      qStatement = qStatement.substring(tagMatch[0].length).trim();
+      if(tag === 'MTF' || tag === 'MODIFIED_TRUE_FALSE') explicitTagType = 'modified_true_false';
+      else if(tag === 'TF' || tag === 'TRUE_FALSE') explicitTagType = 'true_false';
+      else if(tag === 'MC') explicitTagType = 'multiple_choice';
+      else if(tag === 'MSQ') explicitTagType = 'multi_select';
+      else if(tag === 'ID' || tag === 'IDENTIFICATION') explicitTagType = 'identification';
+      else if(tag === 'ENUM' || tag === 'ENUMERATION') explicitTagType = 'enumeration';
+      else if(tag === 'MATCH' || tag === 'MATCHING') explicitTagType = 'matching';
+      else if(tag === 'ESSAY') explicitTagType = 'essay';
+    }
+
+    // Combine answerItems into correctAnswer if needed
+    if(answerItems.length > 0) {
+      if(!correctAnswer) {
+        correctAnswer = answerItems.join(', ');
+      }
+    }
+
     const lowerStmt = qStatement.toLowerCase();
     const lowerAns = correctAnswer.toLowerCase();
 
+    const isTfAns = (lowerAns === 'true' || lowerAns === 'false' || lowerAns === 't' || lowerAns === 'f' || correctReplacement !== '' || (lowerAns.includes('(') && (lowerAns.includes('false') || lowerAns.includes('true'))));
+    const isEnumPrompt = lowerStmt.startsWith('give ') || lowerStmt.startsWith('name ') || lowerStmt.startsWith('enumerate ') || lowerStmt.startsWith('list ') || lowerStmt.startsWith('state ') || lowerStmt.startsWith('provide ');
+    const isEssayPrompt = rubricText !== '' || lowerStmt.startsWith('why ') || lowerStmt.startsWith('how ') || lowerStmt.startsWith('explain ') || lowerStmt.startsWith('describe ') || lowerStmt.startsWith('discuss ') || currentSection === 'essay';
+
+    // ══ DETERMINE QUESTION TYPE ══
     let qType = 'multiple_choice';
-    if(isMatchingBlock || matchingPairs.length > 0) {
+    let matchedOptionIndices = [];
+
+    if(explicitTagType) {
+      qType = explicitTagType;
+      if(qType === 'modified_true_false' && points < 2) points = 2;
+    } else if(isMatchingBlock || matchingPairs.length > 0) {
       qType = 'matching';
+      currentSection = '';
     } else if(options.length >= 2) {
-      // Split answer by comma, semicolon, '&', 'and'
-      const ansParts = correctAnswer.split(/[,;&]|\band\b/i).map(s => s.trim().toLowerCase()).filter(Boolean);
-      let matchedCount = 0;
-
-      options.forEach((optText, oIdx) => {
-        const letter = String.fromCharCode(65 + oIdx).toLowerCase();
-        const optLower = optText.trim().toLowerCase();
-        const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
-
-        let isMatch = false;
-        ansParts.forEach(p => {
-          p = p.trim().toLowerCase();
-          const cleanP = p.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
-          if (optLower === p || cleanOpt === p || (cleanP && cleanOpt === cleanP)) {
-            isMatch = true;
-          } else if (/^[a-z]$/i.test(p) && p === letter) {
-            isMatch = true;
-          }
-        });
-
-        if (isMatch) matchedCount++;
-      });
-
-      // If 1 answer: Single MCQ; If more than 1 answer: Multi-Select
-      if(matchedCount > 1 || (ansParts.length > 1 && matchedCount > 0) || lowerStmt.includes('select all') || currentSection === 'msq') {
+      // 1-2. Multiple Choice / Multi-Select
+      matchedOptionIndices = findMatchingOptionIndicesCq(options, correctAnswer);
+      if(matchedOptionIndices.length > 1 || lowerStmt.includes('select all') || currentSection === 'msq') {
         qType = 'multi_select';
         if(points < 2) points = 2;
       } else {
         qType = 'multiple_choice';
       }
-    } else if(currentSection === 'essay' || lowerStmt.startsWith('explain ') || lowerStmt.startsWith('why ') || lowerStmt.startsWith('describe ') || points >= 5) {
+      currentSection = '';
+    } else if(rubricText !== '' || (isEssayPrompt && !isTfAns && !isEnumPrompt && answerItems.length <= 1)) {
+      // 13-14. Essay (Has Rubric or starts with Why/How/Explain)
       qType = 'essay';
       if(points < 5) points = 10;
-    } else if(currentSection === 'tf' || lowerAns === 'true' || lowerAns === 'false') {
-      qType = 'true_false';
-    } else if(currentSection === 'mtf' || lowerAns.includes('(') || lowerAns.includes('false -') || lowerAns.includes('false —')) {
+      currentSection = '';
+    } else if(answerItems.length > 1 || (isEnumPrompt && !isTfAns) || currentSection === 'enum') {
+      // 9-10. Enumeration (Give five... or multi-line answer items)
+      qType = 'enumeration';
+      if(points < 2) points = (answerItems.length > 0 ? answerItems.length : 3);
+      currentSection = '';
+    } else if((currentSection === 'mtf' && isTfAns) || correctReplacement !== '' || lowerAns.startsWith('modified') || (lowerAns.includes('(') && (lowerAns.includes('false') || lowerAns.includes('true')))) {
+      // 7-8. Modified True or False
       qType = 'modified_true_false';
       if(points < 2) points = 2;
-    } else if(currentSection === 'enum' || correctAnswer.includes(',') || lowerStmt.startsWith('name ') || lowerStmt.startsWith('enumerate ') || lowerStmt.startsWith('list ')) {
-      qType = 'enumeration';
-      if(points < 2) points = 3;
+    } else if(isTfAns && (currentSection === 'tf' || lowerAns === 'true' || lowerAns === 'false' || lowerAns === 't' || lowerAns === 'f')) {
+      // 5-6. True or False
+      qType = 'true_false';
     } else {
+      // 3-4. Identification
       qType = 'identification';
+      currentSection = '';
     }
 
     const qUid = (qType === 'multiple_choice' ? 'MCQ' : (qType === 'multi_select' ? 'MSQ' : (qType === 'true_false' ? 'TF' : (qType === 'modified_true_false' ? 'MTF' : (qType === 'identification' ? 'ID' : (qType === 'enumeration' ? 'ENUM' : (qType === 'matching' ? 'MATCH' : 'ESSAY'))))))) + '-' + String(qCounter).padStart(3, '0');
@@ -2027,56 +2345,53 @@ function parseAndPreviewCq() {
     let optionsData = [];
     let correctOptionIds = [];
     if(options.length > 0) {
-      const ansParts = correctAnswer.split(/[,;&]|\band\b/i).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if(matchedOptionIndices.length === 0) {
+        matchedOptionIndices = findMatchingOptionIndicesCq(options, correctAnswer);
+      }
       options.forEach((optText, oIdx) => {
         const optId = 'opt-' + qUid.toLowerCase() + '-' + String(oIdx + 1).padStart(2, '0');
         optionsData.push({ id: optId, text: optText });
-
-        const letter = String.fromCharCode(65 + oIdx).toLowerCase();
-        const optLower = optText.trim().toLowerCase();
-        const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
-
-        let isCorrect = false;
-        ansParts.forEach(p => {
-          p = p.trim().toLowerCase();
-          const cleanP = p.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
-          if (optLower === p || cleanOpt === p || (cleanP && cleanOpt === cleanP)) {
-            isCorrect = true;
-          } else if (/^[a-z]$/i.test(p) && p === letter) {
-            isCorrect = true;
-          }
-        });
-
-        if(isCorrect) {
+        if(matchedOptionIndices.includes(oIdx)) {
           correctOptionIds.push(optId);
         }
       });
     }
 
     let truthValue = null;
-    let correctReplacement = '';
     let acceptableAnswers = [];
 
     if (qType === 'true_false') {
       truthValue = (lowerAns === 'true' || lowerAns === 't' || lowerAns === '1') ? 1 : 0;
     } else if (qType === 'modified_true_false') {
-      if (lowerAns.startsWith('false') || lowerAns.includes('false')) {
+      const isAnsFalse = lowerAns.startsWith('false') || lowerAns.includes('false') || lowerAns.startsWith('modified') || correctReplacement !== '';
+      if (isAnsFalse) {
         truthValue = 0;
-        const mtfMatch = correctAnswer.match(/false\s*[\(\—\-\:\,]\s*([^)]*)\)?/i);
-        if (mtfMatch) {
-          correctReplacement = mtfMatch[1].trim();
+        if(!correctReplacement) {
+          const mtfMatch = correctAnswer.match(/(?:false|modified|replace)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i) || correctAnswer.match(/\(([^)]+)\)/);
+          if (mtfMatch) {
+            correctReplacement = mtfMatch[1].trim();
+          } else {
+            correctReplacement = correctAnswer.replace(/^(?:false|modified|replace)[\s\:\-\—\.\,]*/i, '').trim();
+          }
         }
+        correctAnswer = 'False' + (correctReplacement ? (' (' + correctReplacement + ')') : '');
       } else {
         truthValue = 1;
+        correctReplacement = '';
+        correctAnswer = 'True';
       }
-    } else if (qType === 'identification' && correctAnswer) {
-      acceptableAnswers.push(correctAnswer.trim());
-      const altParts = correctAnswer.split(/[\/\|]|\bor\b/i).map(s => s.trim()).filter(Boolean);
+    } else if (qType === 'identification') {
+      if(correctAnswer) acceptableAnswers.push(correctAnswer.trim());
+      const altParts = (correctAnswer || '').split(/[\/\|]|\bor\b/i).map(s => s.trim()).filter(Boolean);
       altParts.forEach(ap => {
         if (!acceptableAnswers.includes(ap)) acceptableAnswers.push(ap);
       });
-    } else if (qType === 'enumeration' && correctAnswer) {
-      acceptableAnswers = correctAnswer.split(/[,;\n\r]+/).map(s => s.trim()).filter(Boolean);
+    } else if (qType === 'enumeration') {
+      if(answerItems.length > 0) {
+        acceptableAnswers = answerItems;
+      } else if(correctAnswer) {
+        acceptableAnswers = correctAnswer.split(/[,;\n\r]+/).map(s => s.trim()).filter(Boolean);
+      }
     }
 
     cqQuestionsData.push({
@@ -2092,10 +2407,38 @@ function parseAndPreviewCq() {
       truth_value: truthValue,
       correct_replacement: correctReplacement,
       acceptable_answers: acceptableAnswers,
+      rubric_text: rubricText,
+      rubric_json: rubricJson,
       points: points,
       topic: topic
     });
   });
+
+  renderCqCards();
+}
+
+function changeCqCardType(idx, newType) {
+  if(!cqQuestionsData[idx]) return;
+  const q = cqQuestionsData[idx];
+  q.question_type = newType;
+
+  if(newType === 'modified_true_false' && (!q.points || q.points < 2)) q.points = 2;
+  if(newType === 'enumeration' && (!q.points || q.points < 2)) q.points = (q.acceptable_answers && q.acceptable_answers.length > 0) ? q.acceptable_answers.length : 3;
+  if(newType === 'essay' && (!q.points || q.points < 5)) q.points = 10;
+
+  if(newType === 'modified_true_false') {
+    if(q.truth_value === null || q.truth_value === undefined) {
+      q.truth_value = (q.correct_answer && q.correct_answer.toLowerCase().includes('false')) ? 0 : 1;
+    }
+    if(q.truth_value === 0 && !q.correct_replacement && q.correct_answer) {
+      const m = q.correct_answer.match(/(?:false|modified)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i);
+      if(m) q.correct_replacement = m[1].trim();
+    }
+  } else if(newType === 'true_false') {
+    if(q.truth_value === null || q.truth_value === undefined) {
+      q.truth_value = (q.correct_answer && q.correct_answer.toLowerCase().includes('false')) ? 0 : 1;
+    }
+  }
 
   renderCqCards();
 }
@@ -2155,31 +2498,84 @@ function renderCqCards() {
         bodyHtml += `<div style="font-size:12px;padding:5px 10px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;"><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${escapeCqHtml(opt)}</div>`;
       });
       bodyHtml += '</div>';
+    } else if(q.question_type === 'modified_true_false') {
+      const isTruth = (q.truth_value === 1 || q.truth_value === '1' || (q.correct_answer && q.correct_answer.toLowerCase().trim() === 'true'));
+      const repWord = q.correct_replacement || '';
+      bodyHtml = `
+        <div style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid ${isTruth ? '#86efac' : '#fecdd3'};background:${isTruth ? '#f0fdf4' : '#fff1f2'};">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <span style="font-size:12px;font-weight:700;color:${isTruth ? '#15803d' : '#be123c'};">
+              <i class="fa ${isTruth ? 'fa-check-circle' : 'fa-times-circle'}"></i> ${isTruth ? 'Statement is TRUE (No Correction Required)' : 'Statement is FALSE (Modified Concept)'}
+            </span>
+            <span style="font-size:10px;font-weight:800;background:${isTruth ? '#dcfce7' : '#ffe4e6'};color:${isTruth ? '#15803d' : '#9f1239'};padding:2px 8px;border-radius:4px;">
+              ${isTruth ? '100% pts on "True"' : '50% False + 50% Replacement'}
+            </span>
+          </div>
+          ${!isTruth && repWord ? `
+            <div style="margin-top:4px;font-size:11.5px;color:#9f1239;">
+              Expected Replacement: <strong style="color:#e11d48;background:#fff;padding:1px 6px;border-radius:4px;border:1px solid #fda4af;">${escapeCqHtml(repWord)}</strong>
+            </div>
+            <div style="font-size:11px;color:#be123c;margin-top:2px;">
+              Student selects <strong>False</strong> (50%) and inputs <strong>"${escapeCqHtml(repWord)}"</strong> (50%).
+            </div>
+          ` : (isTruth ? `
+            <div style="font-size:11px;color:#166534;margin-top:2px;">
+              Factually correct statement. Student selects <strong>True</strong> for full credit (${pts} pts).
+            </div>
+          ` : '')}
+        </div>
+      `;
+    } else if(q.question_type === 'enumeration') {
+      const items = (q.acceptable_answers && q.acceptable_answers.length > 0) ? q.acceptable_answers : (q.correct_answer ? q.correct_answer.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean) : []);
+      if(items.length > 0) {
+        bodyHtml = '<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:#0369a1;margin-bottom:4px;"><i class="fa fa-list-ol"></i> Accepted Items (' + items.length + '):</div><div style="display:flex;flex-wrap:wrap;gap:4px;">';
+        items.forEach((item) => {
+          bodyHtml += `<span style="font-size:11.5px;font-weight:600;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;"><i class="fa fa-check"></i> ${escapeCqHtml(item)}</span>`;
+        });
+        bodyHtml += '</div></div>';
+      }
     } else if(q.question_type === 'essay') {
       bodyHtml = `
         <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#92400e;margin-top:8px;">
           <i class="fa fa-pencil"></i> <strong>Semantic AI Essay Grading:</strong> Graded against module concepts and rubric criteria.
         </div>
       `;
+      if(q.rubric_text) {
+        bodyHtml += `
+          <div style="margin-top:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:11.5px;color:#334155;">
+            <strong style="color:#0f172a;"><i class="fa fa-th-list"></i> Rubric Criteria:</strong> ${escapeCqHtml(q.rubric_text)}
+          </div>
+        `;
+      }
     } else if(q.question_type === 'matching' && q.matching_pairs) {
-      bodyHtml = '<div style="margin-top:8px;font-size:12px;">';
+      bodyHtml = '<div style="margin-top:8px;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">';
+      bodyHtml += '<div style="font-size:11px;font-weight:700;color:#b45309;margin-bottom:4px;"><i class="fa fa-exchange"></i> Matched Pairs:</div>';
       q.matching_pairs.forEach(mp => {
-        bodyHtml += `<div style="padding:3px 0;color:#334155;"><strong>${escapeCqHtml(mp.col_a_text)}</strong> &rarr; <span style="color:#0284c7;">${escapeCqHtml(mp.col_b_text)}</span></div>`;
+        bodyHtml += `<div style="padding:2px 0;color:#334155;font-size:12px;"><strong>${escapeCqHtml(mp.col_a_text)}</strong> &rarr; <span style="color:#0284c7;font-weight:600;">${escapeCqHtml(mp.col_b_text)}</span></div>`;
       });
       bodyHtml += '</div>';
     }
 
     let answerDisplay = '';
-    if(q.correct_answer) {
+    if(q.correct_answer && q.question_type !== 'modified_true_false' && q.question_type !== 'essay' && q.question_type !== 'enumeration') {
       answerDisplay = `<div style="margin-top:6px;font-size:12px;color:#15803d;background:#f0fdf4;padding:4px 8px;border-radius:6px;display:inline-block;"><i class="fa fa-check-circle"></i> Ans: <strong>${escapeCqHtml(q.correct_answer)}</strong></div>`;
     }
 
     container.append(`
       <div class="cq-preview-card" style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid ${bColor};border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,0.02);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:11px;font-weight:800;background:#f1f5f9;color:#0f172a;padding:2px 6px;border-radius:4px;">${qUid}</span>
-            <span style="font-size:10.5px;font-weight:700;background:${bColor}15;color:${bColor};padding:2px 8px;border-radius:4px;">${typeInfo.label}</span>
+            <select onchange="changeCqCardType(${idx}, this.value)" style="font-size:10.5px;font-weight:700;background:${bColor}15;color:${bColor};border:1px solid ${bColor}40;padding:2px 6px;border-radius:4px;cursor:pointer;outline:none;">
+              <option value="multiple_choice" ${q.question_type==='multiple_choice'?'selected':''}>Single MCQ</option>
+              <option value="multi_select" ${q.question_type==='multi_select'?'selected':''}>Multi-Select MCQ</option>
+              <option value="true_false" ${q.question_type==='true_false'?'selected':''}>True / False</option>
+              <option value="modified_true_false" ${q.question_type==='modified_true_false'?'selected':''}>Modified T/F</option>
+              <option value="identification" ${q.question_type==='identification'?'selected':''}>Identification</option>
+              <option value="enumeration" ${q.question_type==='enumeration'?'selected':''}>Enumeration</option>
+              <option value="matching" ${q.question_type==='matching'?'selected':''}>Matching</option>
+              <option value="essay" ${q.question_type==='essay'?'selected':''}>Essay</option>
+            </select>
             <span style="font-size:10px;color:#64748b;background:#f8fafc;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;"><i class="fa fa-tag"></i> ${escapeCqHtml(q.topic || 'General')}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
@@ -2557,6 +2953,38 @@ function viewSubmissions(quizId) {
             `;
           });
           answerBlock += '</div>';
+        } else if(q.question_type === 'modified_true_false'){
+          var isTruth = (q.truth_value == 1 || (corr && corr.toLowerCase().trim() === 'true') || (!corr.toLowerCase().includes('false') && !q.correct_replacement));
+          var repWord = q.correct_replacement || (corr.match(/(?:false|modified)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i) ? corr.match(/(?:false|modified)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i)[1].trim() : '');
+
+          answerBlock = `
+            <div style="margin-top:10px;background:${isTruth ? '#f0fdf4' : '#fff1f2'};border:1.5px solid ${isTruth ? '#22c55e' : '#f43f5e'};border-radius:8px;padding:12px 14px;font-size:13px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <i class="fa ${isTruth ? 'fa-check-circle' : 'fa-times-circle'}" style="color:${isTruth ? '#16a34a' : '#e11d48'};font-size:16px;"></i>
+                  <span style="font-weight:800;color:${isTruth ? '#14532d' : '#881337'};">
+                    ${isTruth ? 'Truth Value: TRUE (Statement is factually correct)' : 'Truth Value: FALSE (Statement is modified)'}
+                  </span>
+                </div>
+                <span style="background:${isTruth ? '#22c55e' : '#e11d48'};color:#fff;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:800;">
+                  <i class="fa fa-key"></i> ${isTruth ? 'ANSWER: TRUE' : 'FALSE & CORRECTION'}
+                </span>
+              </div>
+              ${!isTruth ? `
+                <div style="margin-top:8px;padding-top:8px;border-top:1px solid #fecdd3;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12.5px;">
+                  <div>
+                    <strong style="color:#9f1239;">Correct Replacement Concept:</strong>
+                    <span style="background:#fff;border:1.5px solid #fda4af;padding:3px 10px;border-radius:6px;color:#e11d48;font-weight:800;margin-left:4px;">${escapeCqHtml(repWord || corr)}</span>
+                  </div>
+                  <span style="font-size:11px;color:#9f1239;font-weight:600;"><i class="fa fa-balance-scale"></i> Split Scoring: 50% for "False" + 50% for exact replacement</span>
+                </div>
+              ` : `
+                <div style="margin-top:6px;font-size:11.5px;color:#15803d;">
+                  <i class="fa fa-info-circle"></i> Student receives full credit (${q.points} pts) by selecting <strong>True</strong>. No replacement word needed.
+                </div>
+              `}
+            </div>
+          `;
         } else if(q.question_type === 'essay'){
           answerBlock = `
             <div style="margin-top:10px;background:#fffbeb;border:1.5px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:8px;font-size:13px;">
@@ -3298,8 +3726,67 @@ function viewStudentAnswers(quizId, studentCode) {
             `;
           }
           answerContent += '</div>';
+        } else if(q.question_type === 'modified_true_false') {
+          var hasMtfAnswer = (q.given_answer !== undefined && q.given_answer !== null && String(q.given_answer).trim() !== '');
+          var isTruthExpected = (q.truth_value == 1 || (correct && correct.toLowerCase().trim() === 'true') || (!correct.toLowerCase().includes('false') && !q.correct_replacement));
+          var expRep = q.correct_replacement || (correct.match(/(?:false|modified)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i) ? correct.match(/(?:false|modified)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i)[1].trim() : '');
+
+          var studentChoice = '';
+          var studentCorrection = '';
+          if(typeof q.given_answer === 'object' && q.given_answer !== null){
+            studentChoice = q.given_answer.truth ? String(q.given_answer.truth).toLowerCase() : '';
+            studentCorrection = q.given_answer.correction || q.given_answer.replacement || '';
+          } else if(typeof q.given_answer === 'string' && q.given_answer.trim()){
+            try {
+              var pG = JSON.parse(q.given_answer.trim());
+              if(typeof pG === 'object' && pG !== null){
+                studentChoice = pG.truth ? String(pG.truth).toLowerCase() : '';
+                studentCorrection = pG.correction || pG.replacement || '';
+              }
+            } catch(e){}
+            if(!studentChoice){
+              if(q.given_answer.toLowerCase().startsWith('false') || q.given_answer.toLowerCase().includes('false')){
+                studentChoice = 'false';
+                studentCorrection = q.given_answer.replace(/^(?:false|modified)\s*[\(\—\-\:\,]\s*/i, '').replace(/\)$/, '').trim();
+              } else if(q.given_answer.toLowerCase().startsWith('true')){
+                studentChoice = 'true';
+              } else {
+                studentChoice = q.given_answer.toLowerCase();
+              }
+            }
+          }
+
+          var choiceTag = studentChoice ? (studentChoice === 'true' ? '<span style="color:#16a34a;font-weight:800;">TRUE</span>' : '<span style="color:#e11d48;font-weight:800;">FALSE</span>') : '<em style="color:#94a3b8;">(None)</em>';
+          var corrTag = studentCorrection ? `<span style="background:#fff;border:1px solid #fda4af;color:#e11d48;padding:1px 6px;border-radius:4px;font-weight:700;margin-left:4px;">"${escapeCqHtml(studentCorrection)}"</span>` : '';
+
+          answerContent = `
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+              <div style="background:${isCorrect ? '#f0fdf4' : '#fef2f2'};border:1.5px solid ${isCorrect ? '#22c55e' : '#ef4444'};color:${isCorrect ? '#14532d' : '#991b1b'};padding:10px 14px;border-radius:8px;font-size:13px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <i class="fa ${isCorrect ? 'fa-check-circle' : 'fa-times-circle'}" style="color:${isCorrect ? '#16a34a' : '#dc2626'};font-size:16px;margin-right:6px;"></i>
+                  <strong style="color:${isCorrect ? '#14532d' : '#7f1d1d'};">Student Selection:</strong> 
+                  ${hasMtfAnswer ? (choiceTag + (studentChoice === 'false' && corrTag ? (' &bull; Replacement: ' + corrTag) : '')) : '<em style="color:#94a3b8;">(No answer submitted)</em>'}
+                </div>
+                <span style="background:${isCorrect ? '#22c55e' : '#ef4444'};color:#fff;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:800;">
+                  <i class="fa ${isCorrect ? 'fa-check' : 'fa-times'}"></i> ${isCorrect ? 'CORRECT' : 'WRONG'}
+                </span>
+              </div>
+              <div style="background:#f0fdf4;border:1.5px solid #22c55e;color:#15803d;padding:10px 14px;border-radius:8px;font-size:13px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <i class="fa fa-check-circle" style="color:#16a34a;font-size:16px;margin-right:6px;"></i>
+                  <strong style="color:#14532d;">Correct / Expected Answer:</strong> 
+                  <span style="background:#fff;border:1px solid #86efac;padding:3px 10px;border-radius:6px;color:#15803d;font-weight:700;margin-left:4px;">
+                    ${isTruthExpected ? 'TRUE (Statement is correct)' : ('FALSE &bull; Correction: ' + escapeCqHtml(expRep || correct))}
+                  </span>
+                </div>
+                <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:800;">
+                  <i class="fa fa-check"></i> ${isTruthExpected ? 'TRUE' : 'FALSE & CORRECTION'}
+                </span>
+              </div>
+            </div>
+          `;
         } else {
-          // Identification / Enumeration / Modified T-F
+          // Identification / Enumeration
           if(isCorrect === true) {
             answerContent = `
               <div style="margin-top:10px;background:#f0fdf4;border:1.5px solid #22c55e;color:#15803d;padding:10px 14px;border-radius:8px;font-size:13px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
@@ -3614,18 +4101,57 @@ function selectCopyTargetClass(cid, label) {
   $('#copySelectedClassSummary').html('<i class="fa fa-check-circle"></i> Selected Target Class: <strong>' + escapeCqHtml(label) + '</strong>').show();
 }
 
+var copyTargetYearFilter = 'all';
+
+function selectCopyTargetYear(year, btn) {
+  copyTargetYearFilter = (year || 'all').toString().trim();
+  document.querySelectorAll('.btn-target-yr').forEach(function(b){
+    b.style.background = '#f8fafc';
+    b.style.color = '#334155';
+    b.style.borderColor = '#cbd5e1';
+    b.classList.remove('active');
+  });
+  if (btn) {
+    btn.style.background = '#0f172a';
+    btn.style.color = '#fff';
+    btn.style.borderColor = '#0f172a';
+    btn.classList.add('active');
+  }
+  filterCopyTargetClasses();
+}
+
 function filterCopyTargetClasses() {
   var q = (document.getElementById('copyTargetClassSearch').value || '').toLowerCase().trim();
   var rows = document.querySelectorAll('#copyTargetClassTableBody .cp-row');
   var visibleCount = 0;
+  var yearVisibleMap = {};
 
   rows.forEach(function(row){
     var searchText = row.getAttribute('data-search') || '';
-    if (!q || searchText.indexOf(q) !== -1) {
+    var rYear = (row.getAttribute('data-year') || '').toString().trim();
+    var yearMatch = (copyTargetYearFilter === 'all' || copyTargetYearFilter === rYear);
+    var textMatch = (!q || searchText.indexOf(q) !== -1);
+
+    if (yearMatch && textMatch) {
       row.style.display = '';
       visibleCount++;
+      yearVisibleMap[rYear] = (yearVisibleMap[rYear] || 0) + 1;
     } else {
       row.style.display = 'none';
+    }
+  });
+
+  // Toggle year group headers based on visible child rows
+  var headerRows = document.querySelectorAll('#copyTargetClassTableBody .cp-year-header-row');
+  headerRows.forEach(function(hRow){
+    var yGroup = (hRow.getAttribute('data-year-group') || '').toString().trim();
+    var cnt = yearVisibleMap[yGroup] || 0;
+    if (cnt > 0) {
+      hRow.style.display = '';
+      var cntBadge = hRow.querySelector('.cp-group-cnt');
+      if (cntBadge) cntBadge.textContent = cnt + ' class' + (cnt !== 1 ? 'es' : '');
+    } else {
+      hRow.style.display = 'none';
     }
   });
 
@@ -3643,6 +4169,22 @@ function openCopyModal(quizId, quizTitle, startDate, dueDate, assignedClassIds) 
   $('#copyTargetClassId').val('');
   $('#copyTargetClassTableBody .cp-row').removeClass('selected');
   $('#copyQuizModalTitle').html('<i class="fa fa-th-list" style="color:#10b981;"></i> Select Target Class to Assign &bull; ' + escapeCqHtml(quizTitle));
+
+  // Reset Year Filter to 'all'
+  copyTargetYearFilter = 'all';
+  document.querySelectorAll('.btn-target-yr').forEach(function(b){
+    if (b.getAttribute('data-yfilter') === 'all') {
+      b.style.background = '#0f172a';
+      b.style.color = '#fff';
+      b.style.borderColor = '#0f172a';
+      b.classList.add('active');
+    } else {
+      b.style.background = '#f8fafc';
+      b.style.color = '#334155';
+      b.style.borderColor = '#cbd5e1';
+      b.classList.remove('active');
+    }
+  });
 
   var assignedSet = {};
   if (Array.isArray(assignedClassIds)) {
@@ -3672,11 +4214,9 @@ function openCopyModal(quizId, quizTitle, startDate, dueDate, assignedClassIds) 
       if (btn) btn.style.display = 'inline-flex';
       availableCount++;
     }
-    row.style.display = '';
   });
 
-  var noRes = document.getElementById('copyTargetClassNoResults');
-  if (noRes) noRes.style.display = 'none';
+  filterCopyTargetClasses();
 
   if (availableCount === 0) {
     $('#copyAlert').attr('class', 'alert alert-info').html('<i class="fa fa-info-circle"></i> This quiz has already been assigned to all of your available classes.').show();
@@ -3739,6 +4279,14 @@ function viewAssignedClasses(title, subjectsData) {
   
   var realSubjects = (subjectsData || []).filter(function(s){
     return s && parseInt(s.class_id) > 0 && s.name !== 'Unassigned Template';
+  });
+
+  // Sort assigned classes from higher year level down to lower year level
+  realSubjects.sort(function(a, b){
+    var yA = parseInt(a.year_level) || 0;
+    var yB = parseInt(b.year_level) || 0;
+    if (yB !== yA) return yB - yA;
+    return (a.name || '').localeCompare(b.name || '');
   });
 
   let html = '<div style="display:flex;flex-direction:column;gap:10px;">';

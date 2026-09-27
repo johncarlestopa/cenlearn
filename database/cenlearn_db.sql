@@ -2474,4 +2474,75 @@ INSERT INTO `users` (`id`, `user_code`, `password_hash`, `first_name`, `middle_n
 ('735', 'P504', '$2y$10$JN8.4Xuv9WXpXoQBgsql.udcWYfclonOJ8Gf2dv.8HluTa3R5LMyy', 'KHYCY JANZ', 'L', 'ALVAREZ', '', '', 'PRK MAGHILI-UGYON II, BRGY. SAMPINIT, BAGO CITY', 'FEMALE', '0', '', '', '', NULL, '', 'TEACHER', '1', '2026-09-11 20:10:11', NULL, NULL, NULL, '2026-09-10 18:53:29', '0'),
 ('959', 'admin', '$2y$10$/8UxEp15CxUkZEzrX4IgMuglOC/ev2ekJ2WRFP0qCDVpOEWHWx5pK', 'john carl', 'm', 'daraug', 'Johncarlestopa24@gmail.com', '09633876065', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SUPERADMIN', '1', '2026-09-16 02:24:23', NULL, NULL, NULL, '2026-09-16 02:24:12', '0');
 
+
+-- --------------------------------------------------------
+-- Table structure for table `study_plan_records`
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `study_plan_records` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `student_id` int(11) DEFAULT NULL,
+  `student_code` varchar(50) NOT NULL,
+  `class_id` int(11) NOT NULL,
+  `subject_id` int(11) DEFAULT NULL,
+  `topic_id` int(11) DEFAULT NULL,
+  `topic_name` varchar(255) NOT NULL,
+  `baseline_score` decimal(5,2) DEFAULT 0.00,
+  `target_score` decimal(5,2) DEFAULT 80.00,
+  `learning_need` varchar(50) NOT NULL DEFAULT 'REINFORCEMENT',
+  `priority` varchar(20) NOT NULL DEFAULT 'MEDIUM',
+  `recommended_hours` decimal(4,2) DEFAULT 2.50,
+  `recommended_days` int(11) DEFAULT 4,
+  `learning_objective` text DEFAULT NULL,
+  `reason` text DEFAULT NULL,
+  `model_version` varchar(50) DEFAULT 'v2.0-adaptive',
+  `model_confidence` decimal(5,2) DEFAULT 85.00,
+  `status` varchar(50) NOT NULL DEFAULT 'IN_PROGRESS',
+  `teacher_decision` varchar(50) DEFAULT 'pending',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `completed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_spr_stu` (`student_code`),
+  KEY `idx_spr_class` (`class_id`),
+  KEY `idx_spr_topic` (`topic_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+-- Table structure for table `study_plan_activities`
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `study_plan_activities` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `study_plan_id` int(11) NOT NULL,
+  `day_number` int(11) NOT NULL DEFAULT 1,
+  `activity_type` varchar(50) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `module_id` int(11) DEFAULT NULL,
+  `quiz_id` int(11) DEFAULT NULL,
+  `estimated_minutes` int(11) DEFAULT 30,
+  `completed` tinyint(1) NOT NULL DEFAULT 0,
+  `completed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_spa_plan` (`study_plan_id`),
+  KEY `idx_spa_mod` (`module_id`),
+  KEY `idx_spa_quiz` (`quiz_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+-- Table structure for table `study_plan_outcomes`
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `study_plan_outcomes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `study_plan_id` int(11) NOT NULL,
+  `pre_score` decimal(5,2) NOT NULL,
+  `post_score` decimal(5,2) NOT NULL,
+  `improvement` decimal(5,2) NOT NULL,
+  `completion_rate` decimal(5,2) NOT NULL DEFAULT 0.00,
+  `target_achieved` tinyint(1) NOT NULL DEFAULT 0,
+  `learning_gain` varchar(50) NOT NULL DEFAULT 'MODERATE_GAIN',
+  `evaluated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_spo_plan` (`study_plan_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 SET FOREIGN_KEY_CHECKS=1;
+

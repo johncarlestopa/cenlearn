@@ -234,3 +234,84 @@ if (!defined('TECHNOPAL_LOGIN_URL')) {
 if (!defined('TECHNOPAL_API_TOKEN')) {
     define('TECHNOPAL_API_TOKEN', 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI');
 }
+
+/**
+ * Dynamic ICE/TURN configuration generator with cross-network relay capabilities.
+ * Traverses symmetric NATs, cellular data (4G/5G), and restrictive ISP firewalls.
+ */
+if (!function_exists('cenlearn_get_live_ice_servers')) {
+    function cenlearn_get_live_ice_servers() {
+        $cacheFile = sys_get_temp_dir() . '/cenlearn_live_ice_servers.json';
+        $cacheTtl  = 1200; // 20 minutes (token lives ~28 mins)
+
+        if (file_exists($cacheFile) && (time() - filemtime($cacheFile) < $cacheTtl)) {
+            $cached = json_decode(@file_get_contents($cacheFile), true);
+            if (!empty($cached) && is_array($cached)) {
+                return $cached;
+            }
+        }
+
+        // Baseline robust STUN servers (always available)
+        $iceServers = [
+            ['urls' => [
+                'stun:stun.l.google.com:19302',
+                'stun:stun1.l.google.com:19302',
+                'stun:stun2.l.google.com:19302',
+                'stun:stun3.l.google.com:19302',
+                'stun:stun4.l.google.com:19302'
+            ]],
+            ['urls' => [
+                'stun:stun.cloudflare.com:3478',
+                'stun:global.stun.twilio.com:3478',
+                'stun:stun.services.mozilla.com:3478'
+            ]]
+        ];
+
+        // Request active dynamic authenticated TURN credentials (UDP + TCP)
+        $ctx = stream_context_create([
+            'http' => [
+                'method'  => 'POST',
+                'timeout' => 3,
+                'header'  => "Content-Type: application/x-www-form-urlencoded\r\n"
+            ],
+            'ssl' => [
+                'verify_peer'      => false,
+                'verify_peer_name' => false
+            ]
+        ]);
+
+        $res = @file_get_contents('https://turn.elixir-webrtc.org/?service=turn&username=cenlearn', false, $ctx);
+        if ($res) {
+            $data = json_decode($res, true);
+            if (!empty($data['uris']) && !empty($data['username']) && !empty($data['password'])) {
+                $udpUrls = (array)$data['uris'];
+                $tcpUrls = [];
+                foreach ($udpUrls as $u) {
+                    $tcpUrls[] = str_replace('?transport=udp', '?transport=tcp', $u);
+                }
+                $allUrls = array_values(array_unique(array_merge($udpUrls, $tcpUrls)));
+
+                // Add dynamic authenticated TURN relay entry
+                $iceServers[] = [
+                    'urls'       => $allUrls,
+                    'username'   => $data['username'],
+                    'credential' => $data['password']
+                ];
+
+                @file_put_contents($cacheFile, json_encode($iceServers));
+                return $iceServers;
+            }
+        }
+
+        // If live fetch timed out or offline, try using existing cached file even if slightly expired
+        if (file_exists($cacheFile)) {
+            $stale = json_decode(@file_get_contents($cacheFile), true);
+            if (!empty($stale) && is_array($stale)) {
+                return $stale;
+            }
+        }
+
+        return $iceServers;
+    }
+}
+

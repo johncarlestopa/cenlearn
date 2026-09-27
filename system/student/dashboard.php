@@ -46,10 +46,39 @@ if (!empty($currentPlanItems) || !empty($topic_recs['motivational_quote'])) {
 $studyPlanHistory = cenlearn_get_study_plan_history($conn, $uc);
 $historyCount     = count($studyPlanHistory);
 
-// Load active AI study plan & teacher-reviewed recommendation
-$firstClassQ = $conn->query("SELECT class_id FROM class_members WHERE user_code='$uc' LIMIT 1");
-$studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 1;
-$activeAiStudyPlan = cenlearn_get_ai_study_plan($conn, $studentClassId, $uc);
+// Load multi-class personalized topic recommendations and study plans (Section 1, 5, 20)
+$multiClassData = cenlearn_get_student_multi_class_recommendations($conn, $uc);
+$multiSummary = $multiClassData['overall_summary'] ?? $multiClassData['summary'] ?? [];
+$enrolledClassesPlans = $multiClassData['classes'] ?? [];
+
+$studentClassId = intval($_GET['class_id'] ?? $_GET['study_class_id'] ?? 0);
+if (!$studentClassId && !empty($enrolledClassesPlans)) {
+    $studentClassId = intval($enrolledClassesPlans[0]['class_id']);
+}
+
+// Build enrolled classes list
+$studentClassesList = [];
+foreach ($enrolledClassesPlans as $ecp) {
+    $studentClassesList[] = [
+        'id' => $ecp['class_id'],
+        'class_name' => $ecp['class_name'],
+        'subject' => $ecp['subject']
+    ];
+}
+if (empty($studentClassesList)) {
+    $studentClassesRes = $conn->query("
+        SELECT c.id, c.class_name, c.subject 
+        FROM class_members cm 
+        JOIN classes c ON cm.class_id = c.id 
+        WHERE cm.user_code = '$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL)
+        ORDER BY c.class_name ASC
+    ");
+    if ($studentClassesRes) {
+        while($scRow = $studentClassesRes->fetch_assoc()) $studentClassesList[] = $scRow;
+    }
+}
+
+$activeAiStudyPlan = $studentClassId ? cenlearn_get_ai_study_plan($conn, $studentClassId, $uc) : null;
 
 $uq = $conn->query("SELECT * FROM users WHERE user_code='$uc'");
 if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
@@ -143,7 +172,7 @@ $pendingAssign = $conn->query("
 ");
 
 $pendingQuiz = $conn->query("
-    SELECT q.id, q.title, q.due_date, q.time_limit, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS q_count, c.class_name, c.id AS class_id
+    SELECT q.id, q.title, q.start_date, q.due_date, q.time_limit, (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS q_count, c.class_name, c.id AS class_id
     FROM quizzes q JOIN classes c ON q.class_id=c.id JOIN class_members cm ON cm.class_id=c.id
     WHERE cm.user_code='$uc' AND q.is_active=1
       AND (c.is_archived=0 OR c.is_archived IS NULL)
@@ -672,16 +701,12 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         return $best;
     }
 
-    $planItems = !empty($topic_recs['recommendations'])
-      ? array_values(array_filter($topic_recs['recommendations'], fn($r) => $r['score_pct'] !== null || !empty($r['modules'])))
-      : [];
-    if(!empty($planItems) || !empty($topic_recs['motivational_quote'])):
-      $mq = $topic_recs['motivational_quote'] ?? null;
+    if(!empty($enrolledClassesPlans)):
     ?>
     <div class="ai-assistant-card" style="margin-bottom:24px;border-top:4px solid #6366f1;">
       <div class="ai-hdr" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
         <div class="ai-title">
-          <i class="fa fa-book" style="color:#6366f1;"></i> Study Plan &amp; Learning Recommendations
+          <i class="fa fa-graduation-cap" style="color:#6366f1;"></i> Personalized Adaptive Study Plan &amp; Learning Recommendation System
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn-past-plans" onclick="$('#pastStudyPlansModal').modal('show')" style="border-radius:8px;font-weight:700;font-size:12px;padding:6px 14px;background:#ffffff;color:#4f46e5;border:1.5px solid #c7d2fe;box-shadow:0 1px 4px rgba(99,102,241,0.12);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:all 0.2s;">
@@ -689,380 +714,223 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <span style="background:#6366f1;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;"><?php echo $historyCount; ?></span>
           </button>
           <span class="ai-badge" style="background:#ede9fe;color:#4f46e5;">
-            <i class="fa fa-lightbulb-o"></i> Personalized Guidance
+            <i class="fa fa-sliders"></i> Adaptive ML Engine
           </span>
         </div>
       </div>
 
-      <!-- ── MY PERSONALIZED STUDY PLAN (AI Learning Recommendation & Decision Support) ── -->
-      <?php if(!empty($activeAiStudyPlan)):
-        $asp = $activeAiStudyPlan;
-        $aspPri = strtoupper($asp['priority'] ?? 'MEDIUM');
-        $aspPriClr = $aspPri === 'HIGH' ? '#dc2626' : ($aspPri === 'MEDIUM' ? '#d97706' : '#16a34a');
-        $aspPriBg = $aspPri === 'HIGH' ? '#fef2f2' : ($aspPri === 'MEDIUM' ? '#fffbeb' : '#f0fdf4');
-        $aspPriBorder = $aspPri === 'HIGH' ? '#fecaca' : ($aspPri === 'MEDIUM' ? '#fde68a' : '#bbf7d0');
-        $tRev = $asp['teacher_review'] ?? [];
-        $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
-        $whyText = !empty($tRev['teacher_remarks'])
-          ? htmlspecialchars($tRev['teacher_remarks'])
-          : "Your recent performance indicates that this topic needs additional practice and structured review.";
-      ?>
-      <div style="border-radius:14px;border:1.5px solid <?php echo $aspPriBorder; ?>;background:<?php echo $aspPriBg; ?>;padding:18px 20px;margin-bottom:20px;box-shadow:0 4px 14px rgba(0,0,0,0.03);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+      <!-- ── OVERALL LEARNING SUMMARY (Spec Section 21) ── -->
+      <div style="background:#ffffff;border:1.5px solid #e2e8f0;border-radius:14px;padding:18px 20px;margin-bottom:20px;box-shadow:0 3px 12px rgba(0,0,0,0.03);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f1f5f9;">
           <div>
-            <div style="font-size:10.5px;font-weight:800;color:<?php echo $aspPriClr; ?>;letter-spacing:1px;text-transform:uppercase;">
-              <i class="fa fa-graduation-cap"></i> MY PERSONALIZED STUDY PLAN
+            <div style="font-size:11px;font-weight:800;color:#6366f1;text-transform:uppercase;letter-spacing:1px;">
+              <i class="fa fa-dashboard"></i> OVERALL ACADEMIC SUMMARY
             </div>
-            <h3 style="margin:4px 0 0;font-size:18px;font-weight:800;color:#0f172a;">
-              Focus Topic: <?php echo htmlspecialchars($asp['focus_topic'] ?? 'General Subject Concepts'); ?>
-            </h3>
+            <div style="font-size:15px;font-weight:800;color:#0f172a;margin-top:2px;">
+              Personalized Learning Needs &amp; Mastery Overview
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="background:#fff;color:<?php echo $aspPriClr; ?>;border:1.5px solid <?php echo $aspPriBorder; ?>;padding:3px 12px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.5px;">
-              Priority: <?php echo $aspPri; ?>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid #e2e8f0;">
+              <i class="fa fa-book"></i> <?php echo intval($multiSummary['total_classes'] ?? count($enrolledClassesPlans)); ?> Enrolled Classes
             </span>
-            <?php if($isTeacherApproved): ?>
-            <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-              <i class="fa fa-check-circle"></i> Teacher-Approved
+            <span style="background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid #e2e8f0;">
+              <i class="fa fa-tags"></i> <?php echo intval($multiSummary['total_topics_analyzed'] ?? 0); ?> Topics Analyzed
             </span>
-            <?php else: ?>
-            <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-              <i class="fa fa-magic"></i> AI Baseline Recommendation
-            </span>
-            <?php endif; ?>
           </div>
         </div>
 
-        <div style="font-size:12.5px;color:#334155;line-height:1.5;margin-bottom:14px;">
-          <strong>Why:</strong> <?php echo $whyText; ?>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:10px;">
+          <?php
+            $attClasses = intval($multiSummary['classes_needing_attention'] ?? 0);
+            $hiTopics   = intval($multiSummary['high_priority_topics'] ?? 0);
+            $impTopics  = intval($multiSummary['improving_topics'] ?? 0);
+            $mstrTopics = intval($multiSummary['mastered_topics'] ?? 0);
+            $remCount   = intval($multiSummary['remediation_count'] ?? 0);
+            $reinfCount = intval($multiSummary['reinforcement_count'] ?? 0);
+            $enrCount   = intval($multiSummary['enrichment_count'] ?? 0);
+          ?>
+          <div style="background:<?php echo $attClasses > 0 ? '#fef2f2' : '#f0fdf4'; ?>;border:1px solid <?php echo $attClasses > 0 ? '#fecaca' : '#bbf7d0'; ?>;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10px;font-weight:700;color:<?php echo $attClasses > 0 ? '#991b1b' : '#166534'; ?>;text-transform:uppercase;">
+              Classes Needing Attention
+            </div>
+            <div style="font-size:18px;font-weight:800;color:<?php echo $attClasses > 0 ? '#dc2626' : '#16a34a'; ?>;margin-top:2px;">
+              <?php echo $attClasses; ?>
+            </div>
+          </div>
+          <div style="background:<?php echo $hiTopics > 0 ? '#fffbeb' : '#f8fafc'; ?>;border:1px solid <?php echo $hiTopics > 0 ? '#fde68a' : '#e2e8f0'; ?>;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;">
+              High-Priority Topics
+            </div>
+            <div style="font-size:18px;font-weight:800;color:#d97706;margin-top:2px;">
+              <?php echo $hiTopics; ?>
+            </div>
+          </div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10px;font-weight:700;color:#166534;text-transform:uppercase;">
+              Topics Improving
+            </div>
+            <div style="font-size:18px;font-weight:800;color:#16a34a;margin-top:2px;">
+              <?php echo $impTopics; ?>
+            </div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 14px;">
+            <div style="font-size:10px;font-weight:700;color:#1e40af;text-transform:uppercase;">
+              Topics Mastered (&ge;80%)
+            </div>
+            <div style="font-size:18px;font-weight:800;color:#2563eb;margin-top:2px;">
+              <?php echo $mstrTopics; ?>
+            </div>
+          </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;margin-bottom:14px;">
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-clock-o"></i> Study Schedule</div>
-            <div style="font-size:14px;font-weight:800;color:#0f172a;margin-top:2px;"><?php echo htmlspecialchars($asp['schedule'] ?? '2.5 hours/day, 4 days/week'); ?></div>
-          </div>
-          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Expected Objective</div>
-            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:2px;"><?php echo htmlspecialchars($asp['objective'] ?? 'Improve mastery of the identified weak topic.'); ?></div>
-          </div>
-        </div>
-
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;">
-          <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">
-            <i class="fa fa-list-ol" style="color:#6366f1;"></i> Activities Sequence: Review &rarr; Practice &rarr; Quiz &rarr; Review Mistakes
-          </div>
-          <ol style="margin:0;padding-left:20px;font-size:12px;color:#334155;line-height:1.6;">
-            <?php foreach(($asp['study_plan'] ?? []) as $step): ?>
-              <li><?php echo htmlspecialchars($step); ?></li>
-            <?php endforeach; ?>
-          </ol>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#475569;">
+          <span>Learning Need Distribution:</span>
+          <span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:99px;font-weight:800;">
+            Remediation: <?php echo $remCount; ?>
+          </span>
+          <span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:99px;font-weight:800;">
+            Reinforcement: <?php echo $reinfCount; ?>
+          </span>
+          <span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:99px;font-weight:800;">
+            Enrichment: <?php echo $enrCount; ?>
+          </span>
         </div>
       </div>
-      <?php endif; ?>
 
-      <!-- ── AI Performance Coach & Diagnostic Feedback Banner ── -->
-      <?php if(!empty($mq)): ?>
-      <div style="background:<?php echo $mq['bg']; ?>;border:1px solid <?php echo $mq['border']; ?>;border-left:4px solid <?php echo $mq['color']; ?>;border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:flex-start;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
-        <div style="width:36px;height:36px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;color:<?php echo $mq['color']; ?>;font-size:16px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.08);border:1px solid <?php echo $mq['border']; ?>;">
-          <i class="fa <?php echo $mq['icon'] ?? 'fa-graduation-cap'; ?>"></i>
+      <!-- ── STUDY PLAN & LEARNING RECOMMENDATIONS ── -->
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:16.5px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;">
+              <i class="fa fa-th-large" style="color:#6366f1;"></i> STUDY PLAN &amp; LEARNING RECOMMENDATIONS
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-top:2px;">
+              AI study plans and adaptive learning recommendations separated per enrolled class and per topic. Select <strong>View Study Plan</strong> on any topic to inspect its schedule and resources.
+            </div>
+          </div>
         </div>
-        <div style="flex:1;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
-            <strong style="font-size:13px;color:#0f172a;letter-spacing:-0.2px;">
-              <?php echo $mq['title']; ?>
-            </strong>
-            <span style="font-size:11px;font-weight:800;color:<?php echo $mq['color']; ?>;background:#fff;padding:2px 10px;border-radius:99px;border:1px solid <?php echo $mq['border']; ?>;">
-              <?php echo htmlspecialchars($mq['badge']); ?>
-            </span>
-          </div>
-          <div style="font-size:12.5px;color:#334155;line-height:1.55;">
-            <?php echo $mq['message']; ?>
-          </div>
-          <?php if(!empty($mq['action'])): ?>
-          <div style="font-size:11.5px;color:#475569;margin-top:7px;display:flex;align-items:center;gap:6px;font-weight:600;">
-            <i class="fa fa-arrow-circle-right" style="color:<?php echo $mq['color']; ?>;"></i> <?php echo $mq['action']; ?>
-          </div>
-          <?php endif; ?>
-        </div>
-      </div>
-      <?php endif; ?>
 
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        <?php foreach($planItems as $idx => $rec):
-          $isHigh       = ($rec['priority'] ?? '') === 'High' || ($rec['score_pct'] !== null && $rec['score_pct'] < 50);
-          $isMedium     = ($rec['score_pct'] !== null && $rec['score_pct'] >= 50 && $rec['score_pct'] < 75);
-          $isSuccess    = ($rec['type'] ?? '') === 'success';
-          $cardBg       = $isHigh ? '#fff8f8' : ($isMedium ? '#fffef5' : ($isSuccess ? '#f0fdf4' : '#f8fafc'));
-          $cardBorder   = $isHigh ? '#fecaca' : ($isMedium ? '#fde68a' : ($isSuccess ? '#bbf7d0' : '#e2e8f0'));
-          $badgeBg      = $isHigh ? '#fee2e2' : ($isMedium ? '#fef9c3' : '#e0f2fe');
-          $badgeClr     = $isHigh ? '#991b1b' : ($isMedium ? '#92400e' : '#0369a1');
-          $numGrad      = $isHigh ? 'linear-gradient(135deg,#ef4444,#dc2626)' : ($isMedium ? 'linear-gradient(135deg,#f59e0b,#d97706)' : ($isSuccess ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#3b82f6,#2563eb)'));
-          $isAssignment = !empty($rec['is_assignment']);
-          $quizId       = !empty($rec['quiz_id']) ? $rec['quiz_id'] : null;
-          $recClassId   = intval($rec['class_id'] ?? 0);
-          $recTopic     = $rec['topic'] ?? '';
-          $recQuizTitle = $rec['quiz_title'] ?? '';
-          // Resolve module ONLY from the same class — no cross-class fallback
-          $firstMod = !empty($rec['primary_module']) ? $rec['primary_module']
-                    : (!empty($rec['modules'][0]) ? $rec['modules'][0] : null);
-          if (!$firstMod && $recClassId > 0) {
-              $firstMod = cenlearn_card_resolve_module($recClassId, $recTopic, $recQuizTitle, $studentModulesCache);
-          }
-          // Only show module pills from the SAME class — never cross-class
-          $allRecMods = !empty($rec['modules']) ? array_filter($rec['modules'], fn($m) => empty($m['class_id']) || intval($m['class_id']) === $recClassId) : [];
-          if (empty($allRecMods) && $recClassId > 0 && !empty($studentModulesCache[$recClassId])) {
-              $allRecMods = array_slice($studentModulesCache[$recClassId], 0, 4);
-          }
-          $hasClassModule  = !empty($firstMod);  // true only if this class has a module
-          $isAutoMatched   = $hasClassModule && !empty($firstMod['auto_matched']);
-          $noModuleInClass = !$hasClassModule;    // teacher hasn't uploaded module to this class yet
-        ?>
-        <div style="display:flex;align-items:flex-start;gap:12px;padding:14px;background:<?php echo $cardBg; ?>;border:1px solid <?php echo $cardBorder; ?>;border-radius:12px;">
-          <div style="width:30px;height:30px;background:<?php echo $numGrad; ?>;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.08);">
-            <span style="color:#fff;font-size:12px;font-weight:800;"><?php echo $idx+1; ?></span>
-          </div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <?php foreach($enrolledClassesPlans as $cls):
+            $cStatus = $cls['status'] ?? 'ON_TRACK';
+            $isAttention = ($cStatus === 'NEEDS_ATTENTION');
+            $cBorderClr = $isAttention ? '#fca5a5' : '#e2e8f0';
+            $cHeaderBg = $isAttention ? '#fff8f8' : '#f8fafc';
+            $topics = $cls['topics'] ?? [];
+          ?>
+          <div class="cenlearn-class-plan-card" style="border:1.5px solid <?php echo $cBorderClr; ?>;border-radius:14px;background:#ffffff;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
+            <!-- Class Header Banner -->
+            <div style="padding:14px 18px;background:<?php echo $cHeaderBg; ?>;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:10.5px;font-weight:800;background:#4f46e5;color:#fff;padding:2px 8px;border-radius:4px;letter-spacing:0.5px;">
+                    <?php echo htmlspecialchars($cls['subject'] ?: 'COURSE'); ?>
+                  </span>
+                  <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">
+                    <?php echo htmlspecialchars($cls['class_name']); ?>
+                  </h4>
+                  <?php if(!empty($cls['section'])): ?>
+                    <span style="font-size:11.5px;color:#64748b;font-weight:600;">Sec: <?php echo htmlspecialchars($cls['section']); ?></span>
+                  <?php endif; ?>
+                </div>
+                <?php if(!empty($cls['teacher_name'])): ?>
+                <div style="font-size:11.5px;color:#64748b;margin-top:3px;">
+                  <i class="fa fa-user-circle" style="color:#94a3b8;"></i> Instructor: <?php echo htmlspecialchars($cls['teacher_name']); ?>
+                </div>
+                <?php endif; ?>
+              </div>
 
-          <div style="flex:1;min-width:0;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <strong style="font-size:13.5px;color:#0f172a;"><?php echo $rec['title']; ?></strong>
-              <?php if($rec['score_pct'] !== null): ?>
-              <span style="font-size:11.5px;font-weight:800;color:<?php echo $badgeClr; ?>;background:<?php echo $badgeBg; ?>;padding:2px 9px;border-radius:99px;">
-                Score: <?php echo $rec['score_pct']; ?>% <?php echo $isHigh ? '(Needs Improvement)' : '(Developing)'; ?>
-              </span>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:12px;color:#475569;font-weight:700;">
+                  Average Topic Mastery: <strong><?php echo $cls['average_mastery']; ?>%</strong>
+                </span>
+                <?php if($isAttention): ?>
+                  <span style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">
+                    <i class="fa fa-exclamation-circle"></i> Needs Attention (<?php echo intval($cls['high_priority_count'] ?? 1); ?> High Priority)
+                  </span>
+                <?php else: ?>
+                  <span style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">
+                    <i class="fa fa-check-circle"></i> On Track
+                  </span>
+                <?php endif; ?>
+              </div>
+            </div>
+
+            <!-- Class Topics List -->
+            <div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;">
+              <?php if(empty($topics)): ?>
+                <div style="padding:16px;text-align:center;color:#64748b;font-size:12.5px;background:#f8fafc;border-radius:8px;">
+                  No topic performance recorded for this class yet. As you take quizzes and submit activities, class-specific study recommendations will appear here.
+                </div>
+              <?php else: ?>
+                <?php foreach($topics as $tItem):
+                  $tPri = strtoupper($tItem['priority'] ?? 'MEDIUM');
+                  $tNeed = strtoupper($tItem['learning_need'] ?? 'REINFORCEMENT');
+                  $tMastery = floatval($tItem['current_mastery'] ?? $tItem['topic_mastery'] ?? 70.0);
+                  $tTarget = floatval($tItem['target_score'] ?? 80.0);
+                  $tPriClr = $tPri === 'HIGH' ? '#dc2626' : ($tPri === 'MEDIUM' ? '#d97706' : '#16a34a');
+                  $tPriBg  = $tPri === 'HIGH' ? '#fff8f8' : ($tPri === 'MEDIUM' ? '#fffdf5' : '#f0fdf4');
+                  $tPriBorder = $tPri === 'HIGH' ? '#fecaca' : ($tPri === 'MEDIUM' ? '#fde68a' : '#bbf7d0');
+                  $tPriDot = $tPri === 'HIGH' ? '🔴' : ($tPri === 'MEDIUM' ? '🟡' : '🟢');
+
+                  $tNeedClr = $tNeed === 'REMEDIATION' ? '#991b1b' : ($tNeed === 'REINFORCEMENT' ? '#1e40af' : '#065f46');
+                  $tNeedBg  = $tNeed === 'REMEDIATION' ? '#fee2e2' : ($tNeed === 'REINFORCEMENT' ? '#dbeafe' : '#d1fae5');
+                  $tTrend = $tItem['score_trend'] ?? 'UNAVAILABLE';
+                ?>
+                <div style="border:1px solid <?php echo $tPriBorder; ?>;border-radius:10px;padding:12px 16px;background:<?php echo $tPriBg; ?>;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;transition:box-shadow 0.2s;">
+                  <div style="flex:1;min-width:240px;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span style="font-size:13px;"><?php echo $tPriDot; ?></span>
+                      <strong style="font-size:14px;color:#0f172a;"><?php echo htmlspecialchars($tItem['topic']); ?></strong>
+                      <span style="background:<?php echo $tNeedBg; ?>;color:<?php echo $tNeedClr; ?>;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">
+                        <?php echo $tNeed; ?>
+                      </span>
+                      <span style="background:#fff;color:<?php echo $tPriClr; ?>;border:1px solid <?php echo $tPriBorder; ?>;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">
+                        Priority: <?php echo $tPri; ?>
+                      </span>
+                      <?php if($tTrend !== 'UNAVAILABLE'): ?>
+                      <span style="font-size:11px;color:#475569;font-weight:700;">
+                        Trend: <strong><?php echo $tTrend; ?></strong>
+                      </span>
+                      <?php endif; ?>
+                    </div>
+
+                    <div style="margin-top:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                      <div style="width:130px;height:7px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
+                        <div style="width:<?php echo min(100, $tMastery); ?>%;height:100%;background:<?php echo $tPriClr; ?>;"></div>
+                      </div>
+                      <span style="font-size:12.5px;font-weight:800;color:#0f172a;">
+                        <?php echo $tMastery; ?>% Mastery
+                      </span>
+                      <span style="font-size:11.5px;color:#64748b;">
+                        (Target: <?php echo $tTarget; ?>%)
+                      </span>
+                      <span style="font-size:11.5px;color:#64748b;">
+                        &bull; <?php echo $tItem['recommended_hours']; ?> hrs/day, <?php echo $tItem['recommended_days']; ?> days
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <?php if(!empty($tItem['model_confidence'])): ?>
+                    <span style="font-size:11px;color:#64748b;font-weight:700;" title="Supervised ML Confidence">
+                      <i class="fa fa-pie-chart" style="color:#6366f1;"></i> <?php echo $tItem['model_confidence']; ?>%
+                    </span>
+                    <?php endif; ?>
+                    <button type="button" 
+                            onclick="openClassTopicStudyPlan(<?php echo $cls['class_id']; ?>, '<?php echo addslashes($tItem['topic']); ?>')" 
+                            style="background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;padding:7px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(79,70,229,0.25);transition:background 0.2s;">
+                      <i class="fa fa-graduation-cap"></i> View Study Plan
+                    </button>
+                  </div>
+                </div>
+                <?php endforeach; ?>
               <?php endif; ?>
             </div>
-
-            <p style="font-size:12px;color:#475569;margin-bottom:8px;line-height:1.45;"><?php echo $rec['desc']; ?></p>
-
-            <?php if(!$isSuccess): ?>
-            <!-- Topic to Study highlight -->
-            <?php if(!empty($recTopic)): ?>
-            <div style="background:#fafafa;border:1px solid #e2e8f0;border-left:3px solid #6366f1;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;">
-              <i class="fa fa-graduation-cap" style="color:#6366f1;font-size:15px;flex-shrink:0;"></i>
-              <div>
-                <div style="font-size:10px;font-weight:800;color:#6366f1;text-transform:uppercase;letter-spacing:.5px;">Topic to Study</div>
-                <div style="font-size:13px;font-weight:700;color:#0f172a;margin-top:1px;"><?php echo htmlspecialchars($recTopic); ?></div>
-                <?php if(!empty($recQuizTitle)): ?>
-                <div style="font-size:11px;color:#64748b;margin-top:2px;">Based on: <em><?php echo htmlspecialchars($recQuizTitle); ?></em></div>
-                <?php endif; ?>
-              </div>
-            </div>
-            <?php endif; ?>
-
-
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:8px;margin-top:6px;margin-bottom:8px;">
-              
-              <!-- Phase 1: Module Study -->
-              <div style="background:#fff;border:1px solid <?php echo $hasClassModule ? '#c7d2fe' : '#fde68a'; ?>;border-top:3px solid <?php echo $hasClassModule ? '#6366f1' : '#f59e0b'; ?>;border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
-                <div style="font-size:10px;font-weight:800;color:<?php echo $hasClassModule ? '#4f46e5' : '#b45309'; ?>;text-transform:uppercase;letter-spacing:.4px;">
-                  <i class="fa <?php echo $hasClassModule ? 'fa-book' : 'fa-warning'; ?>"></i>
-                  Phase 1: <?php echo $hasClassModule ? 'Module Study' : 'No Module Yet'; ?>
-                  <?php if($isAutoMatched): ?>
-                  <span style="background:#ede9fe;color:#5b21b6;border-radius:4px;padding:1px 5px;font-size:8.5px;border:1px solid #c4b5fd;margin-left:3px;"><i class="fa fa-magic"></i> ML</span>
-                  <?php endif; ?>
-                </div>
-                <?php if($hasClassModule): ?>
-                <div style="font-size:11px;color:#475569;line-height:1.35;">
-                  Read this teacher-uploaded module to review the topics tested in your <?php echo $isAssignment ? 'assignment' : 'quiz'; ?>.
-                </div>
-                <a href="module_view?id=<?php echo $firstMod['id']; ?>" target="_blank"
-                   style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;background:#4f46e5;color:#fff;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;margin-top:2px;box-shadow:0 2px 6px rgba(79,70,229,.25);">
-                  <i class="fa fa-file-text-o"></i> Open: <?php echo htmlspecialchars(mb_strimwidth($firstMod['title'], 0, 22, '…')); ?>
-                </a>
-                <?php else: ?>
-                <div style="font-size:11px;color:#92400e;line-height:1.4;">
-                  Your teacher has not uploaded a learning module for <strong><?php echo htmlspecialchars($rec['class_name'] ?? $rec['subject'] ?? 'this class'); ?></strong> yet.
-                  Ask your teacher to upload a module so you can review the topics for this <?php echo $isAssignment ? 'assignment' : 'quiz'; ?>.
-                </div>
-                <a href="classes" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#fef9c3;color:#92400e;border:1px solid #fde68a;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;margin-top:2px;">
-                  <i class="fa fa-arrow-right"></i> View My Classes
-                </a>
-                <?php endif; ?>
-              </div>
-
-              <!-- Phase 2: Practice Retake / Resubmit -->
-              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="font-size:10px;font-weight:800;color:#f59e0b;text-transform:uppercase;">
-                    <i class="fa <?php echo $isAssignment ? 'fa-upload' : 'fa-pencil'; ?>"></i>
-                    Phase 2: <?php echo $isAssignment ? 'Improve & Resubmit' : 'Practice Retake'; ?>
-                  </div>
-                  <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">
-                    <?php if($isAssignment): ?>
-                      Review the matched module then resubmit a stronger answer.
-                    <?php else: ?>
-                      Analyze missed quiz questions and retake assessment.
-                    <?php endif; ?>
-                  </div>
-                </div>
-                <div style="margin-top:8px;">
-                  <?php if($isAssignment): ?>
-                  <a href="<?php echo $recClassId > 0 ? (cenlearn_base_url() . '/system/shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-upload"></i> Go to Assignments
-                  </a>
-                  <?php else: ?>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <a href="quizzes<?php echo $quizId ? '?review='.$quizId : ''; ?>"
-                       style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#0284c7;color:#fff;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;box-shadow:0 2px 4px rgba(2,132,199,0.25);"
-                       title="Review AI Educational Tutor feedback on this assessment">
-                      <i class="fa fa-lightbulb-o"></i> Review AI Feedback
-                    </a>
-                    <a href="quizzes<?php echo $quizId ? '?open_quiz='.$quizId : ''; ?>"
-                       style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
-                      <i class="fa fa-play-circle"></i> Retake Practice Quiz
-                    </a>
-                  </div>
-                  <?php endif; ?>
-                </div>
-              </div>
-
-              <!-- Phase 3: Mastery Target -->
-              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="font-size:10px;font-weight:800;color:#10b981;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Phase 3: Mastery Target</div>
-                  <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">
-                    Target &ge; 75% score on next assessment to achieve standard proficiency.
-                  </div>
-                </div>
-                <div style="margin-top:8px;">
-                  <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;font-size:11px;font-weight:700;">
-                    <i class="fa fa-check-circle"></i> Benchmark: &ge; 75%
-                  </span>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Teacher-Uploaded Modules for this class -->
-            <?php if(!empty($allRecMods)): ?>
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;margin-top:8px;">
-              <div style="font-size:10.5px;font-weight:800;color:#334155;margin-bottom:7px;">
-                <i class="fa fa-folder-open" style="color:#6366f1;"></i>
-                Teacher Modules for <?php echo htmlspecialchars($rec['class_name'] ?? $rec['subject'] ?? 'this class'); ?>:
-                <?php if($isAutoMatched): ?>
-                <span style="font-size:9px;color:#5b21b6;background:#ede9fe;padding:1px 6px;border-radius:4px;border:1px solid #c4b5fd;margin-left:4px;"><i class="fa fa-magic"></i> ML-Matched</span>
-                <?php endif; ?>
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                <?php foreach(array_slice($allRecMods,0,4) as $m):
-                  $mlTag = !empty($m['auto_matched']);
-                  $mTopic = !empty($m['topic']) ? $m['topic'] : null;
-                ?>
-                <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank"
-                   style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;background:<?php echo $mlTag?'#f5f3ff':'#eef2ff'; ?>;color:<?php echo $mlTag?'#5b21b6':'#4f46e5'; ?>;border:1px solid <?php echo $mlTag?'#c4b5fd':'#c7d2fe'; ?>;border-radius:7px;font-size:11.5px;font-weight:700;text-decoration:none;">
-                  <i class="fa fa-file-text-o" style="font-size:11px;"></i>
-                  <?php echo htmlspecialchars($m['title']); ?>
-                  <?php if($mTopic): ?><em style="font-size:10px;color:#6366f1;font-weight:500;"> [<?php echo htmlspecialchars($mTopic); ?>]</em><?php endif; ?>
-                </a>
-                <?php endforeach; ?>
-              </div>
-            </div>
-            <?php elseif($noModuleInClass && !$isSuccess): ?>
-            <!-- No module uploaded yet for this class -->
-            <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:10px 14px;margin-top:8px;display:flex;align-items:flex-start;gap:10px;">
-              <i class="fa fa-info-circle" style="color:#f59e0b;font-size:15px;flex-shrink:0;margin-top:1px;"></i>
-              <div>
-                <div style="font-size:11.5px;font-weight:700;color:#92400e;margin-bottom:3px;">No Learning Module Uploaded</div>
-                <div style="font-size:11px;color:#78350f;line-height:1.45;">
-                  Your teacher has not uploaded a learning module for <strong><?php echo htmlspecialchars($rec['class_name'] ?? $rec['subject'] ?? 'this class'); ?></strong> yet.
-                  The study recommendation is based on your quiz and performance data. Ask your teacher to upload a module for this topic.
-                </div>
-              </div>
-            </div>
-            <?php endif; ?>
-            <?php else: ?>
-            <!-- ── High-Performer Continuous Excellence & Growth Pathway ── -->
-            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-left:3px solid #10b981;border-radius:9px;padding:10px 14px;margin-bottom:10px;">
-              <div style="font-size:11px;font-weight:800;color:#065f46;text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:6px;">
-                <i class="fa fa-trophy" style="color:#10b981;"></i> Continuous Growth &amp; Mastery Strategy
-              </div>
-              <div style="font-size:12px;color:#166534;margin-top:4px;line-height:1.45;font-style:italic;">
-                &ldquo;Success isn't about being the best. It's about always getting better than you were yesterday.&rdquo;
-              </div>
-            </div>
-
-            <!-- 3-Pillar Excellence Actions for Quiz, Assignment & Performance -->
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:8px;margin-top:6px;margin-bottom:10px;">
-
-              <!-- Pillar 1: Quiz Speed & Precision -->
-              <div style="background:#fff;border:1px solid #bbf7d0;border-top:3px solid #10b981;border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="font-size:10px;font-weight:800;color:#065f46;text-transform:uppercase;letter-spacing:.4px;">
-                    <i class="fa fa-bolt"></i> Quiz Precision
-                  </div>
-                  <div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.35;">
-                    Challenge yourself with timed problem-solving and master edge-case question scenarios to lock in 90%+ scores.
-                  </div>
-                </div>
-                <div style="margin-top:8px;">
-                  <a href="quizzes" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-play-circle"></i> Practice Quizzes
-                  </a>
-                </div>
-              </div>
-
-              <!-- Pillar 2: Assignment Synthesis -->
-              <div style="background:#fff;border:1px solid #bfdbfe;border-top:3px solid #3b82f6;border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="font-size:10px;font-weight:800;color:#1e40af;text-transform:uppercase;letter-spacing:.4px;">
-                    <i class="fa fa-file-text-o"></i> Assignment Quality
-                  </div>
-                  <div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.35;">
-                    Elevate your submissions with empirical case studies, structured citations, and capstone-ready deliverables.
-                  </div>
-                </div>
-                <div style="margin-top:8px;">
-                  <a href="<?php echo $recClassId > 0 ? (cenlearn_base_url() . '/system/shared/class_view.php?id='.$recClassId.'&tab=classwork') : 'classes.php'; ?>" style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;">
-                    <i class="fa fa-tasks"></i> View Assignments
-                  </a>
-                </div>
-              </div>
-
-              <!-- Pillar 3: Leadership & Advanced Synthesis -->
-              <div style="background:#fff;border:1px solid #e9d5ff;border-top:3px solid #a855f7;border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="font-size:10px;font-weight:800;color:#7e22ce;text-transform:uppercase;letter-spacing:.4px;">
-                    <i class="fa fa-users"></i> Peer Mentorship
-                  </div>
-                  <div style="font-size:11px;color:#475569;margin-top:4px;line-height:1.35;">
-                    Share insights in study groups and read ahead in course modules to prepare early for capstone defense.
-                  </div>
-                </div>
-                <div style="margin-top:8px;">
-                  <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;background:#faf5ff;color:#7e22ce;border:1px solid #e9d5ff;border-radius:6px;font-size:11px;font-weight:700;">
-                    <i class="fa fa-star"></i> Honors Benchmark
-                  </span>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Enrichment & Advanced Study Modules -->
-            <?php if(!empty($allRecMods)): ?>
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;margin-top:8px;">
-              <div style="font-size:10.5px;font-weight:800;color:#334155;margin-bottom:7px;">
-                <i class="fa fa-book" style="color:#10b981;"></i>
-                Enrichment &amp; Advanced Reading Modules:
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                <?php foreach(array_slice($allRecMods,0,4) as $m):
-                  $mTopic = !empty($m['topic']) ? $m['topic'] : null;
-                ?>
-                <a href="module_view?id=<?php echo $m['id']; ?>" target="_blank"
-                   style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:7px;font-size:11.5px;font-weight:700;text-decoration:none;">
-                  <i class="fa fa-file-text-o" style="font-size:11px;"></i>
-                  <?php echo htmlspecialchars($m['title']); ?>
-                  <?php if($mTopic): ?><em style="font-size:10px;color:#059669;font-weight:500;"> [<?php echo htmlspecialchars($mTopic); ?>]</em><?php endif; ?>
-                </a>
-                <?php endforeach; ?>
-              </div>
-            </div>
-            <?php endif; ?>
-            <?php endif; // isSuccess ?>
           </div>
+          <?php endforeach; ?>
         </div>
-        <?php endforeach; ?>
       </div>
     </div>
     <?php endif; ?>
@@ -1139,12 +1007,22 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-            <?php if($q['due_date']): ?>
-            <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
+            <?php 
+              $isUpcoming = !empty($q['start_date']) && strtotime($q['start_date']) > time();
+            ?>
+            <?php if($isUpcoming): ?>
+              <span class="todo-due" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($q['start_date'])); ?></span>
+              <a href="quizzes" class="btn-take-quiz-sm" style="padding:6px 12px;background:#64748b;color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <i class="fa fa-clock-o"></i> Scheduled
+              </a>
+            <?php else: ?>
+              <?php if($q['due_date']): ?>
+              <span class="todo-due <?php echo $soon?'due-soon':'due-ok'; ?>"><?php echo date('M d',strtotime($q['due_date'])); ?></span>
+              <?php endif; ?>
+              <a href="quizzes?take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
+                <i class="fa fa-pencil"></i> Take Quiz
+              </a>
             <?php endif; ?>
-            <a href="quizzes?take=<?php echo $q['id']; ?>" class="btn-take-quiz-sm" style="padding:6px 12px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;box-shadow:0 2px 8px rgba(139,92,246,.3);">
-              <i class="fa fa-pencil"></i> Take Quiz
-            </a>
           </div>
         </div>
         <?php endwhile; ?>
@@ -1499,6 +1377,99 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
     </div>
   </div>
+<!-- ── Personalized Adaptive Class-Topic Study Plan Modal ── -->
+<div class="modal fade" id="topicStudyPlanModal" tabindex="-1" role="dialog" aria-labelledby="topicStudyPlanModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document" style="max-width:880px;">
+    <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+      <div class="modal-header" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:18px 24px;border:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:42px;height:42px;border-radius:10px;background:rgba(99,102,241,0.2);display:flex;align-items:center;justify-content:center;font-size:20px;color:#a5b4fc;border:1px solid rgba(255,255,255,0.15);">
+              <i class="fa fa-graduation-cap"></i>
+            </div>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="tspmClassBadge" style="font-size:11px;font-weight:800;background:#4f46e5;color:#fff;padding:2px 8px;border-radius:4px;letter-spacing:0.5px;">COURSE</span>
+                <span id="tspmSubjectCode" style="font-size:11px;color:#cbd5e1;font-weight:700;"></span>
+              </div>
+              <h4 class="modal-title" id="topicStudyPlanModalLabel" style="font-size:18px;font-weight:800;color:#fff;margin:3px 0 0;">
+                Topic Study Plan
+              </h4>
+            </div>
+          </div>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff;opacity:0.85;font-size:24px;text-shadow:none;outline:none;">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" id="topicStudyPlanModalBody" style="padding:22px;background:#f8fafc;max-height:80vh;overflow-y:auto;">
+        <!-- Dynamically rendered via JS -->
+      </div>
+      <div class="modal-footer" style="background:#ffffff;border-top:1px solid #e2e8f0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11.5px;color:#64748b;">
+          <i class="fa fa-info-circle" style="color:#6366f1;"></i> Track your daily activities and complete the post-assessment to measure learning gain.
+        </span>
+        <button type="button" class="btn btn-sm" data-dismiss="modal" style="background:#4f46e5;color:#fff;font-weight:700;font-size:12px;padding:7px 18px;border-radius:8px;border:none;">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Extra ML Supplementary Study Guide Modal ── -->
+<div class="modal fade" id="extraModuleStudyModal" tabindex="-1" role="dialog" aria-labelledby="extraModuleStudyModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document" style="max-width:820px;">
+    <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4f46e5 0%,#0891b2 100%);color:#fff;padding:18px 24px;border:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.2);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;">
+              <i id="emsModalIcon" class="fa fa-book"></i>
+            </div>
+            <div>
+              <div id="emsModalBadge" style="font-size:11px;font-weight:800;color:rgba(255,255,255,0.85);text-transform:uppercase;letter-spacing:1px;">
+                ML Supplementary Learning Module
+              </div>
+              <h4 class="modal-title" id="extraModuleStudyModalLabel" style="font-size:17px;font-weight:800;color:#fff;margin:2px 0 0;">
+                AI Remedial Concept Guide
+              </h4>
+            </div>
+          </div>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff;opacity:0.85;font-size:24px;text-shadow:none;outline:none;">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body" style="background:#f8fafc;padding:22px 24px;max-height:calc(85vh - 130px);overflow-y:auto;">
+        <!-- Context Banner -->
+        <div style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid #4f46e5;border-radius:10px;padding:12px 16px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;">Topic Focus</div>
+              <div id="emsFocusTopic" style="font-size:14px;font-weight:800;color:#0f172a;margin-top:1px;">Quantitative Methods Core Principles</div>
+            </div>
+            <span id="emsClassBadge" style="font-size:11px;font-weight:700;color:#4f46e5;background:#ede9fe;padding:3px 10px;border-radius:99px;">IS 112</span>
+          </div>
+        </div>
+
+        <!-- Dynamic Study Guide Content Container -->
+        <div id="emsStudyContent" style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;">
+          <!-- Content dynamically rendered by JS -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="background:#fff;padding:14px 24px;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:12px;color:#64748b;">
+          <i class="fa fa-lightbulb-o" style="color:#f59e0b;"></i> Complete this module before retaking your quiz.
+        </span>
+        <button type="button" class="btn btn-sm" data-dismiss="modal" style="background:#4f46e5;color:#fff;font-weight:700;font-size:12px;padding:8px 20px;border-radius:8px;border:none;">
+          Got it, Proceed to Practice
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
@@ -1513,6 +1484,402 @@ function toggleWtPanel(uid){
   var open = panel.style.display !== 'none';
   panel.style.display = open ? 'none' : 'block';
   if(arrow) arrow.style.transform = open ? '' : 'rotate(180deg)';
+}
+
+function openExtraStudyGuide(topic, type, title, className, quizTitle, recIdx) {
+  var recData = (typeof window.recExtraData !== 'undefined' && recIdx !== undefined && window.recExtraData[recIdx]) ? window.recExtraData[recIdx][type] : null;
+
+  var modalTitle = (recData && recData.title) ? recData.title : (title || 'AI Remedial Study Guide');
+  $('#extraModuleStudyModalLabel').text(modalTitle);
+  $('#emsFocusTopic').text(topic || 'Course Concepts');
+  $('#emsClassBadge').text(className || 'Enrolled Course');
+  
+  var iconClass = (recData && recData.icon) ? ('fa ' + recData.icon) : (type === 'worked_drills' ? 'fa fa-pencil-square-o' : (type === 'readiness_drill' ? 'fa fa-check-circle-o' : 'fa fa-book'));
+  var badgeText = (recData && recData.badge) ? recData.badge : 'ML Supplementary Module';
+  var bodyHtml = '';
+
+  if (recData && recData.sections && recData.sections.length > 0) {
+    bodyHtml += '<div style="font-size:12px;color:#334155;line-height:1.5;margin-bottom:12px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid #6366f1;padding:10px 12px;border-radius:7px;">';
+    bodyHtml += '  <strong style="color:#4338ca;">' + $('<div>').text(recData.badge).html() + ':</strong> ' + $('<div>').text(recData.desc).html();
+    if (recData.connected_module) {
+      bodyHtml += '  <div style="margin-top:4px;font-size:11px;color:#4338ca;"><i class="fa fa-university"></i> Connected Teacher Module: <strong>' + $('<div>').text(recData.connected_module).html() + '</strong></div>';
+    }
+    bodyHtml += '</div>';
+
+    bodyHtml += '<div style="display:flex;flex-direction:column;gap:12px;">';
+    recData.sections.forEach(function(sec, sIdx) {
+      bodyHtml += '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.03);">';
+      bodyHtml += '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">';
+      bodyHtml += '    <strong style="font-size:12.5px;color:#0f172a;">' + $('<div>').text(sec.heading).html() + '</strong>';
+      if (sec.badge) {
+        bodyHtml += '    <span style="font-size:10px;font-weight:700;color:#4338ca;background:#eef2ff;border:1px solid #c7d2fe;padding:2px 7px;border-radius:4px;">' + $('<div>').text(sec.badge).html() + '</span>';
+      }
+      bodyHtml += '  </div>';
+      
+      if (sec.content) {
+        bodyHtml += '  <div style="font-size:12px;color:#334155;line-height:1.55;">' + sec.content + '</div>';
+      }
+      
+      if (sec.questions && sec.questions.length > 0) {
+        bodyHtml += '  <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">';
+        sec.questions.forEach(function(qObj, qIdx) {
+          bodyHtml += '    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:9px 11px;">';
+          bodyHtml += '      <div style="font-size:12px;font-weight:700;color:#1e293b;">' + (qIdx+1) + '. ' + $('<div>').text(qObj.q).html() + '</div>';
+          bodyHtml += '      <button type="button" class="btn btn-xs" onclick="$(this).next().toggle()" style="margin-top:5px;background:#e0e7ff;color:#3730a3;font-weight:700;border:none;border-radius:4px;padding:3px 9px;">Reveal Answer &amp; Concept</button>';
+          bodyHtml += '      <div style="display:none;margin-top:6px;padding:8px 10px;background:#f0fdf4;border-left:3px solid #10b981;border-radius:4px;font-size:11.5px;color:#166534;">' + $('<div>').text(qObj.a).html() + '</div>';
+          bodyHtml += '    </div>';
+        });
+        bodyHtml += '  </div>';
+      }
+      bodyHtml += '</div>';
+    });
+    bodyHtml += '</div>';
+    
+    bodyHtml += '<div style="margin-top:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;">';
+    bodyHtml += '  <i class="fa fa-bullseye" style="color:#10b981;font-size:16px;"></i>';
+    bodyHtml += '  <div style="font-size:11.5px;color:#166534;"><strong>Retake Goal:</strong> After reviewing these principles, retake the assessment to reach the <strong>&ge; 75% Mastery Standard</strong>.</div>';
+    bodyHtml += '</div>';
+  } else if (type === 'worked_drills') {
+    iconClass = 'fa fa-pencil-square-o';
+    badgeText = 'Step-by-Step Problem Walkthroughs';
+    bodyHtml = '<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:12px;display:flex;align-items:center;gap:8px;">'
+             + '  <i class="fa fa-list-ol" style="color:#0891b2;"></i> 3 Step-by-Step Worked Solutions for ' + $('<div>').text(topic).html()
+             + '</div>'
+             + '<div style="display:flex;flex-direction:column;gap:14px;">'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:14px;background:#f8fafc;">'
+             + '    <div style="font-size:12px;font-weight:800;color:#0f172a;">Sample Drill 1: Identifying Foundational Principles</div>'
+             + '    <p style="font-size:12px;color:#475569;margin:6px 0;"><strong>Problem:</strong> What is the core definition and objective of ' + $('<div>').text(topic).html() + ' in real-world application?</p>'
+             + '    <div style="background:#f0fdf4;border-left:3px solid #10b981;padding:8px 12px;border-radius:6px;font-size:11.5px;color:#166534;">'
+             + '      <strong>Solution Walkthrough:</strong> Focus on identifying the independent variables and standard objective criteria. Avoid selecting overly broad definitions—look for specific technical constraints.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:14px;background:#f8fafc;">'
+             + '    <div style="font-size:12px;font-weight:800;color:#0f172a;">Sample Drill 2: Resolving Multiple-Choice Tricky Distractors</div>'
+             + '    <p style="font-size:12px;color:#475569;margin:6px 0;"><strong>Problem:</strong> Differentiating between similar theoretical concepts under ' + $('<div>').text(topic).html() + '.</p>'
+             + '    <div style="background:#eff6ff;border-left:3px solid #3b82f6;padding:8px 12px;border-radius:6px;font-size:11.5px;color:#1e40af;">'
+             + '      <strong>Solution Walkthrough:</strong> Eliminate options containing absolute statements ("always", "never"). Compare formulas side by side to ensure unit consistency.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:14px;background:#f8fafc;">'
+             + '    <div style="font-size:12px;font-weight:800;color:#0f172a;">Sample Drill 3: Common Calculation &amp; Essay Traps</div>'
+             + '    <p style="font-size:12px;color:#475569;margin:6px 0;"><strong>Problem:</strong> Step-by-step formula execution and error recovery.</p>'
+             + '    <div style="background:#fffbeb;border-left:3px solid #f59e0b;padding:8px 12px;border-radius:6px;font-size:11.5px;color:#92400e;">'
+             + '      <strong>Solution Walkthrough:</strong> Always verify given assumptions before applying the formula. Double check arithmetic and write down each intermediate step clearly.'
+             + '    </div>'
+             + '  </div>'
+             + '</div>';
+  } else if (type === 'readiness_drill') {
+    iconClass = 'fa fa-check-circle-o';
+    badgeText = '5-Minute Self-Assessment Readiness Drill';
+    bodyHtml = '<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:12px;display:flex;align-items:center;gap:8px;">'
+             + '  <i class="fa fa-clock-o" style="color:#059669;"></i> Quick Checkpoint: Are you ready to retake ' + $('<div>').text(quizTitle || 'the quiz').html() + '?'
+             + '</div>'
+             + '<p style="font-size:12px;color:#475569;margin-bottom:14px;">Answer these 3 quick diagnostic questions silently or on scratch paper, then click to reveal the answers:</p>'
+             + '<div style="display:flex;flex-direction:column;gap:12px;">'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fafafa;">'
+             + '    <div style="font-size:12px;font-weight:700;color:#0f172a;">1. Can you define the primary concept of ' + $('<div>').text(topic).html() + ' in your own words?</div>'
+             + '    <button type="button" class="btn btn-xs" onclick="$(this).next().toggle()" style="margin-top:6px;background:#e0e7ff;color:#3730a3;font-weight:700;border:none;border-radius:4px;padding:3px 8px;">Reveal Key Insight</button>'
+             + '    <div style="display:none;margin-top:6px;padding:8px;background:#fff;border-radius:6px;font-size:11.5px;color:#334155;border:1px solid #e2e8f0;">'
+             + '      A complete response mentions the core objective, the methodology used, and how it is applied to solve problems in ' + $('<div>').text(className || 'this subject').html() + '.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fafafa;">'
+             + '    <div style="font-size:12px;font-weight:700;color:#0f172a;">2. What is the most common reason students lose points on ' + $('<div>').text(topic).html() + '?</div>'
+             + '    <button type="button" class="btn btn-xs" onclick="$(this).next().toggle()" style="margin-top:6px;background:#e0e7ff;color:#3730a3;font-weight:700;border:none;border-radius:4px;padding:3px 8px;">Reveal Key Insight</button>'
+             + '    <div style="display:none;margin-top:6px;padding:8px;background:#fff;border-radius:6px;font-size:11.5px;color:#334155;border:1px solid #e2e8f0;">'
+             + '      Confusing closely related terminology or skipping intermediate formula steps. Always re-read the question carefully to identify whether it asks for true, false, or modified terms.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fafafa;">'
+             + '    <div style="font-size:12px;font-weight:700;color:#0f172a;">3. Have you reviewed the missed questions from your first attempt?</div>'
+             + '    <button type="button" class="btn btn-xs" onclick="$(this).next().toggle()" style="margin-top:6px;background:#e0e7ff;color:#3730a3;font-weight:700;border:none;border-radius:4px;padding:3px 8px;">Reveal Key Insight</button>'
+             + '    <div style="display:none;margin-top:6px;padding:8px;background:#fff;border-radius:6px;font-size:11.5px;color:#334155;border:1px solid #e2e8f0;">'
+             + '      Checking your AI Feedback clarifies specifically which question types you struggled with (multiple choice, true/false, identification, or essay).'
+             + '    </div>'
+             + '  </div>'
+             + '</div>';
+  } else {
+    iconClass = 'fa fa-book';
+    badgeText = 'AI Remedial Concept Guide & Formulas';
+    bodyHtml = '<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:12px;display:flex;align-items:center;gap:8px;">'
+             + '  <i class="fa fa-bookmark" style="color:#4f46e5;"></i> Core Conceptual Framework: ' + $('<div>').text(topic).html()
+             + '</div>'
+             + '<div style="font-size:12.5px;color:#334155;line-height:1.6;margin-bottom:14px;">'
+             + '  This supplementary study guide synthesizes key principles from <strong>' + $('<div>').text(className || 'your course').html() + '</strong> to reinforce your conceptual foundation before retaking the assessment.'
+             + '</div>'
+             + '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px;margin-bottom:16px;">'
+             + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">'
+             + '    <div style="font-size:11px;font-weight:800;color:#4f46e5;text-transform:uppercase;">1. Core Definitions</div>'
+             + '    <div style="font-size:12px;color:#334155;margin-top:4px;line-height:1.45;">'
+             + '      Master the foundational vocabulary. Ensure you can define the core terms tested in ' + $('<div>').text(quizTitle || 'the quiz').html() + ' without consulting notes.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">'
+             + '    <div style="font-size:11px;font-weight:800;color:#0891b2;text-transform:uppercase;">2. Working Formulas &amp; Rules</div>'
+             + '    <div style="font-size:12px;color:#334155;margin-top:4px;line-height:1.45;">'
+             + '      Review mathematical or logical relationships, step sequences, and conditions under which specific theorems or methods apply.'
+             + '    </div>'
+             + '  </div>'
+             + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">'
+             + '    <div style="font-size:11px;font-weight:800;color:#059669;text-transform:uppercase;">3. Common Examination Pitfalls</div>'
+             + '    <div style="font-size:12px;color:#334155;margin-top:4px;line-height:1.45;">'
+             + '      Pay close attention to negative phrasing ("which is NOT", "except"), modified true/false replacements, and partial credit multi-selects.'
+             + '    </div>'
+             + '  </div>'
+             + '</div>'
+             + '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;display:flex;align-items:center;gap:10px;">'
+             + '  <i class="fa fa-graduation-cap" style="color:#10b981;font-size:18px;"></i>'
+             + '  <div style="font-size:12px;color:#166534;line-height:1.4;">'
+             + '    <strong>Target Recommendation:</strong> After reading this guide, practice with the worked examples, then retake your quiz to reach the <strong>&ge; 75% mastery benchmark</strong>.'
+             + '  </div>'
+             + '</div>';
+  }
+
+  $('#emsModalIcon').attr('class', iconClass);
+  $('#emsModalBadge').text(badgeText);
+  $('#emsStudyContent').html(bodyHtml);
+  $('#extraModuleStudyModal').modal('show');
+}
+
+// Toggle Personalized Study Plan Activity Completion
+function toggleStudyPlanActivity(actId, isChecked) {
+  $.post('../shared/topic_analytics_handler.php', {
+    action: 'toggle_activity',
+    activity_id: actId,
+    completed: isChecked ? 1 : 0
+  }, function(res) {
+    if (res && res.success) {
+      $('#spActsDone').text(res.activities_completed);
+      $('#spActsTotal').text(res.activities_planned);
+      $('#spCompRate').text(res.completion_rate + '%');
+      $('#spProgressBar').css('width', res.completion_rate + '%');
+      if (res.completion_rate >= 100) {
+        $('#spStatusBadge').text('COMPLETED').css({'background':'#dcfce7','color':'#15803d'});
+      } else if (res.activities_completed > 0) {
+        $('#spStatusBadge').text('IN_PROGRESS').css({'background':'#e0e7ff','color':'#4338ca'});
+      } else {
+        $('#spStatusBadge').text('NOT_STARTED').css({'background':'#f1f5f9','color':'#64748b'});
+      }
+      var itemEl = $('#spActRow_' + actId);
+      if (isChecked) {
+        itemEl.css('text-decoration', 'line-through').css('opacity', '0.7');
+      } else {
+        itemEl.css('text-decoration', 'none').css('opacity', '1.0');
+      }
+    } else {
+      alert(res && res.msg ? res.msg : 'Error updating activity status.');
+    }
+  }, 'json');
+}
+
+// Open Topic Study Plan Modal for specific class & topic (Section 9, 10, 20)
+function openClassTopicStudyPlan(classId, topicTitle) {
+  $('#tspmClassBadge').text('Class #' + classId);
+  $('#tspmSubjectCode').text('');
+  $('#topicStudyPlanModalLabel').text(topicTitle);
+  $('#topicStudyPlanModalBody').html(
+    '<div style="text-align:center;padding:45px 20px;">' +
+    '  <i class="fa fa-spinner fa-spin" style="font-size:36px;color:#4f46e5;"></i>' +
+    '  <div style="font-size:15px;font-weight:800;color:#0f172a;margin-top:14px;">Analyzing Class Performance &amp; Generating Study Plan...</div>' +
+    '  <div style="font-size:12.5px;color:#64748b;margin-top:4px;">Retrieving LMS topic mastery, teacher supervision, and adaptive activity schedule.</div>' +
+    '</div>'
+  );
+  $('#topicStudyPlanModal').modal('show');
+
+  $.getJSON('../shared/topic_analytics_handler.php', {
+    action: 'get_topic_study_plan',
+    class_id: classId,
+    topic: topicTitle
+  }, function(res) {
+    if (!res || !res.success || !res.plan) {
+      $('#topicStudyPlanModalBody').html(
+        '<div class="alert alert-danger" style="margin:10px 0;border-radius:8px;">' +
+        '  <i class="fa fa-exclamation-triangle"></i> ' + (res && res.msg ? res.msg : 'Unable to generate study plan at this time.') +
+        '</div>'
+      );
+      return;
+    }
+
+    var p = res.plan;
+    var pri = (p.priority || 'MEDIUM').toUpperCase();
+    var need = (p.learning_need || 'REINFORCEMENT').toUpperCase();
+    var priClr = pri === 'HIGH' ? '#dc2626' : (pri === 'MEDIUM' ? '#d97706' : '#16a34a');
+    var priBg = pri === 'HIGH' ? '#fef2f2' : (pri === 'MEDIUM' ? '#fffbeb' : '#f0fdf4');
+    var priBorder = pri === 'HIGH' ? '#fecaca' : (pri === 'MEDIUM' ? '#fde68a' : '#bbf7d0');
+
+    var needClr = need === 'REMEDIATION' ? '#991b1b' : (need === 'REINFORCEMENT' ? '#1e40af' : '#065f46');
+    var needBg = need === 'REMEDIATION' ? '#fee2e2' : (need === 'REINFORCEMENT' ? '#dbeafe' : '#d1fae5');
+
+    var tRev = p.teacher_review || {};
+    var isTeacherApproved = tRev.teacher_action && ['approved', 'modified'].indexOf(tRev.teacher_action.toLowerCase()) !== -1;
+
+    var activities = p.day_by_day_plan || [];
+    var totalActs = activities.length;
+    var doneActs = p.activities_completed || 0;
+    var compRate = p.completion_rate || 0.0;
+    var planStatus = p.plan_status || 'NOT_STARTED';
+
+    // Find today's pending task
+    var todaysTask = null;
+    for (var i = 0; i < activities.length; i++) {
+      if (!activities[i].completed) {
+        todaysTask = activities[i];
+        break;
+      }
+    }
+
+    var html = '';
+
+    // Badges Row
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;">' +
+            '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '    <span style="background:' + needBg + ';color:' + needClr + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Learning Need: ' + need + '</span>' +
+            '    <span style="background:' + priBg + ';color:' + priClr + ';border:1px solid ' + priBorder + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Priority: ' + pri + '</span>' +
+            (p.model_confidence ? '    <span style="background:#fff;border:1px solid #cbd5e1;color:#475569;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-pie-chart" style="color:#6366f1;"></i> Confidence: ' + p.model_confidence + '%</span>' : '') +
+            '  </div>' +
+            '  <div>' +
+            (isTeacherApproved ? '    <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-check-circle"></i> Teacher-Approved</span>' : '    <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-magic"></i> AI Decision-Support</span>') +
+            '  </div>' +
+            '</div>';
+
+    // Metrics Grid
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px;margin-bottom:14px;">' +
+            '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
+            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-tachometer"></i> Current Mastery</div>' +
+            '    <div style="font-size:18px;font-weight:800;color:' + priClr + ';margin-top:2px;">' + (p.current_mastery || p.baseline_score || '70.0') + '%</div>' +
+            '  </div>' +
+            '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
+            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Target Mastery</div>' +
+            '    <div style="font-size:18px;font-weight:800;color:#0f172a;margin-top:2px;">' + (p.target_score || '80.0') + '%</div>' +
+            '  </div>' +
+            '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
+            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-arrows-h"></i> Performance Gap</div>' +
+            '    <div style="font-size:18px;font-weight:800;color:#d97706;margin-top:2px;">' + (p.learning_gap || '0.0') + ' pts</div>' +
+            '  </div>' +
+            '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
+            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-clock-o"></i> Recommended Schedule</div>' +
+            '    <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:5px;">' + (p.schedule || (p.recommended_hours + ' hrs/day, ' + p.recommended_days + ' days')) + '</div>' +
+            '  </div>' +
+            '</div>';
+
+    // Rationale & Learning Objective
+    html += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:14px;">' +
+            '  <div style="font-size:12.5px;color:#334155;line-height:1.55;margin-bottom:8px;">' +
+            '    <strong style="color:#0f172a;"><i class="fa fa-question-circle" style="color:#6366f1;"></i> Why this recommendation?</strong><br>' +
+            '    ' + $('<div>').text(p.reason || 'Recommended based on your recent quiz and assignment performance.').html() +
+            '  </div>' +
+            '  <div style="font-size:12.5px;color:#334155;line-height:1.55;padding-top:8px;border-top:1px dashed #e2e8f0;">' +
+            '    <strong style="color:#0f172a;"><i class="fa fa-bullseye" style="color:#059669;"></i> Learning Objective:</strong><br>' +
+            '    ' + $('<div>').text(p.learning_objective || 'Achieve competency on core concepts.').html() +
+            '  </div>' +
+            '</div>';
+
+    // Today's Task
+    html += '<div style="background:linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:14px;box-shadow:0 4px 12px rgba(79,70,229,0.2);">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">' +
+            '    <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#c7d2fe;"><i class="fa fa-calendar-check-o"></i> TODAY\'S TASK</div>' +
+            (todaysTask ? '    <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:700;">Day ' + todaysTask.day_number + ' of ' + totalActs + ' &bull; ~' + todaysTask.estimated_minutes + 'm</span>' : '') +
+            '  </div>';
+
+    if (todaysTask) {
+      html += '<div style="font-size:16px;font-weight:800;margin-bottom:4px;">' + $('<div>').text(todaysTask.title).html() + '</div>' +
+              '<div style="font-size:12.5px;color:#e0e7ff;line-height:1.5;margin-bottom:10px;">' + $('<div>').text(todaysTask.description).html() + '</div>' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              (todaysTask.module_id ? '  <a href="class_modules?class_id=' + classId + '&module_id=' + todaysTask.module_id + '" style="background:#fff;color:#4f46e5;font-weight:800;font-size:11.5px;padding:6px 14px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-book"></i> Open Learning Module</a>' : '') +
+              (todaysTask.quiz_id ? '  <a href="quiz_start?id=' + todaysTask.quiz_id + '" style="background:#10b981;color:#fff;font-weight:800;font-size:11.5px;padding:6px 14px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-pencil-square-o"></i> Take Assessment Quiz</a>' : '') +
+              '  <button type="button" onclick="toggleModalStudyPlanActivity(' + todaysTask.id + ', true, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);font-weight:700;font-size:11.5px;padding:6px 12px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-check"></i> Mark Complete</button>' +
+              '</div>';
+    } else {
+      html += '<div style="font-size:14px;font-weight:700;">🎉 All scheduled activities completed for this plan!</div>' +
+              '<div style="font-size:12px;color:#e0e7ff;margin-top:2px;">Complete the post-assessment to record your learning improvement!</div>';
+    }
+    html += '</div>';
+
+    // Day by Day Interactive List
+    html += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:14px;">' +
+            '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+            '    <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;"><i class="fa fa-tasks" style="color:#6366f1;"></i> Day-by-Day Activity Schedule</div>' +
+            '    <div style="font-size:11.5px;font-weight:700;color:#0f172a;">Progress: <strong>' + doneActs + '/' + totalActs + ' (' + compRate + '%)</strong></div>' +
+            '  </div>' +
+            '  <div style="width:100%;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:12px;">' +
+            '    <div style="width:' + compRate + '%;height:100%;background:linear-gradient(90deg, #6366f1, #10b981);"></div>' +
+            '  </div>' +
+            '  <div style="display:flex;flex-direction:column;gap:8px;">';
+
+    for (var j = 0; j < activities.length; j++) {
+      var act = activities[j];
+      var isDone = !!act.completed;
+      html += '    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:' + (isDone ? '#f8fafc' : '#f1f5f9') + ';border:1px solid #e2e8f0;opacity:' + (isDone ? '0.7' : '1') + ';text-decoration:' + (isDone ? 'line-through' : 'none') + ';">' +
+              '      <input type="checkbox" ' + (isDone ? 'checked' : '') + ' onchange="toggleModalStudyPlanActivity(' + act.id + ', this.checked, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="width:16px;height:16px;cursor:pointer;accent-color:#4f46e5;">' +
+              '      <div style="flex:1;">' +
+              '        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '          <strong style="font-size:12.5px;color:#0f172a;">' + $('<div>').text(act.title).html() + '</strong>' +
+              '          <span style="font-size:9.5px;font-weight:700;background:#e2e8f0;color:#475569;padding:1px 5px;border-radius:4px;">' + $('<div>').text(act.activity_type).html() + '</span>' +
+              '          <span style="font-size:10.5px;color:#64748b;"><i class="fa fa-clock-o"></i> ~' + act.estimated_minutes + 'm</span>' +
+              '        </div>' +
+              '        <div style="font-size:11px;color:#475569;margin-top:2px;">' + $('<div>').text(act.description).html() + '</div>' +
+              '      </div>' +
+              '      <div style="display:flex;align-items:center;gap:6px;">' +
+              (act.module_id ? '        <a href="class_modules?class_id=' + classId + '&module_id=' + act.module_id + '" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:2px 7px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>' : '') +
+              (act.quiz_id ? '        <a href="quiz_start?id=' + act.quiz_id + '" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:2px 7px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>' : '') +
+              '      </div>' +
+              '    </div>';
+    }
+    html += '  </div>' +
+            '</div>';
+
+    // Outcome Evaluation
+    var prevOut = p.previous_outcome;
+    if (prevOut) {
+      var pImp = parseFloat(prevOut.improvement || 0);
+      var impSign = pImp >= 0 ? '+' + pImp : '' + pImp;
+      var impClr = pImp >= 10 ? '#16a34a' : (pImp > 0 ? '#d97706' : '#dc2626');
+      var impBg = pImp >= 10 ? '#f0fdf4' : (pImp > 0 ? '#fffbeb' : '#fef2f2');
+
+      html += '<div style="background:' + impBg + ';border:1.5px solid #bbf7d0;border-radius:10px;padding:12px 16px;margin-bottom:14px;">' +
+              '  <div style="font-size:11px;font-weight:800;color:#15803d;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:6px;"><i class="fa fa-bar-chart"></i> Measured Learning Gain (Pre vs Post Assessment)</div>' +
+              '  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">' +
+              '    <div><span style="font-size:10px;color:#64748b;font-weight:700;">PRE:</span> <strong style="font-size:15px;color:#334155;">' + prevOut.pre_score + '%</strong></div>' +
+              '    <div style="color:#94a3b8;">&rarr;</div>' +
+              '    <div><span style="font-size:10px;color:#64748b;font-weight:700;">POST:</span> <strong style="font-size:15px;color:#0f172a;">' + prevOut.post_score + '%</strong></div>' +
+              '    <div><span style="font-size:10px;color:#64748b;font-weight:700;">GAIN:</span> <strong style="font-size:15px;color:' + impClr + ';">' + impSign + ' pts</strong></div>' +
+              '    <span style="background:#fff;border:1px solid #cbd5e1;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">' + (prevOut.learning_gain || 'MODERATE') + '</span>' +
+              '  </div>' +
+              '</div>';
+    }
+
+    // Adaptive Recommendation
+    var adaptRec = p.adaptive_recommendation;
+    if (adaptRec && adaptRec.message) {
+      html += '<div style="background:#fff;border:1px solid #c7d2fe;border-left:4px solid #6366f1;border-radius:10px;padding:10px 14px;">' +
+              '  <div style="font-size:11.5px;color:#4f46e5;font-weight:800;text-transform:uppercase;margin-bottom:3px;"><i class="fa fa-forward"></i> Next Adaptive Progression: ' + (adaptRec.category || 'NEXT_STEP') + '</div>' +
+              '  <div style="font-size:12px;color:#334155;line-height:1.45;">' + $('<div>').text(adaptRec.message).html() + '</div>' +
+              '</div>';
+    }
+
+    $('#topicStudyPlanModalBody').html(html);
+  }).fail(function() {
+    $('#topicStudyPlanModalBody').html(
+      '<div class="alert alert-danger" style="margin:10px 0;border-radius:8px;">' +
+      '  <i class="fa fa-exclamation-triangle"></i> Network or server error loading study plan.' +
+      '</div>'
+    );
+  });
+}
+
+// Toggle Modal Study Plan Activity Completion
+function toggleModalStudyPlanActivity(actId, isChecked, classId, topicTitle) {
+  $.post('../shared/topic_analytics_handler.php', {
+    action: 'toggle_activity',
+    activity_id: actId,
+    completed: isChecked ? 1 : 0
+  }, function(res) {
+    if (res && res.success) {
+      openClassTopicStudyPlan(classId, topicTitle);
+    } else {
+      alert(res && res.msg ? res.msg : 'Error updating activity status.');
+    }
+  }, 'json');
 }
 
 // Real-time Live Class Banner Check

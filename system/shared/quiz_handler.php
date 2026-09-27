@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 if (!ob_get_level()) ob_start();
 include_once __DIR__ . '/../includes/conn.php';
+include_once __DIR__ . '/analytics_engine.php';
 header('Content-Type: application/json');
 
 if (empty($_SESSION['user'])) {
@@ -554,16 +555,16 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
     elseif ($type === 'modified_true_false') {
         $truthVal = null;
         if (isset($q['truth_value']) && $q['truth_value'] !== null && $q['truth_value'] !== '') {
-            $truthVal = intval($q['truth_value']);
+            $truthVal = (intval($q['truth_value']) === 1 || $q['truth_value'] === '1' || $q['truth_value'] === true || strtolower((string)$q['truth_value']) === 'true') ? 1 : 0;
         } elseif (!empty($q['correct_answer'])) {
-            $truthVal = (stripos($q['correct_answer'], 'false') !== false) ? 0 : 1;
+            $truthVal = (stripos($q['correct_answer'], 'false') !== false || stripos($q['correct_answer'], 'modified') !== false) ? 0 : 1;
         } else {
             $truthVal = 1;
         }
 
         $expectedCorr = trim((string)($q['correct_replacement'] ?? ''));
         if (empty($expectedCorr) && !empty($q['correct_answer'])) {
-            if (preg_match('/false\s*[\(\—\-\:\,]\s*([^)]*)\)?/i', $q['correct_answer'], $m)) {
+            if (preg_match('/(?:false|modified|replace)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i', $q['correct_answer'], $m)) {
                 $expectedCorr = trim($m[1]);
             }
         }
@@ -575,9 +576,9 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
             $givenCorr  = strtolower(trim((string)($rawGiven['correction'] ?? ($rawGiven['replacement'] ?? ''))));
         } elseif (is_string($rawGiven)) {
             $rawStr = trim($rawGiven);
-            if (stripos($rawStr, 'false') !== false) {
+            if (stripos($rawStr, 'false') !== false || stripos($rawStr, 'modified') !== false) {
                 $givenTruth = 'false';
-                $corrPart = preg_replace('/^false\s*[\(\—\-\:\,]\s*/i', '', $rawStr);
+                $corrPart = preg_replace('/^(?:false|modified|replace)\s*[\(\—\-\:\,]\s*/i', '', $rawStr);
                 $givenCorr = strtolower(trim(rtrim($corrPart, ')')));
             } elseif (stripos($rawStr, 'true') !== false) {
                 $givenTruth = 'true';
@@ -899,15 +900,36 @@ if ($action === 'create' && $_isTeacherRole) {
         $correctOptionIds = $qitem['correct_option_ids'] ?? [];
         if (empty($correctOptionIds) && !empty($qitem['correct_answer']) && !empty($optsData)) {
             $cRaw = trim((string)$qitem['correct_answer']);
-            $ansParts = preg_split('/[,;&]|\band\b/i', $cRaw);
-            $ansParts = array_filter(array_map('trim', $ansParts));
+            // 1. Check direct whole-string match against option text or letter
             foreach ($optsData as $oIdx => $od) {
                 $letter = chr(65 + $oIdx);
                 $odText = trim($od['text']);
-                foreach ($ansParts as $ap) {
-                    if (strcasecmp($odText, $ap) === 0 || strcasecmp($od['id'], $ap) === 0 || strcasecmp($letter, $ap) === 0) {
-                        $correctOptionIds[] = $od['id'];
-                        break;
+                $cleanOd = preg_replace('/^[a-z][\.\)\:\-\s]+/i', '', $odText);
+                if (strcasecmp($odText, $cRaw) === 0 || strcasecmp($cleanOd, $cRaw) === 0 || strcasecmp($letter, $cRaw) === 0 || strcasecmp($od['id'], $cRaw) === 0) {
+                    $correctOptionIds[] = $od['id'];
+                    break;
+                }
+            }
+            // 2. Check if answer starts with letter: "B. To use mathematical..."
+            if (empty($correctOptionIds) && preg_match('/^([a-z])[\.\)\:\-\s]+(.+)/i', $cRaw, $lpm)) {
+                $lIdx = ord(strtoupper($lpm[1])) - 65;
+                if ($lIdx >= 0 && $lIdx < count($optsData)) {
+                    $correctOptionIds[] = $optsData[$lIdx]['id'];
+                }
+            }
+            // 3. Fallback: split by comma, semicolon, '&', 'and'
+            if (empty($correctOptionIds)) {
+                $ansParts = preg_split('/[,;&]|\band\b/i', $cRaw);
+                $ansParts = array_filter(array_map('trim', $ansParts));
+                foreach ($optsData as $oIdx => $od) {
+                    $letter = chr(65 + $oIdx);
+                    $odText = trim($od['text']);
+                    $cleanOd = preg_replace('/^[a-z][\.\)\:\-\s]+/i', '', $odText);
+                    foreach ($ansParts as $ap) {
+                        if (strcasecmp($odText, $ap) === 0 || strcasecmp($cleanOd, $ap) === 0 || strcasecmp($od['id'], $ap) === 0 || strcasecmp($letter, $ap) === 0) {
+                            $correctOptionIds[] = $od['id'];
+                            break;
+                        }
                     }
                 }
             }
@@ -934,30 +956,48 @@ if ($action === 'create' && $_isTeacherRole) {
                 if ($apClean !== '') $rawAcceptable[] = $apClean;
             }
             $rawAcceptable = array_values(array_unique($rawAcceptable));
+        } elseif (empty($rawAcceptable) && $qType === 'enumeration' && !empty($rawCorrText)) {
+            $rawAcceptable = array_values(array_filter(array_map('trim', preg_split('/[,;\n\r]+/', $rawCorrText))));
         }
 
         $calcTruth = null;
         if (isset($qitem['truth_value']) && $qitem['truth_value'] !== null && $qitem['truth_value'] !== '') {
-            $calcTruth = intval($qitem['truth_value']) ? '1' : '0';
+            $calcTruth = (intval($qitem['truth_value']) === 1 || $qitem['truth_value'] === '1' || $qitem['truth_value'] === true || strtolower((string)$qitem['truth_value']) === 'true') ? '1' : '0';
         } elseif ($qType === 'true_false' || $qType === 'tf' || $qType === 'boolean') {
             $calcTruth = in_array(strtolower($rawCorrText), ['true', 't', '1']) ? '1' : '0';
         } elseif ($qType === 'modified_true_false') {
-            $calcTruth = (stripos($rawCorrText, 'false') !== false) ? '0' : '1';
+            $calcTruth = (stripos($rawCorrText, 'false') !== false || stripos($rawCorrText, 'modified') !== false) ? '0' : '1';
         }
         $truthVal = $calcTruth !== null ? $calcTruth : 'NULL';
 
         $incPhrase = $conn->real_escape_string(trim($qitem['incorrect_phrase'] ?? ''));
         $rawCorrRep = trim($qitem['correct_replacement'] ?? '');
         if ($qType === 'modified_true_false' && empty($rawCorrRep) && !empty($rawCorrText)) {
-            if (preg_match('/false\s*[\(\—\-\:\,]\s*([^)]*)\)?/i', $rawCorrText, $m)) {
+            if (preg_match('/(?:false|modified|replace)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i', $rawCorrText, $m) || preg_match('/\(([^)]+)\)/', $rawCorrText, $m)) {
                 $rawCorrRep = trim($m[1]);
             }
+        }
+        if ($qType === 'modified_true_false' && $calcTruth === '1') {
+            $rawCorrRep = '';
         }
         $corrRep = $conn->real_escape_string($rawCorrRep);
 
         $acceptableJson= $conn->real_escape_string(json_encode($rawAcceptable));
         $matchingJson  = $conn->real_escape_string(json_encode($qitem['matching_pairs'] ?? []));
-        $rubricJson    = $conn->real_escape_string(json_encode($qitem['rubric_json'] ?? []));
+        $rawRubric     = $qitem['rubric_json'] ?? [];
+        if (empty($rawRubric) && !empty($qitem['rubric_text'])) {
+            $rawRubric = [];
+            $critParts = preg_split('/[,;]/', (string)$qitem['rubric_text']);
+            foreach ($critParts as $cp) {
+                if (preg_match('/(.+?)\s*[\(\[]\s*(\d+(?:\.\d+)?)\s*(?:pts?|points?)?\s*[\)\]]/i', $cp, $cm)) {
+                    $rawRubric[] = [
+                        'criterion' => trim($cm[1]),
+                        'points'    => floatval($cm[2])
+                    ];
+                }
+            }
+        }
+        $rubricJson    = $conn->real_escape_string(json_encode($rawRubric));
         $reqConceptsJson=$conn->real_escape_string(json_encode($qitem['required_concepts'] ?? []));
         $legacyOpts    = $conn->real_escape_string(json_encode(array_column($optsData, 'text') ?: ($qitem['options'] ?? [])));
         $legacyCorrect = $conn->real_escape_string($rawCorrText);
@@ -1632,7 +1672,14 @@ if ($action === 'log_violation') {
         $sw = intval($row['tab_switches'] ?? 0);
         $fs = intval($row['fullscreen_exits'] ?? 0);
     }
-    echo json_encode(['success' => true, 'tab_switches' => $sw, 'fullscreen_exits' => $fs, 'limit_reached' => ($sw >= 3)]);
+    $totalViolations = $sw + $fs;
+    echo json_encode([
+        'success'          => true,
+        'tab_switches'     => $sw,
+        'fullscreen_exits' => $fs,
+        'total_violations' => $totalViolations,
+        'limit_reached'    => ($totalViolations >= 3 || $sw >= 3 || $fs >= 3)
+    ]);
     exit;
 }
 
@@ -1676,7 +1723,36 @@ if ($action === 'submit') {
         $totalPossible += $pts;
 
         $type = strtolower(trim($q['question_type'] ?? 'multiple_choice'));
-        $topic = trim($q['topic'] ?: 'General');
+        $rawTopic = trim($q['topic'] ?? '');
+        if (empty($rawTopic) || strtolower($rawTopic) === 'general') {
+            // Infer intelligent topic from module, quiz title, or class subject
+            if (!empty($quiz['module_id'])) {
+                $mLookup = $conn->query("SELECT title, topic FROM class_modules WHERE id=" . intval($quiz['module_id']) . " LIMIT 1");
+                if ($mLookup && ($mRow = $mLookup->fetch_assoc())) {
+                    $mTopic = trim($mRow['topic'] ?? '');
+                    if (!empty($mTopic) && strtolower($mTopic) !== 'general') {
+                        $rawTopic = $mTopic;
+                    } elseif (!empty($mRow['title'])) {
+                        $cleanMTitle = preg_replace('/[_\-]+/i', ' ', preg_replace('/\.[a-z0-9]+$/i', '', $mRow['title']));
+                        $rawTopic = ucwords(strtolower(trim($cleanMTitle))) . " Core Principles";
+                    }
+                }
+            }
+            if (empty($rawTopic) || strtolower($rawTopic) === 'general') {
+                $qTitleClean = trim($quiz['title'] ?? '');
+                if (!empty($qTitleClean) && strtolower($qTitleClean) !== 'quiz') {
+                    $rawTopic = $qTitleClean;
+                } else {
+                    $clsLookup = $conn->query("SELECT subject, class_name FROM classes WHERE id=$class_id LIMIT 1");
+                    if ($clsLookup && ($cRow = $clsLookup->fetch_assoc())) {
+                        $rawTopic = (!empty($cRow['subject']) ? $cRow['subject'] : $cRow['class_name']) . " Core Concepts";
+                    } else {
+                        $rawTopic = cenlearn_resolve_specific_topic('', $class_id, $conn);
+                    }
+                }
+            }
+        }
+        $topic = cenlearn_resolve_specific_topic($rawTopic, $class_id, $conn);
         $given = $answers[$qId] ?? null;
 
         $eval = evaluateQuestionAuthoritative($q, $given, $modText);
@@ -1728,7 +1804,7 @@ if ($action === 'submit') {
 
     $conn->query("UPDATE quiz_attempts SET status='submitted', tab_switches=$tabSw WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
 
-    // Update topic performance table
+    // Update topic performance table and sync teacher recommendations
     foreach ($topicScores as $tName => $tData) {
         $tEarned = floatval($tData['earned']);
         $tAvail  = floatval($tData['available']);
@@ -1742,6 +1818,24 @@ if ($action === 'submit') {
             total_points_available = total_points_available + $tAvail,
             attempts = attempts + 1,
             last_attempt = NOW()");
+
+        // Record or refresh teacher decision support recommendations
+        $tScorePct = ($tAvail > 0) ? round(($tEarned / $tAvail) * 100, 1) : 0.0;
+        $predPri = ($tScorePct < 50) ? 'High' : (($tScorePct < 75) ? 'Medium' : 'Low');
+        $predNeed = ($predPri === 'High') ? 'Remediation' : (($predPri === 'Medium') ? 'Needs reinforcement' : 'Needs enrichment');
+        $predHrs = ($predPri === 'High') ? 3.5 : (($predPri === 'Medium') ? 2.5 : 1.5);
+        $predDays = ($predPri === 'High') ? 5 : (($predPri === 'Medium') ? 4 : 3);
+        $conn->query("INSERT INTO teacher_study_recommendations (
+            class_id, student_code, topic, predicted_priority, predicted_learning_need,
+            predicted_hours, predicted_days, teacher_action, created_at
+        ) VALUES (
+            $class_id, '$uc', '$escTopic', '$predPri', '$predNeed',
+            $predHrs, $predDays, 'approved', NOW()
+        ) ON DUPLICATE KEY UPDATE
+            predicted_priority = '$predPri',
+            predicted_learning_need = '$predNeed',
+            predicted_hours = $predHrs,
+            predicted_days = $predDays");
     }
 
     // Auto-sync into class_record_scores
@@ -1910,6 +2004,9 @@ if ($action === 'get_submissions') {
                 'options_data'       => $opts,
                 'correct_option_ids' => json_decode($qr['correct_option_ids'] ?? '[]', true) ?: [],
                 'matching_pairs'     => $mPairs,
+                'truth_value'        => isset($qr['truth_value']) && $qr['truth_value'] !== null ? intval($qr['truth_value']) : null,
+                'correct_replacement'=> $qr['correct_replacement'] ?? '',
+                'incorrect_phrase'   => $qr['incorrect_phrase'] ?? '',
                 'acceptable_answers' => json_decode($qr['acceptable_answers'] ?? '[]', true) ?: []
             ];
         }

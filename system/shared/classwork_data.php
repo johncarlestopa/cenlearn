@@ -75,6 +75,13 @@ if(!function_exists('cenlearn_check_identification_match')){
             } elseif ($len >= 4 && levenshtein($givenNorm, $accNorm) <= 1) {
                 return true;
             }
+            $minLen = min(strlen($givenNorm), strlen($accNorm));
+            if ($minLen >= 5 && (strpos($givenNorm, $accNorm) === 0 || strpos($accNorm, $givenNorm) === 0)) {
+                $diff = abs(strlen($givenNorm) - strlen($accNorm));
+                if ($diff <= 3) {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -357,34 +364,72 @@ if(!function_exists('evaluateQuizQuestionInClasswork')){
                 $isCorrect = true;
             }
             $earnedPts = $isCorrect ? $pts : 0;
-        } elseif($type === 'true_false'){
-            $truthVal = intval($qr['truth_value'] ?? 1);
-            $givenStr = strtolower(trim((string)$rawGiven));
-            $isGivenTrue = in_array($givenStr, ['true', 't', '1']);
-            $isGivenFalse = in_array($givenStr, ['false', 'f', '0']);
+        } elseif($type === 'true_false' || $type === 'tf' || $type === 'boolean'){
+            $truthVal = (isset($qr['truth_value']) && $qr['truth_value'] !== null && $qr['truth_value'] !== '') ? ((intval($qr['truth_value']) === 1 || $qr['truth_value'] === '1' || $qr['truth_value'] === true || strtolower((string)$qr['truth_value']) === 'true') ? 1 : 0) : (in_array(strtolower(trim((string)$correct)), ['true', 't', '1']) ? 1 : 0);
+            $isGivenTrue = false;
+            $isGivenFalse = false;
+            if ($rawGiven === true || $rawGiven === 'true' || $rawGiven === 1 || $rawGiven === '1' || $rawGiven === 't') {
+                $isGivenTrue = true;
+            } elseif ($rawGiven === false || $rawGiven === 'false' || $rawGiven === 0 || $rawGiven === '0' || $rawGiven === 'f') {
+                $isGivenFalse = true;
+            } else {
+                $givenStr = strtolower(trim((string)$rawGiven));
+                $isGivenTrue = in_array($givenStr, ['true', 't', '1'], true);
+                $isGivenFalse = in_array($givenStr, ['false', 'f', '0'], true);
+            }
 
             if(($truthVal == 1 && $isGivenTrue) || ($truthVal == 0 && $isGivenFalse)){
                 $isCorrect = true; $earnedPts = $pts;
-            } elseif(in_array(strtolower($correct), ['true', 't', '1']) && $isGivenTrue){
-                $isCorrect = true; $earnedPts = $pts;
-            } elseif(in_array(strtolower($correct), ['false', 'f', '0']) && $isGivenFalse){
-                $isCorrect = true; $earnedPts = $pts;
             }
         } elseif($type === 'modified_true_false'){
-            $truthVal = intval($qr['truth_value'] ?? 1);
-            $givenObj = is_array($rawGiven) ? $rawGiven : (is_string($rawGiven) ? json_decode($rawGiven, true) ?: ['truth' => $rawGiven] : []);
-            $givenTruth = strtolower(trim($givenObj['truth'] ?? ''));
-            $givenCorr  = strtolower(trim($givenObj['correction'] ?? ($givenObj['replacement'] ?? '')));
+            $truthVal = (isset($qr['truth_value']) && $qr['truth_value'] !== null && $qr['truth_value'] !== '') ? ((intval($qr['truth_value']) === 1 || $qr['truth_value'] === '1' || $qr['truth_value'] === true || strtolower((string)$qr['truth_value']) === 'true') ? 1 : 0) : ((stripos($correct, 'false') !== false || stripos($correct, 'modified') !== false) ? 0 : 1);
+            $expectedCorr = trim((string)($qr['correct_replacement'] ?? ''));
+            if (empty($expectedCorr) && !empty($correct)) {
+                if (preg_match('/(?:false|modified|replace)\s*[\(\—\-\:\,]\s*([^)]*)\)?/iu', $correct, $m)) {
+                    $expectedCorr = trim($m[1]);
+                }
+            }
+
+            $givenTruth = '';
+            $givenCorr = '';
+            if (is_array($rawGiven)) {
+                $givenTruth = strtolower(trim((string)($rawGiven['truth'] ?? '')));
+                $givenCorr  = trim((string)($rawGiven['correction'] ?? ($rawGiven['replacement'] ?? '')));
+            } elseif ($rawGiven === false) {
+                $givenTruth = 'false';
+            } elseif ($rawGiven === true) {
+                $givenTruth = 'true';
+            } else {
+                $rawStr = trim((string)$rawGiven);
+                if (preg_match('/^(?:false|modified)\b/i', $rawStr) || stripos($rawStr, 'false') !== false) {
+                    $givenTruth = 'false';
+                    $corrPart = preg_replace('/^(?:false|modified|replace)\s*[\(\—\-\:\,\s]\s*/iu', '', $rawStr);
+                    $givenCorr = trim(rtrim($corrPart, ')'));
+                } elseif (preg_match('/^true\b/i', $rawStr)) {
+                    $givenTruth = 'true';
+                } else {
+                    if ($expectedCorr && cenlearn_check_identification_match($rawStr, $expectedCorr)) {
+                        $givenTruth = 'false';
+                        $givenCorr = $rawStr;
+                    } else {
+                        $givenTruth = strtolower($rawStr);
+                    }
+                }
+            }
 
             if($truthVal == 1){
-                if(in_array($givenTruth, ['true', 't', '1'])){ $isCorrect = true; $earnedPts = $pts; }
+                if(in_array($givenTruth, ['true', 't', '1'], true)){ $isCorrect = true; $earnedPts = $pts; }
             } else {
                 $halfPts = round($pts / 2.0, 2);
-                if(in_array($givenTruth, ['false', 'f', '0'])){
+                if(in_array($givenTruth, ['false', 'f', '0'], true)){
                     $earnedPts += $halfPts;
-                    $expectedCorr = strtolower(trim($qr['correct_replacement'] ?? ''));
-                    if($expectedCorr && (strpos($givenCorr, $expectedCorr) !== false || levenshtein($givenCorr, $expectedCorr) <= 2)){
-                        $earnedPts += ($pts - $halfPts);
+                    if(!empty($expectedCorr)){
+                        if($givenCorr !== '' && cenlearn_check_identification_match($givenCorr, $expectedCorr)){
+                            $earnedPts = $pts;
+                            $isCorrect = true;
+                        }
+                    } else {
+                        $earnedPts = $pts;
                         $isCorrect = true;
                     }
                 }

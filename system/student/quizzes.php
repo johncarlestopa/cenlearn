@@ -34,20 +34,14 @@ if(!empty($classIds)){
     $res = $conn->query("
         SELECT q.*, c.class_name, c.subject,
                (SELECT COUNT(*) FROM quiz_questions WHERE quiz_id = q.id) AS q_count,
-               COALESCE(qs.id, qs_same.id) AS sub_id,
-               COALESCE(qs.score, qs_same.score) AS score,
-               COALESCE(qs.total_points, qs_same.total_points) AS total_points,
-               COALESCE(qs.submitted_at, qs_same.submitted_at) AS submitted_at,
-               COALESCE(qs.is_released, qs_same.is_released, q.scores_released, 0) AS is_released
+               qs.id AS sub_id,
+               qs.score AS score,
+               qs.total_points AS total_points,
+               qs.submitted_at AS submitted_at,
+               COALESCE(qs.is_released, q.scores_released, 0) AS is_released
         FROM quizzes q
         JOIN classes c ON q.class_id = c.id
         LEFT JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = '$uc'
-        LEFT JOIN (
-            SELECT qs2.id, qs2.score, qs2.total_points, qs2.submitted_at, COALESCE(qs2.is_released, 0) AS is_released, LOWER(TRIM(q2.title)) AS title_clean
-            FROM quiz_submissions qs2
-            JOIN quizzes q2 ON qs2.quiz_id = q2.id
-            WHERE qs2.student_code = '$uc'
-        ) qs_same ON qs_same.title_clean = LOWER(TRIM(q.title))
         WHERE q.is_active = 1 $whereClass
         GROUP BY q.id
         ORDER BY q.created_at DESC
@@ -62,6 +56,7 @@ if(!empty($classIds)){
 // Stats calculation
 $totalQuizzes = count($quizzes);
 $availableQuizzes = 0;
+$upcomingQuizzes = 0;
 $completedQuizzes = 0;
 $missedQuizzes = 0;
 $totalScoreEarned = 0;
@@ -70,6 +65,7 @@ $totalScorePossible = 0;
 foreach($quizzes as $qz){
     $isSubmitted = !empty($qz['sub_id']);
     $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
+    $isUpcoming = !empty($qz['start_date']) && strtotime($qz['start_date']) > time();
     $isReleased = intval($qz['is_released'] ?? 0) === 1;
     
     if($isSubmitted){
@@ -80,6 +76,8 @@ foreach($quizzes as $qz){
         }
     } elseif($isDue){
         $missedQuizzes++;
+    } elseif($isUpcoming){
+        $upcomingQuizzes++;
     } else {
         $availableQuizzes++;
     }
@@ -722,6 +720,9 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <div class="quiz-tabs">
         <button class="quiz-tab-btn active" onclick="filterQuizCards('all', this)">All (<?php echo count($quizzes); ?>)</button>
         <button class="quiz-tab-btn" onclick="filterQuizCards('available', this)">Available (<?php echo $availableQuizzes; ?>)</button>
+        <?php if($upcomingQuizzes > 0): ?>
+        <button class="quiz-tab-btn" onclick="filterQuizCards('scheduled', this)">Upcoming (<?php echo $upcomingQuizzes; ?>)</button>
+        <?php endif; ?>
         <button class="quiz-tab-btn" onclick="filterQuizCards('completed', this)">Completed (<?php echo $completedQuizzes; ?>)</button>
       </div>
     </div>
@@ -786,7 +787,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
               <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(217,119,6,0.25);padding:7px 13px;font-size:12px;" onclick="showPendingReleaseNotice(<?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-info-circle"></i> Status Info</button>
             <?php endif; ?>
           <?php elseif($isUpcoming): ?>
-            <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
+            <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;font-weight:700;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
           <?php elseif(!$isDue): ?>
             <?php 
               $isDueSoon = $qz['due_date'] && (strtotime($qz['due_date']) - time() <= 172800);
@@ -794,7 +795,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
             <?php if($isDueSoon): ?>
               <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1.5px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Due Soon</span>
             <?php else: ?>
-              <span class="status-pill" style="background:#faf5ff;color:#7c3aed;border:1.5px solid #d8b4fe;font-weight:700;"><i class="fa fa-bolt"></i> Coming Quiz</span>
+              <span class="status-pill" style="background:#ecfdf5;color:#059669;border:1.5px solid #a7f3d0;font-weight:700;"><i class="fa fa-check-circle"></i> Available</span>
             <?php endif; ?>
             <button class="btn-take-quiz" onclick="takeQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-pencil"></i> Take Quiz</button>
           <?php else: ?>
@@ -994,7 +995,7 @@ var _studentCode = <?php echo json_encode(trim($user['user_code'])); ?>;
 function clearClipboard(){
   try {
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText('⚠️ CenLearn Anti-Cheat: Screen capture and copying are strictly disabled during quizzes.').catch(function(){});
+      navigator.clipboard.writeText('⚠️ CenLearn Anti-Cheat: Screen capture, copying, and shortcuts are strictly prohibited during exams.').catch(function(){});
     }
   } catch(e){}
 }
@@ -1005,19 +1006,25 @@ function showBlurShield(reason, isAutoSubmitting){
   var reasonEl = document.getElementById('quizBlurShieldReason');
   var countEl = document.getElementById('quizBlurShieldCountText');
   var resumeBtn = document.getElementById('btnResumeQuiz');
+  var takeBody = document.getElementById('takeQuizBody');
+  var cardArea = document.getElementById('quizQuestionCardArea');
   if(!shield) return;
 
-  if(reason && reasonEl) reasonEl.innerHTML = escapeCqHtml(reason);
-  if(countEl) countEl.textContent = 'Violation ' + Math.min(_tabSwitches, 3) + ' of 3 recorded';
+  if(takeBody){ takeBody.style.filter = 'blur(25px)'; takeBody.style.pointerEvents = 'none'; }
+  if(cardArea){ cardArea.style.filter = 'blur(25px)'; cardArea.style.pointerEvents = 'none'; }
 
-  if(isAutoSubmitting){
+  if(reason && reasonEl) reasonEl.innerHTML = escapeCqHtml(reason);
+  var totalV = (_tabSwitches || 0) + (_fsExits || 0);
+  if(countEl) countEl.textContent = 'Violation ' + Math.min(totalV, 3) + ' of 3 recorded';
+
+  if(isAutoSubmitting || totalV >= 3){
     if(resumeBtn){
       resumeBtn.disabled = true;
       resumeBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Violations limit reached! Submitting quiz...';
     }
   } else if(resumeBtn){
     resumeBtn.disabled = false;
-    resumeBtn.innerHTML = '<i class="fa fa-arrow-circle-right"></i> Return to Quiz &amp; Resume Fullscreen';
+    resumeBtn.innerHTML = '<i class="fa fa-arrows-alt"></i> Re-Enter Fullscreen &amp; Resume Quiz';
   }
 
   shield.style.display = 'flex';
@@ -1026,17 +1033,28 @@ function showBlurShield(reason, isAutoSubmitting){
 function hideBlurShield(){
   var shield = document.getElementById('quizBlurShield');
   if(shield) shield.style.display = 'none';
+  var takeBody = document.getElementById('takeQuizBody');
+  var cardArea = document.getElementById('quizQuestionCardArea');
+  if(takeBody){ takeBody.style.filter = ''; takeBody.style.pointerEvents = ''; }
+  if(cardArea){ cardArea.style.filter = ''; cardArea.style.pointerEvents = ''; }
 }
 
 function resumeQuizFromShield(){
-  if(_tabSwitches >= 3){
+  var totalV = (_tabSwitches || 0) + (_fsExits || 0);
+  if(totalV >= 3){
     executeFinalSubmit();
     return;
   }
   hideBlurShield();
   var docEl = document.documentElement;
-  if(docEl.requestFullscreen) docEl.requestFullscreen().catch(function(){});
-  else if(docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+  var p = (docEl.requestFullscreen) ? docEl.requestFullscreen() : (docEl.webkitRequestFullscreen ? docEl.webkitRequestFullscreen() : null);
+  if(p && p.then){
+    p.then(function(){
+      if(navigator.keyboard && navigator.keyboard.lock){
+        navigator.keyboard.lock(['Escape', 'AltLeft', 'AltRight', 'Tab']).catch(function(){});
+      }
+    }).catch(function(){});
+  }
 }
 
 function recordViolation(reason, type){
@@ -1044,20 +1062,24 @@ function recordViolation(reason, type){
   var now = Date.now();
   // Debounce rapid dual events (e.g. blur + visibilitychange within 1.2s)
   if(now - _lastViolationTime < 1200){
-    showBlurShield(reason, _tabSwitches >= 3);
+    showBlurShield(reason, ((_tabSwitches || 0) + (_fsExits || 0)) >= 3);
     return;
   }
   _lastViolationTime = now;
-  _tabSwitches++;
+  if(type !== 'fullscreen_exit'){
+    _tabSwitches++;
+  }
+
+  var totalV = (_tabSwitches || 0) + (_fsExits || 0);
 
   var vBar = document.getElementById('quizViolationBar');
   var vMsg = document.getElementById('quizViolationMsg');
   if(vBar && vMsg){
-    vMsg.innerHTML = '<i class="fa fa-exclamation-triangle"></i> <strong>Warning:</strong> ' + _tabSwitches + ' of 3 allowed violations (' + escapeCqHtml(reason) + ') recorded!';
+    vMsg.innerHTML = '<i class="fa fa-exclamation-triangle"></i> <strong>Warning:</strong> ' + Math.min(totalV, 3) + ' of 3 allowed violations (' + escapeCqHtml(reason) + ') recorded!';
     vBar.style.display = 'flex';
   }
 
-  showBlurShield(reason, _tabSwitches >= 3);
+  showBlurShield(reason, totalV >= 3);
 
   $.post(QUIZ_HANDLER_URL, {
     action: 'log_violation',
@@ -1077,6 +1099,7 @@ function _onVisibilityChange(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
   if(document.hidden){
     clearClipboard();
+    showBlurShield('Tab switch, window minimization, or app switch detected! Navigating away is strictly prohibited.', false);
     recordViolation('Tab switch, window minimization, or app switch detected', 'tab_switch');
   }
 }
@@ -1084,21 +1107,29 @@ function _onVisibilityChange(){
 function _onWindowBlur(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
   clearClipboard();
+  showBlurShield('Window focus lost! Alt-Tabbing, application switching, or screen capture tools are strictly prohibited.', false);
   recordViolation('Window focus lost! Alt-Tabbing, application switching, or screen capture tools are strictly prohibited', 'blur');
 }
 
 function _onFsChange(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
-  if(!document.fullscreenElement && !document.webkitFullscreenElement){
+  var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+  if(!isFs){
     _fsExits++;
-    $.post(QUIZ_HANDLER_URL, { action: 'log_violation', quiz_id: _quizId, type: 'fullscreen_exit' });
+    clearClipboard();
     var vBar = document.getElementById('quizViolationBar');
     var vMsg = document.getElementById('quizViolationMsg');
     if(vBar && vMsg){
       vMsg.innerHTML = '<i class="fa fa-exclamation-triangle"></i> <strong>Warning:</strong> Fullscreen exited (' + _fsExits + 'x)! Please maintain fullscreen.';
       vBar.style.display = 'flex';
     }
-    showBlurShield('Fullscreen was exited! Fullscreen mode is mandatory during the exam.', false);
+    showBlurShield('Fullscreen was exited! Fullscreen mode is strictly mandatory during the exam.', false);
+    recordViolation('Fullscreen exited (' + _fsExits + 'x)', 'fullscreen_exit');
+  } else {
+    // Re-locked in fullscreen - lock keyboard if supported
+    if(navigator.keyboard && navigator.keyboard.lock){
+      navigator.keyboard.lock(['Escape', 'AltLeft', 'AltRight', 'Tab']).catch(function(){});
+    }
   }
 }
 
@@ -1110,79 +1141,137 @@ function _onKeyDown(e){
     e.preventDefault();
     e.stopPropagation();
     if(e.stopImmediatePropagation) e.stopImmediatePropagation();
-    var vBar = document.getElementById('quizViolationBar');
-    var vMsg = document.getElementById('quizViolationMsg');
-    if(vBar && vMsg){
-      vMsg.innerHTML = '<i class="fa fa-ban"></i> The Escape (ESC) key is disabled during the exam.';
-      vBar.style.display = 'flex';
-    }
+    clearClipboard();
+    recordViolation('Escape (ESC) key pressed', 'esc');
+    showBlurShield('The Escape (ESC) key is disabled during the exam. Fullscreen mode must be maintained.', false);
     return false;
   }
 
-  // 2. DISABLE SCREENSHOT (PrintScreen / PrtScn)
-  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44){
+  // 2. DISABLE SCREENSHOT (PrintScreen / PrtScn / Snapshot)
+  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44 || e.code === 'Snapshot'){
     e.preventDefault();
     e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
     clearClipboard();
     recordViolation('Screenshot attempt detected (PrintScreen key blocked)', 'screenshot');
+    showBlurShield('Screenshot attempt detected! Screen captures are strictly prohibited.', false);
     return false;
   }
 
-  // 3. DISABLE SNIPPING TOOL (Win + Shift + S) & SCREEN CAPTURE (Win + G)
-  if((e.key === 'S' || e.key === 's' || e.code === 'KeyS') && e.shiftKey && (e.metaKey || e.key === 'Meta')){
+  // 3. DISABLE WINDOWS KEY, SNIPPING TOOL (Win + Shift + S) & SCREEN CAPTURE (Win + G, macOS Cmd+Shift+3/4/5)
+  if(e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight' || e.keyCode === 91 || e.keyCode === 92){
     e.preventDefault();
     e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    clearClipboard();
+    recordViolation('Windows Key / Screen capture shortcut detected', 'screenshot');
+    showBlurShield('Windows Key / System shortcuts are disabled during the exam.', false);
+    return false;
+  }
+  if((e.key === 'S' || e.key === 's' || e.code === 'KeyS') && (e.shiftKey || e.metaKey) && (e.metaKey || e.ctrlKey || e.altKey)){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
     clearClipboard();
     recordViolation('Screen capture shortcut detected (Snipping Tool blocked)', 'screenshot');
+    showBlurShield('Screen capture tools (Snipping Tool) are strictly prohibited.', false);
     return false;
   }
   if((e.key === 'G' || e.key === 'g' || e.code === 'KeyG') && (e.metaKey || e.key === 'Meta')){
     e.preventDefault();
     e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    clearClipboard();
     recordViolation('Screen capture shortcut blocked', 'screenshot');
     return false;
   }
+  if(e.metaKey && e.shiftKey && (e.key === '3' || e.key === '4' || e.key === '5')){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    clearClipboard();
+    recordViolation('macOS screen capture shortcut blocked', 'screenshot');
+    return false;
+  }
 
-  // 4. DISABLE ALT+TAB & ALT KEY NAVIGATION COMBINATIONS
-  if(e.altKey){
-    if(e.key === 'Tab' || e.code === 'Tab' || e.key === 'Escape' || e.code === 'Escape' || e.key === 'F4' || e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+  // 4. DISABLE ALL ALT KEY COMBINATIONS & ALT+TAB
+  if(e.altKey || e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight' || e.keyCode === 18){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    clearClipboard();
+    recordViolation('Alt key / Alt+Tab shortcut blocked', 'alt_tab');
+    showBlurShield('Alt key navigation and Alt+Tab are strictly prohibited during the exam.', false);
+    return false;
+  }
+
+  // 5. DISABLE TAB KEY (outside inputs to prevent cycling away)
+  if(e.key === 'Tab' || e.code === 'Tab' || e.keyCode === 9){
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if(tag !== 'input' && tag !== 'textarea'){
       e.preventDefault();
       e.stopPropagation();
-      recordViolation('Alt+Tab or Alt navigation shortcut blocked', 'alt_tab');
       return false;
     }
   }
 
-  // 5. DISABLE PRINT (Ctrl+P / Cmd+P) & SAVE (Ctrl+S / Cmd+S)
-  if((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 's' || e.key === 'S')){
+  // 6. DISABLE FUNCTION KEYS (F1-F12: F5 reload, F11 fullscreen, F12 devtools)
+  if(/^F([1-9]|1[0-2])$/i.test(e.key) || (e.keyCode >= 112 && e.keyCode <= 123)){
     e.preventDefault();
     e.stopPropagation();
-    recordViolation('Print / Save shortcut blocked', 'screenshot');
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if(e.key === 'F12' || e.keyCode === 123){
+      recordViolation('Developer Tools shortcut blocked (F12)', 'devtools');
+    } else if(e.key === 'F11' || e.keyCode === 122){
+      recordViolation('Fullscreen toggle key blocked (F11)', 'fullscreen');
+    } else if(e.key === 'F5' || e.keyCode === 116){
+      recordViolation('Page reload key blocked (F5)', 'reload');
+    }
     return false;
   }
 
-  // 6. DISABLE DEVELOPER TOOLS & VIEW SOURCE
-  if(e.key === 'F12' ||
-     ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) ||
-     ((e.ctrlKey || e.metaKey) && (e.key === 'u' || e.key === 'U'))){
-    e.preventDefault();
-    e.stopPropagation();
-    recordViolation('Developer tools / View source shortcut blocked', 'devtools');
-    return false;
+  // 7. DISABLE BROWSER SHORTCUTS (Print, Save, View Source, Reload, DevTools)
+  if(e.ctrlKey || e.metaKey){
+    var k = (e.key || '').toLowerCase();
+    if(k === 'p' || k === 's' || k === 'u' || k === 'r'){
+      e.preventDefault();
+      e.stopPropagation();
+      if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+      recordViolation('Browser shortcut (' + (e.ctrlKey ? 'Ctrl+' : 'Cmd+') + k.toUpperCase() + ') blocked', 'shortcut');
+      return false;
+    }
+    if(e.shiftKey && (k === 'i' || k === 'j' || k === 'c')){
+      e.preventDefault();
+      e.stopPropagation();
+      if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+      recordViolation('Developer Tools shortcut blocked', 'devtools');
+      return false;
+    }
+    // Block copy / cut / paste outside inputs
+    if(k === 'c' || k === 'x' || k === 'v' || k === 'a'){
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if(tag !== 'input' && tag !== 'textarea'){
+        e.preventDefault();
+        e.stopPropagation();
+        clearClipboard();
+        return false;
+      }
+    }
   }
 
   // Allow question stepper left/right arrow navigation if not typing in input/textarea
-  var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-  if(tag !== 'input' && tag !== 'textarea'){
-    if(e.key === 'ArrowLeft') prevQuestion();
-    else if(e.key === 'ArrowRight') nextQuestion();
+  var curTag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if(curTag !== 'input' && curTag !== 'textarea'){
+    if(typeof prevQuestion === 'function' && e.key === 'ArrowLeft') prevQuestion();
+    else if(typeof nextQuestion === 'function' && e.key === 'ArrowRight') nextQuestion();
   }
 }
 
 function _onKeyUp(e){
   if(!_proctoringActive) return;
-  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44){
+  if(e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44 || e.code === 'Snapshot'){
     clearClipboard();
+    showBlurShield('Screenshot attempt detected! Screen captures are strictly prohibited.', false);
   }
 }
 
@@ -1208,6 +1297,15 @@ function _onDragStart(e){
   return false;
 }
 
+function _onSelectStart(e){
+  if(!_proctoringActive) return;
+  var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if(tag !== 'input' && tag !== 'textarea'){
+    e.preventDefault();
+    return false;
+  }
+}
+
 function populateWatermark(){
   var layer = document.getElementById('quizWatermarkLayer');
   if(!layer) return;
@@ -1231,16 +1329,42 @@ function startQuizProctoring(initSwitches){
 
   hideBlurShield();
 
+  // Try keyboard lock in fullscreen if supported
+  if(navigator.keyboard && navigator.keyboard.lock){
+    navigator.keyboard.lock(['Escape', 'AltLeft', 'AltRight', 'Tab']).catch(function(){});
+  }
+
+  // Enforce fullscreen requirement immediately
+  var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+  if(!isFs){
+    var docEl = document.documentElement;
+    var p = (docEl.requestFullscreen) ? docEl.requestFullscreen() : (docEl.webkitRequestFullscreen ? docEl.webkitRequestFullscreen() : null);
+    if(p && p.then){
+      p.then(function(){
+        if(navigator.keyboard && navigator.keyboard.lock){
+          navigator.keyboard.lock(['Escape', 'AltLeft', 'AltRight', 'Tab']).catch(function(){});
+        }
+      }).catch(function(){
+        showBlurShield('Fullscreen mode is strictly mandatory during quizzes. Click below to enter fullscreen and begin.', false);
+      });
+    } else {
+      showBlurShield('Fullscreen mode is strictly mandatory during quizzes. Click below to enter fullscreen and begin.', false);
+    }
+  }
+
   document.addEventListener('visibilitychange', _onVisibilityChange);
   window.addEventListener('blur', _onWindowBlur);
   document.addEventListener('fullscreenchange', _onFsChange);
   document.addEventListener('webkitfullscreenchange', _onFsChange);
+  document.addEventListener('mozfullscreenchange', _onFsChange);
+  document.addEventListener('MSFullscreenChange', _onFsChange);
   window.addEventListener('keydown', _onKeyDown, true);
   window.addEventListener('keyup', _onKeyUp, true);
   window.addEventListener('contextmenu', _onContextMenu, true);
   window.addEventListener('copy', _onCopy, true);
   window.addEventListener('cut', _onCopy, true);
   window.addEventListener('dragstart', _onDragStart, true);
+  window.addEventListener('selectstart', _onSelectStart, true);
 }
 
 function stopQuizProctoring(){
@@ -1252,16 +1376,23 @@ function stopQuizProctoring(){
 
   hideBlurShield();
 
+  if(navigator.keyboard && navigator.keyboard.unlock){
+    try { navigator.keyboard.unlock(); } catch(e){}
+  }
+
   document.removeEventListener('visibilitychange', _onVisibilityChange);
   window.removeEventListener('blur', _onWindowBlur);
   document.removeEventListener('fullscreenchange', _onFsChange);
   document.removeEventListener('webkitfullscreenchange', _onFsChange);
+  document.removeEventListener('mozfullscreenchange', _onFsChange);
+  document.removeEventListener('MSFullscreenChange', _onFsChange);
   window.removeEventListener('keydown', _onKeyDown, true);
   window.removeEventListener('keyup', _onKeyUp, true);
   window.removeEventListener('contextmenu', _onContextMenu, true);
   window.removeEventListener('copy', _onCopy, true);
   window.removeEventListener('cut', _onCopy, true);
   window.removeEventListener('dragstart', _onDragStart, true);
+  window.removeEventListener('selectstart', _onSelectStart, true);
 
   if(document.fullscreenElement || document.webkitFullscreenElement){
     if(document.exitFullscreen) document.exitFullscreen().catch(function(){});

@@ -8,7 +8,7 @@
  */
 
 if (!defined('CENLEARN_SCHEMA_VERSION')) {
-    define('CENLEARN_SCHEMA_VERSION', 20);
+    define('CENLEARN_SCHEMA_VERSION', 21);
 }
 
 if (!function_exists('cenlearn_sync_schema')) {
@@ -605,6 +605,70 @@ if (!function_exists('cenlearn_sync_schema')) {
                     KEY `idx_rec_class_stu` (`class_id`,`student_code`),
                     KEY `idx_rec_topic` (`topic`),
                     KEY `idx_rec_action` (`teacher_action`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // 35. Personalized Adaptive Study Plan Records
+                "CREATE TABLE IF NOT EXISTS `study_plan_records` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `student_id` int(11) DEFAULT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `class_id` int(11) NOT NULL,
+                    `subject_id` int(11) DEFAULT NULL,
+                    `topic_id` int(11) DEFAULT NULL,
+                    `topic_name` varchar(255) NOT NULL,
+                    `baseline_score` decimal(5,2) NOT NULL DEFAULT 0.00,
+                    `target_score` decimal(5,2) NOT NULL DEFAULT 80.00,
+                    `learning_need` enum('REMEDIATION','REINFORCEMENT','ENRICHMENT') NOT NULL DEFAULT 'REINFORCEMENT',
+                    `priority` enum('HIGH','MEDIUM','LOW') NOT NULL DEFAULT 'MEDIUM',
+                    `recommended_hours` decimal(4,1) NOT NULL DEFAULT 2.0,
+                    `recommended_days` int(11) NOT NULL DEFAULT 4,
+                    `learning_objective` text NOT NULL,
+                    `reason` text NOT NULL,
+                    `model_version` varchar(50) DEFAULT 'v2.0-adaptive',
+                    `model_confidence` decimal(5,2) DEFAULT NULL,
+                    `status` enum('NOT_STARTED','IN_PROGRESS','COMPLETED','PARTIALLY_COMPLETED','ABANDONED') NOT NULL DEFAULT 'NOT_STARTED',
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `completed_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_spr_stu` (`student_code`),
+                    KEY `idx_spr_class` (`class_id`),
+                    KEY `idx_spr_topic` (`topic_name`),
+                    KEY `idx_spr_status` (`status`),
+                    KEY `idx_spr_class_stu_topic` (`class_id`, `student_code`, `topic_name`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // 36. Day-by-Day Adaptive Study Plan Activities
+                "CREATE TABLE IF NOT EXISTS `study_plan_activities` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `study_plan_id` int(11) NOT NULL,
+                    `day_number` int(11) NOT NULL DEFAULT 1,
+                    `activity_type` enum('MODULE_REVIEW','CONCEPT_REVIEW','GUIDED_EXAMPLE','BASIC_PRACTICE','TARGETED_PRACTICE','QUIZ','MISTAKE_REVIEW','REASSESSMENT','ADVANCED_READING','CHALLENGE_ACTIVITY','APPLICATION') NOT NULL,
+                    `title` varchar(255) NOT NULL,
+                    `description` text DEFAULT NULL,
+                    `module_id` int(11) DEFAULT NULL,
+                    `quiz_id` int(11) DEFAULT NULL,
+                    `estimated_minutes` int(11) NOT NULL DEFAULT 30,
+                    `completed` tinyint(1) NOT NULL DEFAULT 0,
+                    `completed_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_spa_plan` (`study_plan_id`),
+                    KEY `idx_spa_day` (`day_number`),
+                    KEY `idx_spa_comp` (`completed`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
+                // 37. Pre/Post Study Plan Learning Outcomes & Gains
+                "CREATE TABLE IF NOT EXISTS `study_plan_outcomes` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `study_plan_id` int(11) NOT NULL,
+                    `pre_score` decimal(5,2) NOT NULL DEFAULT 0.00,
+                    `post_score` decimal(5,2) NOT NULL DEFAULT 0.00,
+                    `improvement` decimal(5,2) NOT NULL DEFAULT 0.00,
+                    `completion_rate` decimal(5,2) NOT NULL DEFAULT 0.00,
+                    `target_achieved` tinyint(1) NOT NULL DEFAULT 0,
+                    `learning_gain` enum('SIGNIFICANT','MODERATE','MINIMAL','NONE') NOT NULL DEFAULT 'NONE',
+                    `evaluated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_spo_plan` (`study_plan_id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             ];
 
@@ -801,6 +865,16 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'is_archived'     => 'tinyint(1) NOT NULL DEFAULT 0',
                 'school_year'     => "varchar(20) DEFAULT NULL",
                 'schedule_json'   => "text DEFAULT NULL"
+            ]);
+
+            // Teacher study recommendations compatibility
+            safeAddColumns($conn, 'teacher_study_recommendations', [
+                'study_plan_id'          => 'int(11) DEFAULT NULL',
+                'teacher_id'             => 'int(11) DEFAULT NULL',
+                'modified_learning_need' => 'varchar(100) DEFAULT NULL',
+                'modified_priority'      => 'varchar(20) DEFAULT NULL',
+                'modified_hours'         => 'decimal(4,1) DEFAULT NULL',
+                'modified_days'          => 'int(11) DEFAULT NULL'
             ]);
 
             try {

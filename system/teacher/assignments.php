@@ -23,7 +23,7 @@ if($isDeptHead && $deptEsc !== ''){
         WHERE (UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$tc')) OR u.department = '$deptEsc' OR c.program_code = '$deptEsc' OR '$role' = 'SUPERADMIN') 
           AND (c.is_archived = 0 OR c.is_archived IS NULL)
           AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
-        ORDER BY c.class_name ASC, c.section ASC
+        ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
     ");
 } else {
     $classesQ = $conn->query("
@@ -32,7 +32,7 @@ if($isDeptHead && $deptEsc !== ''){
         WHERE UPPER(TRIM(teacher_code)) = UPPER(TRIM('$tc')) 
           AND (is_archived = 0 OR is_archived IS NULL)
           AND (is_subject_only = 0 OR is_subject_only IS NULL)
-        ORDER BY class_name ASC, section ASC
+        ORDER BY CAST(NULLIF(year_level, '') AS UNSIGNED) DESC, year_level DESC, section ASC, class_name ASC
     ");
 }
 $classes = [];
@@ -521,10 +521,34 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
       <div class="qz-filter-group">
         <select class="qz-select" onchange="applyFilters()" id="filterClass">
           <option value="0">All Classes</option>
-          <?php foreach($classes as $c): ?>
-            <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] === $classFilter ? 'selected' : ''; ?>>
-              <?php echo htmlspecialchars($c['class_name'].' ('.$c['subject'].')'); ?>
-            </option>
+          <?php 
+          $asFilterByYear = [];
+          foreach($classes as $c) {
+            $yr = trim($c['year_level'] ?? '');
+            $yKey = ($yr !== '' && $yr !== '0') ? $yr : 'Other';
+            $asFilterByYear[$yKey][] = $c;
+          }
+          foreach($asFilterByYear as $yKey => $cList):
+            $grpTitle = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year Classes') : 'Other Classes';
+          ?>
+            <optgroup label="<?php echo htmlspecialchars($grpTitle); ?>">
+              <?php foreach($cList as $c): 
+                $cName = trim($c['class_name'] ?? '');
+                $course = trim($c['program_code'] ?? '');
+                $yr = trim($c['year_level'] ?? '');
+                $sec = trim($c['section'] ?? '');
+                $parts = [];
+                if ($course !== '') $parts[] = $course;
+                if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+                if ($sec !== '') $parts[] = 'Sec ' . $sec;
+                $detailStr = implode(' - ', $parts);
+                $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+              ?>
+                <option value="<?php echo $c['id']; ?>" <?php echo $c['id'] === $classFilter ? 'selected' : ''; ?>>
+                  <?php echo htmlspecialchars($displayLabel); ?>
+                </option>
+              <?php endforeach; ?>
+            </optgroup>
           <?php endforeach; ?>
         </select>
 
@@ -667,23 +691,34 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
             <label style="font-weight:700; font-size:12px; color:#1e293b;"><i class="fa fa-graduation-cap" style="color:#10b981;"></i> Target Class to Add / Assign <span class="text-danger">*</span></label>
             <select class="form-control-custom" id="asClassId" required style="border-radius:8px; font-size:13px; height:40px;">
               <option value="">Select Target Class...</option>
-              <?php foreach($classes as $c): 
-                $cName = trim($c['class_name'] ?? '');
-                $course = trim($c['program_code'] ?? '');
+              <?php 
+              $asCreateByYear = [];
+              foreach($classes as $c) {
                 $yr = trim($c['year_level'] ?? '');
-                $sec = trim($c['section'] ?? '');
-                
-                $parts = [];
-                if ($course !== '') $parts[] = $course;
-                if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
-                if ($sec !== '') $parts[] = 'Section ' . $sec;
-                
-                $detailStr = implode(' - ', $parts);
-                $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+                $yKey = ($yr !== '' && $yr !== '0') ? $yr : 'Other';
+                $asCreateByYear[$yKey][] = $c;
+              }
+              foreach($asCreateByYear as $yKey => $cList):
+                $grpTitle = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year Classes') : 'Other Classes';
               ?>
-                <option value="<?php echo $c['id']; ?>">
-                  <?php echo htmlspecialchars($displayLabel); ?>
-                </option>
+                <optgroup label="<?php echo htmlspecialchars($grpTitle); ?>">
+                  <?php foreach($cList as $c): 
+                    $cName = trim($c['class_name'] ?? '');
+                    $course = trim($c['program_code'] ?? '');
+                    $yr = trim($c['year_level'] ?? '');
+                    $sec = trim($c['section'] ?? '');
+                    $parts = [];
+                    if ($course !== '') $parts[] = $course;
+                    if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+                    if ($sec !== '') $parts[] = 'Section ' . $sec;
+                    $detailStr = implode(' - ', $parts);
+                    $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+                  ?>
+                    <option value="<?php echo $c['id']; ?>">
+                      <?php echo htmlspecialchars($displayLabel); ?>
+                    </option>
+                  <?php endforeach; ?>
+                </optgroup>
               <?php endforeach; ?>
             </select>
           </div>
@@ -758,7 +793,7 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
 </div>
 
 <!-- ── Assigned Classes Dashboard Modal ── -->
-<div class="modal fade" id="assignedClassesModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="assignedClassesModal" tabindex="-1" role="dialog" style="z-index: 1060;">
   <div class="modal-dialog" role="document" style="max-width:560px;">
     <div class="modal-content" style="border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);">
       <div class="modal-header" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:16px 20px;">
@@ -778,7 +813,7 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
 </div>
 
 <!-- ── Copy / Assign to Class Modal ── -->
-<div class="modal fade" id="copyAssignmentModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="copyAssignmentModal" tabindex="-1" role="dialog" style="z-index: 1060;">
   <div class="modal-dialog" role="document" style="max-width:480px;">
     <div class="modal-content" style="border-radius:14px;overflow:hidden;">
       <div class="modal-header" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;padding:16px 20px;">
@@ -794,21 +829,26 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
           <label style="font-weight:600;font-size:12px;">Select Target Class Section <span class="text-danger">*</span></label>
           <select class="form-control-custom" id="copyTargetClassId">
             <option value="">— Select Target Class —</option>
-            <?php foreach($classes as $c): 
-              $cName = trim($c['class_name'] ?? '');
-              $course = trim($c['program_code'] ?? '');
-              $yr = trim($c['year_level'] ?? '');
-              $sec = trim($c['section'] ?? '');
-              
-              $parts = [];
-              if ($course !== '') $parts[] = $course;
-              if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
-              if ($sec !== '') $parts[] = 'Section ' . $sec;
-              
-              $detailStr = implode(' - ', $parts);
-              $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+            <?php 
+            foreach($asCreateByYear as $yKey => $cList):
+              $grpTitle = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year Classes') : 'Other Classes';
             ?>
-              <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
+              <optgroup label="<?php echo htmlspecialchars($grpTitle); ?>">
+                <?php foreach($cList as $c): 
+                  $cName = trim($c['class_name'] ?? '');
+                  $course = trim($c['program_code'] ?? '');
+                  $yr = trim($c['year_level'] ?? '');
+                  $sec = trim($c['section'] ?? '');
+                  $parts = [];
+                  if ($course !== '') $parts[] = $course;
+                  if ($yr !== '' && $yr !== '0') $parts[] = 'Year ' . $yr;
+                  if ($sec !== '') $parts[] = 'Section ' . $sec;
+                  $detailStr = implode(' - ', $parts);
+                  $displayLabel = $detailStr !== '' ? ($cName . ' (' . $detailStr . ')') : $cName;
+                ?>
+                  <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($displayLabel); ?></option>
+                <?php endforeach; ?>
+              </optgroup>
             <?php endforeach; ?>
           </select>
         </div>
@@ -1042,6 +1082,12 @@ function viewAssignedClasses(title, subjects) {
   $('#acModalTitle').html('<i class="fa fa-users"></i> Assigned Classes: ' + escapeHtml(title));
   var realSubjects = (subjects || []).filter(function(s){
     return s && parseInt(s.class_id) > 0 && s.name !== 'Unassigned Class';
+  });
+  realSubjects.sort(function(a, b){
+    var yA = parseInt(a.year_level) || 0;
+    var yB = parseInt(b.year_level) || 0;
+    if (yB !== yA) return yB - yA;
+    return (a.name || '').localeCompare(b.name || '');
   });
   var html = '<div class="list-group" style="margin:0;">';
   if(realSubjects.length === 0) {

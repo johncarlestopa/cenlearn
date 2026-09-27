@@ -19,9 +19,12 @@ $studyPlanHistory = cenlearn_get_study_plan_history($conn, $uc);
 $historyCount     = count($studyPlanHistory);
 
 
-// Load active AI study plan
-$firstClassQ = $conn->query("SELECT class_id FROM class_members WHERE user_code='$uc' LIMIT 1");
-$studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 1;
+// Load active AI study plan (scoped by class_id if provided)
+$studentClassId = intval($_GET['class_id'] ?? 0);
+if (!$studentClassId) {
+    $firstClassQ = $conn->query("SELECT class_id FROM class_members WHERE user_code='$uc' LIMIT 1");
+    $studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 1;
+}
 $activeAiStudyPlan = cenlearn_get_ai_study_plan($conn, $studentClassId, $uc);
 
 // Also fetch current topic performance for longitudinal comparison
@@ -381,6 +384,31 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
                 </div>
               </div>
 
+              <?php if(!empty($item['situational_quote'])): ?>
+              <div style="background:#fff;border-left:3px solid #6366f1;border-radius:6px;padding:6px 12px;margin-bottom:8px;font-size:11.5px;color:#4338ca;font-style:italic;">
+                <i class="fa fa-quote-left" style="font-size:10px;opacity:0.6;"></i> <?php echo htmlspecialchars($item['situational_quote']); ?> <i class="fa fa-quote-right" style="font-size:10px;opacity:0.6;"></i>
+              </div>
+              <?php endif; ?>
+
+              <!-- Archived Missed Quiz Questions Breakdown -->
+              <?php if(!empty($item['missed_quiz_items'])):
+                $hMissed = $item['missed_quiz_items'];
+              ?>
+              <div style="background:#fff;border:1px solid #fed7aa;border-left:3.5px solid #f97316;border-radius:8px;padding:8px 12px;margin-bottom:10px;">
+                <div style="font-size:11px;font-weight:800;color:#9a3412;text-transform:uppercase;margin-bottom:5px;">
+                  <i class="fa fa-list-alt"></i> Inside Quiz Take: Questions &amp; Concepts to Improve (<?php echo count($hMissed); ?> items):
+                </div>
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                  <?php foreach(array_slice($hMissed, 0, 3) as $hm): ?>
+                  <div style="font-size:11px;color:#334155;">
+                    <strong>Q<?php echo $hm['q_num']; ?>. <?php echo htmlspecialchars($hm['question_text']); ?></strong>
+                    <span style="color:#15803d;margin-left:4px;">&rarr; Concept: <em><?php echo htmlspecialchars($hm['correct_concept']); ?></em></span>
+                  </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+              <?php endif; ?>
+
               <p style="font-size:12.5px;color:#475569;margin-bottom:12px;line-height:1.5;">
                 <?php echo $iDesc; ?>
               </p>
@@ -418,6 +446,22 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
                   </div>
                 </div>
               </div>
+
+              <!-- Action Steps Roadmap if available -->
+              <?php if(!empty($item['action_steps'])): ?>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-top:10px;">
+                <div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;margin-bottom:5px;">
+                  <i class="fa fa-road" style="color:#6366f1;"></i> Recommended Action Steps:
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:6px;">
+                  <?php foreach($item['action_steps'] as $ast): ?>
+                  <div style="font-size:11px;color:#334155;background:#f8fafc;padding:5px 8px;border-radius:5px;border:1px solid #e2e8f0;">
+                    <strong>Step <?php echo $ast['step']; ?>:</strong> <?php echo htmlspecialchars($ast['title']); ?>
+                  </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+              <?php endif; ?>
 
               <?php if(!empty($iStd) && !empty($iStd['bloom_level'])): ?>
               <div style="margin-top:10px;font-size:11px;color:#6366f1;background:#ede9fe;padding:5px 10px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;">

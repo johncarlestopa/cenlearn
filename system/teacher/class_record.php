@@ -65,7 +65,7 @@ $classesQ = $conn->query("
       AND (c.is_archived = 0 OR c.is_archived IS NULL) 
       AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
     GROUP BY c.id 
-    ORDER BY c.id DESC
+    ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 
 $classRows = [];

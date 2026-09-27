@@ -310,4 +310,11 @@ if($action === 'sessions_list'){
     exit;
 }
 
+// ── Get dynamic ICE servers (STUN + authenticated TURN) ──────────────────────
+if($action === 'get_ice_servers'){
+    $ice = cenlearn_get_live_ice_servers();
+    echo json_encode(['success'=>true, 'iceServers'=>$ice]);
+    exit;
+}
+
 echo json_encode(['success'=>false,'msg'=>'Invalid action']);

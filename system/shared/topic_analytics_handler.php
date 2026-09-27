@@ -25,9 +25,10 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
     if($tdq && $tdq->num_rows > 0){
         while($td = $tdq->fetch_assoc()){
             $avgPct = floatval($td['avg_score_pct']);
-            $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($td['topic'], $avgPct, intval($td['total_attempts'])) : null;
+            $sTopic = cenlearn_resolve_specific_topic($td['topic'], $class_id, $conn);
+            $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($sTopic, $avgPct, intval($td['total_attempts'])) : null;
             $topic_difficulty[] = [
-                'topic' => $td['topic'],
+                'topic' => $sTopic,
                 'avg_score_pct' => $avgPct,
                 'total_attempts' => intval($td['total_attempts']),
                 'difficulty_level' => $avgPct < 50 ? 'Hard' : ($avgPct < 75 ? 'Medium' : 'Easy'),
@@ -46,9 +47,10 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
         if($tdq2){
             while($td = $tdq2->fetch_assoc()){
                 $avgPct = floatval($td['avg_score_pct']);
-                $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($td['topic'], $avgPct, intval($td['total_attempts'])) : null;
+                $sTopic = cenlearn_resolve_specific_topic($td['topic'], $class_id, $conn);
+                $stdRef = function_exists('cenlearn_international_standard_reference') ? cenlearn_international_standard_reference($sTopic, $avgPct, intval($td['total_attempts'])) : null;
                 $topic_difficulty[] = [
-                    'topic' => $td['topic'],
+                    'topic' => $sTopic,
                     'avg_score_pct' => $avgPct,
                     'total_attempts' => intval($td['total_attempts']),
                     'difficulty_level' => $avgPct < 50 ? 'Hard' : ($avgPct < 75 ? 'Medium' : 'Easy'),
@@ -84,6 +86,27 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
         }
     }
 
+    // Fetch active study plan records and measured outcomes for this class
+    $planOutcomes = [];
+    $poQ = $conn->query("
+        SELECT spr.id AS study_plan_id, spr.student_code, spr.topic_name, spr.baseline_score, spr.target_score,
+               spr.priority, spr.learning_need, spr.recommended_hours, spr.recommended_days,
+               spr.model_confidence, spr.reason, spr.status AS plan_status,
+               spo.pre_score, spo.post_score, spo.improvement, spo.completion_rate, spo.target_achieved, spo.learning_gain
+        FROM study_plan_records spr
+        LEFT JOIN study_plan_outcomes spo ON spr.id = spo.study_plan_id
+        WHERE spr.class_id = $class_id
+        ORDER BY spr.id DESC
+    ");
+    if ($poQ) {
+        while ($po = $poQ->fetch_assoc()) {
+            $k = strtolower(trim($po['student_code'])) . '___' . strtolower(trim($po['topic_name']));
+            if (!isset($planOutcomes[$k])) {
+                $planOutcomes[$k] = $po;
+            }
+        }
+    }
+
     // Get student-level weak topics with predictive recommendations
     $student_weak_topics = [];
     $stq = $conn->query("SELECT tp.student_code, u.first_name, u.last_name, tp.topic, 
@@ -96,7 +119,7 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
                          AND tp.total_points_available > 0
                          ORDER BY weakness_score DESC");
     while($st = $stq->fetch_assoc()){
-        $tName = $st['topic'];
+        $tName = cenlearn_resolve_specific_topic($st['topic'], $class_id, $conn);
         $tLower = strtolower(trim($tName));
         $weakness = floatval($st['weakness_score']);
         $mastery = floatval($st['mastery_score']);
@@ -169,7 +192,7 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
         $student_weak_topics[] = [
             'student_code' => $st['student_code'],
             'student_name' => trim($st['first_name'] . ' ' . $st['last_name']),
-            'topic' => $st['topic'],
+            'topic' => $tName,
             'weakness_score' => $weakness,
             'mastery_score' => $mastery,
             'total_points_earned' => floatval($st['total_points_earned']),
@@ -204,7 +227,20 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
                 'teacher_days' => $aiDays,
                 'teacher_remarks' => '',
                 'reviewed_at' => null
-            ]
+            ],
+            // Active Study Plan & Measured Outcome
+            'study_plan_id' => $planOutcomes[$trKey]['study_plan_id'] ?? null,
+            'model_confidence' => floatval($planOutcomes[$trKey]['model_confidence'] ?? 88.0),
+            'plan_status' => $planOutcomes[$trKey]['plan_status'] ?? 'NOT_STARTED',
+            'learning_outcome' => isset($planOutcomes[$trKey]['pre_score']) ? [
+                'has_outcome' => true,
+                'pre_score' => floatval($planOutcomes[$trKey]['pre_score']),
+                'post_score' => floatval($planOutcomes[$trKey]['post_score']),
+                'improvement' => floatval($planOutcomes[$trKey]['improvement']),
+                'completion_rate' => floatval($planOutcomes[$trKey]['completion_rate']),
+                'target_achieved' => (bool)$planOutcomes[$trKey]['target_achieved'],
+                'learning_gain' => $planOutcomes[$trKey]['learning_gain'],
+            ] : null
         ];
     }
 
@@ -247,6 +283,37 @@ if($action === 'get_my_performance' && $role === 'STUDENT'){
     exit;
 }
 
+// ── Student: Toggle Day Activity Completion ──────────────────────────────────
+if($action === 'toggle_activity' && in_array($role, ['STUDENT', 'TEACHER', 'ADMIN', 'SUPERADMIN'])){
+    $activity_id = intval($_POST['activity_id'] ?? 0);
+    $completed = !empty($_POST['completed']) && ($_POST['completed'] === '1' || $_POST['completed'] === 'true' || $_POST['completed'] === 1);
+    $student_code = !empty($_POST['student_code']) ? $conn->real_escape_string(trim($_POST['student_code'])) : $uc;
+
+    if(!$activity_id){
+        echo json_encode(['success' => false, 'msg' => 'Activity ID is required.']);
+        exit;
+    }
+
+    $res = cenlearn_toggle_study_plan_activity($conn, $activity_id, $student_code, $completed);
+    echo json_encode($res);
+    exit;
+}
+
+// ── Teacher/System: Record Post-Assessment Outcome & Learning Gain ───────────
+if($action === 'record_study_plan_outcome' && in_array($role, ['TEACHER', 'STUDENT', 'ADMIN', 'SUPERADMIN'])){
+    $study_plan_id = intval($_POST['study_plan_id'] ?? 0);
+    $post_score = floatval($_POST['post_score'] ?? 0.0);
+
+    if(!$study_plan_id){
+        echo json_encode(['success' => false, 'msg' => 'Study Plan ID is required.']);
+        exit;
+    }
+
+    $res = cenlearn_record_study_plan_outcome($conn, $study_plan_id, $post_score);
+    echo json_encode($res);
+    exit;
+}
+
 // ── Teacher: Save Study Recommendation Decision (Approve / Modify / Reject) ──
 if($action === 'save_teacher_study_recommendation' && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
     $class_id = intval($_POST['class_id'] ?? 0);
@@ -262,11 +329,13 @@ if($action === 'save_teacher_study_recommendation' && in_array($role, ['TEACHER'
     $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND (teacher_code='$uc' OR '$role' IN ('ADMIN','SUPERADMIN'))");
     if($chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized class access']); exit; }
 
-    $pred_pri = $conn->real_escape_string(trim($_POST['predicted_priority'] ?? 'Medium'));
-    $teach_pri = $conn->real_escape_string(trim($_POST['teacher_priority'] ?? $pred_pri));
+    $teacher_id = intval($user['id'] ?? 0);
 
-    $pred_need = $conn->real_escape_string(trim($_POST['predicted_learning_need'] ?? 'Needs reinforcement'));
-    $teach_need = $conn->real_escape_string(trim($_POST['teacher_learning_need'] ?? $pred_need));
+    $pred_pri = $conn->real_escape_string(trim($_POST['predicted_priority'] ?? 'MEDIUM'));
+    $teach_pri = strtoupper($conn->real_escape_string(trim($_POST['teacher_priority'] ?? $pred_pri)));
+
+    $pred_need = $conn->real_escape_string(trim($_POST['predicted_learning_need'] ?? 'REINFORCEMENT'));
+    $teach_need = strtoupper($conn->real_escape_string(trim($_POST['teacher_learning_need'] ?? $pred_need)));
 
     $pred_hrs = floatval($_POST['predicted_hours'] ?? 2.5);
     $teach_hrs = floatval($_POST['teacher_hours'] ?? $pred_hrs);
@@ -278,52 +347,84 @@ if($action === 'save_teacher_study_recommendation' && in_array($role, ['TEACHER'
     $action_val = in_array($rawAction, ['approved', 'modified', 'rejected']) ? $rawAction : 'approved';
     $remarks = $conn->real_escape_string(trim($_POST['teacher_remarks'] ?? ''));
 
-    // Check if decision record already exists
+    // Check if active study_plan_records row exists
+    $sprQ = $conn->query("
+        SELECT id FROM study_plan_records
+        WHERE class_id = $class_id AND student_code = '$student_code' AND topic_name = '$topic'
+          AND status IN ('NOT_STARTED', 'IN_PROGRESS')
+        ORDER BY id DESC LIMIT 1
+    ");
+    $activePlanId = ($sprQ && $sprQ->num_rows > 0) ? intval($sprQ->fetch_assoc()['id']) : null;
+
+    // Check if decision record already exists in teacher_study_recommendations
     $existingQ = $conn->query("SELECT id FROM teacher_study_recommendations WHERE class_id = $class_id AND student_code = '$student_code' AND topic = '$topic' LIMIT 1");
 
     if($existingQ && $existingQ->num_rows > 0){
         $recId = intval($existingQ->fetch_assoc()['id']);
         $ok = $conn->query("UPDATE teacher_study_recommendations SET
+            teacher_id = $teacher_id,
+            study_plan_id = " . ($activePlanId ? $activePlanId : "NULL") . ",
             predicted_priority = '$pred_pri',
             teacher_priority = '$teach_pri',
+            modified_priority = '$teach_pri',
             predicted_learning_need = '$pred_need',
             teacher_learning_need = '$teach_need',
+            modified_learning_need = '$teach_need',
             predicted_hours = $pred_hrs,
             teacher_hours = $teach_hrs,
+            modified_hours = $teach_hrs,
             predicted_days = $pred_days,
             teacher_days = $teach_days,
+            modified_days = $teach_days,
             teacher_action = '$action_val',
             teacher_remarks = '$remarks',
             reviewed_at = NOW()
             WHERE id = $recId");
     } else {
         $ok = $conn->query("INSERT INTO teacher_study_recommendations (
-            class_id, student_code, topic,
-            predicted_priority, teacher_priority,
-            predicted_learning_need, teacher_learning_need,
-            predicted_hours, teacher_hours,
-            predicted_days, teacher_days,
+            class_id, student_code, topic, teacher_id, study_plan_id,
+            predicted_priority, teacher_priority, modified_priority,
+            predicted_learning_need, teacher_learning_need, modified_learning_need,
+            predicted_hours, teacher_hours, modified_hours,
+            predicted_days, teacher_days, modified_days,
             teacher_action, teacher_remarks, created_at, reviewed_at
         ) VALUES (
-            $class_id, '$student_code', '$topic',
-            '$pred_pri', '$teach_pri',
-            '$pred_need', '$teach_need',
-            $pred_hrs, $teach_hrs,
-            $pred_days, $teach_days,
+            $class_id, '$student_code', '$topic', $teacher_id, " . ($activePlanId ? $activePlanId : "NULL") . ",
+            '$pred_pri', '$teach_pri', '$teach_pri',
+            '$pred_need', '$teach_need', '$teach_need',
+            $pred_hrs, $teach_hrs, $teach_hrs,
+            $pred_days, $teach_days, $teach_days,
             '$action_val', '$remarks', NOW(), NOW()
         )");
+    }
+
+    // Synchronize directly with study_plan_records
+    if ($activePlanId) {
+        if ($action_val === 'rejected') {
+            $conn->query("UPDATE study_plan_records SET status = 'ABANDONED' WHERE id = $activePlanId");
+        } else {
+            $conn->query("
+                UPDATE study_plan_records
+                SET priority = '$teach_pri',
+                    learning_need = '$teach_need',
+                    recommended_hours = $teach_hrs,
+                    recommended_days = $teach_days
+                WHERE id = $activePlanId
+            ");
+        }
     }
 
     if($ok){
         echo json_encode([
             'success' => true,
-            'msg' => 'Study recommendation decision recorded.',
+            'msg' => 'Teacher decision successfully recorded.',
             'teacher_action' => $action_val,
             'teacher_priority' => $teach_pri,
             'teacher_learning_need' => $teach_need,
             'teacher_hours' => $teach_hrs,
             'teacher_days' => $teach_days,
             'teacher_remarks' => stripslashes($remarks),
+            'study_plan_id' => $activePlanId,
             'reviewed_at' => date('M d, Y g:i A')
         ]);
     } else {
@@ -332,4 +433,43 @@ if($action === 'save_teacher_study_recommendation' && in_array($role, ['TEACHER'
     exit;
 }
 
+// ── Student/Teacher: Get Specific Topic AI Study Plan ─────────────────────────
+if($action === 'get_topic_study_plan'){
+    $class_id = intval($_REQUEST['class_id'] ?? 0);
+    $topic = trim($_REQUEST['topic'] ?? $_REQUEST['topic_name'] ?? '');
+    $student_code = ($role === 'STUDENT') ? $uc : $conn->real_escape_string(trim($_REQUEST['student_code'] ?? $uc));
+
+    if(!$class_id || empty($topic)){
+        echo json_encode(['success' => false, 'msg' => 'Class ID and Topic are required.']);
+        exit;
+    }
+
+    // Verify class access
+    if($role === 'STUDENT'){
+        $chk = $conn->query("SELECT id FROM class_members WHERE class_id=$class_id AND user_code='$uc'");
+        if(!$chk || $chk->num_rows === 0){ echo json_encode(['success'=>false, 'msg'=>'Class access denied.']); exit; }
+    } else if(!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])){
+        echo json_encode(['success'=>false, 'msg'=>'Unauthorized.']); exit;
+    }
+
+    $plan = cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $topic);
+    echo json_encode(['success' => true, 'plan' => $plan]);
+    exit;
+}
+
+// ── Student/Teacher: Get Multi-Class Learning Recommendations ─────────────────
+if($action === 'get_multi_class_recommendations'){
+    $student_code = ($role === 'STUDENT') ? $uc : $conn->real_escape_string(trim($_REQUEST['student_code'] ?? $uc));
+
+    if(empty($student_code)){
+        echo json_encode(['success' => false, 'msg' => 'Student code is required.']);
+        exit;
+    }
+
+    $multiRecs = cenlearn_get_student_multi_class_recommendations($conn, $student_code);
+    echo json_encode(['success' => true, 'data' => $multiRecs]);
+    exit;
+}
+
 echo json_encode(['success'=>false,'msg'=>'Invalid action']);
+?>

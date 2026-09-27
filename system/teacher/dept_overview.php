@@ -365,8 +365,7 @@ $recentDeptSubs = $conn->query("
               <div class="feed-icon"><i class="fa fa-file-text-o"></i></div>
               <div>
                 <strong style="font-size:13.5px;color:#0f172a;display:block;">
-                  <?php echo htmlspecialchars($sub['first_name'].' '.$sub['last_name']); ?>
-                  <span style="font-size:11.5px;color:#64748b;font-weight:500;">(<?php echo htmlspecialchars($sub['student_id']); ?>)</span>
+                  <?php echo htmlspecialchars(trim(($sub['last_name'] ?? '') . (!empty($sub['last_name']) && !empty($sub['first_name']) ? ', ' : '') . ($sub['first_name'] ?? ''))); ?>
                 </strong>
                 <span style="font-size:12px;color:#64748b;">
                   Task: <strong><?php echo htmlspecialchars($sub['task_title']); ?></strong> &bull; Class: <?php echo htmlspecialchars($sub['class_name']); ?> (Instructor: <?php echo htmlspecialchars($sub['t_fn'].' '.$sub['t_ln']); ?>)

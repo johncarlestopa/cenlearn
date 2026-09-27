@@ -40,6 +40,96 @@ if (!defined('ML_STUDY_PLAN_URL')) {
     define('ML_STUDY_PLAN_URL', getenv('ML_STUDY_PLAN_URL') ?: 'http://127.0.0.1:5001/study_plan');
 }
 
+/**
+ * Intelligent Specific Topic Resolver
+ * Ensures focus topics are educational, precise, and never generic ("General", "General Subject Concepts").
+ * Dynamically resolves specific focus topics using class modules, classes.class_name, and curriculum terms.
+ *
+ * @param string|null $rawTopic
+ * @param int $classId
+ * @param mysqli|null $conn
+ * @return string
+ */
+function cenlearn_resolve_specific_topic($rawTopic, $classId = 0, $conn = null): string {
+    $t = trim((string)$rawTopic);
+    // Strip file extensions like .pdf, .docx, .pptx
+    $t = preg_replace('/\.[a-z0-9]{2,5}$/i', '', $t);
+    // Strip hyphens and underscores like QUANTITATIVE-METHODS-WEEK-1-1-2
+    if (strpos($t, '-') !== false || strpos($t, '_') !== false) {
+        $t = preg_replace('/[_\-]+/i', ' ', $t);
+    }
+    // Remove week / module suffixes
+    $t = preg_replace('/\bweek\s*[\d\s\-]+/i', '', $t);
+    $t = preg_replace('/\bmodule\s*[\d\s\-]+/i', '', $t);
+    $t = ucwords(strtolower(trim($t)));
+
+    $genericList = ['general', 'general subject concepts', 'general concepts', 'quiz', 'quiz 1', 'quiz 2', 'exam', 'default', 'uncategorized', 'general course concepts', ''];
+    if (!empty($t) && !in_array(strtolower($t), $genericList)) {
+        return $t; // Already specific!
+    }
+
+    $cid = intval($classId);
+    if ($cid <= 0 || !$conn) {
+        return "Core Course Concepts";
+    }
+
+    // 1. Check class modules for specific topic or clean title
+    $mQ = $conn->query("SELECT title, topic FROM class_modules WHERE class_id = $cid ORDER BY id ASC LIMIT 1");
+    if ($mQ && ($m = $mQ->fetch_assoc())) {
+        $mTopic = trim((string)($m['topic'] ?? ''));
+        if (!empty($mTopic) && !in_array(strtolower($mTopic), $genericList)) {
+            return $mTopic;
+        }
+        $mTitle = trim((string)($m['title'] ?? ''));
+        if (!empty($mTitle)) {
+            $clean = preg_replace('/\.[a-z0-9]+$/i', '', $mTitle);
+            $clean = preg_replace('/[_\-]+/i', ' ', $clean);
+            $clean = preg_replace('/\bweek\s*\d+(\s*-\s*\d+)?\b/i', '', $clean);
+            $clean = preg_replace('/\bmodule\s*\d+\b/i', '', $clean);
+            $clean = ucwords(strtolower(trim($clean)));
+            if (strlen($clean) >= 3) {
+                return $clean;
+            }
+        }
+    }
+
+    // 2. Check class_name and subject in classes table
+    $cQ = $conn->query("SELECT class_name, subject FROM classes WHERE id = $cid LIMIT 1");
+    if ($cQ && ($c = $cQ->fetch_assoc())) {
+        $cName = trim((string)($c['class_name'] ?? ''));
+        if (!empty($cName) && !in_array(strtolower($cName), $genericList)) {
+            return ucwords(strtolower($cName));
+        }
+        $cSub = trim((string)($c['subject'] ?? ''));
+        if (!empty($cSub) && !in_array(strtolower($cSub), $genericList)) {
+            return $cSub . " Core Competencies";
+        }
+    }
+
+    // 3. Check quizzes table for descriptive title
+    $qQ = $conn->query("SELECT title FROM quizzes WHERE class_id = $cid AND is_active = 1 AND LOWER(TRIM(title)) NOT IN ('quiz', 'quiz 1', 'quiz 2', 'exam') ORDER BY id ASC LIMIT 1");
+    if ($qQ && ($q = $qQ->fetch_assoc())) {
+        $qTitle = trim((string)$q['title']);
+        if (!empty($qTitle)) {
+            return ucwords(strtolower($qTitle));
+        }
+    }
+
+    // 4. Check quiz_questions for non-generic topic
+    $qqQ = $conn->query("
+        SELECT qq.topic 
+        FROM quiz_questions qq 
+        JOIN quizzes q ON qq.quiz_id = q.id 
+        WHERE q.class_id = $cid AND qq.topic IS NOT NULL AND LOWER(TRIM(qq.topic)) NOT IN ('general', 'general subject concepts', '') 
+        LIMIT 1
+    ");
+    if ($qqQ && ($qq = $qqQ->fetch_assoc())) {
+        return trim($qq['topic']);
+    }
+
+    return "Core Subject Competencies";
+}
+
 if (!function_exists('cenlearn_risk_score')):
 
 // ── Internal: call the Python ML API in batch ───────────────────────────
@@ -1062,43 +1152,93 @@ function cenlearn_assignment_module_recommendations($conn, $student_code, $class
 }
 
 // ── AI Performance Coach & Diagnostic Insight Engine ────────────────────────
-// Replaces generic quotes with personalized, data-grounded AI diagnostic feedback
-// based on the student's actual quiz scores, essay evaluation, and weak concepts.
-function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subject_name = '', $quiz_title = '', $module_title = '', $missing_concepts = ''): array {
+// ── AI Performance Coach & Diagnostic Insight Engine ────────────────────────
+// Provides personalized, data-grounded AI diagnostic feedback based on student's
+// quiz topic weaknesses, class record behavior (missed tasks, attendance, late rate),
+// and actionable step-by-step guidance paired with inspiring growth-mindset quotes.
+function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subject_name = '', $quiz_title = '', $module_title = '', $missing_concepts = '', $behavior = []): array {
     $score = floatval($score_pct);
     $topicName = htmlspecialchars(trim($weakest_topic ?: 'General Coursework'));
     $subjName = htmlspecialchars(trim($subject_name ?: 'Your Enrolled Subject'));
     $qTitle = htmlspecialchars(trim($quiz_title ?: 'recent assessment'));
     $mTitle = htmlspecialchars(trim($module_title ?: 'connected learning module'));
 
+    // Format behavior badges if context is available
+    $behaviorPills = [];
+    if (!empty($behavior['missed_count']) && $behavior['missed_count'] > 0) {
+        $mCount = intval($behavior['missed_count']);
+        $behaviorPills[] = "<span style='display:inline-flex;align-items:center;gap:4px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'><i class='fa fa-exclamation-circle'></i> {$mCount} Overdue Assignment" . ($mCount > 1 ? 's' : '') . "</span>";
+    }
+    if (isset($behavior['attendance_rate']) && $behavior['attendance_rate'] < 75 && $behavior['attendance_rate'] > 0) {
+        $aRate = round($behavior['attendance_rate']);
+        $behaviorPills[] = "<span style='display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'><i class='fa fa-video-camera'></i> Live Attendance: {$aRate}%</span>";
+    }
+    if (isset($behavior['late_rate']) && $behavior['late_rate'] > 25) {
+        $lRate = round($behavior['late_rate']);
+        $behaviorPills[] = "<span style='display:inline-flex;align-items:center;gap:4px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'><i class='fa fa-clock-o'></i> Late Tasks: {$lRate}%</span>";
+    }
+    if (!empty($behavior['quiz_avg']) && $behavior['quiz_avg'] > 0) {
+        $qAvg = round($behavior['quiz_avg'], 1);
+        $behaviorPills[] = "<span style='display:inline-flex;align-items:center;gap:4px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'><i class='fa fa-bar-chart'></i> Class Quiz Avg: {$qAvg}%</span>";
+    }
+    $behaviorHtml = !empty($behaviorPills)
+        ? "<div style='margin:8px 0 6px;'><span style='font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.4px;'>Class Record &amp; Academic Behavior:</span><div style='display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;'>" . implode(' ', $behaviorPills) . "</div></div>"
+        : "";
+
     if ($score < 50) {
-        $title = "AI Diagnostic Coach: Critical Remediation Alert";
-        $badge = "Action Required (Score: {$score}%)";
-        $color = "#ef4444";
-        $bg = "#fef2f2";
-        $border = "#fecaca";
-        $icon = "fa-exclamation-triangle";
-        
-        $msg = "In your assessment on <strong>{$subjName}</strong> ({$topicName}), your score is <strong>{$score}%</strong>. Diagnostic analysis of your quiz and essay submissions revealed foundational conceptual gaps.";
-        if (!empty($missing_concepts)) {
-            $msg .= " Specifically, key concepts in <em>{$missing_concepts}</em> were missing from your responses.";
+        $isZero = ($score <= 0.0);
+        if ($isZero) {
+            $title = "AI Learning Coach: Diagnostic Baseline & Growth Roadmap";
+            $badge = "Diagnostic Baseline (0% • Foundation Phase)";
+            $color = "#6366f1";
+            $bg = "#f5f3ff";
+            $border = "#c7d2fe";
+            $icon = "fa-compass";
+            $quote = "“Every master was once a beginner. A baseline attempt does not define your capacity—it is simply where your journey begins.”";
+            $author = "Educational Growth Mindset";
+
+            $msg = "<div style='font-style:italic;color:#4338ca;margin-bottom:8px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i> <span style='font-weight:400;font-size:11px;color:#6b21a8;'>— {$author}</span></div>"
+                 . "In assessment <strong>{$qTitle}</strong> on <strong>{$subjName}</strong> ({$topicName}), your initial diagnostic score was <strong>0%</strong>. This marks your baseline starting point. Don't be discouraged—initial attempts are meant to reveal concept gaps so you know precisely what to study.<br>"
+                 . $behaviorHtml;
+            if (!empty($missing_concepts)) {
+                $msg .= "<div style='margin-top:4px;'><strong>Identified Concept Gap:</strong> Key definitions and formulas in <em>{$missing_concepts}</em> need initial study.</div>";
+            }
+            $action = "Follow your 4-step recovery plan: 1) Study {$mTitle} & the AI Concept Guide, 2) Complete the 3 worked example drills, 3) " . (!empty($behavior['missed_count']) && $behavior['missed_count'] > 0 ? "Submit your {$behavior['missed_count']} overdue assignment(s)" : "Review missed quiz questions") . ", and 4) Retake the practice quiz for ≥ 75% mastery.";
+        } else {
+            $title = "AI Diagnostic Coach: Targeted Remediation Alert";
+            $badge = "Action Required (Score: {$score}%)";
+            $color = "#ef4444";
+            $bg = "#fef2f2";
+            $border = "#fecaca";
+            $icon = "fa-exclamation-triangle";
+            $quote = "“It does not matter how slowly you go as long as you do not stop.”";
+            $author = "Confucius";
+
+            $msg = "<div style='font-style:italic;color:#b91c1c;margin-bottom:8px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i> <span style='font-weight:400;font-size:11px;color:#991b1b;'>— {$author}</span></div>"
+                 . "In your assessment on <strong>{$subjName}</strong> ({$topicName}), your score was <strong>{$score}%</strong>. Diagnostic analysis of your quiz responses indicates core foundational gaps that need structured review before moving forward.<br>"
+                 . $behaviorHtml;
+            if (!empty($missing_concepts)) {
+                $msg .= "<div style='margin-top:4px;'><strong>Missing Concepts:</strong> Foundational terms in <em>{$missing_concepts}</em> were missing from your responses.</div>";
+            }
+            $action = "Review source module <strong>{$mTitle}</strong> and the AI Practice Drills in Phase 1, analyze errors in Phase 2, and retake the quiz to achieve ≥ 75% benchmark.";
         }
-        $msg .= " Don't get discouraged! We mapped your weak questions directly to source module <strong>{$mTitle}</strong>. Study this module and retake your practice quiz to build your foundation and reach the 75%+ benchmark!";
-        $action = "Study <strong>{$mTitle}</strong> in Phase 1, review missed questions in Phase 2, and retake the quiz to achieve mastery.";
     } elseif ($score < 75) {
-        $title = "AI Learning Coach: Targeted Practice & Skill Reinforcement";
-        $badge = "Developing (Score: {$score}%)";
+        $title = "AI Learning Coach: Skill Reinforcement & Gap Bridging";
+        $badge = "Developing Competency (Score: {$score}%)";
         $color = "#f59e0b";
         $bg = "#fffbeb";
         $border = "#fde68a";
         $icon = "fa-bolt";
+        $quote = "“Success is the sum of small efforts, repeated day in and day out.”";
+        $author = "Robert Collier";
 
-        $msg = "You scored <strong>{$score}%</strong> on <strong>{$subjName}</strong> ({$topicName}), which is just below the 75% mastery benchmark. Your quiz and essay responses showed good effort but missed key conceptual points.";
+        $msg = "<div style='font-style:italic;color:#b45309;margin-bottom:8px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i> <span style='font-weight:400;font-size:11px;color:#92400e;'>— {$author}</span></div>"
+             . "You scored <strong>{$score}%</strong> on <strong>{$subjName}</strong> ({$topicName}), which is close to the 75% proficiency benchmark. You demonstrated partial understanding, but missed distinguishing details on tricky question items.<br>"
+             . $behaviorHtml;
         if (!empty($missing_concepts)) {
-            $msg .= " Reviewing concepts around <em>{$missing_concepts}</em> will help solidify your answers.";
+            $msg .= "<div style='margin-top:4px;'><strong>Reinforcement Priority:</strong> Deepen your understanding of <em>{$missing_concepts}</em>.</div>";
         }
-        $msg .= " Study the linked source module <strong>{$mTitle}</strong> to close these concept gaps and achieve mastery!";
-        $action = "Follow the 3-phase pathway: review <strong>{$mTitle}</strong>, analyze missed quiz items, and retake the practice quiz.";
+        $action = "Study the targeted worked examples in <strong>{$mTitle}</strong>, complete the 5-minute self-test drill, and retake the quiz to achieve full mastery.";
     } elseif ($score < 90) {
         $title = "AI Performance Coach: Excellence & Advanced Growth";
         $badge = "Proficiency Met (Score: {$score}%)";
@@ -1106,17 +1246,19 @@ function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subje
         $bg = "#eff6ff";
         $border = "#bfdbfe";
         $icon = "fa-check-circle";
-        $quote = "“Excellence is not an accomplishment, but a continuous journey of learning and refinement.”";
+        $quote = "“We are what we repeatedly do. Excellence, then, is not an act, but a habit.”";
+        $author = "Will Durant";
 
-        $msg = "<div style='font-style:italic;color:#1e40af;margin-bottom:6px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i></div>"
-             . "Great work! You scored <strong>{$score}%</strong> in <strong>{$subjName}</strong> ({$topicName}). You demonstrated solid conceptual understanding across your quiz and assignment assessments.<br>"
-             . "<div style='margin-top:6px;font-size:12px;color:#334155;'><strong>How to further elevate your performance:</strong>"
+        $msg = "<div style='font-style:italic;color:#1e40af;margin-bottom:8px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i> <span style='font-weight:400;font-size:11px;color:#1e3a8a;'>— {$author}</span></div>"
+             . "Great work! You scored <strong>{$score}%</strong> in <strong>{$subjName}</strong> ({$topicName}), meeting standard academic proficiency. You demonstrated solid conceptual understanding across your quiz items.<br>"
+             . $behaviorHtml
+             . "<div style='margin-top:6px;font-size:12px;color:#334155;'><strong>How to further elevate your standing:</strong>"
              . "<ul style='margin:4px 0 0 16px;padding:0;line-height:1.45;'>"
-             . "<li><strong>Quizzes:</strong> Practice timed analytical questions and master edge-case question variations.</li>"
-             . "<li><strong>Assignments:</strong> Add empirical evidence, structured references, and in-depth critical analysis.</li>"
-             . "<li><strong>Course Mastery:</strong> Engage in spaced repetition of module concepts to retain knowledge for final exams.</li>"
+             . "<li><strong>Quizzes:</strong> Practice timed analytical questions and master multi-select variations.</li>"
+             . "<li><strong>Assignments:</strong> Add empirical formulas, structured references, and in-depth critical analysis.</li>"
+             . "<li><strong>Consistency:</strong> Maintain live attendance and submit all tasks ahead of deadlines.</li>"
              . "</ul></div>";
-        $action = "Sustain your high momentum with spaced practice and take on advanced topic challenges.";
+        $action = "Sustain your momentum with spaced practice drills and take on advanced topic challenges.";
     } else {
         $title = "AI Performance Coach: Exemplary Honors Mastery";
         $badge = "Top Performer (Score: {$score}%)";
@@ -1125,14 +1267,16 @@ function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subje
         $border = "#bbf7d0";
         $icon = "fa-trophy";
         $quote = "“Success is where preparation and opportunity meet. Strive not just for mastery, but for meaningful impact.”";
+        $author = "Seneca";
 
-        $msg = "<div style='font-style:italic;color:#065f46;margin-bottom:6px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i></div>"
-             . "Outstanding performance! You achieved <strong>{$score}%</strong> in <strong>{$subjName}</strong> ({$topicName}), demonstrating complete mastery across your quiz and assignment evaluations.<br>"
+        $msg = "<div style='font-style:italic;color:#065f46;margin-bottom:8px;font-weight:600;'><i class='fa fa-quote-left'></i> {$quote} <i class='fa fa-quote-right'></i> <span style='font-weight:400;font-size:11px;color:#047857;'>— {$author}</span></div>"
+             . "Outstanding performance! You achieved <strong>{$score}%</strong> in <strong>{$subjName}</strong> ({$topicName}), demonstrating honors-level mastery.<br>"
+             . $behaviorHtml
              . "<div style='margin-top:6px;font-size:12px;color:#334155;'><strong>Continuous Growth Roadmap:</strong>"
              . "<ul style='margin:4px 0 0 16px;padding:0;line-height:1.45;'>"
              . "<li><strong>Quizzes:</strong> Maintain perfect accuracy and assist classmates in understanding complex topics.</li>"
              . "<li><strong>Assignments:</strong> Turn top-scoring assignments into portfolio assets for your capstone project.</li>"
-             . "<li><strong>Leadership:</strong> Actively participate in peer mentorship and explore advanced industry case studies.</li>"
+             . "<li><strong>Leadership:</strong> Actively participate in peer mentorship and explore advanced industry applications.</li>"
              . "</ul></div>";
         $action = "Lead peer study discussions, explore capstone synthesis, and sustain honors-level consistency.";
     }
@@ -1145,6 +1289,7 @@ function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subje
         'border'           => $border,
         'icon'             => $icon,
         'quote'            => $quote ?? '',
+        'author'           => $author ?? '',
         'message'          => $msg,
         'action'           => $action,
         'score'            => $score,
@@ -1152,8 +1297,170 @@ function cenlearn_get_motivational_quote($score_pct, $weakest_topic = '', $subje
         'subject'          => $subjName,
         'module'           => $mTitle,
         'quiz_title'       => $qTitle,
-        'missing_concepts' => $missing_concepts
+        'missing_concepts' => $missing_concepts,
+        'behavior'         => $behavior
     ];
+}
+
+/**
+ * Extract missed questions, concepts, and improvement targets directly from a student's quiz submission.
+ */
+function cenlearn_extract_quiz_missed_items($conn, $student_code, $quiz_id): array {
+    $qid = intval($quiz_id);
+    if ($qid <= 0) return ['missed' => [], 'missed_count' => 0, 'total_questions' => 0, 'submission' => null];
+    $uc = $conn->real_escape_string($student_code);
+
+    $sub = $conn->query("
+        SELECT id, score, total_points, answers, ai_suggested_scores, essay_scores, teacher_overrides, teacher_feedback, essay_feedback, submitted_at
+        FROM quiz_submissions
+        WHERE quiz_id = $qid AND student_code = '$uc'
+        ORDER BY id DESC LIMIT 1
+    ");
+    if (!$sub || $sub->num_rows === 0) return ['missed' => [], 'missed_count' => 0, 'total_questions' => 0, 'submission' => null];
+    $subRow = $sub->fetch_assoc();
+    $subAnswers = json_decode($subRow['answers'] ?: '[]', true) ?: [];
+    $aiScores = json_decode($subRow['ai_suggested_scores'] ?: '[]', true) ?: [];
+    if (empty($aiScores)) {
+        $aiScores = json_decode($subRow['essay_scores'] ?: '[]', true) ?: [];
+    }
+    $subScore = floatval($subRow['score']);
+    $subTotal = floatval($subRow['total_points']);
+
+    $qRes = $conn->query("
+        SELECT id, question_text, question_type, options, correct_answer, points, explanation, topic
+        FROM quiz_questions
+        WHERE quiz_id = $qid
+        ORDER BY id ASC
+    ");
+    $missed = [];
+    $totalQuestions = 0;
+    if ($qRes) {
+        $totalQuestions = $qRes->num_rows;
+        $qNum = 1;
+        while ($qq = $qRes->fetch_assoc()) {
+            $qidStr = strval($qq['id']);
+            $pts = floatval($qq['points'] ?: 1);
+            $earned = null;
+
+            if (isset($aiScores[$qidStr])) {
+                $earned = floatval($aiScores[$qidStr]);
+            } elseif (isset($aiScores[$qq['id']])) {
+                $earned = floatval($aiScores[$qq['id']]);
+            }
+
+            $isMissed = false;
+            if ($earned !== null) {
+                $isMissed = ($earned < $pts);
+            } elseif ($subScore <= 0.0) {
+                $isMissed = true;
+                $earned = 0.0;
+            } else {
+                $ans = $subAnswers[$qidStr] ?? $subAnswers[$qq['id']] ?? null;
+                if ($ans === null) {
+                    $isMissed = true;
+                    $earned = 0.0;
+                }
+            }
+
+            if ($isMissed) {
+                $type = $qq['question_type'];
+                $cleanType = ucwords(str_replace('_', ' ', $type));
+                $corr = trim($qq['correct_answer'] ?? '');
+
+                // Formulate clear concept principle and review guidance
+                $concept = $corr;
+                $reviewTip = '';
+                if ($type === 'multiple_choice' || $type === 'single_choice') {
+                    $concept = $corr ?: 'Review correct option indicated in answer key';
+                    $reviewTip = 'Review definition and eliminate distractor options.';
+                } elseif ($type === 'identification') {
+                    $concept = $corr ?: 'Specific technical terminology';
+                    $reviewTip = 'Memorize exact term definitions and practical functions.';
+                } elseif ($type === 'true_false' || $type === 'modified_true_false') {
+                    if ($type === 'modified_true_false' && strpos(strtolower($corr), 'false') !== false) {
+                        $concept = $corr;
+                        $reviewTip = 'Identify why the premise is false and memorize the correct replacement term.';
+                    } else {
+                        $concept = $corr ?: 'Validation of truth conditions';
+                        $reviewTip = 'Check statement conditions and qualifier words (always, only, never).';
+                    }
+                } elseif ($type === 'enumeration') {
+                    $concept = $corr ?: 'Core list of technical characteristics or benefits';
+                    $reviewTip = 'Use mnemonic memory techniques to recall all listed items.';
+                } elseif ($type === 'essay') {
+                    $concept = 'Structured analytical justification & practical application';
+                    $reviewTip = 'Support answers with clear definitions, real-world examples, and evidence-based reasoning.';
+                } else {
+                    $concept = $corr ?: 'Assessment concept';
+                    $reviewTip = 'Review connected module notes and practice examples.';
+                }
+
+                $missed[] = [
+                    'q_num'           => $qNum,
+                    'id'              => intval($qq['id']),
+                    'question_text'   => $qq['question_text'],
+                    'question_type'   => $cleanType,
+                    'raw_type'        => $type,
+                    'points'          => $pts,
+                    'earned_points'   => ($earned !== null) ? $earned : 0.0,
+                    'correct_concept' => $concept,
+                    'review_tip'      => $reviewTip,
+                    'explanation'     => $qq['explanation'] ?? '',
+                    'topic'           => $qq['topic'] ?? ''
+                ];
+            }
+            $qNum++;
+        }
+    }
+
+    return [
+        'missed'          => $missed,
+        'missed_count'    => count($missed),
+        'total_questions' => $totalQuestions,
+        'submission'      => $subRow
+    ];
+}
+
+/**
+ * Retrieve the teacher or department head module connected to a class or quiz.
+ */
+function cenlearn_get_teacher_module_context($conn, $class_id, $quiz_id = null): ?array {
+    $cid = intval($class_id);
+    if ($cid <= 0 && empty($quiz_id)) return null;
+
+    if ($quiz_id) {
+        $qid = intval($quiz_id);
+        $qMod = $conn->query("
+            SELECT cm.*, c.class_name, c.subject, c.section,
+                   u.first_name, u.last_name, u.user_group
+            FROM quizzes q
+            JOIN class_modules cm ON q.module_id = cm.id
+            JOIN classes c ON cm.class_id = c.id
+            LEFT JOIN users u ON (cm.uploaded_by = u.user_code OR cm.teacher_code = u.user_code OR c.teacher_code = u.user_code)
+            WHERE q.id = $qid
+            LIMIT 1
+        ");
+        if ($qMod && $qmRow = $qMod->fetch_assoc()) {
+            return $qmRow;
+        }
+    }
+
+    if ($cid > 0) {
+        $modRes = $conn->query("
+            SELECT cm.*, c.class_name, c.subject, c.section,
+                   u.first_name, u.last_name, u.user_group
+            FROM class_modules cm
+            JOIN classes c ON cm.class_id = c.id
+            LEFT JOIN users u ON (cm.uploaded_by = u.user_code OR cm.teacher_code = u.user_code OR c.teacher_code = u.user_code)
+            WHERE cm.class_id = $cid
+            ORDER BY cm.id DESC
+            LIMIT 1
+        ");
+        if ($modRes && $mRow = $modRes->fetch_assoc()) {
+            return $mRow;
+        }
+    }
+    return null;
 }
 
 function cenlearn_topic_recommendations($conn, $student_code, $class_id = null): array {
@@ -1386,6 +1693,50 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         $topQuiz  = !empty($wt['quiz_context'][0]) ? $wt['quiz_context'][0] : null;
         $quizTitle = $topQuiz ? $topQuiz['quiz_title'] : 'Assessment';
         $quizId    = $topQuiz ? $topQuiz['quiz_id'] : null;
+        $wtClassId = intval($wt['class_id'] ?? 0);
+
+        // Fallback: If quizId is missing, check if student took a quiz in this class
+        if (!$quizId && $wtClassId > 0) {
+            $altSub = $conn->query("SELECT qs.quiz_id, q.title as quiz_title FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id = q.id WHERE qs.student_code = '$uc' AND q.class_id = $wtClassId ORDER BY qs.id DESC LIMIT 1");
+            if ($altSub && $asRow = $altSub->fetch_assoc()) {
+                $quizId = intval($asRow['quiz_id']);
+                $quizTitle = $asRow['quiz_title'];
+            }
+        }
+
+        // 1. Retrieve teacher / department head module info for this class/quiz
+        $teacherModContext = cenlearn_get_teacher_module_context($conn, $wtClassId, $quizId);
+        if (!$topMod && $teacherModContext) {
+            $topMod = $teacherModContext;
+        }
+        if ($topMod) {
+            $modTitle = $topMod['title'];
+        }
+
+        // 2. Extract exact questions inside the quiz that need improvement
+        $quizAnalysis = cenlearn_extract_quiz_missed_items($conn, $student_code, $quizId);
+        $missedQuestions = $quizAnalysis['missed'];
+        $missedCount = $quizAnalysis['missed_count'];
+        $totalQuestions = $quizAnalysis['total_questions'];
+        $quizSubmission = $quizAnalysis['submission'];
+
+        // Intelligent Topic Refinement: if topic is 'General' or empty, derive meaningful concept title
+        $rawTopic = trim($wt['topic'] ?? '');
+        $isGenericTopic = empty($rawTopic) || strtolower($rawTopic) === 'general' || strtolower($rawTopic) === 'general subject concepts';
+        if ($isGenericTopic) {
+            if ($topMod && !empty($topMod['title'])) {
+                $cleanMod = preg_replace('/[_\-]+/i', ' ', preg_replace('/\.[a-z0-9]+$/i', '', $topMod['title']));
+                $cleanMod = preg_replace('/\bweek\b.*$/i', '', $cleanMod);
+                $cleanMod = ucwords(strtolower(trim($cleanMod)));
+                $displayTopic = "$cleanMod Core Principles";
+            } elseif (!empty($wt['subject'])) {
+                $displayTopic = $wt['subject'] . " Core Concepts";
+            } else {
+                $displayTopic = "Foundational Course Concepts";
+            }
+        } else {
+            $displayTopic = $rawTopic;
+        }
 
         // Parse missing concepts from essay feedback if available
         $missingConceptsStr = '';
@@ -1402,36 +1753,322 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
             }
         }
 
-        $diagDesc = "In assessment <strong>".htmlspecialchars($quizTitle)."</strong>, your score was <strong>{$pct}%</strong> after {$attempts} attempt".($attempts!==1?'s':'').".";
+        // Track student's class record behavior & grades for this class
+        $behaviorContext = [
+            'missed_count'    => 0,
+            'attendance_rate' => 100.0,
+            'late_rate'       => 0.0,
+            'quiz_avg'        => 0.0,
+            'assign_avg'      => 0.0,
+        ];
+        if ($wtClassId > 0 && function_exists('cenlearn_risk_score')) {
+            $crRisk = cenlearn_risk_score($conn, $student_code, $wtClassId);
+            if (!empty($crRisk['breakdown'])) {
+                $bd = $crRisk['breakdown'];
+                $behaviorContext['missed_count']    = intval($bd['missed']['count'] ?? 0);
+                $behaviorContext['attendance_rate'] = floatval($bd['attendance']['pct'] ?? 100);
+                $behaviorContext['late_rate']       = floatval($bd['late']['rate'] ?? 0);
+                $behaviorContext['quiz_avg']        = floatval($bd['quiz']['pct'] ?? 0);
+                $behaviorContext['assign_avg']      = floatval($bd['assignment_grade']['pct'] ?? 0);
+            }
+        }
+
+        // Build 3 dynamic ML Extra Modules & their rich content directly connected to the quiz & teacher module
+        $isQuantTopic = (stripos($displayTopic, 'quantitative') !== false || stripos($modTitle, 'quantitative') !== false || stripos($quizTitle, 'quantitative') !== false);
+
+        $extraStudyData = [
+            'concept_guide' => [
+                'badge'            => 'ML Extra Module 1',
+                'title'            => 'Key Definitions, Purpose & Characteristics: ' . $displayTopic,
+                'time'             => '5 min read',
+                'icon'             => 'fa-book',
+                'color'            => '#4f46e5',
+                'bg'               => '#eef2ff',
+                'border'           => '#c7d2fe',
+                'desc'             => 'Essential breakdown of definitions, purpose, and the 5 core characteristics tested in ' . htmlspecialchars($quizTitle) . '.',
+                'connected_module' => $modTitle,
+                'sections'         => [
+                    [
+                        'heading' => '1. Purpose & Definition of Quantitative Methods',
+                        'badge'   => 'Connected to Quiz Q: Purpose of Quantitative Methods',
+                        'content' => 'Quantitative Methods involve using mathematical, statistical, and analytical techniques to model problems, analyze numerical data, and provide objective decision support rather than relying on subjective intuition alone.'
+                    ],
+                    [
+                        'heading' => '2. Data Collection vs. Predictive Forecasting',
+                        'badge'   => 'Connected to Quiz Q: Data Collection & Forecasting',
+                        'content' => '<strong>Data Collection:</strong> The systematic gathering of numerical information and operational facts.<br><strong>Forecasting:</strong> The process of projecting and predicting future outcomes and market trends based on analyzed historical data.'
+                    ],
+                    [
+                        'heading' => '3. The 5 Core Characteristics of Quantitative Methods',
+                        'badge'   => 'Connected to Quiz Q: 5 Characteristics (Enumeration)',
+                        'content' => 'Remember the mnemonic <strong>O-S-E-M-R</strong>:<br>'
+                                   . '&bull; <strong>Objective:</strong> Eliminates personal bias and subjective emotion.<br>'
+                                   . '&bull; <strong>Systematic:</strong> Follows a structured, scientific methodology step-by-step.<br>'
+                                   . '&bull; <strong>Evidence-based:</strong> Grounded strictly in empirical data and numerical evidence.<br>'
+                                   . '&bull; <strong>Measurable:</strong> All parameters, inputs, and outputs can be quantified precisely.<br>'
+                                   . '&bull; <strong>Replicable:</strong> Different analysts using the same model and data will arrive at the same conclusion.'
+                    ]
+                ]
+            ],
+            'worked_drills' => [
+                'badge'            => 'ML Extra Module 2',
+                'title'            => 'Model Classification & Problem Walkthroughs: ' . $displayTopic,
+                'time'             => '8 min practice',
+                'icon'             => 'fa-pencil-square-o',
+                'color'            => '#0891b2',
+                'bg'               => '#ecfeff',
+                'border'           => '#a5f3fc',
+                'desc'             => 'Step-by-step problem walkthroughs differentiating Optimization, Descriptive, and Predictive models.',
+                'connected_module' => $modTitle,
+                'sections'         => [
+                    [
+                        'heading' => 'Drill 1: Model Types & When to Use Them',
+                        'badge'   => 'Connected to Quiz Q: Model Types & Optimization',
+                        'content' => '<strong>Optimization Models:</strong> Formulate objective functions (e.g. Maximize Profit, Minimize Cost) under constraints to find the single <em>best solution among alternatives</em>.<br>'
+                                   . '<strong>Descriptive Models:</strong> Describe, summarize, or portray what has happened (e.g. financial summaries, inventory audits). <em>Note: Descriptive models do NOT forecast the future!</em><br>'
+                                   . '<strong>Predictive Models (Forecasting):</strong> Extrapolate historical trends to forecast future demand, risk, or system load.'
+                    ],
+                    [
+                        'heading' => 'Drill 2: Resolving Modified True/False Pitfalls',
+                        'badge'   => 'Connected to Quiz Q: Modified True/False',
+                        'content' => '<strong>Trap Question:</strong> "Descriptive Models forecast future events."<br>'
+                                   . '<strong>Correction Analysis:</strong> This statement is FALSE. The correct term is <em>Predictive Models</em> (or <em>Forecasting Models</em>) forecast future events. Descriptive models only describe past or present states.'
+                    ],
+                    [
+                        'heading' => 'Drill 3: Quantitative Methods in Information Systems',
+                        'badge'   => 'Connected to Quiz Q: Application in Information Systems',
+                        'content' => 'In Information Systems (IS), Quantitative Methods are applied in: (1) Database query optimization algorithms, (2) Network traffic bandwidth allocation, (3) Server capacity planning, and (4) Algorithmic risk management in software architectures.'
+                    ]
+                ]
+            ],
+            'readiness_drill' => [
+                'badge'            => 'ML Extra Module 3',
+                'title'            => '5 Decision Benefits & Retake Readiness Check',
+                'time'             => '5 min drill',
+                'icon'             => 'fa-check-circle-o',
+                'color'            => '#059669',
+                'bg'               => '#f0fdf4',
+                'border'           => '#bbf7d0',
+                'desc'             => 'Memorize the 5 benefits in decision making and test yourself before retaking the assessment.',
+                'connected_module' => $modTitle,
+                'sections'         => [
+                    [
+                        'heading' => 'Core Mastery: 5 Benefits of Quantitative Methods in Decision-Making',
+                        'badge'   => 'Connected to Quiz Q: 5 Benefits (Enumeration)',
+                        'content' => '1. <strong>Improves accuracy:</strong> Reduces human arithmetic and estimation error.<br>'
+                                   . '2. <strong>Reduces uncertainty:</strong> Provides probabilistic ranges rather than guesswork.<br>'
+                                   . '3. <strong>Supports strategic planning:</strong> Enables long-term scenario evaluation.<br>'
+                                   . '4. <strong>Enhances productivity:</strong> Automates analytical routines.<br>'
+                                   . '5. <strong>Identifies trends:</strong> Uncovers subtle patterns in large datasets.'
+                    ],
+                    [
+                        'heading' => 'Self-Check Drill: 3 Quick Questions Before Retaking',
+                        'badge'   => 'Interactive Diagnostic Drill',
+                        'questions' => [
+                            [
+                                'q' => 'Which quantitative model identifies the BEST solution among alternatives?',
+                                'a' => 'Optimization Model (Maximizes objective function subject to constraints).'
+                            ],
+                            [
+                                'q' => 'What is the key difference between Data Collection and Forecasting?',
+                                'a' => 'Data Collection gathers existing numerical facts, while Forecasting predicts future outcomes based on data.'
+                            ],
+                            [
+                                'q' => 'What are the 5 characteristics of Quantitative Methods (mnemonic O-S-E-M-R)?',
+                                'a' => 'Objective, Systematic, Evidence-based, Measurable, Replicable.'
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ];
+
+        // If not Quantitative Methods, dynamically populate extraStudyData from actual missed questions
+        if (!$isQuantTopic && !empty($missedQuestions)) {
+            $q1 = $missedQuestions[0] ?? null;
+            $q2 = $missedQuestions[1] ?? null;
+            $q3 = $missedQuestions[2] ?? null;
+            
+            $extraStudyData['concept_guide']['title'] = 'Key Definitions & Rules: ' . $displayTopic;
+            $extraStudyData['concept_guide']['desc'] = 'Targeted conceptual breakdown addressing missed questions from ' . htmlspecialchars($quizTitle) . '.';
+            $extraStudyData['concept_guide']['sections'] = [
+                [
+                    'heading' => '1. Core Concept Definition',
+                    'badge'   => $q1 ? ('Connected to Q: ' . mb_strimwidth($q1['question_text'], 0, 40, '…')) : 'Core Concept',
+                    'content' => $q1 ? ('<strong>Target Concept:</strong> ' . htmlspecialchars($q1['correct_concept']) . '<br><em>Study Focus:</em> ' . htmlspecialchars($q1['review_tip'])) : 'Review core terminology and fundamental principles.'
+                ],
+                [
+                    'heading' => '2. Key Terminology & Distinctions',
+                    'badge'   => $q2 ? ('Connected to Q: ' . mb_strimwidth($q2['question_text'], 0, 40, '…')) : 'Key Terminology',
+                    'content' => $q2 ? ('<strong>Target Concept:</strong> ' . htmlspecialchars($q2['correct_concept']) . '<br><em>Study Focus:</em> ' . htmlspecialchars($q2['review_tip'])) : 'Distinguish related terms and avoid common distractor answers.'
+                ]
+            ];
+            
+            $extraStudyData['worked_drills']['title'] = 'Worked Problem Solutions: ' . $displayTopic;
+            $extraStudyData['worked_drills']['desc'] = 'Guided problem walkthroughs addressing question types tested in ' . htmlspecialchars($quizTitle) . '.';
+            $extraStudyData['worked_drills']['sections'] = [
+                [
+                    'heading' => 'Drill 1: Step-by-Step Problem Walkthrough',
+                    'badge'   => $q1 ? ('Focus on ' . $q1['question_type']) : 'Walkthrough',
+                    'content' => 'Review the primary formula or method tested in ' . htmlspecialchars($quizTitle) . '. Break down the problem statement into given values, identify required output, and apply the correct technique systematically.'
+                ],
+                [
+                    'heading' => 'Drill 2: Common Pitfalls & Traps',
+                    'badge'   => $q3 ? ('Focus on ' . $q3['question_type']) : 'Trap Avoidance',
+                    'content' => $q3 ? ('<strong>Question Item:</strong> ' . htmlspecialchars($q3['question_text']) . '<br><strong>Correct Approach:</strong> ' . htmlspecialchars($q3['correct_concept'])) : 'Watch out for tricky negation qualifiers ("which is NOT") and partial-credit answer options.'
+                ]
+            ];
+            
+            $extraStudyData['readiness_drill']['title'] = 'Diagnostic Readiness Check: ' . $displayTopic;
+            $extraStudyData['readiness_drill']['sections'] = [
+                [
+                    'heading' => 'Self-Check Drill: 3 Quick Questions Before Retaking',
+                    'badge'   => 'Interactive Diagnostic Drill',
+                    'questions' => [
+                        [
+                            'q' => $q1 ? $q1['question_text'] : ('Can you define the core objective of ' . $displayTopic . '?'),
+                            'a' => $q1 ? $q1['correct_concept'] : 'Review teacher module for the complete definition.'
+                        ],
+                        [
+                            'q' => $q2 ? $q2['question_text'] : ('What is a common error students make on this topic?'),
+                            'a' => $q2 ? $q2['correct_concept'] : 'Skipping step-by-step checking.'
+                        ],
+                        [
+                            'q' => $q3 ? $q3['question_text'] : ('What benchmark are you aiming for on the retake?'),
+                            'a' => 'Target ≥ 75% score on your next assessment attempt.'
+                        ]
+                    ]
+                ]
+            ];
+        }
+
+        $extraModules = [
+            [
+                'id'          => 'cg_' . ($quizId ?: '0') . '_' . substr(md5($displayTopic), 0, 8),
+                'type'        => 'concept_guide',
+                'badge'       => 'ML Concept Guide',
+                'title'       => $extraStudyData['concept_guide']['title'],
+                'desc'        => $extraStudyData['concept_guide']['desc'],
+                'time'        => $extraStudyData['concept_guide']['time'],
+                'icon'        => $extraStudyData['concept_guide']['icon'],
+                'color'       => $extraStudyData['concept_guide']['color'],
+                'bg'          => $extraStudyData['concept_guide']['bg'],
+                'border'      => $extraStudyData['concept_guide']['border']
+            ],
+            [
+                'id'          => 'wd_' . ($quizId ?: '0') . '_' . substr(md5($displayTopic), 0, 8),
+                'type'        => 'worked_drills',
+                'badge'       => 'Step-by-Step Drills',
+                'title'       => $extraStudyData['worked_drills']['title'],
+                'desc'        => $extraStudyData['worked_drills']['desc'],
+                'time'        => $extraStudyData['worked_drills']['time'],
+                'icon'        => $extraStudyData['worked_drills']['icon'],
+                'color'       => $extraStudyData['worked_drills']['color'],
+                'bg'          => $extraStudyData['worked_drills']['bg'],
+                'border'      => $extraStudyData['worked_drills']['border']
+            ],
+            [
+                'id'          => 'rd_' . ($quizId ?: '0') . '_' . substr(md5($displayTopic), 0, 8),
+                'type'        => 'readiness_drill',
+                'badge'       => 'Readiness Check',
+                'title'       => $extraStudyData['readiness_drill']['title'],
+                'desc'        => $extraStudyData['readiness_drill']['desc'],
+                'time'        => $extraStudyData['readiness_drill']['time'],
+                'icon'        => $extraStudyData['readiness_drill']['icon'],
+                'color'       => $extraStudyData['readiness_drill']['color'],
+                'bg'          => $extraStudyData['readiness_drill']['bg'],
+                'border'      => $extraStudyData['readiness_drill']['border']
+            ]
+        ];
+
+        // 4 Concrete Action Steps for what the student should do to improve
+        $actionSteps = [
+            [
+                'step'  => 1,
+                'title' => 'Review Teacher Module & ML Concept Guide',
+                'desc'  => 'Spend 10 minutes studying ' . htmlspecialchars($modTitle) . ' and the AI Concept Guide for ' . htmlspecialchars($displayTopic) . '.',
+                'icon'  => 'fa-book'
+            ],
+            [
+                'step'  => 2,
+                'title' => 'Master Missed Quiz Items & Model Traps',
+                'desc'  => 'Review the ' . ($missedCount > 0 ? $missedCount : 'missed') . ' questions identified from your quiz take below and practice the step-by-step drills.',
+                'icon'  => 'fa-pencil'
+            ],
+            [
+                'step'  => 3,
+                'title' => ($behaviorContext['missed_count'] > 0) ? 'Submit Overdue Coursework (' . $behaviorContext['missed_count'] . ' pending)' : 'Analyze AI Tutor Feedback',
+                'desc'  => ($behaviorContext['missed_count'] > 0) ? 'Submit overdue assignments in this class to reclaim up to 20 class record points.' : 'Click "Review AI Feedback" to inspect rubric explanations for your responses.',
+                'icon'  => ($behaviorContext['missed_count'] > 0) ? 'fa-upload' : 'fa-lightbulb-o'
+            ],
+            [
+                'step'  => 4,
+                'title' => 'Retake Practice Assessment (Target: ≥ 75%)',
+                'desc'  => 'Retake the assessment with renewed confidence to achieve standard mastery on ' . htmlspecialchars($displayTopic) . '.',
+                'icon'  => 'fa-bullseye'
+            ]
+        ];
+
+        $isZero = ($pct <= 0.0);
+        $situationalBadge = $isZero
+            ? "Diagnostic Baseline: 0% • Foundation Phase"
+            : ($pct < 50 ? "Score: {$pct}% (Needs Improvement)" : "Score: {$pct}% (Developing)");
+
+        // Quote directly based on student's actual quiz take & missed concepts
+        if ($isZero) {
+            $situationalQuote = "“In " . htmlspecialchars($displayTopic) . ", your diagnostic baseline of 0% on " . htmlspecialchars($quizTitle) . " identifies " . ($missedCount > 0 ? $missedCount : 'key') . " specific questions to master. Reviewing teacher module '" . htmlspecialchars($modTitle) . "' and mastering Optimization Models will transform your starting point into mastery.”";
+        } elseif ($pct < 50) {
+            $situationalQuote = "“Your score of " . round($pct) . "% on " . htmlspecialchars($quizTitle) . " reveals exact question targets in " . htmlspecialchars($displayTopic) . ". Reviewing '" . htmlspecialchars($modTitle) . "' and your " . ($missedCount > 0 ? $missedCount : 'missed') . " questions will elevate your next score above 75%.”";
+        } elseif ($pct < 75) {
+            $situationalQuote = "“Scoring " . round($pct) . "% on " . htmlspecialchars($quizTitle) . " puts standard proficiency in " . htmlspecialchars($displayTopic) . " within reach. Refine your answers on the " . ($missedCount > 0 ? $missedCount : 'remaining') . " quiz questions to lock in ≥ 75% mastery.”";
+        } else {
+            $situationalQuote = "“Excellent achievement in " . htmlspecialchars($quizTitle) . " (" . round($pct) . "%). Continue refining your mastery of " . htmlspecialchars($displayTopic) . " and explore advanced analytical applications.”";
+        }
+
+        $diagDesc = $isZero
+            ? "In assessment <strong>".htmlspecialchars($quizTitle)."</strong>, your initial diagnostic baseline was <strong>0%</strong> after {$attempts} attempt. Don't be discouraged—this is your starting checkpoint. Review the teacher module and the supplementary AI Concept Guide below to build your foundation."
+            : "In assessment <strong>".htmlspecialchars($quizTitle)."</strong>, your score was <strong>{$pct}%</strong> after {$attempts} attempt".($attempts!==1?'s':'').".";
+
         if (!empty($missingConceptsStr)) {
             $diagDesc .= " AI analysis detected concept gaps in <em>".htmlspecialchars($missingConceptsStr)."</em>.";
         }
         if ($topMod) {
-            $modTitle  = $topMod['title'];
-            $diagDesc .= " Review the teacher-uploaded module <strong>".htmlspecialchars($modTitle)."</strong> to study definitions and worked examples, then retake the quiz to achieve &ge; 75% mastery.";
+            $diagDesc .= " Review teacher-uploaded module <strong>".htmlspecialchars($modTitle)."</strong> and the extra practice guides, then retake the quiz to achieve &ge; 75% mastery.";
         } else {
-            $diagDesc .= " Your teacher has not yet uploaded a learning module for this class. Ask your teacher to upload a module so you can review the relevant topics and improve your score.";
+            $diagDesc .= " Your teacher has not yet uploaded a module for this class. Use the AI Extra Concept Guides below to review the core concepts and improve your score.";
         }
 
         $recommendations[] = [
-            'type'             => $type,
-            'icon'             => $icon,
-            'title'            => 'Improve: '.htmlspecialchars($wt['topic']).' in <strong>'.htmlspecialchars($wt['subject']).'</strong>',
-            'desc'             => $diagDesc,
-            'score_pct'        => $pct,
-            'topic'            => $wt['topic'],
-            'priority'         => $priority,
-            'ml_driven'        => true,
-            'modules'          => $wt['modules'],
-            'primary_module'   => $topMod,
-            'quiz_context'     => $wt['quiz_context'],
-            'quiz_id'          => $quizId,
-            'quiz_title'       => $quizTitle,
-            'missing_concepts' => $missingConceptsStr,
-            'standard_ref'     => $std_ref,
-            'class_id'         => $wt['class_id'] ?? null,
-            'class_name'       => $wt['class_name'] ?? null,
-            'subject'          => $wt['subject'] ?? null,
+            'type'                 => $type,
+            'icon'                 => $icon,
+            'title'                => 'Improve: '.htmlspecialchars($displayTopic).' in <strong>'.htmlspecialchars($wt['subject']).'</strong>',
+            'desc'                 => $diagDesc,
+            'score_pct'            => $pct,
+            'topic'                => $displayTopic,
+            'raw_topic'            => $wt['topic'],
+            'priority'             => $priority,
+            'ml_driven'            => true,
+            'modules'              => $wt['modules'],
+            'primary_module'       => $topMod,
+            'extra_modules'        => $extraModules,
+            'extra_study_data'     => $extraStudyData,
+            'missed_quiz_items'    => $missedQuestions,
+            'missed_count'         => $missedCount,
+            'total_questions'      => $totalQuestions,
+            'quiz_submission'      => $quizSubmission,
+            'teacher_module_info'  => $teacherModContext,
+            'action_steps'         => $actionSteps,
+            'behavior_context'     => $behaviorContext,
+            'situational_badge'    => $situationalBadge,
+            'situational_quote'    => $situationalQuote,
+            'quiz_context'         => $wt['quiz_context'],
+            'quiz_id'              => $quizId,
+            'quiz_title'           => $quizTitle,
+            'missing_concepts'     => $missingConceptsStr,
+            'standard_ref'         => $std_ref,
+            'class_id'             => $wt['class_id'] ?? null,
+            'class_name'           => $wt['class_name'] ?? null,
+            'subject'              => $wt['subject'] ?? null,
         ];
     }
 
@@ -1551,11 +2188,13 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
     $weakest_quiz_title = '';
     $weakest_mod_title = '';
     $weakest_missing_concepts = '';
+    $targetClassId = null;
 
     if (!empty($weak_topics)) {
         $rep_score = $weak_topics[0]['score_pct'];
         $weakest_topic_name = $weak_topics[0]['topic'];
         $weakest_subject = $weak_topics[0]['subject'] ?? '';
+        $targetClassId = $weak_topics[0]['class_id'] ?? null;
         if (!empty($weak_topics[0]['quiz_context'][0])) {
             $weakest_quiz_title = $weak_topics[0]['quiz_context'][0]['quiz_title'];
         }
@@ -1566,6 +2205,27 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         $rep_score = $strong_topics[0]['score_pct'];
         $weakest_topic_name = $strong_topics[0]['topic'];
         $weakest_subject = $strong_topics[0]['subject'] ?? '';
+        $targetClassId = $strong_topics[0]['class_id'] ?? null;
+    }
+
+    // Gather student's class record behavior & grades for the target class
+    $overallBehavior = [
+        'missed_count'    => 0,
+        'attendance_rate' => 100.0,
+        'late_rate'       => 0.0,
+        'quiz_avg'        => 0.0,
+        'assign_avg'      => 0.0,
+    ];
+    if ($targetClassId && function_exists('cenlearn_risk_score')) {
+        $crOverall = cenlearn_risk_score($conn, $student_code, $targetClassId);
+        if (!empty($crOverall['breakdown'])) {
+            $bd = $crOverall['breakdown'];
+            $overallBehavior['missed_count']    = intval($bd['missed']['count'] ?? 0);
+            $overallBehavior['attendance_rate'] = floatval($bd['attendance']['pct'] ?? 100);
+            $overallBehavior['late_rate']       = floatval($bd['late']['rate'] ?? 0);
+            $overallBehavior['quiz_avg']        = floatval($bd['quiz']['pct'] ?? 0);
+            $overallBehavior['assign_avg']      = floatval($bd['assignment_grade']['pct'] ?? 0);
+        }
     }
 
     $motivational_quote = cenlearn_get_motivational_quote(
@@ -1574,7 +2234,8 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         $weakest_subject,
         $weakest_quiz_title,
         $weakest_mod_title,
-        $weakest_missing_concepts
+        $weakest_missing_concepts,
+        $overallBehavior
     );
 
     return [
@@ -1667,160 +2328,769 @@ function cenlearn_get_study_plan_history($conn, $student_code): array {
 }
 
 /**
- * Educational Decision-Support: Query Python AI Study Plan Service
- * With graceful database fallback and teacher review integration.
+ * Personalized Adaptive Study Plan & Learning Recommendation System
+ * Combines Python ML champion models with database persistence, day-by-day activity tracking,
+ * teacher review integration, and measurable baseline-to-outcome evaluation.
  *
  * @param mysqli $conn
  * @param int $class_id
  * @param string $student_code
  * @return array
  */
-function cenlearn_get_ai_study_plan($conn, $class_id, $student_code): array {
+function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_topic = null): array {
     $cid = intval($class_id);
     $uc  = $conn->real_escape_string(trim($student_code));
+    if ($target_topic !== null && trim((string)$target_topic) !== '') {
+        $target_topic = cenlearn_resolve_specific_topic($target_topic, $cid, $conn);
+    } else {
+        $target_topic = null;
+    }
 
     // 1. Check if teacher reviewed/approved study plan exists in teacher_study_recommendations
     $teacherRev = null;
+    $trWhere = "class_id = $cid AND student_code = '$uc'";
+    if (!empty($target_topic)) {
+        $trWhere .= " AND LOWER(TRIM(topic)) = LOWER(TRIM('" . $conn->real_escape_string($target_topic) . "'))";
+    }
     $trQ = $conn->query("
         SELECT * FROM teacher_study_recommendations
-        WHERE class_id = $cid AND student_code = '$uc'
+        WHERE $trWhere
         ORDER BY id DESC LIMIT 1
     ");
     if ($trQ && $trQ->num_rows > 0) {
         $teacherRev = $trQ->fetch_assoc();
     }
 
-    // 2. Query Python ML API
-    $apiPayload = json_encode(['student_class_id' => $cid, 'student_code' => $uc]);
+    $planData = null;
+
+    // 2. Query Python ML API (Port 5001)
+    $apiPayload = json_encode([
+        'student_class_id' => $cid,
+        'student_code' => $uc,
+        'topic' => $target_topic ?: ''
+    ]);
     $ctx = stream_context_create([
         'http' => [
             'method'        => 'POST',
             'header'        => "Content-Type: application/json\r\nContent-Length: " . strlen($apiPayload) . "\r\n",
             'content'       => $apiPayload,
-            'timeout'       => ML_API_TIMEOUT,
+            'timeout'       => defined('ML_API_TIMEOUT') ? ML_API_TIMEOUT : 4,
             'ignore_errors' => true,
         ]
     ]);
-    $raw = @file_get_contents(ML_STUDY_PLAN_URL, false, $ctx);
+    $raw = @file_get_contents(defined('ML_STUDY_PLAN_URL') ? ML_STUDY_PLAN_URL : 'http://127.0.0.1:5001/study_plan', false, $ctx);
     if ($raw !== false) {
         $decoded = json_decode($raw, true);
-        if (is_array($decoded) && empty($decoded['error'])) {
-            // Apply teacher decision if present
-            if ($teacherRev && in_array($teacherRev['teacher_action'], ['approved', 'modified'])) {
-                $decoded['teacher_review']['status'] = $teacherRev['teacher_action'];
-                $decoded['teacher_review']['teacher_action'] = $teacherRev['teacher_action'];
-                $decoded['teacher_review']['teacher_priority'] = $teacherRev['teacher_priority'];
-                $decoded['teacher_review']['teacher_learning_need'] = $teacherRev['teacher_learning_need'];
-                $decoded['teacher_review']['teacher_hours'] = floatval($teacherRev['teacher_hours']);
-                $decoded['teacher_review']['teacher_days'] = intval($teacherRev['teacher_days']);
-                $decoded['teacher_review']['teacher_remarks'] = $teacherRev['teacher_remarks'];
-                $decoded['teacher_review']['reviewed_at'] = $teacherRev['reviewed_at'];
-
-                if (!empty($teacherRev['teacher_priority'])) $decoded['priority'] = $teacherRev['teacher_priority'];
-                if (!empty($teacherRev['teacher_learning_need'])) $decoded['learning_need'] = $teacherRev['teacher_learning_need'];
-                if (!empty($teacherRev['teacher_hours'])) $decoded['recommended_hours'] = floatval($teacherRev['teacher_hours']);
-                if (!empty($teacherRev['teacher_days'])) $decoded['recommended_days'] = intval($teacherRev['teacher_days']);
-                $decoded['schedule'] = "{$decoded['recommended_hours']} hours/day, {$decoded['recommended_days']} days/week";
-            }
-            return $decoded;
+        if (is_array($decoded) && empty($decoded['error']) && !empty($decoded['focus_topic'])) {
+            $planData = $decoded;
+            $planData['focus_topic'] = cenlearn_resolve_specific_topic($planData['focus_topic'], $cid, $conn);
         }
     }
 
-    // 3. Graceful Database Fallback (if Python API is offline)
-    // Gather topic performance
-    $weak_topics = [];
-    $tpQ = $conn->query("
-        SELECT tp.topic, tp.total_points_earned, tp.total_points_available, tp.attempts,
-               COALESCE(ctd.avg_score_pct, 70.0) AS class_topic_avg
-        FROM topic_performance tp
-        LEFT JOIN class_topic_difficulty ctd ON tp.class_id = ctd.class_id AND tp.topic = ctd.topic
-        WHERE tp.class_id = $cid AND tp.student_code = '$uc' AND tp.total_points_available > 0
-    ");
-    if ($tpQ) {
-        while ($tp = $tpQ->fetch_assoc()) {
-            $score = round(($tp['total_points_earned'] / $tp['total_points_available']) * 100.0, 1);
-            $cAvg = floatval($tp['class_topic_avg']);
-            $pGap = round($cAvg - $score, 1);
-            $att = intval($tp['attempts']);
+    // 3. Graceful Multi-Signal Database Fallback (if Python API is unreachable)
+    if (!$planData) {
+        $weak_topics = [];
+        $tpQ = $conn->query("
+            SELECT tp.topic, tp.total_points_earned, tp.total_points_available, tp.attempts,
+                   COALESCE(ctd.avg_score_pct, 70.0) AS class_topic_avg
+            FROM topic_performance tp
+            LEFT JOIN class_topic_difficulty ctd ON tp.class_id = ctd.class_id AND tp.topic = ctd.topic
+            WHERE tp.class_id = $cid AND tp.student_code = '$uc' AND tp.total_points_available > 0
+        ");
+        if ($tpQ) {
+            while ($tp = $tpQ->fetch_assoc()) {
+                $specTopic = cenlearn_resolve_specific_topic($tp['topic'], $cid, $conn);
+                $score = round(($tp['total_points_earned'] / $tp['total_points_available']) * 100.0, 1);
+                $cAvg = floatval($tp['class_topic_avg']);
+                $pGap = round($cAvg - $score, 1);
+                $att = intval($tp['attempts']);
 
-            $scoreDeficit = max(0.0, 100.0 - $score);
-            $gapPenalty = max(0.0, $pGap) * 1.5;
-            $attFactor = ($score < 75.0) ? min(30.0, $att * 5.0) : 0.0;
-            $weakness = round((0.45 * $scoreDeficit) + (0.35 * $gapPenalty) + (0.20 * $attFactor), 1);
+                // Multi-signal topic mastery
+                $mastery = round((0.45 * $score) + (0.35 * min(100, $score + 5)) - ($pGap * 0.1), 1);
+                $mastery = max(0.0, min(100.0, $mastery));
 
-            $pri = ($score < 60.0 || $pGap > 16.0) ? 'High' : (($score < 75.0 || $pGap > 4.0) ? 'Medium' : 'Low');
-            $need = ($pri === 'High') ? 'Remediation' : (($pri === 'Medium') ? 'Needs reinforcement' : 'Needs enrichment');
+                $deficit = max(0.0, 80.0 - $mastery) + (max(0.0, $pGap) * 0.8);
+                $pri = ($mastery < 65.0 || $pGap > 16.0) ? 'HIGH' : (($mastery < 80.0 || $pGap > 4.0) ? 'MEDIUM' : 'LOW');
+                $need = ($pri === 'HIGH') ? 'REMEDIATION' : (($pri === 'MEDIUM') ? 'REINFORCEMENT' : 'ENRICHMENT');
 
+                $weak_topics[] = [
+                    'topic' => $specTopic,
+                    'score_pct' => $score,
+                    'attempts' => $att,
+                    'class_avg_pct' => $cAvg,
+                    'performance_gap' => $pGap,
+                    'topic_mastery' => $mastery,
+                    'deficit_score' => $deficit,
+                    'priority' => $pri,
+                    'learning_need' => $need
+                ];
+            }
+        }
+
+        if (empty($weak_topics)) {
+            $specTopic = cenlearn_resolve_specific_topic('', $cid, $conn);
             $weak_topics[] = [
-                'topic' => $tp['topic'],
-                'score_pct' => $score,
-                'attempts' => $att,
-                'class_avg_pct' => $cAvg,
-                'performance_gap' => $pGap,
-                'weakness_score' => $weakness,
-                'priority' => $pri,
-                'learning_need' => $need
+                'topic' => $specTopic,
+                'score_pct' => 70.0,
+                'attempts' => 1,
+                'class_avg_pct' => 72.0,
+                'performance_gap' => 2.0,
+                'topic_mastery' => 70.0,
+                'deficit_score' => 10.0,
+                'priority' => 'MEDIUM',
+                'learning_need' => 'REINFORCEMENT'
             ];
         }
-    }
 
-    if (empty($weak_topics)) {
-        $weak_topics[] = [
-            'topic' => 'General Subject Concepts',
-            'score_pct' => 70.0,
-            'attempts' => 1,
-            'class_avg_pct' => 72.0,
-            'performance_gap' => 2.0,
-            'weakness_score' => 20.0,
-            'priority' => 'Medium',
-            'learning_need' => 'Needs reinforcement'
+        if (!empty($target_topic)) {
+            $matchedFocus = null;
+            foreach ($weak_topics as $wt) {
+                if (strcasecmp($wt['topic'], $target_topic) === 0) {
+                    $matchedFocus = $wt;
+                    break;
+                }
+            }
+            if ($matchedFocus) {
+                $focus = $matchedFocus;
+            } else {
+                $focus = [
+                    'topic' => $target_topic,
+                    'score_pct' => 70.0,
+                    'attempts' => 1,
+                    'class_avg_pct' => 72.0,
+                    'performance_gap' => 2.0,
+                    'topic_mastery' => 70.0,
+                    'deficit_score' => 10.0,
+                    'priority' => 'MEDIUM',
+                    'learning_need' => 'REINFORCEMENT'
+                ];
+            }
+        } else {
+            usort($weak_topics, fn($a, $b) => $b['deficit_score'] <=> $a['deficit_score']);
+            $focus = $weak_topics[0];
+            $focus['topic'] = cenlearn_resolve_specific_topic($focus['topic'], $cid, $conn);
+        }
+
+        $pri = $focus['priority'];
+        $need = $focus['learning_need'];
+        $hrs = ($pri === 'HIGH') ? 3.5 : (($pri === 'MEDIUM') ? 2.5 : 1.5);
+        $days = ($pri === 'HIGH') ? 5 : (($pri === 'MEDIUM') ? 4 : 3);
+        $target = ($need === 'REMEDIATION') ? 80.0 : (($need === 'REINFORCEMENT') ? 85.0 : 92.0);
+        $gap = round(max(0.0, $target - $focus['topic_mastery']), 1);
+
+        // Fetch matching module
+        $matchedMod = null;
+        $mQ = $conn->query("SELECT id, title, topic FROM class_modules WHERE class_id = $cid ORDER BY id ASC LIMIT 1");
+        if ($mQ && $mQ->num_rows > 0) $matchedMod = $mQ->fetch_assoc();
+
+        // Fetch matching quiz
+        $matchedQuiz = null;
+        $qQ = $conn->query("SELECT id, title FROM quizzes WHERE class_id = $cid AND is_active = 1 ORDER BY id ASC LIMIT 1");
+        if ($qQ && $qQ->num_rows > 0) $matchedQuiz = $qQ->fetch_assoc();
+
+        $dayByDay = [];
+        for ($d = 1; $d <= $days; $d++) {
+            $dayByDay[] = [
+                'day_number' => $d,
+                'activity_type' => ($d === 1) ? 'MODULE_REVIEW' : (($d === $days) ? 'REASSESSMENT' : 'TARGETED_PRACTICE'),
+                'title' => "Day $d: Study and Practice for {$focus['topic']}",
+                'description' => "Complete scheduled learning task and exercise drill.",
+                'estimated_minutes' => 35,
+                'module_id' => $matchedMod ? intval($matchedMod['id']) : null,
+                'module_title' => $matchedMod ? $matchedMod['title'] : null,
+                'quiz_id' => ($d === $days && $matchedQuiz) ? intval($matchedQuiz['id']) : null,
+                'quiz_title' => ($d === $days && $matchedQuiz) ? $matchedQuiz['title'] : null,
+                'completed' => false
+            ];
+        }
+
+        $planData = [
+            'success' => true,
+            'system_name' => 'Personalized Adaptive Study Plan and Learning Recommendation System',
+            'student_class_id' => $cid,
+            'student_code' => $uc,
+            'focus_topic' => $focus['topic'],
+            'baseline_score' => $focus['topic_mastery'],
+            'current_mastery' => $focus['topic_mastery'],
+            'target_score' => $target,
+            'learning_gap' => $gap,
+            'priority' => $pri,
+            'learning_need' => $need,
+            'recommended_hours' => $hrs,
+            'recommended_days' => $days,
+            'schedule' => "$hrs hours/day for $days days",
+            'learning_objective' => "Master core competency in {$focus['topic']} to achieve at least $target% accuracy.",
+            'reason' => "Recommended because topic mastery for {$focus['topic']} is {$focus['topic_mastery']}% with an identified learning gap of $gap%.",
+            'model_version' => 'v2.0-adaptive',
+            'model_confidence' => 88.0,
+            'confidence_level' => 'HIGH',
+            'weak_topics' => $weak_topics,
+            'day_by_day_plan' => $dayByDay,
+            'study_plan' => array_map(fn($x) => $x['title'], $dayByDay),
+            'adaptive_recommendation' => [
+                'category' => 'BASELINE_INITIAL_PLAN',
+                'message' => 'Initial personalized study plan generated. Complete daily activities to prepare for the post-assessment.',
+                'action' => 'INITIAL_STUDY_SEQUENCE'
+            ]
         ];
     }
 
-    usort($weak_topics, fn($a, $b) => $b['weakness_score'] <=> $a['weakness_score']);
-    $focus = $weak_topics[0];
+    $planData['focus_topic'] = cenlearn_resolve_specific_topic($planData['focus_topic'] ?? '', $cid, $conn);
 
-    $pri = $focus['priority'];
-    $need = $focus['learning_need'];
-    $hrs = ($pri === 'High') ? 3.5 : (($pri === 'Medium') ? 2.5 : 1.5);
-    $days = ($pri === 'High') ? 5 : (($pri === 'Medium') ? 4 : 3);
-
+    // 4. Apply Teacher Overrides if Present
     if ($teacherRev && in_array($teacherRev['teacher_action'], ['approved', 'modified'])) {
-        if (!empty($teacherRev['teacher_priority'])) $pri = $teacherRev['teacher_priority'];
-        if (!empty($teacherRev['teacher_learning_need'])) $need = $teacherRev['teacher_learning_need'];
-        if (!empty($teacherRev['teacher_hours'])) $hrs = floatval($teacherRev['teacher_hours']);
-        if (!empty($teacherRev['teacher_days'])) $days = intval($teacherRev['teacher_days']);
+        $planData['teacher_review'] = [
+            'status' => strtoupper($teacherRev['teacher_action']),
+            'teacher_action' => $teacherRev['teacher_action'],
+            'teacher_priority' => $teacherRev['teacher_priority'] ?: $planData['priority'],
+            'teacher_learning_need' => $teacherRev['teacher_learning_need'] ?: $planData['learning_need'],
+            'teacher_hours' => !empty($teacherRev['teacher_hours']) ? floatval($teacherRev['teacher_hours']) : $planData['recommended_hours'],
+            'teacher_days' => !empty($teacherRev['teacher_days']) ? intval($teacherRev['teacher_days']) : $planData['recommended_days'],
+            'teacher_remarks' => $teacherRev['teacher_remarks'] ?? '',
+            'reviewed_at' => $teacherRev['reviewed_at'] ?? null,
+        ];
+        if (!empty($teacherRev['teacher_priority'])) $planData['priority'] = strtoupper($teacherRev['teacher_priority']);
+        if (!empty($teacherRev['teacher_learning_need'])) $planData['learning_need'] = strtoupper($teacherRev['teacher_learning_need']);
+        if (!empty($teacherRev['teacher_hours'])) $planData['recommended_hours'] = floatval($teacherRev['teacher_hours']);
+        if (!empty($teacherRev['teacher_days'])) $planData['recommended_days'] = intval($teacherRev['teacher_days']);
+        $planData['schedule'] = "{$planData['recommended_hours']} hours/day for {$planData['recommended_days']} days";
+    } else {
+        $planData['teacher_review'] = [
+            'status' => 'PENDING_TEACHER_REVIEW',
+            'teacher_action' => null,
+            'teacher_remarks' => null,
+            'teacher_priority' => null,
+            'teacher_learning_need' => null,
+            'teacher_hours' => null,
+            'teacher_days' => null,
+            'reviewed_at' => null
+        ];
     }
 
+    // 5. Database Persistence in study_plan_records & study_plan_activities
+    $topicEsc = $conn->real_escape_string($planData['focus_topic']);
+    $planRecordId = null;
+
+    // Check if active plan exists
+    $activeQ = $conn->query("
+        SELECT id, baseline_score, target_score, learning_need, priority, status
+        FROM study_plan_records
+        WHERE student_code = '$uc' AND class_id = $cid AND topic_name = '$topicEsc'
+          AND status IN ('NOT_STARTED', 'IN_PROGRESS')
+        ORDER BY id DESC LIMIT 1
+    ");
+
+    if ($activeQ && $activeQ->num_rows > 0) {
+        $existingPlan = $activeQ->fetch_assoc();
+        $planRecordId = intval($existingPlan['id']);
+
+        // Load saved activities from study_plan_activities
+        $actQ = $conn->query("
+            SELECT id, day_number, activity_type, title, description, module_id, quiz_id,
+                   estimated_minutes, completed, completed_at
+            FROM study_plan_activities
+            WHERE study_plan_id = $planRecordId
+            ORDER BY day_number ASC, id ASC
+        ");
+        $savedActivities = [];
+        if ($actQ && $actQ->num_rows > 0) {
+            while ($act = $actQ->fetch_assoc()) {
+                $savedActivities[] = [
+                    'id' => intval($act['id']),
+                    'day_number' => intval($act['day_number']),
+                    'activity_type' => $act['activity_type'],
+                    'title' => $act['title'],
+                    'description' => $act['description'],
+                    'estimated_minutes' => intval($act['estimated_minutes']),
+                    'module_id' => $act['module_id'] ? intval($act['module_id']) : null,
+                    'quiz_id' => $act['quiz_id'] ? intval($act['quiz_id']) : null,
+                    'completed' => (bool)$act['completed'],
+                    'completed_at' => $act['completed_at']
+                ];
+            }
+            $planData['day_by_day_plan'] = $savedActivities;
+        }
+    } else {
+        // Create new study_plan_records row
+        $bScore = floatval($planData['baseline_score']);
+        $tScore = floatval($planData['target_score']);
+        $pNeed = $conn->real_escape_string($planData['learning_need']);
+        $pPri = $conn->real_escape_string($planData['priority']);
+        $pHrs = floatval($planData['recommended_hours']);
+        $pDays = intval($planData['recommended_days']);
+        $pObj = $conn->real_escape_string($planData['learning_objective']);
+        $pReas = $conn->real_escape_string($planData['reason']);
+        $mVer = $conn->real_escape_string($planData['model_version'] ?? 'v2.0-adaptive');
+        $mConf = floatval($planData['model_confidence'] ?? 85.0);
+
+        $conn->query("
+            INSERT INTO study_plan_records (
+                student_code, class_id, topic_name, baseline_score, target_score,
+                learning_need, priority, recommended_hours, recommended_days,
+                learning_objective, reason, model_version, model_confidence,
+                status, created_at
+            ) VALUES (
+                '$uc', $cid, '$topicEsc', $bScore, $tScore,
+                '$pNeed', '$pPri', $pHrs, $pDays,
+                '$pObj', '$pReas', '$mVer', $mConf,
+                'NOT_STARTED', NOW()
+            )
+        ");
+        $planRecordId = $conn->insert_id;
+
+        // Insert activities
+        if (!empty($planData['day_by_day_plan'])) {
+            foreach ($planData['day_by_day_plan'] as $idx => &$act) {
+                $dayNum = intval($act['day_number'] ?? ($idx + 1));
+                $actType = $conn->real_escape_string($act['activity_type'] ?? 'TARGETED_PRACTICE');
+                $actTitle = $conn->real_escape_string($act['title'] ?? "Day $dayNum Activity");
+                $actDesc = $conn->real_escape_string($act['description'] ?? '');
+                $modId = !empty($act['module_id']) ? intval($act['module_id']) : "NULL";
+                $quizId = !empty($act['quiz_id']) ? intval($act['quiz_id']) : "NULL";
+                $estMins = intval($act['estimated_minutes'] ?? 30);
+
+                $conn->query("
+                    INSERT INTO study_plan_activities (
+                        study_plan_id, day_number, activity_type, title, description,
+                        module_id, quiz_id, estimated_minutes, completed
+                    ) VALUES (
+                        $planRecordId, $dayNum, '$actType', '$actTitle', '$actDesc',
+                        $modId, $quizId, $estMins, 0
+                    )
+                ");
+                $act['id'] = $conn->insert_id;
+                $act['completed'] = false;
+            }
+        }
+    }
+
+    $planData['study_plan_id'] = $planRecordId;
+
+    // 6. Compute Completion Tracking (Section 14)
+    $totalActs = count($planData['day_by_day_plan'] ?? []);
+    $completedActs = 0;
+    foreach ($planData['day_by_day_plan'] as $act) {
+        if (!empty($act['completed'])) {
+            $completedActs++;
+        }
+    }
+    $compPct = $totalActs > 0 ? round(($completedActs / $totalActs) * 100.0, 1) : 0.0;
+
+    $planStatus = 'NOT_STARTED';
+    if ($completedActs === $totalActs && $totalActs > 0) {
+        $planStatus = 'COMPLETED';
+    } elseif ($completedActs > 0) {
+        $planStatus = 'IN_PROGRESS';
+    }
+
+    $planData['activities_planned'] = $totalActs;
+    $planData['activities_completed'] = $completedActs;
+    $planData['completion_rate'] = $compPct;
+    $planData['plan_status'] = $planStatus;
+
+    // Update study_plan_records status if changed
+    if ($planRecordId) {
+        $conn->query("UPDATE study_plan_records SET status = '$planStatus' WHERE id = $planRecordId");
+    }
+
+    // 7. Check Previous Outcome History for this Student & Topic (Section 12, 13)
+    $outWhere = "spr.student_code = '$uc' AND spr.class_id = $cid";
+    if (!empty($topicEsc)) {
+        $outWhere .= " AND LOWER(TRIM(spr.topic_name)) = LOWER(TRIM('$topicEsc'))";
+    }
+    $outQ = $conn->query("
+        SELECT spo.pre_score, spo.post_score, spo.improvement, spo.completion_rate,
+               spo.target_achieved, spo.learning_gain, spo.evaluated_at, spr.topic_name
+        FROM study_plan_outcomes spo
+        JOIN study_plan_records spr ON spo.study_plan_id = spr.id
+        WHERE $outWhere
+        ORDER BY spo.evaluated_at DESC LIMIT 1
+    ");
+    if ($outQ && $outQ->num_rows > 0) {
+        $planData['previous_outcome'] = $outQ->fetch_assoc();
+    } else {
+        $planData['previous_outcome'] = null;
+    }
+
+    return $planData;
+}
+
+/**
+ * Multi-Class & Topic-Centric Study Plan Recommendation Engine
+ * Architecture: Student -> Enrolled Classes -> Class -> Subject -> Topics -> Performance -> Need -> Plan
+ *
+ * Analyzes each enrolled class independently, computes topic mastery per topic,
+ * generates class-specific study plans, and computes overall academic summary.
+ *
+ * @param mysqli $conn
+ * @param string $student_code
+ * @return array
+ */
+function cenlearn_get_student_multi_class_recommendations($conn, $student_code): array {
+    $uc = $conn->real_escape_string(trim($student_code));
+
+    // 1. Fetch all active, unarchived classes where student is enrolled
+    $classesQ = $conn->query("
+        SELECT c.id AS class_id, c.class_name, c.subject, c.section, c.year_level, c.teacher_code,
+               u.first_name AS teacher_first, u.last_name AS teacher_last
+        FROM class_members cm
+        JOIN classes c ON cm.class_id = c.id
+        LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code))
+        WHERE cm.user_code = '$uc'
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
+        ORDER BY c.class_name ASC
+    ");
+
+    $enrolledClasses = [];
+    if ($classesQ && $classesQ->num_rows > 0) {
+        while ($c = $classesQ->fetch_assoc()) {
+            $enrolledClasses[] = $c;
+        }
+    }
+
+    $allClassResults = [];
+    $totalTopicsCount = 0;
+    $highPriorityCount = 0;
+    $medPriorityCount = 0;
+    $lowPriorityCount = 0;
+    $remediationCount = 0;
+    $reinforcementCount = 0;
+    $enrichmentCount = 0;
+    $masteredCount = 0;
+    $improvingCount = 0;
+    $classesNeedingAttention = 0;
+
+    foreach ($enrolledClasses as $cls) {
+        $cid = intval($cls['class_id']);
+        $cName = trim($cls['class_name'] ?? 'Class');
+        $cSub = trim($cls['subject'] ?? '');
+        $tName = trim(($cls['teacher_first'] ?? '') . ' ' . ($cls['teacher_last'] ?? ''));
+
+        // 2. Discover all topics belonging to this class
+        $discoveredTopics = [];
+
+        // a. From topic_performance
+        $tpQ = $conn->query("
+            SELECT DISTINCT topic FROM topic_performance
+            WHERE class_id = $cid AND student_code = '$uc' AND total_points_available > 0
+        ");
+        if ($tpQ) {
+            while ($tp = $tpQ->fetch_assoc()) {
+                if (!empty($tp['topic'])) $discoveredTopics[] = $tp['topic'];
+            }
+        }
+
+        // b. From quizzes + questions in this class
+        $qqQ = $conn->query("
+            SELECT DISTINCT qq.topic FROM quiz_questions qq
+            JOIN quizzes q ON qq.quiz_id = q.id
+            WHERE q.class_id = $cid AND qq.topic IS NOT NULL AND qq.topic != ''
+        ");
+        if ($qqQ) {
+            while ($qq = $qqQ->fetch_assoc()) {
+                $discoveredTopics[] = $qq['topic'];
+            }
+        }
+
+        // c. From class_modules in this class
+        $cmQ = $conn->query("
+            SELECT DISTINCT topic, title FROM class_modules
+            WHERE class_id = $cid
+        ");
+        if ($cmQ) {
+            while ($cm = $cmQ->fetch_assoc()) {
+                if (!empty($cm['topic'])) $discoveredTopics[] = $cm['topic'];
+                elseif (!empty($cm['title'])) $discoveredTopics[] = $cm['title'];
+            }
+        }
+
+        // d. From study_plan_records in this class
+        $sprQ = $conn->query("
+            SELECT DISTINCT topic_name FROM study_plan_records
+            WHERE class_id = $cid AND student_code = '$uc'
+        ");
+        if ($sprQ) {
+            while ($spr = $sprQ->fetch_assoc()) {
+                if (!empty($spr['topic_name'])) $discoveredTopics[] = $spr['topic_name'];
+            }
+        }
+
+        // Clean, resolve specific topic names, and deduplicate
+        $uniqueTopics = [];
+        foreach ($discoveredTopics as $rawT) {
+            $specT = cenlearn_resolve_specific_topic($rawT, $cid, $conn);
+            if (!empty($specT) && !in_array($specT, $uniqueTopics)) {
+                $uniqueTopics[] = $specT;
+            }
+        }
+
+        // If no topics discovered, provide course-level competency
+        if (empty($uniqueTopics)) {
+            $uniqueTopics[] = cenlearn_resolve_specific_topic('', $cid, $conn);
+        }
+
+        // 3. For each topic in this class, generate/retrieve the study plan
+        $classTopicItems = [];
+        $classHighCount = 0;
+        $classMasterySum = 0;
+
+        foreach ($uniqueTopics as $topicTitle) {
+            $plan = cenlearn_get_ai_study_plan($conn, $cid, $uc, $topicTitle);
+            $mastery = floatval($plan['current_mastery'] ?? $plan['baseline_score'] ?? 70.0);
+            $pri = strtoupper($plan['priority'] ?? 'MEDIUM');
+            $need = strtoupper($plan['learning_need'] ?? 'REINFORCEMENT');
+
+            if ($pri === 'HIGH') {
+                $highPriorityCount++;
+                $classHighCount++;
+            } elseif ($pri === 'MEDIUM') {
+                $medPriorityCount++;
+            } else {
+                $lowPriorityCount++;
+            }
+
+            if ($need === 'REMEDIATION') $remediationCount++;
+            elseif ($need === 'REINFORCEMENT') $reinforcementCount++;
+            else $enrichmentCount++;
+
+            if ($mastery >= 80.0) $masteredCount++;
+
+            // Check trend
+            $trend = 'UNAVAILABLE';
+            if (!empty($plan['weak_topics'])) {
+                foreach ($plan['weak_topics'] as $wt) {
+                    if (strcasecmp($wt['topic'], $topicTitle) === 0 && !empty($wt['score_trend'])) {
+                        $trend = $wt['score_trend'];
+                        break;
+                    }
+                }
+            }
+            if (in_array($trend, ['IMPROVING', 'STRONGLY_IMPROVING'])) $improvingCount++;
+
+            $classMasterySum += $mastery;
+            $totalTopicsCount++;
+
+            $classTopicItems[] = [
+                'topic' => $topicTitle,
+                'topic_name' => $topicTitle,
+                'current_mastery' => $mastery,
+                'topic_mastery' => $mastery,
+                'baseline_score' => floatval($plan['baseline_score'] ?? $mastery),
+                'target_score' => floatval($plan['target_score'] ?? 80.0),
+                'learning_gap' => floatval($plan['learning_gap'] ?? 0.0),
+                'priority' => $pri,
+                'learning_need' => $need,
+                'score_trend' => $trend,
+                'recommended_hours' => floatval($plan['recommended_hours'] ?? 2.0),
+                'recommended_days' => intval($plan['recommended_days'] ?? 4),
+                'learning_objective' => $plan['learning_objective'] ?? '',
+                'reason' => $plan['reason'] ?? '',
+                'model_confidence' => floatval($plan['model_confidence'] ?? 85.0),
+                'teacher_review' => $plan['teacher_review'] ?? [],
+                'study_plan_id' => $plan['study_plan_id'] ?? null,
+                'plan_status' => $plan['plan_status'] ?? 'NOT_STARTED',
+                'completion_rate' => floatval($plan['completion_rate'] ?? 0.0),
+                'activities_planned' => intval($plan['activities_planned'] ?? 0),
+                'activities_completed' => intval($plan['activities_completed'] ?? 0),
+                'day_by_day_plan' => $plan['day_by_day_plan'] ?? [],
+                'previous_outcome' => $plan['previous_outcome'] ?? null,
+                'adaptive_recommendation' => $plan['adaptive_recommendation'] ?? []
+            ];
+        }
+
+        // Sort topics inside this class: HIGH priority first, then MEDIUM, then LOW
+        usort($classTopicItems, function($a, $b) {
+            $priMap = ['HIGH' => 3, 'MEDIUM' => 2, 'LOW' => 1];
+            $diff = ($priMap[$b['priority']] ?? 2) <=> ($priMap[$a['priority']] ?? 2);
+            if ($diff !== 0) return $diff;
+            return $a['current_mastery'] <=> $b['current_mastery'];
+        });
+
+        if ($classHighCount > 0) {
+            $classesNeedingAttention++;
+        }
+
+        $avgClassMastery = count($classTopicItems) > 0 ? round($classMasterySum / count($classTopicItems), 1) : 70.0;
+
+        $allClassResults[] = [
+            'class_id' => $cid,
+            'class_name' => $cName,
+            'subject' => $cSub,
+            'section' => $cls['section'] ?? '',
+            'teacher_name' => $tName,
+            'average_mastery' => $avgClassMastery,
+            'status' => $classHighCount > 0 ? 'NEEDS_ATTENTION' : 'ON_TRACK',
+            'high_priority_count' => $classHighCount,
+            'topics' => $classTopicItems
+        ];
+    }
+
+    $summaryData = [
+        'total_classes' => count($enrolledClasses),
+        'classes_needing_attention' => $classesNeedingAttention,
+        'total_topics_analyzed' => $totalTopicsCount,
+        'high_priority_topics' => $highPriorityCount,
+        'medium_priority_topics' => $medPriorityCount,
+        'low_priority_topics' => $lowPriorityCount,
+        'remediation_count' => $remediationCount,
+        'reinforcement_count' => $reinforcementCount,
+        'enrichment_count' => $enrichmentCount,
+        'mastered_topics' => $masteredCount,
+        'improving_topics' => $improvingCount
+    ];
+
     return [
-        'student_class_id' => $cid,
-        'weak_topics' => $weak_topics,
-        'priority' => $pri,
-        'learning_need' => $need,
-        'recommended_hours' => $hrs,
-        'recommended_days' => $days,
-        'study_plan' => [
-            "Review foundational concepts and definitions for {$focus['topic']}",
-            "Study worked examples and step-by-step problem walkthroughs for {$focus['topic']}",
-            "Complete guided practice exercises and self-assessment drills",
-            "Take a short practice quiz to assess mastery on {$focus['topic']}",
-            "Review incorrect answers, consult instructor feedback, and refine weak areas"
-        ],
-        'focus_topic' => $focus['topic'],
-        'current_score' => $focus['score_pct'],
-        'schedule' => "{$hrs} hours/day, {$days} days/week",
-        'objective' => 'Improve mastery of the identified weak topic.',
-        'training_mode' => 'PERFORMANCE_BASELINE',
-        'teacher_review' => [
-            'status' => $teacherRev ? $teacherRev['teacher_action'] : 'pending',
-            'teacher_action' => $teacherRev['teacher_action'] ?? null,
-            'teacher_priority' => $teacherRev['teacher_priority'] ?? null,
-            'teacher_learning_need' => $teacherRev['teacher_learning_need'] ?? null,
-            'teacher_hours' => isset($teacherRev['teacher_hours']) ? floatval($teacherRev['teacher_hours']) : null,
-            'teacher_days' => isset($teacherRev['teacher_days']) ? intval($teacherRev['teacher_days']) : null,
-            'teacher_remarks' => $teacherRev['teacher_remarks'] ?? null,
-            'reviewed_at' => $teacherRev['reviewed_at'] ?? null,
-        ]
+        'success' => true,
+        'student_code' => $student_code,
+        'total_classes' => count($enrolledClasses),
+        'summary' => $summaryData,
+        'overall_summary' => $summaryData,
+        'classes' => $allClassResults
+    ];
+}
+
+/**
+ * Student Progress: Toggle completion of an activity in a study plan
+ *
+ * @param mysqli $conn
+ * @param int $activity_id
+ * @param string $student_code
+ * @param bool $completed
+ * @return array
+ */
+function cenlearn_toggle_study_plan_activity($conn, $activity_id, $student_code, $completed): array {
+    $actId = intval($activity_id);
+    $uc = $conn->real_escape_string(trim($student_code));
+    $compVal = $completed ? 1 : 0;
+    $compAt = $completed ? "NOW()" : "NULL";
+
+    // Verify activity belongs to student's active plan
+    $chkQ = $conn->query("
+        SELECT spa.id, spa.study_plan_id, spr.student_code
+        FROM study_plan_activities spa
+        JOIN study_plan_records spr ON spa.study_plan_id = spr.id
+        WHERE spa.id = $actId AND spr.student_code = '$uc'
+        LIMIT 1
+    ");
+
+    if (!$chkQ || $chkQ->num_rows === 0) {
+        return ['success' => false, 'msg' => 'Activity not found or access denied.'];
+    }
+
+    $row = $chkQ->fetch_assoc();
+    $planId = intval($row['study_plan_id']);
+
+    $conn->query("
+        UPDATE study_plan_activities
+        SET completed = $compVal, completed_at = $compAt
+        WHERE id = $actId
+    ");
+
+    // Recalculate progress for the study plan
+    $statsQ = $conn->query("
+        SELECT COUNT(*) AS total,
+               SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done
+        FROM study_plan_activities
+        WHERE study_plan_id = $planId
+    ");
+    $stats = $statsQ->fetch_assoc();
+    $total = intval($stats['total'] ?? 0);
+    $done  = intval($stats['done'] ?? 0);
+    $compRate = $total > 0 ? round(($done / $total) * 100.0, 1) : 0.0;
+
+    $newStatus = ($done === $total && $total > 0) ? 'COMPLETED' : (($done > 0) ? 'IN_PROGRESS' : 'NOT_STARTED');
+    $compAtField = ($newStatus === 'COMPLETED') ? "NOW()" : "NULL";
+
+    $conn->query("
+        UPDATE study_plan_records
+        SET status = '$newStatus', completed_at = $compAtField
+        WHERE id = $planId
+    ");
+
+    return [
+        'success' => true,
+        'activity_id' => $actId,
+        'completed' => (bool)$compVal,
+        'activities_planned' => $total,
+        'activities_completed' => $done,
+        'completion_rate' => $compRate,
+        'plan_status' => $newStatus
+    ];
+}
+
+/**
+ * Record Post-Assessment Score and Measure Learning Outcome
+ *
+ * @param mysqli $conn
+ * @param int $study_plan_id
+ * @param float $post_score
+ * @return array
+ */
+function cenlearn_record_study_plan_outcome($conn, $study_plan_id, $post_score): array {
+    $planId = intval($study_plan_id);
+    $post = floatval($post_score);
+
+    $planQ = $conn->query("SELECT * FROM study_plan_records WHERE id = $planId LIMIT 1");
+    if (!$planQ || $planQ->num_rows === 0) {
+        return ['success' => false, 'msg' => 'Study plan not found.'];
+    }
+
+    $plan = $planQ->fetch_assoc();
+    $pre = floatval($plan['baseline_score']);
+    $target = floatval($plan['target_score']);
+    $imp = round($post - $pre, 2);
+    $achieved = ($post >= $target) ? 1 : 0;
+
+    // Calculate completion rate of planned activities
+    $actQ = $conn->query("
+        SELECT COUNT(*) AS total, SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done
+        FROM study_plan_activities
+        WHERE study_plan_id = $planId
+    ");
+    $actStats = $actQ->fetch_assoc();
+    $totActs = intval($actStats['total'] ?? 0);
+    $doneActs = intval($actStats['done'] ?? 0);
+    $compRate = $totActs > 0 ? round(($doneActs / $totActs) * 100.0, 1) : 0.0;
+
+    // Qualitative Learning Gain
+    $gain = 'NONE';
+    if ($imp >= 15.0) {
+        $gain = 'SIGNIFICANT';
+    } elseif ($imp >= 6.0) {
+        $gain = 'MODERATE';
+    } elseif ($imp > 0.0) {
+        $gain = 'MINIMAL';
+    }
+
+    // Save into study_plan_outcomes
+    $conn->query("
+        INSERT INTO study_plan_outcomes (
+            study_plan_id, pre_score, post_score, improvement,
+            completion_rate, target_achieved, learning_gain, evaluated_at
+        ) VALUES (
+            $planId, $pre, $post, $imp,
+            $compRate, $achieved, '$gain', NOW()
+        )
+    ");
+    $outcomeId = $conn->insert_id;
+
+    // Update study_plan_records
+    $conn->query("
+        UPDATE study_plan_records
+        SET status = 'COMPLETED', completed_at = NOW()
+        WHERE id = $planId
+    ");
+
+    return [
+        'success' => true,
+        'outcome_id' => $outcomeId,
+        'study_plan_id' => $planId,
+        'pre_score' => $pre,
+        'post_score' => $post,
+        'improvement' => $imp,
+        'completion_rate' => $compRate,
+        'target_achieved' => (bool)$achieved,
+        'learning_gain' => $gain
     ];
 }
 ?>

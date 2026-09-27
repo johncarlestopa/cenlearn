@@ -53,7 +53,7 @@ $classes = $conn->query("
                          )
     WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY c.id
-    ORDER BY c.id DESC
+    ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 $totalClasses = $classes ? $classes->num_rows : 0;
 $classRows = [];
@@ -83,10 +83,48 @@ $archived = $conn->query("
                          )
     WHERE c.teacher_code='$tc' AND c.is_archived=1 AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
     GROUP BY c.id
-    ORDER BY c.id DESC
+    ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 $archivedRows = [];
 if($archived) while($r = $archived->fetch_assoc()) $archivedRows[] = $r;
+
+// Group active classes by year level descending (4th Year -> 3rd Year -> 2nd Year -> 1st Year)
+$classesByYear = [];
+if (!empty($classRows)) {
+    foreach ($classRows as $r) {
+        $yl = trim((string)($r['year_level'] ?? ''));
+        $key = ($yl !== '' && $yl !== '0') ? $yl : 'Other';
+        if (!isset($classesByYear[$key])) {
+            $classesByYear[$key] = [];
+        }
+        $classesByYear[$key][] = $r;
+    }
+    uksort($classesByYear, function($a, $b) {
+        $numA = is_numeric($a) ? (int)$a : -1;
+        $numB = is_numeric($b) ? (int)$b : -1;
+        if ($numA === $numB) return strcmp($a, $b);
+        return $numB - $numA;
+    });
+}
+
+// Group archived classes by year level descending
+$archivedByYear = [];
+if (!empty($archivedRows)) {
+    foreach ($archivedRows as $r) {
+        $yl = trim((string)($r['year_level'] ?? ''));
+        $key = ($yl !== '' && $yl !== '0') ? $yl : 'Other';
+        if (!isset($archivedByYear[$key])) {
+            $archivedByYear[$key] = [];
+        }
+        $archivedByYear[$key][] = $r;
+    }
+    uksort($archivedByYear, function($a, $b) {
+        $numA = is_numeric($a) ? (int)$a : -1;
+        $numB = is_numeric($b) ? (int)$b : -1;
+        if ($numA === $numB) return strcmp($a, $b);
+        return $numB - $numA;
+    });
+}
 
 $subjects_query = $conn->query("
     SELECT id, class_code, subject, class_name, program_code FROM classes 
@@ -654,6 +692,129 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         justify-content: center;
       }
     }
+
+    /* Year Level Filter Pills */
+    .year-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .year-filter-bar::-webkit-scrollbar { display: none; }
+    .year-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1.5px solid #e2e8f0;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s ease;
+      font-family: 'Inter', sans-serif;
+    }
+    .year-pill-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .year-pill-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    }
+    .year-pill-btn .count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(0,0,0,0.08);
+      color: inherit;
+    }
+    .year-pill-btn.active .count-badge {
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+    }
+
+    /* Year Level Group Section Block */
+    .year-level-block {
+      margin-bottom: 26px;
+      transition: all .2s ease;
+    }
+    .year-level-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #3b82f6;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    }
+    .year-level-hdr.yl-4 { border-left-color: #6366f1; background: linear-gradient(90deg, #f5f3ff 0%, #ffffff 40%); }
+    .year-level-hdr.yl-3 { border-left-color: #0ea5e9; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 40%); }
+    .year-level-hdr.yl-2 { border-left-color: #10b981; background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 40%); }
+    .year-level-hdr.yl-1 { border-left-color: #f59e0b; background: linear-gradient(90deg, #fffbeb 0%, #ffffff 40%); }
+    .year-level-hdr.yl-other { border-left-color: #94a3b8; background: linear-gradient(90deg, #f8fafc 0%, #ffffff 40%); }
+
+    .ylh-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ylh-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .3px;
+      text-transform: uppercase;
+    }
+    .yl-badge-4 { background: #e0e7ff; color: #4338ca; }
+    .yl-badge-3 { background: #e0f2fe; color: #0369a1; }
+    .yl-badge-2 { background: #dcfce7; color: #15803d; }
+    .yl-badge-1 { background: #fef3c7; color: #b45309; }
+    .yl-badge-other { background: #f1f5f9; color: #475569; }
+
+    .ylh-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .ylh-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ylh-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      background: #f8fafc;
+      padding: 3px 10px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+    .classes-year-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
   </style>
 </head>
 <body>
@@ -767,65 +928,108 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <!-- ── ACTIVE CLASSES TAB ── -->
     <div class="tab-panel active" id="tab-active">
       <?php if(!empty($classRows)): ?>
+      
+      <!-- Year Level Quick Filter Pills (Higher to Lower: 4th Year -> 1st Year) -->
+      <div class="year-filter-bar">
+        <button type="button" class="year-pill-btn active" data-year="all" onclick="selectYearFilter('all', this)">
+          <i class="fa fa-th-large"></i> All Year Levels
+          <span class="count-badge"><?php echo $totalClasses; ?></span>
+        </button>
+        <?php foreach($classesByYear as $yKey => $yClasses): 
+          $yLabel = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year') : $yKey;
+        ?>
+        <button type="button" class="year-pill-btn" data-year="<?php echo htmlspecialchars($yKey); ?>" onclick="selectYearFilter('<?php echo htmlspecialchars($yKey); ?>', this)">
+          <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($yLabel); ?>
+          <span class="count-badge"><?php echo count($yClasses); ?></span>
+        </button>
+        <?php endforeach; ?>
+      </div>
+
       <div class="sec-hdr" style="margin-bottom:16px;">
         <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
           <i class="fa fa-book" style="color:#10b981;"></i> Your Classes
         </h4>
         <span style="font-size:13px; color:#64748b; font-weight:500;" id="visibleCount"><?php echo $totalClasses; ?> class<?php echo $totalClasses!==1?'es':''; ?></span>
       </div>
+
       <div id="classesGrid">
-        <?php foreach($classRows as $i => $c):
-          $sc = max(0,(int)$c['student_count']);
-          $exactSubjCode = cenlearn_get_exact_subject_code($c);
+        <?php foreach($classesByYear as $yKey => $yClasses): 
+          $isNum = is_numeric($yKey);
+          $yNum = $isNum ? (int)$yKey : 0;
+          $yBadgeClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-badge-' . $yNum) : 'yl-badge-other';
+          $yHdrClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-' . $yNum) : 'yl-other';
+          $yShortTitle = $isNum ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year') : $yKey;
+          $ySubTitle = $yNum === 4 ? 'Senior Year Classes' : ($yNum === 3 ? 'Junior Year Classes' : ($yNum === 2 ? 'Sophomore Year Classes' : ($yNum === 1 ? 'Freshman Year Classes' : 'Classes')));
         ?>
-        <div class="class-row-card" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['program_code']??'').' '.($c['section']??''))); ?>">
-          <div class="crc-left">
-            <div class="crc-icon">
-              <i class="fa fa-book"></i>
+        <div class="year-level-block" data-year-block="<?php echo htmlspecialchars($yKey); ?>">
+          <div class="year-level-hdr <?php echo $yHdrClass; ?>">
+            <div class="ylh-left">
+              <span class="ylh-badge <?php echo $yBadgeClass; ?>">
+                <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($yShortTitle); ?>
+              </span>
+              <span class="ylh-title"><?php echo htmlspecialchars($ySubTitle); ?></span>
             </div>
-            <div class="crc-info">
-              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta-row">
-                <div class="meta-item-box">
-                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
-                  <div class="meta-text-stack">
-                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                    <span class="meta-sub">Course</span>
-                  </div>
-                </div>
-
-                <span class="meta-v-divider"></span>
-
-                <div class="meta-item-box">
-                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
-                  <div class="meta-text-stack">
-                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
-                    <span class="meta-sub">Year &amp; Section</span>
-                  </div>
-                </div>
-
-                <?php if(!empty($exactSubjCode)): ?>
-                <span class="meta-v-divider"></span>
-                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
-                  <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
-                </span>
-                <?php endif; ?>
-
-                <span class="meta-v-divider"></span>
-                <span class="student-badge-blue">
-                  <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
-                </span>
-              </div>
+            <div class="ylh-right">
+              <span class="ylh-count"><i class="fa fa-book"></i> <?php echo count($yClasses); ?> class<?php echo count($yClasses)!==1?'es':''; ?></span>
             </div>
           </div>
 
-          <div class="crc-actions">
-            <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
-              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
-            </a>
-            <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
-              <i class="fa fa-trash"></i>
-            </button>
+          <div class="classes-year-cards">
+            <?php foreach($yClasses as $c): 
+              $sc = max(0,(int)$c['student_count']);
+              $exactSubjCode = cenlearn_get_exact_subject_code($c);
+            ?>
+            <div class="class-row-card" data-year="<?php echo htmlspecialchars($yKey); ?>" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['program_code']??'').' '.($c['section']??'').' year '.($c['year_level']??''))); ?>">
+              <div class="crc-left">
+                <div class="crc-icon">
+                  <i class="fa fa-book"></i>
+                </div>
+                <div class="crc-info">
+                  <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+                  <div class="crc-meta-row">
+                    <div class="meta-item-box">
+                      <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                      <div class="meta-text-stack">
+                        <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                        <span class="meta-sub">Course</span>
+                      </div>
+                    </div>
+
+                    <span class="meta-v-divider"></span>
+
+                    <div class="meta-item-box">
+                      <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                      <div class="meta-text-stack">
+                        <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                        <span class="meta-sub">Year &amp; Section</span>
+                      </div>
+                    </div>
+
+                    <?php if(!empty($exactSubjCode)): ?>
+                    <span class="meta-v-divider"></span>
+                    <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                      <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                    </span>
+                    <?php endif; ?>
+
+                    <span class="meta-v-divider"></span>
+                    <span class="student-badge-blue">
+                      <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="crc-actions">
+                <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
+                  <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+                </a>
+                <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <?php endforeach; ?>
           </div>
         </div>
         <?php endforeach; ?>
@@ -850,63 +1054,86 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
         <span style="font-size:13px; color:#64748b; font-weight:500;" id="visibleArchiveCount"><?php echo count($archivedRows); ?> archived</span>
       </div>
       <div id="archiveGrid">
-        <?php foreach($archivedRows as $i => $c):
-          $sc = max(0,(int)$c['student_count']);
-          $exactSubjCode = cenlearn_get_exact_subject_code($c);
+        <?php foreach($archivedByYear as $yKey => $yClasses): 
+          $isNum = is_numeric($yKey);
+          $yNum = $isNum ? (int)$yKey : 0;
+          $yBadgeClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-badge-' . $yNum) : 'yl-badge-other';
+          $yHdrClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-' . $yNum) : 'yl-other';
+          $yShortTitle = $isNum ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year') : $yKey;
         ?>
-        <div class="class-row-card archived" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['school_year']??'').' '.($c['program_code']??'').' '.($c['section']??''))); ?>" style="opacity:0.88;">
-          <div class="crc-left">
-            <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b); box-shadow:0 4px 12px rgba(100,116,139,0.25);">
-              <i class="fa fa-archive"></i>
+        <div class="year-level-block" data-year-block="<?php echo htmlspecialchars($yKey); ?>">
+          <div class="year-level-hdr <?php echo $yHdrClass; ?>">
+            <div class="ylh-left">
+              <span class="ylh-badge <?php echo $yBadgeClass; ?>">
+                <i class="fa fa-archive"></i> <?php echo htmlspecialchars($yShortTitle); ?>
+              </span>
+              <span class="ylh-title">Archived Classes</span>
             </div>
-            <div class="crc-info">
-              <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
-              <div class="crc-meta-row">
-                <div class="meta-item-box">
-                  <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
-                  <div class="meta-text-stack">
-                    <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
-                    <span class="meta-sub">Course</span>
-                  </div>
-                </div>
-
-                <span class="meta-v-divider"></span>
-
-                <div class="meta-item-box">
-                  <i class="fa fa-calendar-o" style="color:#475569;"></i>
-                  <div class="meta-text-stack">
-                    <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
-                    <span class="meta-sub">Year &amp; Section</span>
-                  </div>
-                </div>
-
-                <?php if(!empty($exactSubjCode)): ?>
-                <span class="meta-v-divider"></span>
-                <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
-                  <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
-                </span>
-                <?php endif; ?>
-
-                <?php if(!empty($c['school_year'])): ?>
-                <span class="meta-v-divider"></span>
-                <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #fde68a;">
-                  S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
-                </span>
-                <?php endif; ?>
-              </div>
+            <div class="ylh-right">
+              <span class="ylh-count"><?php echo count($yClasses); ?> archived</span>
             </div>
           </div>
+          <div class="classes-year-cards">
+            <?php foreach($yClasses as $c): 
+              $sc = max(0,(int)$c['student_count']);
+              $exactSubjCode = cenlearn_get_exact_subject_code($c);
+            ?>
+            <div class="class-row-card archived" data-year="<?php echo htmlspecialchars($yKey); ?>" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['school_year']??'').' '.($c['program_code']??'').' '.($c['section']??'').' year '.($c['year_level']??''))); ?>" style="opacity:0.88;">
+              <div class="crc-left">
+                <div class="crc-icon" style="background:linear-gradient(135deg,#94a3b8,#64748b); box-shadow:0 4px 12px rgba(100,116,139,0.25);">
+                  <i class="fa fa-archive"></i>
+                </div>
+                <div class="crc-info">
+                  <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?></h5>
+                  <div class="crc-meta-row">
+                    <div class="meta-item-box">
+                      <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                      <div class="meta-text-stack">
+                        <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                        <span class="meta-sub">Course</span>
+                      </div>
+                    </div>
 
-          <div class="crc-actions">
-            <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
-              <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
-            </a>
-            <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
-              <i class="fa fa-undo"></i>
-            </button>
-            <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
-              <i class="fa fa-trash"></i>
-            </button>
+                    <span class="meta-v-divider"></span>
+
+                    <div class="meta-item-box">
+                      <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                      <div class="meta-text-stack">
+                        <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                        <span class="meta-sub">Year &amp; Section</span>
+                      </div>
+                    </div>
+
+                    <?php if(!empty($exactSubjCode)): ?>
+                    <span class="meta-v-divider"></span>
+                    <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                      <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                    </span>
+                    <?php endif; ?>
+
+                    <?php if(!empty($c['school_year'])): ?>
+                    <span class="meta-v-divider"></span>
+                    <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #fde68a;">
+                      S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
+                    </span>
+                    <?php endif; ?>
+                  </div>
+                </div>
+              </div>
+
+              <div class="crc-actions">
+                <a href="class_view?id=<?php echo $c['id']; ?>&tab=materials" class="crc-btn open-btn">
+                  <i class="fa fa-folder-open"></i> Open <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+                </a>
+                <button onclick="unarchiveClass(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn archive-btn icon-only" style="border-color:#10b981; background:#f0fdf4; color:#059669;" title="Restore to Active">
+                  <i class="fa fa-undo"></i>
+                </button>
+                <button onclick="confirmDelete(<?php echo $c['id']; ?>,'<?php echo htmlspecialchars(addslashes($c['class_name'])); ?>')" class="crc-btn delete-btn icon-only" title="Delete Class">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <?php endforeach; ?>
           </div>
         </div>
         <?php endforeach; ?>
@@ -1186,30 +1413,84 @@ function switchTab(tabId, btn){
   btn.classList.add('active');
 }
 
+var currentYearFilter = 'all';
+
+function selectYearFilter(year, btn){
+  currentYearFilter = (year || 'all').toString().trim();
+  document.querySelectorAll('.year-pill-btn').forEach(function(b){ b.classList.remove('active'); });
+  if (btn) {
+    btn.classList.add('active');
+  } else {
+    var matching = document.querySelector('.year-pill-btn[data-year="' + currentYearFilter + '"]');
+    if (matching) matching.classList.add('active');
+  }
+  filterCards();
+}
+
 function filterCards(){
   var q = (document.getElementById('classSearch').value || '').toLowerCase().trim();
-  var cards = document.querySelectorAll('#classesGrid .class-row-card');
-  var visible = 0;
-  cards.forEach(function(c){
-    var match = !q || (c.dataset.name && c.dataset.name.includes(q));
-    c.style.display = match ? 'flex' : 'none';
-    if(match) visible++;
+  var blocks = document.querySelectorAll('#classesGrid .year-level-block');
+  var totalVisible = 0;
+
+  blocks.forEach(function(block){
+    var blockYear = (block.getAttribute('data-year-block') || '').toString().trim();
+    var yearMatch = (currentYearFilter === 'all' || currentYearFilter === blockYear);
+    var cards = block.querySelectorAll('.class-row-card');
+    var blockVisible = 0;
+
+    cards.forEach(function(c){
+      var nameMatch = !q || (c.dataset.name && c.dataset.name.includes(q));
+      if (yearMatch && nameMatch) {
+        c.style.display = 'flex';
+        blockVisible++;
+        totalVisible++;
+      } else {
+        c.style.display = 'none';
+      }
+    });
+
+    if (blockVisible > 0) {
+      block.style.display = '';
+    } else {
+      block.style.display = 'none';
+    }
   });
+
   var el = document.getElementById('visibleCount');
-  if(el) el.textContent = visible + ' class' + (visible !== 1 ? 'es' : '');
+  if(el) el.textContent = totalVisible + ' class' + (totalVisible !== 1 ? 'es' : '');
 
   filterArchive();
 }
 
 function filterArchive(){
   var q = (document.getElementById('classSearch').value || '').toLowerCase().trim();
-  var aCards = document.querySelectorAll('#archiveGrid .class-row-card');
+  var blocks = document.querySelectorAll('#archiveGrid .year-level-block');
   var aVisible = 0;
-  aCards.forEach(function(c){
-    var match = !q || (c.dataset.name && c.dataset.name.includes(q));
-    c.style.display = match ? 'flex' : 'none';
-    if(match) aVisible++;
+
+  blocks.forEach(function(block){
+    var blockYear = (block.getAttribute('data-year-block') || '').toString().trim();
+    var yearMatch = (currentYearFilter === 'all' || currentYearFilter === blockYear);
+    var cards = block.querySelectorAll('.class-row-card');
+    var blockCount = 0;
+
+    cards.forEach(function(c){
+      var nameMatch = !q || (c.dataset.name && c.dataset.name.includes(q));
+      if (yearMatch && nameMatch) {
+        c.style.display = 'flex';
+        blockCount++;
+        aVisible++;
+      } else {
+        c.style.display = 'none';
+      }
+    });
+
+    if (blockCount > 0) {
+      block.style.display = '';
+    } else {
+      block.style.display = 'none';
+    }
   });
+
   var aEl = document.getElementById('visibleArchiveCount');
   if(aEl) aEl.textContent = aVisible + ' archived';
 }

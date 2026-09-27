@@ -379,10 +379,24 @@ function loadMyClasses(){
         sel.append('<option value="">⚠️ No active classes found. Create a class first.</option>');
       } else {
         sel.append('<option value="">— Select destination class —</option>');
+        var grouped = {};
         myActiveClasses.forEach(function(c){
-          var sec = c.section ? ' (Sec ' + c.section + ')' : '';
-          var prog = c.program_code ? ' [' + c.program_code + ']' : '';
-          sel.append('<option value="'+c.id+'">'+escapeHtml(c.class_name + sec + prog)+'</option>');
+          var yr = (c.year_level || '').toString().trim();
+          var yKey = (yr && yr !== '0') ? yr : 'Other';
+          if (!grouped[yKey]) grouped[yKey] = [];
+          grouped[yKey].push(c);
+        });
+
+        Object.keys(grouped).forEach(function(yKey){
+          var isNum = !isNaN(parseInt(yKey));
+          var grpLabel = isNum ? (yKey + (yKey === '1' ? 'st' : (yKey === '2' ? 'nd' : (yKey === '3' ? 'rd' : 'th'))) + ' Year Classes') : 'Other Classes';
+          var optGroup = $('<optgroup>').attr('label', grpLabel);
+          grouped[yKey].forEach(function(c){
+            var sec = c.section ? ' (Sec ' + c.section + ')' : '';
+            var prog = c.program_code ? ' [' + c.program_code + ']' : '';
+            optGroup.append('<option value="'+c.id+'">'+escapeHtml(c.class_name + sec + prog)+'</option>');
+          });
+          sel.append(optGroup);
         });
       }
     }

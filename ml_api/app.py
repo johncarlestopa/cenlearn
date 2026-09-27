@@ -34,6 +34,7 @@ Endpoint:
 """
 
 import os
+import re
 import base64
 import numpy as np
 import joblib
@@ -257,27 +258,168 @@ def retrain_study_plan():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
-def _query_student_lms_metrics(class_id, student_code):
+TREND_NUM_MAP = {
+    "DECLINING": -1.0,
+    "STABLE": 0.0,
+    "IMPROVING": 1.0,
+    "STRONGLY_IMPROVING": 2.0,
+    "UNAVAILABLE": 0.0
+}
+
+
+def _calc_score_trend(recent, prev):
+    if prev is None:
+        return "UNAVAILABLE", 0.0
+    delta = round(recent - prev, 2)
+    if delta >= 10.0:
+        return "STRONGLY_IMPROVING", delta
+    elif delta >= 3.0:
+        return "IMPROVING", delta
+    elif delta <= -3.0:
+        return "DECLINING", delta
+    return "STABLE", delta
+
+
+def _calc_topic_mastery(topic_score, recent_score, quiz_avg, assign_avg, comp_rate, attempts, perf_gap, trend_label):
+    base_mastery = (
+        (0.35 * topic_score) +
+        (0.25 * recent_score) +
+        (0.15 * quiz_avg) +
+        (0.10 * assign_avg) +
+        (0.15 * comp_rate)
+    )
+    attempt_penalty = 0.0
+    if attempts > 2 and base_mastery < 75.0:
+        attempt_penalty = min(10.0, (attempts - 1) * 2.5)
+    peer_adj = -0.10 * perf_gap
+    trend_val = TREND_NUM_MAP.get(trend_label, 0.0)
+    trend_adj = trend_val * 2.0
+    return float(np.clip(round(base_mastery - attempt_penalty + peer_adj + trend_adj, 2), 0.0, 100.0))
+
+
+def _resolve_specific_topic(raw_topic, class_id, cur=None):
+    """
+    Ensure topics are never generic ('General', 'General Subject Concepts', empty).
+    Dynamically resolves specific focus topics using class_modules, classes.class_name,
+    or descriptive quiz titles.
+    """
+    raw = str(raw_topic or "").strip()
+    generic_names = {
+        "general", "general subject concepts", "general concepts",
+        "quiz", "quiz 1", "quiz 2", "exam", "default", "uncategorized",
+        "general course concepts", ""
+    }
+    if raw and raw.lower() not in generic_names:
+        return raw
+
+    cid = int(class_id or 0)
+    if cid <= 0 or cur is None:
+        return "Core Course Concepts"
+
+    try:
+        # 1. Module topic or cleaned title
+        cur.execute("SELECT title, topic FROM class_modules WHERE class_id = %s ORDER BY id ASC LIMIT 1", (cid,))
+        m_row = cur.fetchone()
+        if m_row:
+            m_top = str(m_row.get("topic") or "").strip()
+            if m_top and m_top.lower() not in generic_names:
+                return m_top
+            m_title = str(m_row.get("title") or "").strip()
+            if m_title:
+                import re
+                clean = re.sub(r'\.[a-zA-Z0-9]+$', '', m_title)
+                clean = re.sub(r'[_\-]+', ' ', clean)
+                clean = re.sub(r'\bweek\s*\d+(\s*-\s*\d+)?\b', '', clean, flags=re.IGNORECASE)
+                clean = re.sub(r'\bmodule\s*\d+\b', '', clean, flags=re.IGNORECASE)
+                clean = clean.strip().title()
+                if len(clean) >= 3:
+                    return clean
+
+        # 2. Class name and subject
+        cur.execute("SELECT class_name, subject FROM classes WHERE id = %s LIMIT 1", (cid,))
+        c_row = cur.fetchone()
+        if c_row:
+            c_name = str(c_row.get("class_name") or "").strip()
+            if c_name and c_name.lower() not in generic_names:
+                return c_name.title()
+            c_sub = str(c_row.get("subject") or "").strip()
+            if c_sub and c_sub.lower() not in generic_names:
+                return f"{c_sub} Core Competencies"
+
+        # 3. Descriptive quiz title
+        cur.execute("""
+            SELECT title FROM quizzes
+            WHERE class_id = %s AND is_active = 1
+              AND LOWER(TRIM(title)) NOT IN ('quiz', 'quiz 1', 'quiz 2', 'exam')
+            ORDER BY id ASC LIMIT 1
+        """, (cid,))
+        q_row = cur.fetchone()
+        if q_row and q_row.get("title"):
+            return str(q_row["title"]).strip().title()
+
+        # 4. Question topic
+        cur.execute("""
+            SELECT qq.topic FROM quiz_questions qq
+            JOIN quizzes q ON qq.quiz_id = q.id
+            WHERE q.class_id = %s AND qq.topic IS NOT NULL
+              AND LOWER(TRIM(qq.topic)) NOT IN ('general', 'general subject concepts', '')
+            LIMIT 1
+        """, (cid,))
+        qq_row = cur.fetchone()
+        if qq_row and qq_row.get("topic"):
+            return str(qq_row["topic"]).strip()
+    except Exception as e:
+        print(f"Error resolving specific topic in python: {e}")
+
+    return "Core Subject Competencies"
+
+
+def _query_student_lms_metrics(class_id, student_code, target_topic=None):
     """
     Retrieve student's real LMS metrics from MySQL without data leakage.
-    Gathers topic performance, class benchmarks, quiz averages, assignment averages,
-    missed assignments, and attendance rate.
+    Gathers topic performance, chronological quiz takes, class benchmarks,
+    gradebook components, prior study-plan outcomes, and class modules/quizzes.
+    Scoped by class_id, student_code, and optionally target_topic.
     """
     metrics = {
         "student_topics": [],
         "quiz_avg_pct": 75.0,
         "assign_avg_pct": 78.0,
+        "perf_task_avg_pct": 78.0,
+        "exam_avg_pct": 75.0,
         "missed_assignments": 0,
         "attendance_rate": 88.0,
         "late_rate": 0.0,
+        "completion_rate": 85.0,
         "teacher_review": None,
+        "prev_outcome": None,
+        "available_modules": [],
+        "available_quizzes": [],
     }
 
     try:
         conn = mysql.connector.connect(**DB_CONFIG)
         cur = conn.cursor(dictionary=True)
 
-        # 1. Topic performance for student in this class
+        # 1. Fetch available modules for this class
+        cur.execute("""
+            SELECT id, title, topic, filename, description
+            FROM class_modules
+            WHERE class_id = %s
+            ORDER BY id ASC
+        """, (class_id,))
+        metrics["available_modules"] = cur.fetchall() or []
+
+        # 2. Fetch available quizzes for this class
+        cur.execute("""
+            SELECT id, title, term
+            FROM quizzes
+            WHERE class_id = %s AND is_active = 1
+            ORDER BY id ASC
+        """, (class_id,))
+        metrics["available_quizzes"] = cur.fetchall() or []
+
+        # 3. Topic performance for student in this class
         cur.execute("""
             SELECT tp.topic, tp.total_points_earned, tp.total_points_available,
                    tp.attempts, tp.score_pct,
@@ -290,7 +432,27 @@ def _query_student_lms_metrics(class_id, student_code):
         """, (class_id, student_code))
         tp_rows = cur.fetchall()
 
+        # 4. Fetch chronological quiz scores for this student in this class
+        cur.execute("""
+            SELECT qs.quiz_id, (qs.score / NULLIF(qs.total_points, 0)) * 100.0 AS score_pct,
+                   COALESCE(qq.topic, q.title) AS topic, qs.submitted_at
+            FROM quiz_submissions qs
+            JOIN quizzes q ON qs.quiz_id = q.id
+            LEFT JOIN quiz_questions qq ON q.id = qq.quiz_id
+            WHERE q.class_id = %s AND qs.student_code = %s AND qs.total_points > 0
+            ORDER BY qs.submitted_at ASC
+        """, (class_id, student_code))
+        q_history = cur.fetchall() or []
+
+        topic_chronology = {}
+        for qh in q_history:
+            top_key = str(qh.get("topic") or "General").strip().lower()
+            if top_key not in topic_chronology:
+                topic_chronology[top_key] = []
+            topic_chronology[top_key].append(float(qh["score_pct"]))
+
         for r in tp_rows:
+            r_top = _resolve_specific_topic(r.get("topic"), class_id, cur)
             avail = float(r.get("total_points_available") or 1)
             earned = float(r.get("total_points_earned") or 0)
             score = round((earned / avail) * 100.0, 1) if avail > 0 else float(r.get("score_pct") or 70.0)
@@ -299,16 +461,39 @@ def _query_student_lms_metrics(class_id, student_code):
             att = int(r.get("attempts") or 1)
             gap = round(c_avg - score, 1)
 
+            # Chronological score trend
+            seq = topic_chronology.get(str(r["topic"]).strip().lower(), [])
+            if not seq and r_top.lower() in topic_chronology:
+                seq = topic_chronology[r_top.lower()]
+            if len(seq) >= 2:
+                rec_s = seq[-1]
+                prev_s = seq[-2]
+                trend_s, imp_r = _calc_score_trend(rec_s, prev_s)
+            elif len(seq) == 1:
+                rec_s = seq[0]
+                prev_s = None
+                trend_s = "UNAVAILABLE"
+                imp_r = 0.0
+            else:
+                rec_s = score
+                prev_s = None
+                trend_s = "UNAVAILABLE"
+                imp_r = 0.0
+
             metrics["student_topics"].append({
-                "topic": r["topic"],
+                "topic": r_top,
                 "score_pct": score,
+                "recent_score": rec_s,
+                "previous_score": prev_s,
+                "score_trend": trend_s,
+                "improvement_rate": imp_r,
                 "attempts": att,
                 "class_topic_avg": c_avg,
                 "class_topic_attempts": c_att,
                 "performance_gap": gap,
             })
 
-        # 2. Quiz Average in this class
+        # 5. Quiz Average in this class
         cur.execute("""
             SELECT AVG(qs.score / NULLIF(qs.total_points, 0)) * 100.0 AS q_avg
             FROM quiz_submissions qs
@@ -319,7 +504,7 @@ def _query_student_lms_metrics(class_id, student_code):
         if q_row and q_row["q_avg"] is not None:
             metrics["quiz_avg_pct"] = round(float(q_row["q_avg"]), 1)
 
-        # 3. Assignment Average & Late Submissions in this class
+        # 6. Assignment Average & Late Submissions in this class
         cur.execute("""
             SELECT AVG(s.grade / NULLIF(a.points, 0)) * 100.0 AS a_avg,
                    SUM(CASE WHEN a.due_date IS NOT NULL AND s.submitted_at > a.due_date THEN 1 ELSE 0 END) AS late_cnt,
@@ -334,7 +519,22 @@ def _query_student_lms_metrics(class_id, student_code):
             t_subs = max(1, int(a_row["total_subs"] or 1))
             metrics["late_rate"] = round((float(a_row["late_cnt"] or 0) / t_subs) * 100.0, 1)
 
-        # 4. Missed Assignments
+        # 7. Gradebook components (performance tasks & written/exams)
+        cur.execute("""
+            SELECT crc.component, AVG(crs.score / NULLIF(crc.max_score, 0)) * 100.0 AS comp_avg
+            FROM class_record_scores crs
+            JOIN class_record_columns crc ON crs.column_id = crc.id
+            WHERE crc.class_id = %s AND crs.student_code = %s AND crc.max_score > 0
+            GROUP BY crc.component
+        """, (class_id, student_code))
+        for cr_row in cur.fetchall() or []:
+            c_type = str(cr_row["component"]).strip().lower()
+            if c_type == "performance":
+                metrics["perf_task_avg_pct"] = round(float(cr_row["comp_avg"]), 1)
+            elif c_type in ["written", "exam"]:
+                metrics["exam_avg_pct"] = round(float(cr_row["comp_avg"]), 1)
+
+        # 8. Missed Assignments
         cur.execute("""
             SELECT COUNT(a.id) AS missed
             FROM assignments a
@@ -348,8 +548,9 @@ def _query_student_lms_metrics(class_id, student_code):
         m_row = cur.fetchone()
         if m_row and m_row["missed"] is not None:
             metrics["missed_assignments"] = int(m_row["missed"])
+            metrics["completion_rate"] = round(float(np.clip(100.0 - (int(m_row["missed"]) * 12.0), 20.0, 100.0)), 1)
 
-        # 5. Attendance Rate
+        # 9. Attendance Rate
         cur.execute("""
             SELECT SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) / NULLIF(COUNT(id), 0) * 100.0 AS att_rate
             FROM class_attendance_records
@@ -359,20 +560,53 @@ def _query_student_lms_metrics(class_id, student_code):
         if att_row and att_row["att_rate"] is not None:
             metrics["attendance_rate"] = round(float(att_row["att_rate"]), 1)
 
-        # 6. Check existing teacher review decision in teacher_study_recommendations
-        cur.execute("""
-            SELECT id, topic, predicted_priority, teacher_priority,
-                   predicted_learning_need, teacher_learning_need,
-                   predicted_hours, teacher_hours,
-                   predicted_days, teacher_days,
-                   teacher_action, teacher_remarks, reviewed_at
-            FROM teacher_study_recommendations
-            WHERE class_id = %s AND student_code = %s
-            ORDER BY id DESC LIMIT 1
-        """, (class_id, student_code))
-        tr_row = cur.fetchone()
-        if tr_row:
-            metrics["teacher_review"] = tr_row
+        # 10. Check previous study plan outcome for adaptive feedback (scoped by topic if provided)
+        if target_topic:
+            cur.execute("""
+                SELECT spr.id, spr.topic_name, spr.baseline_score, spr.target_score,
+                       spo.pre_score, spo.post_score, spo.improvement, spo.completion_rate, spo.target_achieved, spo.learning_gain
+                FROM study_plan_records spr
+                JOIN study_plan_outcomes spo ON spr.id = spo.study_plan_id
+                WHERE spr.class_id = %s AND spr.student_code = %s
+                  AND (LOWER(TRIM(spr.topic_name)) = LOWER(TRIM(%s)) OR spr.topic_name LIKE %s)
+                ORDER BY spo.evaluated_at DESC LIMIT 1
+            """, (class_id, student_code, target_topic, f"%{target_topic}%"))
+        else:
+            cur.execute("""
+                SELECT spr.id, spr.topic_name, spr.baseline_score, spr.target_score,
+                       spo.pre_score, spo.post_score, spo.improvement, spo.completion_rate, spo.target_achieved, spo.learning_gain
+                FROM study_plan_records spr
+                JOIN study_plan_outcomes spo ON spr.id = spo.study_plan_id
+                WHERE spr.class_id = %s AND spr.student_code = %s
+                ORDER BY spo.evaluated_at DESC LIMIT 1
+            """, (class_id, student_code))
+        metrics["prev_outcome"] = cur.fetchone()
+
+        # 11. Check existing teacher review decision in teacher_study_recommendations (scoped by topic if provided)
+        if target_topic:
+            cur.execute("""
+                SELECT id, topic, predicted_priority, teacher_priority,
+                       predicted_learning_need, teacher_learning_need,
+                       predicted_hours, teacher_hours,
+                       predicted_days, teacher_days,
+                       teacher_action, teacher_remarks, reviewed_at
+                FROM teacher_study_recommendations
+                WHERE class_id = %s AND student_code = %s
+                  AND (LOWER(TRIM(topic)) = LOWER(TRIM(%s)) OR topic LIKE %s)
+                ORDER BY id DESC LIMIT 1
+            """, (class_id, student_code, target_topic, f"%{target_topic}%"))
+        else:
+            cur.execute("""
+                SELECT id, topic, predicted_priority, teacher_priority,
+                       predicted_learning_need, teacher_learning_need,
+                       predicted_hours, teacher_hours,
+                       predicted_days, teacher_days,
+                       teacher_action, teacher_remarks, reviewed_at
+                FROM teacher_study_recommendations
+                WHERE class_id = %s AND student_code = %s
+                ORDER BY id DESC LIMIT 1
+            """, (class_id, student_code))
+        metrics["teacher_review"] = cur.fetchone()
 
         cur.close()
         conn.close()
@@ -386,8 +620,10 @@ def _query_student_lms_metrics(class_id, student_code):
 def study_plan():
     """
     POST /study_plan
-    Personalized Study Plan & Student Learning Capacity AI Recommendation.
-    Combines real LMS data, multi-signal weakness detection, and supervised ML prediction.
+    Personalized Adaptive Study Plan & Learning Recommendation System.
+    Analyzes actual LMS performance, detects weak topics via multi-signal topic mastery,
+    predicts learning needs and schedule via champion ML models, links teacher modules & quizzes,
+    and returns an adaptive day-by-day plan with educational explanations and outcome tracking.
     """
     if _study_plan_bundle is None:
         load_model()
@@ -400,6 +636,9 @@ def study_plan():
     data = request.get_json(force=True, silent=True) or {}
     class_id = int(data.get("student_class_id", data.get("class_id", 0)))
     student_code = str(data.get("student_code", "")).strip()
+    target_topic = str(data.get("topic", data.get("topic_name", ""))).strip()
+    if target_topic.lower() in ["general", "general subject concepts", "general concepts", "all"]:
+        target_topic = ""
 
     if not class_id or not student_code:
         return jsonify({
@@ -407,10 +646,9 @@ def study_plan():
             "success": False
         }), 400
 
-    # 1. Fetch real student LMS performance metrics
-    metrics = _query_student_lms_metrics(class_id, student_code)
+    # 1. Fetch real student LMS performance metrics (scoped by class_id and student_code)
+    metrics = _query_student_lms_metrics(class_id, student_code, target_topic=target_topic)
 
-    # Allow caller to override or supply direct topic data (e.g. testing or client-side batching)
     if "student_topics" in data and isinstance(data["student_topics"], list) and data["student_topics"]:
         metrics["student_topics"] = data["student_topics"]
     if "quiz_avg_pct" in data:
@@ -420,100 +658,159 @@ def study_plan():
     if "attendance_rate" in data:
         metrics["attendance_rate"] = float(data["attendance_rate"])
 
-    # Fallback topic if no quizzes/assessments have been taken yet
+    # Fallback topic if no assessments have been recorded yet
     if not metrics["student_topics"]:
+        spec_fb = "Core Course Concepts"
+        try:
+            conn_fb = mysql.connector.connect(**DB_CONFIG)
+            cur_fb = conn_fb.cursor(dictionary=True)
+            spec_fb = _resolve_specific_topic("", class_id, cur_fb)
+            cur_fb.close()
+            conn_fb.close()
+        except Exception:
+            pass
+
         metrics["student_topics"].append({
-            "topic": "General Subject Concepts",
-            "score_pct": 70.0,
+            "topic": spec_fb,
+            "score_pct": 72.0,
+            "recent_score": 72.0,
+            "previous_score": None,
+            "score_trend": "UNAVAILABLE",
+            "improvement_rate": 0.0,
             "attempts": 1,
-            "class_topic_avg": 72.0,
+            "class_topic_avg": 75.0,
             "class_topic_attempts": 5,
-            "performance_gap": 2.0,
+            "performance_gap": 3.0,
         })
 
-    # 2. Multi-Signal Weak Topic Detection
-    # Signals: score, class average, attempts, quiz average, assignment average, performance gap
-    weak_topics = []
+    q_avg = float(metrics["quiz_avg_pct"])
+    a_avg = float(metrics["assign_avg_pct"])
+    pt_avg = float(metrics.get("perf_task_avg_pct", a_avg))
+    ex_avg = float(metrics.get("exam_avg_pct", q_avg))
+    att_rate = float(metrics["attendance_rate"])
+    comp_rate = float(metrics["completion_rate"])
+
+    # 2. Multi-Signal Weak Topic Detection and Topic Mastery Calculation
+    scored_topics = []
     for st in metrics["student_topics"]:
         s_score = float(st.get("score_pct", 70.0))
+        rec_s = float(st.get("recent_score", s_score))
+        prev_s = st.get("previous_score")
+        if prev_s is not None:
+            prev_s = float(prev_s)
+        trend_label = str(st.get("score_trend", "UNAVAILABLE")).strip().upper()
+        if trend_label == "UNAVAILABLE" and prev_s is not None:
+            trend_label, _ = _calc_score_trend(rec_s, prev_s)
+        imp_r = float(st.get("improvement_rate", 0.0))
+
         c_avg = float(st.get("class_topic_avg", 72.0))
         att = int(st.get("attempts", 1))
         p_gap = float(st.get("performance_gap", c_avg - s_score))
 
-        # Multi-signal weakness formula (prioritizes large performance gaps + low mastery)
-        # Score deficit (0-100)
-        score_deficit = max(0.0, 100.0 - s_score)
-        # Peer gap component
-        gap_penalty = max(0.0, p_gap) * 1.5
-        # Attempt fatigue penalty (low score despite multiple attempts indicates higher need)
-        attempt_factor = min(30.0, att * 5.0) if s_score < 75.0 else 0.0
+        mastery = _calc_topic_mastery(
+            s_score, rec_s, q_avg, a_avg, comp_rate, att, p_gap, trend_label
+        )
 
-        weakness_score = round((0.45 * score_deficit) + (0.35 * gap_penalty) + (0.20 * attempt_factor), 1)
+        # Deficit score for ranking (lower mastery + larger gap = higher deficit)
+        deficit = max(0.0, 80.0 - mastery) + (max(0.0, p_gap) * 0.8)
 
-        # Baseline priority calculation for the topic
-        if s_score < 60.0 or p_gap > 16.0:
-            top_pri = "High"
-            top_need = "Remediation"
-        elif s_score < 75.0 or p_gap > 4.0:
-            top_pri = "Medium"
-            top_need = "Needs reinforcement"
-        else:
-            top_pri = "Low"
-            top_need = "Needs enrichment"
-
-        weak_topics.append({
+        scored_topics.append({
             "topic": st.get("topic", "Topic"),
             "score_pct": s_score,
+            "recent_score": rec_s,
+            "previous_score": prev_s,
+            "score_trend": trend_label,
+            "improvement_rate": imp_r,
             "attempts": att,
             "class_avg_pct": c_avg,
             "performance_gap": p_gap,
-            "weakness_score": weakness_score,
-            "priority": top_pri,
-            "learning_need": top_need,
+            "topic_mastery": mastery,
+            "deficit_score": round(deficit, 2),
         })
 
-    # Sort weak topics: largest multi-signal weakness first
-    weak_topics.sort(key=lambda x: x["weakness_score"], reverse=True)
-    focus_topic_obj = weak_topics[0]
-    focus_topic = focus_topic_obj["topic"]
-    current_score = focus_topic_obj["score_pct"]
+    # Sort topics: highest deficit first
+    scored_topics.sort(key=lambda x: x["deficit_score"], reverse=True)
+    focus_obj = None
+    if target_topic:
+        for st_item in scored_topics:
+            if st_item["topic"].strip().lower() == target_topic.lower():
+                focus_obj = st_item
+                break
+        if not focus_obj:
+            for st_item in scored_topics:
+                if target_topic.lower() in st_item["topic"].lower() or st_item["topic"].lower() in target_topic.lower():
+                    focus_obj = st_item
+                    break
+        if not focus_obj:
+            # Topic specified by caller exists in curriculum but has no direct assessment attempts yet
+            t_mastery = _calc_topic_mastery(
+                q_avg if q_avg > 0 else 70.0,
+                q_avg if q_avg > 0 else 70.0,
+                q_avg, a_avg, comp_rate, 1, 0.0, "UNAVAILABLE"
+            )
+            focus_obj = {
+                "topic": target_topic,
+                "score_pct": q_avg if q_avg > 0 else 70.0,
+                "recent_score": q_avg if q_avg > 0 else 70.0,
+                "previous_score": None,
+                "score_trend": "UNAVAILABLE",
+                "improvement_rate": 0.0,
+                "attempts": 1,
+                "class_avg_pct": 72.0,
+                "performance_gap": 0.0,
+                "topic_mastery": t_mastery,
+                "deficit_score": round(max(0.0, 80.0 - t_mastery), 2),
+            }
+            scored_topics.append(focus_obj)
+    if not focus_obj:
+        focus_obj = scored_topics[0]
 
-    # 3. Construct Feature Vector for ML Model
-    q_avg = float(metrics["quiz_avg_pct"])
-    a_avg = float(metrics["assign_avg_pct"])
-    missed = int(metrics["missed_assignments"])
-    att_rate = float(metrics["attendance_rate"])
-    late_rate = float(metrics["late_rate"])
+    focus_topic = focus_obj["topic"]
+    if focus_topic.lower() in ["general", "general subject concepts", "general concepts", ""]:
+        try:
+            conn_ft = mysql.connector.connect(**DB_CONFIG)
+            cur_ft = conn_ft.cursor(dictionary=True)
+            focus_topic = _resolve_specific_topic(focus_topic, class_id, cur_ft)
+            cur_ft.close()
+            conn_ft.close()
+        except Exception:
+            pass
+    current_mastery = focus_obj["topic_mastery"]
+    recent_score = focus_obj["recent_score"]
+    score_trend = focus_obj["score_trend"]
+    perf_gap = focus_obj["performance_gap"]
+    imp_rate = focus_obj["improvement_rate"]
+    f_attempts = focus_obj["attempts"]
 
-    c_topic_avg = float(focus_topic_obj["class_avg_pct"])
-    c_attempts = int(focus_topic_obj.get("class_topic_attempts", 5))
-    f_attempts = int(focus_topic_obj["attempts"])
-    perf_gap = float(focus_topic_obj["performance_gap"])
-    diff_gap = round(75.0 - c_topic_avg, 2)
-    recent_perf = current_score
-    imp_rate = round((current_score - (q_avg + a_avg) / 2.0) * 0.15, 2)
-    consistency = round(max(0.0, 100.0 - abs(perf_gap) * 1.5), 1)
+    # 3. Construct Feature Vector matching trained champion models (16 features)
+    prev_out = metrics.get("prev_outcome")
+    has_prev_plan = 1 if prev_out else 0
+    prev_comp = float(prev_out["completion_rate"]) if prev_out else 0.0
+    prev_imp = float(prev_out["improvement"]) if prev_out else 0.0
+
+    trend_num = TREND_NUM_MAP.get(score_trend, 0.0)
     engagement = round(float(np.clip(
-        (0.40 * att_rate) + (0.30 * q_avg) + (0.30 * a_avg) - (missed * 3.5),
+        (0.35 * att_rate) + (0.30 * q_avg) + (0.25 * a_avg) + (0.10 * comp_rate),
         0.0, 100.0
     )), 1)
 
     feature_vector = np.array([[
-        current_score,
-        f_attempts,
-        c_topic_avg,
-        c_attempts,
+        current_mastery,
+        recent_score,
         q_avg,
         a_avg,
-        missed,
+        pt_avg,
+        ex_avg,
         att_rate,
-        late_rate,
+        comp_rate,
+        f_attempts,
         perf_gap,
-        diff_gap,
-        recent_perf,
         imp_rate,
-        consistency,
+        trend_num,
         engagement,
+        has_prev_plan,
+        prev_comp,
+        prev_imp
     ]], dtype=float)
 
     # 4. Predict via Champion ML Model Bundle
@@ -522,86 +819,243 @@ def study_plan():
     hrs_reg = _study_plan_bundle["hours_regressor"]
     days_reg = _study_plan_bundle["days_regressor"]
 
-    inv_pri = {0: "Low", 1: "Medium", 2: "High"}
-    inv_need = {0: "Needs enrichment", 1: "Needs reinforcement", 2: "Remediation"}
+    inv_pri = _study_plan_bundle.get("inv_priority_map", {0: "LOW", 1: "MEDIUM", 2: "HIGH"})
+    inv_need = _study_plan_bundle.get("inv_need_map", {0: "ENRICHMENT", 1: "REINFORCEMENT", 2: "REMEDIATION"})
 
     try:
         pred_p_idx = int(pri_clf.predict(feature_vector)[0])
-        pred_priority = inv_pri.get(pred_p_idx, "Medium")
+        pred_priority = inv_pri.get(pred_p_idx, "MEDIUM")
+        p_proba = pri_clf.predict_proba(feature_vector)[0]
+        p_conf = round(float(max(p_proba)) * 100.0, 1)
     except Exception:
-        pred_priority = focus_topic_obj["priority"]
+        pred_priority = "HIGH" if current_mastery < 65.0 else ("MEDIUM" if current_mastery < 80.0 else "LOW")
+        p_conf = 85.0
 
     try:
         pred_n_idx = int(need_clf.predict(feature_vector)[0])
-        pred_need = inv_need.get(pred_n_idx, "Needs reinforcement")
+        pred_need = inv_need.get(pred_n_idx, "REINFORCEMENT")
+        n_proba = need_clf.predict_proba(feature_vector)[0]
+        n_conf = round(float(max(n_proba)) * 100.0, 1)
     except Exception:
-        pred_need = focus_topic_obj["learning_need"]
+        pred_need = "REMEDIATION" if current_mastery < 65.0 else ("REINFORCEMENT" if current_mastery < 80.0 else "ENRICHMENT")
+        n_conf = 85.0
 
     try:
-        pred_hours = round(float(np.clip(hrs_reg.predict(feature_vector)[0], 0.5, 5.0)), 1)
+        pred_hours = round(float(np.clip(hrs_reg.predict(feature_vector)[0], 1.0, 5.0)), 1)
     except Exception:
-        pred_hours = 3.5 if pred_priority == "High" else (2.5 if pred_priority == "Medium" else 1.5)
+        pred_hours = 3.5 if pred_priority == "HIGH" else (2.5 if pred_priority == "MEDIUM" else 1.5)
 
     try:
-        pred_days = int(np.clip(round(float(days_reg.predict(feature_vector)[0])), 2, 6))
+        pred_days = int(np.clip(round(float(days_reg.predict(feature_vector)[0])), 3, 7))
     except Exception:
-        pred_days = 5 if pred_priority == "High" else (4 if pred_priority == "Medium" else 3)
+        pred_days = 6 if pred_priority == "HIGH" else (5 if pred_priority == "MEDIUM" else 4)
 
-    # 5. Formulate Structured Study Activities
-    study_plan_steps = [
-        f"Review foundational concepts and definitions for {focus_topic}",
-        f"Study worked examples and step-by-step problem walkthroughs for {focus_topic}",
-        f"Complete guided practice exercises and self-assessment drills",
-        f"Take a short practice quiz to assess mastery on {focus_topic}",
-        f"Review incorrect answers, consult instructor feedback, and refine weak areas",
-    ]
+    model_conf = round((p_conf + n_conf) / 2.0, 1)
 
-    # 6. Apply Teacher-Reviewed Label if existing
+    # 5. Check Teacher-Reviewed Override
     teacher_rev = metrics.get("teacher_review")
     final_priority = pred_priority
     final_need = pred_need
     final_hours = pred_hours
     final_days = pred_days
-    review_status = "pending"
+    review_status = "PENDING_TEACHER_REVIEW"
     teacher_action = None
     teacher_remarks = None
 
     if teacher_rev:
-        review_status = teacher_rev.get("teacher_action", "approved")
-        teacher_action = teacher_rev.get("teacher_action")
-        teacher_remarks = teacher_rev.get("teacher_remarks")
+        t_act = str(teacher_rev.get("teacher_action") or "").lower()
+        if t_act in ["approved", "modified"]:
+            review_status = t_act.upper()
+            teacher_action = t_act
+            teacher_remarks = teacher_rev.get("teacher_remarks")
+            if teacher_rev.get("teacher_priority"):
+                final_priority = str(teacher_rev["teacher_priority"]).strip().upper()
+            if teacher_rev.get("teacher_learning_need"):
+                final_need = str(teacher_rev["teacher_learning_need"]).strip().upper()
+            if teacher_rev.get("teacher_hours"):
+                final_hours = float(teacher_rev["teacher_hours"])
+            if teacher_rev.get("teacher_days"):
+                final_days = int(teacher_rev["teacher_days"])
 
-        if teacher_action in ["approved", "modified"]:
-            # If teacher modified values, adopt the teacher's decisions
-            final_priority = teacher_rev.get("teacher_priority") or pred_priority
-            final_need = teacher_rev.get("teacher_learning_need") or pred_need
-            final_hours = float(teacher_rev.get("teacher_hours") or pred_hours)
-            final_days = int(teacher_rev.get("teacher_days") or pred_days)
+    # 6. Target Mastery & Learning Objectives (Sections 9, 12)
+    target_score = 80.0 if final_need == "REMEDIATION" else (85.0 if final_need == "REINFORCEMENT" else 92.0)
+    learning_gap = round(max(0.0, target_score - current_mastery), 1)
 
-    schedule_str = f"{final_hours} hours/day, {final_days} days/week"
+    if final_need == "REMEDIATION":
+        learning_objective = f"Student will rebuild foundational understanding of {focus_topic} through step-by-step module review and guided practice to achieve at least {target_score}% competency."
+    elif final_need == "REINFORCEMENT":
+        learning_objective = f"Student will reinforce core problem-solving concepts in {focus_topic} and close recurring assessment errors to achieve at least {target_score}% competency."
+    else:
+        learning_objective = f"Student will apply advanced principles of {focus_topic} to higher-order synthesis and real-world challenge problems to maintain {target_score}%+ mastery."
 
-    # 7. Clean Output JSON (Strictly No Personal Information)
+    # 7. Formulate Educational "Why This Plan?" Reason (Section 16, 17)
+    trend_desc = {
+        "DECLINING": f"performance shows a declining trend ({imp_rate} pts compared to previous assessment)",
+        "IMPROVING": f"performance is improving (+{imp_rate} pts), but sustained reinforcement is required",
+        "STRONGLY_IMPROVING": f"performance shows strong upward momentum (+{imp_rate} pts)",
+        "STABLE": "assessment scores have remained steady",
+        "UNAVAILABLE": "initial baseline assessment established"
+    }.get(score_trend, "assessment scores recorded")
+
+    reason = (
+        f"Recommended because topic mastery for {focus_topic} is currently {current_mastery}% "
+        f"(target {target_score}%), recent quiz performance is {recent_score}%, and {trend_desc}. "
+        f"A {final_days}-day {final_need.lower()} study sequence of {final_hours} hours/day is designed to close the {learning_gap}% performance gap."
+    )
+
+    if model_conf < 70.0:
+        reason += f" (Recommendation confidence: {model_conf}%. Teacher review recommended.)"
+
+    # 8. Match Real Class Module and Quiz (scoped specifically to focus_topic)
+    matched_module = None
+    avail_mods = metrics.get("available_modules", [])
+    f_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', focus_topic.lower())) - {"the", "and", "for", "with", "from"}
+    for m in avail_mods:
+        m_str = f"{m.get('topic') or ''} {m.get('title') or ''}".lower()
+        if focus_topic.lower() in m_str or m_str in focus_topic.lower():
+            matched_module = m
+            break
+        m_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', m_str)) - {"the", "and", "for", "with", "from"}
+        if f_words and len(f_words.intersection(m_words)) >= 1:
+            matched_module = m
+            break
+
+    matched_quiz = None
+    avail_quizzes = metrics.get("available_quizzes", [])
+    for q in avail_quizzes:
+        q_str = f"{q.get('title') or ''} {q.get('term') or ''}".lower()
+        if focus_topic.lower() in q_str or q_str in focus_topic.lower():
+            matched_quiz = q
+            break
+        q_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', q_str)) - {"the", "and", "for", "with", "from"}
+        if f_words and len(f_words.intersection(q_words)) >= 1:
+            matched_quiz = q
+            break
+
+    # 9. Adaptive Day-by-Day Plan Schedule (Sections 10, 11)
+    day_by_day_plan = []
+    num_days = max(3, min(7, final_days))
+
+    if final_need == "REMEDIATION":
+        # Sequence: Module Review -> Concept Review -> Guided Examples -> Basic Practice -> Targeted Practice -> Quiz -> Mistake Review -> Reassessment
+        schedule_templates = [
+            ("MODULE_REVIEW", "Review Teacher Module", f"Open and read instructor learning materials for {focus_topic}", 40, matched_module["id"] if matched_module else None, None),
+            ("CONCEPT_REVIEW", "Core Concept Breakdown", f"Study foundational terminology, rules, and definitions for {focus_topic}", 35, None, None),
+            ("GUIDED_EXAMPLE", "Guided Problem Walkthrough", f"Analyze worked examples and step-by-step problem solutions for {focus_topic}", 40, None, None),
+            ("BASIC_PRACTICE", "Independent Practice Drills", f"Solve 5-8 foundational practice questions without consulting solution guides", 35, None, None),
+            ("TARGETED_PRACTICE", "Targeted Weak-Area Practice", f"Address specific error patterns identified during initial drills", 35, None, None),
+            ("QUIZ", "Formative Practice Quiz", f"Complete the practice assessment for {focus_topic} to benchmark progress", 30, None, matched_quiz["id"] if matched_quiz else None),
+            ("REASSESSMENT", "Post-Assessment Re-Evaluation", f"Take final topic evaluation to measure post-study learning gain", 30, None, matched_quiz["id"] if matched_quiz else None),
+        ]
+    elif final_need == "REINFORCEMENT":
+        # Sequence: Quick Review -> Practice -> Formative Quiz -> Mistake Review -> Reassessment
+        schedule_templates = [
+            ("CONCEPT_REVIEW", "High-Yield Concept Refresh", f"Review summary notes and key formulas for {focus_topic}", 30, matched_module["id"] if matched_module else None, None),
+            ("BASIC_PRACTICE", "Focused Practice Problems", f"Complete problem sets focusing on intermediate-level questions", 35, None, None),
+            ("QUIZ", "Practice Checkpoint Quiz", f"Take the progress checkpoint quiz for {focus_topic}", 30, None, matched_quiz["id"] if matched_quiz else None),
+            ("MISTAKE_REVIEW", "Error Correction & Review", f"Review incorrect quiz responses and annotate corrective solutions", 25, None, None),
+            ("REASSESSMENT", "Topic Mastery Reassessment", f"Complete the post-assessment to demonstrate mastery above {target_score}%", 30, None, matched_quiz["id"] if matched_quiz else None),
+            ("TARGETED_PRACTICE", "Supplementary Exercise Drill", f"Additional problem-solving drill to secure retention", 30, None, None),
+            ("APPLICATION", "Practical Context Application", f"Solve applied problem scenario linking {focus_topic} to real settings", 30, None, None),
+        ]
+    else: # ENRICHMENT
+        # Sequence: Advanced Reading -> Challenge Activity -> Real-World Application -> Advanced Practice -> Advanced Assessment
+        schedule_templates = [
+            ("ADVANCED_READING", "Advanced Concept Exploration", f"Explore advanced literature and extended theories for {focus_topic}", 35, matched_module["id"] if matched_module else None, None),
+            ("CHALLENGE_ACTIVITY", "Higher-Order Challenge Task", f"Solve complex non-routine challenge problems on {focus_topic}", 45, None, None),
+            ("APPLICATION", "Real-World Case Study", f"Apply principles of {focus_topic} to a practical industry or research scenario", 45, None, None),
+            ("TARGETED_PRACTICE", "Advanced Problem Set", f"Complete rigorous mastery problem set", 35, None, None),
+            ("QUIZ", "Mastery Quiz / Competition Challenge", f"Take advanced assessment to achieve distinction", 30, None, matched_quiz["id"] if matched_quiz else None),
+            ("APPLICATION", "Project Synthesis", f"Synthesize findings and document project takeaway", 35, None, None),
+            ("REASSESSMENT", "Curricular Extension Assessment", f"Final advanced evaluation for {focus_topic}", 30, None, matched_quiz["id"] if matched_quiz else None),
+        ]
+
+    for d in range(1, num_days + 1):
+        tpl = schedule_templates[(d - 1) % len(schedule_templates)]
+        day_by_day_plan.append({
+            "day_number": d,
+            "activity_type": tpl[0],
+            "title": f"Day {d}: {tpl[1]}",
+            "description": tpl[2],
+            "estimated_minutes": tpl[3],
+            "module_id": tpl[4],
+            "module_title": matched_module["title"] if (tpl[4] and matched_module) else None,
+            "quiz_id": tpl[5],
+            "quiz_title": matched_quiz["title"] if (tpl[5] and matched_quiz) else None,
+            "completed": False
+        })
+
+    # 10. Adaptive Next Recommendation (Section 13)
+    adaptive_recommendation = {}
+    if prev_out:
+        p_comp = float(prev_out.get("completion_rate", 0.0))
+        p_post = float(prev_out.get("post_score", 0.0))
+        p_imp = float(prev_out.get("improvement", 0.0))
+        t_achieved = bool(prev_out.get("target_achieved", 0))
+
+        if p_comp < 50.0:
+            adaptive_recommendation = {
+                "category": "LOW_COMPLETION",
+                "message": f"Previous study plan completion was {p_comp}%. Study adherence was insufficient to measure instructional efficacy. Focus on time management and task completion before raising difficulty.",
+                "action": "MAINTAIN_CURRENT_LEVEL_WITH_ADHERENCE_SUPPORT"
+            }
+        elif t_achieved or p_post >= 80.0:
+            adaptive_recommendation = {
+                "category": "TARGET_ACHIEVED",
+                "message": f"Target achieved! The student improved by +{p_imp} points (Post-assessment: {p_post}%). Successfully mastered foundational concepts. Recommended progression to reinforcement or enrichment topics.",
+                "action": "PROGRESS_TO_ENRICHMENT"
+            }
+        elif p_imp >= 10.0:
+            adaptive_recommendation = {
+                "category": "SIGNIFICANT_IMPROVEMENT",
+                "message": f"Significant learning gain observed (+{p_imp} points, current {p_post}%). Recommended a short 3-day reinforcement plan to close the remaining gap.",
+                "action": "SHORT_REINFORCEMENT_PLAN"
+            }
+        else:
+            adaptive_recommendation = {
+                "category": "LOW_LEARNING_GAIN",
+                "message": f"Minimal learning gain observed (+{p_imp} points). Reanalyzing learning gap; diagnostic intervention and 1-on-1 teacher consultation recommended.",
+                "action": "DIAGNOSTIC_REMEDIATION_AND_CONSULTATION"
+            }
+    else:
+        adaptive_recommendation = {
+            "category": "BASELINE_INITIAL_PLAN",
+            "message": f"Initial personalized study plan generated from baseline LMS performance. Complete Day 1 to Day {num_days} and take the post-assessment to measure improvement.",
+            "action": "INITIAL_STUDY_SEQUENCE"
+        }
+
     response = {
+        "success": True,
+        "system_name": "Personalized Adaptive Study Plan and Learning Recommendation System",
         "student_class_id": class_id,
-        "weak_topics": weak_topics,
+        "student_code": student_code,
+        "focus_topic": focus_topic,
+        "baseline_score": current_mastery,
+        "current_mastery": current_mastery,
+        "target_score": target_score,
+        "learning_gap": learning_gap,
         "priority": final_priority,
         "learning_need": final_need,
         "recommended_hours": final_hours,
         "recommended_days": final_days,
-        "study_plan": study_plan_steps,
-        "focus_topic": focus_topic,
-        "current_score": current_score,
-        "schedule": schedule_str,
-        "objective": "Improve mastery of the identified weak topic.",
-        "training_mode": _study_plan_bundle.get("training_mode", "PERFORMANCE_BASELINE"),
+        "schedule": f"{final_hours} hours/day for {final_days} days",
+        "learning_objective": learning_objective,
+        "reason": reason,
+        "model_version": _study_plan_bundle.get("model_version", "v2.0-adaptive"),
+        "model_confidence": model_conf,
+        "confidence_level": "HIGH" if model_conf >= 80.0 else ("MODERATE" if model_conf >= 65.0 else "LOW"),
+        "weak_topics": scored_topics,
+        "day_by_day_plan": day_by_day_plan,
+        "study_plan": [d["title"] + " - " + d["description"] for d in day_by_day_plan],
+        "adaptive_recommendation": adaptive_recommendation,
         "teacher_review": {
             "status": review_status,
             "teacher_action": teacher_action,
+            "teacher_remarks": teacher_remarks,
             "teacher_priority": teacher_rev.get("teacher_priority") if teacher_rev else None,
             "teacher_learning_need": teacher_rev.get("teacher_learning_need") if teacher_rev else None,
             "teacher_hours": float(teacher_rev.get("teacher_hours")) if (teacher_rev and teacher_rev.get("teacher_hours")) else None,
             "teacher_days": int(teacher_rev.get("teacher_days")) if (teacher_rev and teacher_rev.get("teacher_days")) else None,
-            "teacher_remarks": teacher_remarks,
             "reviewed_at": str(teacher_rev.get("reviewed_at")) if (teacher_rev and teacher_rev.get("reviewed_at")) else None,
         }
     }
@@ -1216,6 +1670,7 @@ def generate_quiz():
                 "question_text": q_text,
                 "question_type": "modified_true_false",
                 "truth_value": truth,
+                "correct_answer": "True" if truth else f"False ({corr_rep})",
                 "incorrect_phrase": inc_phrase,
                 "correct_replacement": corr_rep,
                 "points": 2,

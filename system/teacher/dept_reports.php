@@ -63,7 +63,7 @@ if($selectedProg !== 'ALL' && !empty($selectedProg)) {
     $classesQuery .= " AND (c.program_code = '$selectedProgEsc' OR c.section LIKE '%$selectedProgEsc%') ";
 }
 
-$classesQuery .= " ORDER BY c.class_name ASC, c.section ASC";
+$classesQuery .= " ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC";
 $classesRes = $conn->query($classesQuery);
 
 $classList = [];

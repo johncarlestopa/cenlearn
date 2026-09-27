@@ -52,7 +52,7 @@ $classesQ = $conn->query("
                              OR UPPER(TRIM(c.class_code)) LIKE CONCAT(UPPER(TRIM(cat.class_code)), '%')
                          )
     WHERE c.teacher_code = '$tc' AND (c.is_archived = 0 OR c.is_archived IS NULL) AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
-    GROUP BY c.id ORDER BY c.created_at DESC
+    GROUP BY c.id ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
 ");
 $classes = [];
 if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;

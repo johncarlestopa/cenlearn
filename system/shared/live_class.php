@@ -31,7 +31,8 @@ $accentRgb = $isTeacher ? '16,185,129' : '23,146,187';
 $theme     = $isTeacher ? 'theme-green' : 'theme-blue';
 $dashLink  = cenlearn_base_url() . '/dashboard';
 
-
+$iceServers = cenlearn_get_live_ice_servers();
+$iceServersJson = json_encode($iceServers);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -2346,28 +2347,20 @@ var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
 var MY_PEER_ID = '';
 
-// ── ICE config — multi-region STUN + TURN/TURNS across UDP, TCP, and TLS (Ports 80, 443, 5349) ─────────
-var ICE_SERVERS = [
-    // Multi-region Google STUN cluster
-    {urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302', 'stun:stun4.l.google.com:19302']},
-    // Cloudflare & Global STUNs
-    {urls: ['stun:stun.cloudflare.com:3478']},
-    {urls: ['stun:global.stun.twilio.com:3478', 'stun:stun.services.mozilla.com:3478']},
-    {urls: ['stun:openrelay.metered.ca:80', 'stun:standard.relay.metered.ca:80']},
-    // High-availability Metered OpenRelay TURN across UDP & TCP on ports 80 and 443
-    {urls: ['turn:openrelay.metered.ca:80', 'turn:standard.relay.metered.ca:80'], username: 'openrelayproject', credential: 'openrelayproject'},
-    {urls: ['turn:openrelay.metered.ca:443', 'turn:standard.relay.metered.ca:443'], username: 'openrelayproject', credential: 'openrelayproject'},
-    {urls: ['turn:openrelay.metered.ca:443?transport=tcp', 'turn:standard.relay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject'},
-    // High-security TURNS (TLS over TCP) matching *.relay.metered.ca SSL certificate
-    {urls: 'turns:standard.relay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject'},
-    {urls: 'turns:standard.relay.metered.ca:5349?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject'},
-];
+// ── Dynamic Multi-Network ICE config (STUN + Dynamic Authenticated TURN Relay) ──
+var ICE_SERVERS = <?php echo $iceServersJson ?: '[]'; ?>;
+if(!ICE_SERVERS || !ICE_SERVERS.length){
+    ICE_SERVERS = [
+        {urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302']},
+        {urls: ['stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478']}
+    ];
+}
 var PEER_CONFIG = {
     debug: 0,
     config: {
         iceServers: ICE_SERVERS,
         iceTransportPolicy: 'all',
-        iceCandidatePoolSize: 10, // Pre-warm 10 ICE candidate ports in parallel for instant cross-network negotiation
+        iceCandidatePoolSize: 2, // 2 pre-warmed candidate pairs avoids mobile socket exhaustion while ensuring instant cross-network connection
         bundlePolicy: 'max-bundle',
         rtcpMuxPolicy: 'require',
     }
@@ -3194,12 +3187,19 @@ function setPeerCamState(tileId, isOn){
     if(vid){
       vid.style.display = 'block';
       vid.style.opacity = '1';
+      vid.style.pointerEvents = 'auto';
       if(vid.srcObject && vid.paused){
         vid.play().catch(function(){});
       }
     }
   } else {
-    if(vid) vid.style.display = 'none';
+    // Keep decoding alive in background so when camera turns on, incoming frames render instantly
+    // Never set display:none on WebRTC video element as it halts browser hardware/software decoding pipeline
+    if(vid){
+      vid.style.display = 'block';
+      vid.style.opacity = '0';
+      vid.style.pointerEvents = 'none';
+    }
     if(av) av.style.display = 'flex';
   }
 }
@@ -3262,12 +3262,13 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     } else {
       video.classList.remove('portrait');
     }
-    // If video has valid decodable frames, reveal video immediately!
+    // If video has valid decodable frames, reveal video immediately unless cam is explicitly off
     if(video.videoWidth > 0 && video.videoHeight > 0){
-      tile.classList.remove('cam-off-state');
-      avatar.style.display = 'none';
-      video.style.display  = 'block';
-      video.style.opacity  = '1';
+      if(!tile.classList.contains('cam-off-state')){
+        avatar.style.display = 'none';
+        video.style.display  = 'block';
+        video.style.opacity  = '1';
+      }
     }
   };
 
@@ -3875,6 +3876,7 @@ function joinCall(sessionId, roomId){
           cleanupDuplicateTiles(call.peer, studentCode, name);
           peers[call.peer] = call;
           addTile(rs, name, false, call.peer, studentCode);
+          setPeerCamState(call.peer, true);
           setupDataChannel(call, call.peer);
           capBitrate(call.peerConnection);
           watchLowLatencyReceiver(call.peerConnection);
@@ -3979,6 +3981,7 @@ function _teacherCallExistingStudents(sessionId){
               }
               cleanupDuplicateTiles(call.peer, p.user_code, p.name);
               addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
+              setPeerCamState(call.peer, true);
               setupDataChannel(call, call.peer);
               capBitrate(call.peerConnection);
               watchLowLatencyReceiver(call.peerConnection);
@@ -4177,6 +4180,7 @@ function joinAsStudent(sessionId, roomId){
           }
           peers[teacherCall.peer] = teacherCall;
           addTile(rs, 'Teacher', false, teacherCall.peer);
+          setPeerCamState(teacherCall.peer, true);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
           watchLowLatencyReceiver(teacherCall.peerConnection);
@@ -4260,6 +4264,7 @@ function joinAsStudent(sessionId, roomId){
         }
         peers[incomingCall.peer] = incomingCall;
         addTile(rs, isTeacherCall ? 'Teacher' : name, false, incomingCall.peer, code);
+        setPeerCamState(incomingCall.peer, true);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
         watchLowLatencyReceiver(incomingCall.peerConnection);
@@ -7120,6 +7125,7 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
       }
     }
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
+    setPeerCamState(outCall.peer, true);
     setupDataChannel(outCall, outCall.peer);
     capBitrate(outCall.peerConnection);
     watchLowLatencyReceiver(outCall.peerConnection);

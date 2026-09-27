@@ -1037,20 +1037,22 @@ function parsePastedSpreadsheet(text) {
           correctAnswer = options[idx] || options[0] || '';
         }
         correctIndex = (idx >= 0 && idx < options.length) ? idx : 0;
-        while(options.length < 4) options.push('');
+      // 3. Modified True / False
+      else if(currentSection === 'mtf' || lowerAns.startsWith('modified') || lowerAns.includes('modified:') || (lowerAns.includes('(') && (lowerAns.includes('false') || lowerAns.includes('true')))) {
+        qType = 'modified_true_false';
+        options = ['True', 'False'];
+        const isF = (lowerAns.includes('false') || lowerAns === 'f' || lowerAns.startsWith('modified'));
+        correctIndex = isF ? 1 : 0;
+        if(!isF && (lowerAns.startsWith('true') || lowerAns === 't' || lowerAns === '1' || lowerAns === '')) {
+          correctAnswer = 'True';
+        }
       }
-      // 3. True / False
+      // 4. True / False
       else if(currentSection === 'tf' || lowerAns === 'true' || lowerAns === 'false' || lowerAns === 't' || lowerAns === 'f') {
         qType = 'true_false';
         options = ['True', 'False'];
         correctAnswer = (lowerAns === 'false' || lowerAns === 'f') ? 'False' : 'True';
         correctIndex = correctAnswer === 'True' ? 0 : 1;
-      }
-      // 4. Modified True / False
-      else if(currentSection === 'mtf') {
-        qType = 'modified_true_false';
-        options = ['True', 'False'];
-        correctIndex = (lowerAns.includes('false') || lowerAns === 'f') ? 1 : 0;
       }
       // 5. Enumeration
       else if(currentSection === 'enum' || correctAnswer.includes(',') || lowerStmt.startsWith('name ') || lowerStmt.startsWith('give ') || lowerStmt.startsWith('enumerate ') || lowerStmt.startsWith('list ')) {
