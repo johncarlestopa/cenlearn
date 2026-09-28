@@ -87,7 +87,7 @@ try {
 } catch (\Throwable $e) {}
 
 $initials = $user['initials'] ?? (strtoupper(substr($user['first_name'] ?? 'T',0,1).substr($user['last_name'] ?? 'U',0,1)) ?: 'TC');
-$displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ($user['user_code'] ?? 'Teacher'));
+$displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ((strtoupper($user['user_group'] ?? '') === 'ADMIN') ? 'Department Head' : 'Teacher'));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -280,7 +280,6 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
       <div class="ph-inner">
         <div class="ph-info">
           <h2><?php echo htmlspecialchars($displayName); ?></h2>
-          <div class="uid"><?php echo htmlspecialchars($user['user_code']); ?></div>
           <div class="ph-pills">
             <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
             <span class="phpill" style="background:rgba(245,158,11,.3);border-color:rgba(245,158,11,.5);color:#fef08a;"><i class="fa fa-shield"></i> Dept Head (<?php echo htmlspecialchars($user['department'] ?? ''); ?>)</span>

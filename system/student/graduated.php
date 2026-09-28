@@ -260,7 +260,6 @@ $q = $quotes[array_rand($quotes)];
     <?php echo $program ? 'Program: <strong style="color:#fff;">'.$program.'</strong>' : ''; ?></p>
     <div class="hero-chips">
       <span class="hero-chip"><i class="fa fa-calendar"></i> Class of <?php echo $gradDate; ?></span>
-      <span class="hero-chip"><i class="fa fa-id-badge"></i> <?php echo htmlspecialchars($user['user_code'] ?? ''); ?></span>
       <span class="hero-chip"><i class="fa fa-check-circle"></i> Graduate</span>
     </div>
   </div>
@@ -280,10 +279,6 @@ $q = $quotes[array_rand($quotes)];
         <div class="info-item">
           <div class="lbl">Full Name</div>
           <div class="val"><?php echo $name; ?></div>
-        </div>
-        <div class="info-item">
-          <div class="lbl">Student ID</div>
-          <div class="val"><?php echo htmlspecialchars($user['user_code'] ?? ''); ?></div>
         </div>
         <div class="info-item">
           <div class="lbl">Program</div>

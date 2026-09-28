@@ -285,6 +285,19 @@ if (!function_exists('cenlearn_sync_schema')) {
                     KEY `quiz_student_attempt` (`quiz_id`,`student_code`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
 
+                // Quiz Retake Permissions
+                "CREATE TABLE IF NOT EXISTS `quiz_retake_permissions` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `quiz_id` int(11) NOT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `granted_by` varchar(50) DEFAULT NULL,
+                    `granted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `is_used` tinyint(1) NOT NULL DEFAULT 0,
+                    `used_at` datetime DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `idx_quiz_student_retake` (`quiz_id`,`student_code`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+
                 // Live Sessions
                 "CREATE TABLE IF NOT EXISTS `live_sessions` (
                     `id` int(11) NOT NULL AUTO_INCREMENT,

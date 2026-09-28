@@ -11,6 +11,8 @@ if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
     header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
+include_once '../includes/programs.php';
+
 $DEPT_NAMES = [
     'IS'   => 'Information Systems Department',
     'CRIM' => 'Criminology Department',
@@ -18,18 +20,11 @@ $DEPT_NAMES = [
     'ART'  => 'Arts & Sciences Department'
 ];
 
-$DEPT_COURSES = [
-    'IS'   => ['IS'],
-    'CRIM' => ['CRIM'],
-    'EDUC' => ['BSED-FILIPINO','BSED-MATHEMATICS','BSED-SOCIAL STUDIES','BPED','BEED'],
-    'ART'  => ['BSOA','AB HISTORY','AB ENGLISH']
-];
-
 $deptTitle   = $DEPT_NAMES[$myDept] ?? "$myDept Department";
-$deptCourses = $DEPT_COURSES[$myDept] ?? [];
+$deptCourses = function_exists('get_programs_for_department') ? get_programs_for_department($myDept) : [$myDept];
 if(!empty($user['program_description'])){
     $customCourses = array_filter(array_map('trim', explode(',', $user['program_description'])));
-    if(!empty($customCourses)) $deptCourses = $customCourses;
+    if(!empty($customCourses)) $deptCourses = array_unique(array_merge($deptCourses, $customCourses));
 }
 
 $deptEsc = $conn->real_escape_string($myDept);

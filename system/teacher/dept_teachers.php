@@ -12,14 +12,10 @@ if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
 
 $deptEsc = $conn->real_escape_string($myDept);
 
+include_once '../includes/programs.php';
+
 // Get programs mapped to this department
-$deptCoursesMap = [
-    'IS'   => ['IS'],
-    'CRIM' => ['CRIM'],
-    'EDUC' => ['BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES', 'BPED', 'BEED'],
-    'ART'  => ['BSOA', 'AB HISTORY', 'AB ENGLISH']
-];
-$assignedPrograms = $deptCoursesMap[$myDept] ?? [];
+$assignedPrograms = function_exists('get_programs_for_department') ? get_programs_for_department($myDept) : [$myDept];
 if(!empty($user['program_description'])) {
     $dbProgs = array_filter(array_map('trim', explode(',', $user['program_description'])));
     if(!empty($dbProgs)) {

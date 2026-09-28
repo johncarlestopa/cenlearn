@@ -1,6 +1,7 @@
 <?php
 if(session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
+include_once '../includes/programs.php';
 
 header('Content-Type: application/json');
 
@@ -49,24 +50,26 @@ $uc = $conn->real_escape_string($user_code);
 
 if($api_data){
     // API returned valid data — update DB
-    $fn  = $conn->real_escape_string($api_data['first_name']          ?? '');
-    $mn  = $conn->real_escape_string($api_data['middle_name']         ?? '');
-    $ln  = $conn->real_escape_string($api_data['last_name']           ?? '');
-    $em  = $conn->real_escape_string($api_data['email_address']       ?? '');
-    $cp  = $conn->real_escape_string($api_data['cp_number']           ?? '');
-    $ad  = $conn->real_escape_string($api_data['address']             ?? '');
-    $gn  = $conn->real_escape_string($api_data['gender']              ?? '');
-    $yl  = intval($api_data['year_level']                             ?? 0);
-    $sec = $conn->real_escape_string($api_data['section']             ?? '');
-    $pc  = $conn->real_escape_string($api_data['program_code']        ?? '');
-    $pd  = $conn->real_escape_string($api_data['program_description'] ?? '');
-    $rf  = $conn->real_escape_string($api_data['rfid']                ?? '');
-    $now = date('Y-m-d H:i:s');
+    $fn   = $conn->real_escape_string($api_data['first_name']          ?? '');
+    $mn   = $conn->real_escape_string($api_data['middle_name']         ?? '');
+    $ln   = $conn->real_escape_string($api_data['last_name']           ?? '');
+    $em   = $conn->real_escape_string($api_data['email_address']       ?? '');
+    $cp   = $conn->real_escape_string($api_data['cp_number']           ?? '');
+    $ad   = $conn->real_escape_string($api_data['address']             ?? '');
+    $gn   = $conn->real_escape_string($api_data['gender']              ?? '');
+    $yl   = intval($api_data['year_level']                             ?? 0);
+    $sec  = $conn->real_escape_string($api_data['section']             ?? '');
+    $pc   = $conn->real_escape_string($api_data['program_code']        ?? '');
+    $pd   = $conn->real_escape_string($api_data['program_description'] ?? '');
+    $rf   = $conn->real_escape_string($api_data['rfid']                ?? '');
+    $dept = function_exists('get_department_for_program') ? get_department_for_program($api_data['program_code'] ?? '') : '';
+    $deptEsc = $conn->real_escape_string($dept);
+    $now  = date('Y-m-d H:i:s');
 
     $conn->query("UPDATE users
         SET first_name='$fn', middle_name='$mn', last_name='$ln', email_address='$em',
             cp_number='$cp', address='$ad', gender='$gn', year_level=$yl, section='$sec',
-            program_code='$pc', program_description='$pd', rfid='$rf',
+            program_code='$pc', program_description='$pd', department='$deptEsc', rfid='$rf',
             api_cached_at='$now', admin_override=0
         WHERE user_code='$uc'");
 

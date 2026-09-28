@@ -578,7 +578,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <div class="profile-av"><?php echo $initials; ?></div>
         <div class="profile-info">
           <h2><?php echo htmlspecialchars($fullName); ?></h2>
-          <div class="uid"><?php echo htmlspecialchars($user['user_code']); ?></div>
           <div class="profile-pills">
             <?php if(!empty($courseStanding)): ?>
             <span class="ppill" style="background:rgba(56,189,248,0.25); border-color:rgba(56,189,248,0.4); color:#ffffff; font-weight:700;">
@@ -1377,8 +1376,10 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
     </div>
   </div>
+</div>
+
 <!-- ── Personalized Adaptive Class-Topic Study Plan Modal ── -->
-<div class="modal fade" id="topicStudyPlanModal" tabindex="-1" role="dialog" aria-labelledby="topicStudyPlanModalLabel" aria-hidden="true">
+<div class="modal fade" id="topicStudyPlanModal" tabindex="-1" role="dialog" aria-labelledby="topicStudyPlanModalLabel" aria-hidden="true" style="z-index: 1060;">
   <div class="modal-dialog modal-lg" role="document" style="max-width:880px;">
     <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.2);">
       <div class="modal-header" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:18px 24px;border:none;">
@@ -1418,7 +1419,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 </div>
 
 <!-- ── Extra ML Supplementary Study Guide Modal ── -->
-<div class="modal fade" id="extraModuleStudyModal" tabindex="-1" role="dialog" aria-labelledby="extraModuleStudyModalLabel" aria-hidden="true">
+<div class="modal fade" id="extraModuleStudyModal" tabindex="-1" role="dialog" aria-labelledby="extraModuleStudyModalLabel" aria-hidden="true" style="z-index: 1060;">
   <div class="modal-dialog modal-lg" role="document" style="max-width:820px;">
     <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
       <div class="modal-header" style="background:linear-gradient(135deg,#4f46e5 0%,#0891b2 100%);color:#fff;padding:18px 24px;border:none;">
@@ -1475,6 +1476,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script>
+var TOPIC_ANALYTICS_HANDLER_URL = ('<?php echo cenlearn_base_url(); ?>' || '') + '/system/shared/topic_analytics_handler.php';
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 function toggleWtPanel(uid){
@@ -1643,7 +1645,8 @@ function openExtraStudyGuide(topic, type, title, className, quizTitle, recIdx) {
 
 // Toggle Personalized Study Plan Activity Completion
 function toggleStudyPlanActivity(actId, isChecked) {
-  $.post('../shared/topic_analytics_handler.php', {
+  var url = TOPIC_ANALYTICS_HANDLER_URL || '../shared/topic_analytics_handler.php';
+  $.post(url, {
     action: 'toggle_activity',
     activity_id: actId,
     completed: isChecked ? 1 : 0
@@ -1686,7 +1689,8 @@ function openClassTopicStudyPlan(classId, topicTitle) {
   );
   $('#topicStudyPlanModal').modal('show');
 
-  $.getJSON('../shared/topic_analytics_handler.php', {
+  var targetUrl = TOPIC_ANALYTICS_HANDLER_URL || '../shared/topic_analytics_handler.php';
+  $.getJSON(targetUrl, {
     action: 'get_topic_study_plan',
     class_id: classId,
     topic: topicTitle
@@ -1774,31 +1778,83 @@ function openClassTopicStudyPlan(classId, topicTitle) {
             '  </div>' +
             '</div>';
 
-    // Today's Task
-    html += '<div style="background:linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:14px;box-shadow:0 4px 12px rgba(79,70,229,0.2);">' +
-            '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">' +
-            '    <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#c7d2fe;"><i class="fa fa-calendar-check-o"></i> TODAY\'S TASK</div>' +
-            (todaysTask ? '    <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:700;">Day ' + todaysTask.day_number + ' of ' + totalActs + ' &bull; ~' + todaysTask.estimated_minutes + 'm</span>' : '') +
+    // Connected Instructor Module Card
+    if (p.connected_module && p.connected_module.id) {
+      var cMod = p.connected_module;
+      html += '<div style="background:#fff;border:1.5px solid #c7d2fe;border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(99,102,241,0.06);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">' +
+              '  <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:260px;">' +
+              '    <div style="width:42px;height:42px;border-radius:10px;background:#ede9fe;color:#4f46e5;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">' +
+              '      <i class="fa fa-book"></i>' +
+              '    </div>' +
+              '    <div>' +
+              '      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '        <span style="font-size:9.5px;font-weight:800;background:#4f46e5;color:#fff;padding:2px 7px;border-radius:4px;letter-spacing:0.5px;">CONNECTED INSTRUCTOR MODULE</span>' +
+              (cMod.filename ? '        <span style="font-size:11px;color:#64748b;font-weight:600;"><i class="fa fa-file-text-o"></i> ' + $('<div>').text(cMod.filename).html() + '</span>' : '') +
+              '      </div>' +
+              '      <div style="font-size:14px;font-weight:800;color:#0f172a;margin-top:2px;">' + $('<div>').text(cMod.title).html() + '</div>' +
+              '    </div>' +
+              '  </div>' +
+              '  <div>' +
+              '    <a href="class_modules?class_id=' + classId + '&module_id=' + cMod.id + '" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:8px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:7px;box-shadow:0 2px 8px rgba(79,70,229,0.3);">' +
+              '      <i class="fa fa-book"></i> Study Module Materials' +
+              '    </a>' +
+              '  </div>' +
+              '</div>';
+    }
+
+    // Diagnostic Quiz Weak Spot Tracker
+    if (p.weak_spot_analysis) {
+      var ws = p.weak_spot_analysis;
+      html += '<div style="background:#fff;border:1.5px solid #fed7aa;border-left:5px solid #f97316;border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(249,115,22,0.06);">' +
+              '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+              '    <div style="display:flex;align-items:center;gap:8px;">' +
+              '      <div style="width:28px;height:28px;border-radius:7px;background:#ffedd5;color:#ea580c;display:flex;align-items:center;justify-content:center;font-size:13px;"><i class="fa fa-crosshairs"></i></div>' +
+              '      <span style="font-size:11.5px;font-weight:800;color:#9a3412;text-transform:uppercase;letter-spacing:0.5px;">DIAGNOSTIC WEAK SPOT &amp; ASSESSMENT TRACKER</span>' +
+              '    </div>' +
+              '    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              '      <span style="font-size:11px;font-weight:800;background:#ffedd5;color:#c2410c;padding:3px 9px;border-radius:99px;">Current: ' + ws.score + '%</span>' +
+              '      <span style="font-size:11px;font-weight:800;background:#fef3c7;color:#b45309;padding:3px 9px;border-radius:99px;">Target: ' + ws.target + '%</span>' +
+              '      <span style="font-size:11px;font-weight:800;background:#fee2e2;color:#b91c1c;padding:3px 9px;border-radius:99px;">Gap: ' + ws.gap + ' pts</span>' +
+              '    </div>' +
+              '  </div>' +
+              '  <div style="font-size:12.5px;color:#334155;line-height:1.55;">' + $('<div>').text(ws.summary).html() + '</div>' +
+              (ws.quiz_id ? '  <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #fed7aa;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
+                            '    <span style="font-size:11.5px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Connected Assessment: <strong>' + $('<div>').text(ws.quiz_title).html() + '</strong></span>' +
+                            '    <a href="quiz_start?id=' + ws.quiz_id + '" style="font-size:11px;font-weight:800;color:#c2410c;background:#fff;border:1px solid #fdba74;padding:4px 10px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-pencil-square-o"></i> Retake / Practice Quiz</a>' +
+                            '  </div>' : '') +
+              '</div>';
+    }
+
+    // Active Recommendation Step Card
+    var curStepBadge = todaysTask ? (todaysTask.step_badge || 'RECOMMENDATION STEP') : 'COMPLETED';
+    var curStepNum = todaysTask ? (todaysTask.step_number || todaysTask.day_number || 1) : totalActs;
+    html += '<div style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;border-radius:12px;padding:16px 20px;margin-bottom:14px;box-shadow:0 4px 14px rgba(15,23,42,0.18);border:1px solid #334155;">' +
+            '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+            '    <div style="display:flex;align-items:center;gap:8px;">' +
+            '      <span style="font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;background:#4f46e5;color:#fff;padding:2px 8px;border-radius:4px;"><i class="fa fa-bolt"></i> ACTIVE RECOMMENDATION STEP</span>' +
+            (todaysTask ? '      <span style="font-size:10.5px;font-weight:800;background:rgba(255,255,255,0.15);color:#cbd5e1;padding:2px 8px;border-radius:4px;">' + $('<div>').text(curStepBadge).html() + '</span>' : '') +
+            '    </div>' +
+            (todaysTask ? '    <span style="background:rgba(255,255,255,0.15);padding:2px 10px;border-radius:99px;font-size:11px;font-weight:700;color:#e2e8f0;">Step ' + curStepNum + ' of ' + totalActs + ' &bull; ~' + todaysTask.estimated_minutes + 'm</span>' : '') +
             '  </div>';
 
     if (todaysTask) {
-      html += '<div style="font-size:16px;font-weight:800;margin-bottom:4px;">' + $('<div>').text(todaysTask.title).html() + '</div>' +
-              '<div style="font-size:12.5px;color:#e0e7ff;line-height:1.5;margin-bottom:10px;">' + $('<div>').text(todaysTask.description).html() + '</div>' +
-              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-              (todaysTask.module_id ? '  <a href="class_modules?class_id=' + classId + '&module_id=' + todaysTask.module_id + '" style="background:#fff;color:#4f46e5;font-weight:800;font-size:11.5px;padding:6px 14px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-book"></i> Open Learning Module</a>' : '') +
-              (todaysTask.quiz_id ? '  <a href="quiz_start?id=' + todaysTask.quiz_id + '" style="background:#10b981;color:#fff;font-weight:800;font-size:11.5px;padding:6px 14px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-pencil-square-o"></i> Take Assessment Quiz</a>' : '') +
-              '  <button type="button" onclick="toggleModalStudyPlanActivity(' + todaysTask.id + ', true, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);font-weight:700;font-size:11.5px;padding:6px 12px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-check"></i> Mark Complete</button>' +
+      html += '<div style="font-size:16px;font-weight:800;color:#fff;margin-bottom:5px;">' + $('<div>').text(todaysTask.title).html() + '</div>' +
+              '<div style="font-size:12.5px;color:#cbd5e1;line-height:1.55;margin-bottom:12px;">' + $('<div>').text(todaysTask.description).html() + '</div>' +
+              '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+              (todaysTask.module_id ? '  <a href="class_modules?class_id=' + classId + '&module_id=' + todaysTask.module_id + '" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(79,70,229,0.3);"><i class="fa fa-book"></i> Read Uploaded Module</a>' : '') +
+              (todaysTask.quiz_id ? '  <a href="quiz_start?id=' + todaysTask.quiz_id + '" style="background:#10b981;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fa fa-pencil-square-o"></i> Take Assessment Quiz</a>' : '') +
+              '  <button type="button" onclick="toggleModalStudyPlanActivity(' + todaysTask.id + ', true, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.25);font-weight:700;font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-check"></i> Mark Step Complete</button>' +
               '</div>';
     } else {
-      html += '<div style="font-size:14px;font-weight:700;">🎉 All scheduled activities completed for this plan!</div>' +
-              '<div style="font-size:12px;color:#e0e7ff;margin-top:2px;">Complete the post-assessment to record your learning improvement!</div>';
+      html += '<div style="font-size:15px;font-weight:800;color:#a7f3d0;">🎉 All Learning Recommendation Steps Completed!</div>' +
+              '<div style="font-size:12px;color:#cbd5e1;margin-top:3px;">Your study sequence is complete. Take the post-assessment quiz to verify mastery gain.</div>';
     }
     html += '</div>';
 
-    // Day by Day Interactive List
+    // Machine Learning Recommendation Steps List
     html += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:14px;">' +
             '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-            '    <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;"><i class="fa fa-tasks" style="color:#6366f1;"></i> Day-by-Day Activity Schedule</div>' +
+            '    <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;"><i class="fa fa-tasks" style="color:#6366f1;"></i> ML Recommendation Steps (Connected to Uploaded Modules &amp; Quizzes)</div>' +
             '    <div style="font-size:11.5px;font-weight:700;color:#0f172a;">Progress: <strong>' + doneActs + '/' + totalActs + ' (' + compRate + '%)</strong></div>' +
             '  </div>' +
             '  <div style="width:100%;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:12px;">' +
@@ -1809,19 +1865,23 @@ function openClassTopicStudyPlan(classId, topicTitle) {
     for (var j = 0; j < activities.length; j++) {
       var act = activities[j];
       var isDone = !!act.completed;
-      html += '    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:' + (isDone ? '#f8fafc' : '#f1f5f9') + ';border:1px solid #e2e8f0;opacity:' + (isDone ? '0.7' : '1') + ';text-decoration:' + (isDone ? 'line-through' : 'none') + ';">' +
+      var sBadge = act.step_badge || 'STEP ' + (act.step_number || (j + 1));
+      var badgeClr = act.activity_type === 'MODULE_REVIEW' ? '#4f46e5' : (act.activity_type === 'REASSESSMENT' ? '#059669' : '#d97706');
+      var badgeBg = act.activity_type === 'MODULE_REVIEW' ? '#ede9fe' : (act.activity_type === 'REASSESSMENT' ? '#d1fae5' : '#fef3c7');
+
+      html += '    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:' + (isDone ? '#f8fafc' : '#f1f5f9') + ';border:1px solid #e2e8f0;opacity:' + (isDone ? '0.75' : '1') + ';text-decoration:' + (isDone ? 'line-through' : 'none') + ';">' +
               '      <input type="checkbox" ' + (isDone ? 'checked' : '') + ' onchange="toggleModalStudyPlanActivity(' + act.id + ', this.checked, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="width:16px;height:16px;cursor:pointer;accent-color:#4f46e5;">' +
               '      <div style="flex:1;">' +
               '        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
               '          <strong style="font-size:12.5px;color:#0f172a;">' + $('<div>').text(act.title).html() + '</strong>' +
-              '          <span style="font-size:9.5px;font-weight:700;background:#e2e8f0;color:#475569;padding:1px 5px;border-radius:4px;">' + $('<div>').text(act.activity_type).html() + '</span>' +
+              '          <span style="font-size:9.5px;font-weight:800;background:' + badgeBg + ';color:' + badgeClr + ';padding:2px 6px;border-radius:4px;">' + $('<div>').text(sBadge).html() + '</span>' +
               '          <span style="font-size:10.5px;color:#64748b;"><i class="fa fa-clock-o"></i> ~' + act.estimated_minutes + 'm</span>' +
               '        </div>' +
               '        <div style="font-size:11px;color:#475569;margin-top:2px;">' + $('<div>').text(act.description).html() + '</div>' +
               '      </div>' +
               '      <div style="display:flex;align-items:center;gap:6px;">' +
-              (act.module_id ? '        <a href="class_modules?class_id=' + classId + '&module_id=' + act.module_id + '" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:2px 7px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>' : '') +
-              (act.quiz_id ? '        <a href="quiz_start?id=' + act.quiz_id + '" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:2px 7px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>' : '') +
+              (act.module_id ? '        <a href="class_modules?class_id=' + classId + '&module_id=' + act.module_id + '" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>' : '') +
+              (act.quiz_id ? '        <a href="quiz_start?id=' + act.quiz_id + '" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>' : '') +
               '      </div>' +
               '    </div>';
     }
@@ -1869,7 +1929,8 @@ function openClassTopicStudyPlan(classId, topicTitle) {
 
 // Toggle Modal Study Plan Activity Completion
 function toggleModalStudyPlanActivity(actId, isChecked, classId, topicTitle) {
-  $.post('../shared/topic_analytics_handler.php', {
+  var url = TOPIC_ANALYTICS_HANDLER_URL || '../shared/topic_analytics_handler.php';
+  $.post(url, {
     action: 'toggle_activity',
     activity_id: actId,
     completed: isChecked ? 1 : 0

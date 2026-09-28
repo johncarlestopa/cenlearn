@@ -419,7 +419,57 @@ if($action === 'grade' && $_isTeacherRole){
     exit;
 }
 
-// ── Student: Submit Assignment ────────────────────────────────────────────
+// ── Student: Get My Submission Details ────────────────────────────────────
+if($action === 'get_my_submission' && $role === 'STUDENT'){
+    $assign_id = intval($_GET['assignment_id'] ?? $_POST['assignment_id'] ?? 0);
+    if(!$assign_id){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'Invalid assignment']); exit;
+    }
+    $q = $conn->query("
+        SELECT s.*, a.title AS assignment_title, a.due_date, a.points, a.instructions
+        FROM assignment_submissions s
+        JOIN assignments a ON s.assignment_id = a.id
+        WHERE s.assignment_id = $assign_id AND s.student_code = '$uc'
+        LIMIT 1
+    ");
+    if(!$q || $q->num_rows === 0){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false, 'msg'=>'No submission found']); exit;
+    }
+    $sub = $q->fetch_assoc();
+    $isDue = !empty($sub['due_date']) && strtotime($sub['due_date']) < time();
+    $canChange = !$isDue;
+
+    if (ob_get_length()) ob_clean();
+    echo json_encode([
+        'success' => true,
+        'submission' => [
+            'id' => intval($sub['id']),
+            'assignment_id' => intval($sub['assignment_id']),
+            'assignment_title' => $sub['assignment_title'],
+            'due_date' => $sub['due_date'],
+            'due_date_formatted' => $sub['due_date'] ? date('M d, Y g:i A', strtotime($sub['due_date'])) : 'No due date',
+            'is_due' => $isDue,
+            'can_change' => $canChange,
+            'points' => floatval($sub['points']),
+            'instructions' => $sub['instructions'],
+            'file_name' => $sub['file_name'],
+            'original_name' => $sub['original_name'],
+            'file_size' => intval($sub['file_size']),
+            'file_size_formatted' => $sub['file_size'] ? round($sub['file_size'] / 1024, 1) . ' KB' : '',
+            'download_url' => $sub['file_name'] ? (cenlearn_base_url() . '/submission_download?id=' . $sub['id']) : '',
+            'view_url' => $sub['file_name'] ? (cenlearn_base_url() . '/submission_view?id=' . $sub['id']) : '',
+            'remarks' => $sub['remarks'] ?? '',
+            'grade' => $sub['grade'] !== null ? floatval($sub['grade']) : null,
+            'submitted_at' => $sub['submitted_at'],
+            'submitted_at_formatted' => date('M d, Y g:i A', strtotime($sub['submitted_at']))
+        ]
+    ]);
+    exit;
+}
+
+// ── Student: Submit or Change Assignment ───────────────────────────────────
 if($action === 'submit' && $role === 'STUDENT'){
     $assign_id = intval($_POST['assignment_id'] ?? 0);
     $remarks   = trim($_POST['remarks'] ?? '');
@@ -429,15 +479,37 @@ if($action === 'submit' && $role === 'STUDENT'){
         echo json_encode(['success'=>false,'msg'=>'Invalid assignment']); exit; 
     }
 
-    // Check already submitted
-    $chk = $conn->query("SELECT id FROM assignment_submissions WHERE assignment_id=$assign_id AND student_code='$uc'");
-    if($chk && $chk->num_rows > 0){ 
+    // Verify assignment exists and fetch due date
+    $asQ = $conn->query("SELECT id, due_date, points FROM assignments WHERE id=$assign_id LIMIT 1");
+    if(!$asQ || $asQ->num_rows === 0){
         if (ob_get_length()) ob_clean();
-        echo json_encode(['success'=>false,'msg'=>'Already submitted']); exit; 
+        echo json_encode(['success'=>false,'msg'=>'Assignment not found']); exit;
+    }
+    $asRow = $asQ->fetch_assoc();
+    $due_date = $asRow['due_date'] ?? null;
+    $isDue = !empty($due_date) && strtotime($due_date) < time();
+
+    // Check existing submission
+    $chk = $conn->query("SELECT id, file_name, original_name, file_size, remarks, grade FROM assignment_submissions WHERE assignment_id=$assign_id AND student_code='$uc' LIMIT 1");
+    $existingSub = ($chk && $chk->num_rows > 0) ? $chk->fetch_assoc() : null;
+
+    // If already submitted and due date has passed ("committed"), block changes
+    if($existingSub && $isDue){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Cannot change assignment. The due date has already passed.']); exit;
     }
 
-    $file_name = null; $orig_name = null; $file_size = 0;
+    // If first time submitting and due date has passed, block submission
+    if(!$existingSub && $isDue){
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>false,'msg'=>'Cannot submit assignment. The due date has passed.']); exit;
+    }
 
+    $file_name = $existingSub ? $existingSub['file_name'] : null;
+    $orig_name = $existingSub ? $existingSub['original_name'] : null;
+    $file_size = $existingSub ? intval($existingSub['file_size']) : 0;
+
+    // Process new file upload if provided
     if(!empty($_FILES['file']['name'])){
         $allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','zip','png','jpg','jpeg'];
         $orig    = $_FILES['file']['name'];
@@ -448,15 +520,22 @@ if($action === 'submit' && $role === 'STUDENT'){
         }
         if($_FILES['file']['size'] > 20*1024*1024){ 
             if (ob_get_length()) ob_clean();
-            echo json_encode(['success'=>false,'msg'=>'Max 20MB']); exit; 
+            echo json_encode(['success'=>false,'msg'=>'Max file size is 20MB']); exit; 
         }
-        $file_name = uniqid('sub_').'.'.$ext;
+        $new_file_name = uniqid('sub_').'.'.$ext;
         $uploadDir = __DIR__.'/../uploads/submissions/';
         if(!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-        if(!move_uploaded_file($_FILES['file']['tmp_name'], $uploadDir.$file_name)){
+        if(!move_uploaded_file($_FILES['file']['tmp_name'], $uploadDir.$new_file_name)){
             if (ob_get_length()) ob_clean();
             echo json_encode(['success'=>false,'msg'=>'Upload failed']); exit;
         }
+
+        // If replacing an existing file, remove the old one
+        if($existingSub && !empty($existingSub['file_name'])){
+            @unlink($uploadDir.$existingSub['file_name']);
+        }
+
+        $file_name = $new_file_name;
         $orig_name = $orig;
         $file_size = intval($_FILES['file']['size']);
     }
@@ -465,11 +544,21 @@ if($action === 'submit' && $role === 'STUDENT'){
     $on  = $orig_name ? "'".$conn->real_escape_string($orig_name)."'" : 'NULL';
     $rem = $conn->real_escape_string($remarks);
 
-    $conn->query("INSERT INTO assignment_submissions (assignment_id,student_code,file_name,original_name,file_size,remarks)
-                  VALUES ($assign_id,'$uc',$fn,$on,$file_size,'$rem')");
-    if (ob_get_length()) ob_clean();
-    echo json_encode(['success'=>true,'msg'=>'Assignment submitted successfully']);
-    exit;
+    if($existingSub){
+        $sub_id = intval($existingSub['id']);
+        $conn->query("UPDATE assignment_submissions 
+                      SET file_name=$fn, original_name=$on, file_size=$file_size, remarks='$rem', submitted_at=NOW() 
+                      WHERE id=$sub_id");
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>true,'msg'=>'Assignment submission updated successfully!']);
+        exit;
+    } else {
+        $conn->query("INSERT INTO assignment_submissions (assignment_id,student_code,file_name,original_name,file_size,remarks,submitted_at)
+                      VALUES ($assign_id,'$uc',$fn,$on,$file_size,'$rem',NOW())");
+        if (ob_get_length()) ob_clean();
+        echo json_encode(['success'=>true,'msg'=>'Assignment submitted successfully!']);
+        exit;
+    }
 }
 
 if (ob_get_length()) ob_clean();

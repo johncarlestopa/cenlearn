@@ -38,7 +38,8 @@ if(!empty($classIds)){
                qs.score AS score,
                qs.total_points AS total_points,
                qs.submitted_at AS submitted_at,
-               COALESCE(qs.is_released, q.scores_released, 0) AS is_released
+               COALESCE(qs.is_released, q.scores_released, 0) AS is_released,
+               (SELECT COUNT(*) FROM quiz_retake_permissions WHERE quiz_id = q.id AND student_code = '$uc' AND is_used = 0) AS retake_allowed
         FROM quizzes q
         JOIN classes c ON q.class_id = c.id
         LEFT JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = '$uc'
@@ -64,16 +65,19 @@ $totalScorePossible = 0;
 
 foreach($quizzes as $qz){
     $isSubmitted = !empty($qz['sub_id']);
+    $hasRetake = !empty($qz['retake_allowed']) && intval($qz['retake_allowed']) > 0;
     $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
     $isUpcoming = !empty($qz['start_date']) && strtotime($qz['start_date']) > time();
     $isReleased = intval($qz['is_released'] ?? 0) === 1;
     
-    if($isSubmitted){
+    if($isSubmitted && !$hasRetake){
         $completedQuizzes++;
         if($isReleased){
             $totalScoreEarned += floatval($qz['score']);
             $totalScorePossible += intval($qz['total_points']);
         }
+    } elseif($hasRetake){
+        $availableQuizzes++;
     } elseif($isDue){
         $missedQuizzes++;
     } elseif($isUpcoming){
@@ -738,9 +742,10 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     <div class="quiz-row-list" id="quizCardsGrid">
       <?php foreach($quizzes as $qz):
         $isSubmitted = !empty($qz['sub_id']);
+        $hasRetake = !empty($qz['retake_allowed']) && intval($qz['retake_allowed']) > 0;
         $isDue = $qz['due_date'] && strtotime($qz['due_date']) < time();
         $isUpcoming = !empty($qz['start_date']) && strtotime($qz['start_date']) > time();
-        $cardCategory = $isSubmitted ? 'completed' : ($isDue ? 'closed' : ($isUpcoming ? 'scheduled' : 'available'));
+        $cardCategory = ($isSubmitted && !$hasRetake) ? 'completed' : ($hasRetake ? 'available' : ($isDue ? 'closed' : ($isUpcoming ? 'scheduled' : 'available')));
       ?>
       <div class="quiz-row-card" data-category="<?php echo $cardCategory; ?>">
         <div class="qrc-left">
@@ -769,7 +774,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
         </div>
 
         <div class="qrc-right">
-          <?php if($isSubmitted): ?>
+          <?php if($isSubmitted && !$hasRetake): ?>
             <?php $isReleased = intval($qz['is_released'] ?? 0) === 1; ?>
             <?php if($isReleased): ?>
               <div style="text-align:right;margin-right:4px;">
@@ -786,8 +791,11 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
               <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Under Review</span>
               <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(217,119,6,0.25);padding:7px 13px;font-size:12px;" onclick="showPendingReleaseNotice(<?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-info-circle"></i> Status Info</button>
             <?php endif; ?>
-          <?php elseif($isUpcoming): ?>
+          <?php elseif($isUpcoming && !$hasRetake): ?>
             <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;font-weight:700;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
+          <?php elseif($hasRetake): ?>
+            <span class="status-pill" style="background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;font-weight:700;"><i class="fa fa-refresh"></i> Retake Allowed</span>
+            <button type="button" class="btn-take-quiz" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(245,158,11,0.3);cursor:pointer;" onclick="takeQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-refresh"></i> Retake Quiz</button>
           <?php elseif(!$isDue): ?>
             <?php 
               $isDueSoon = $qz['due_date'] && (strtotime($qz['due_date']) - time() <= 172800);
@@ -799,7 +807,8 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
             <?php endif; ?>
             <button class="btn-take-quiz" onclick="takeQuiz(<?php echo $qz['id']; ?>)"><i class="fa fa-pencil"></i> Take Quiz</button>
           <?php else: ?>
-            <span class="status-pill status-closed"><i class="fa fa-times-circle"></i> Missed</span>
+            <span class="status-pill status-closed" style="background:#fee2e2;color:#991b1b;border:1.5px solid #fecaca;font-weight:700;"><i class="fa fa-clock-o"></i> Expired</span>
+            <button type="button" class="btn-take-quiz" disabled style="background:#e2e8f0;color:#94a3b8;border:1px solid #cbd5e1;cursor:not-allowed;box-shadow:none;opacity:0.8;" title="This quiz has expired and submissions are closed."><i class="fa fa-lock"></i> Expired</button>
           <?php endif; ?>
         </div>
       </div>
@@ -883,7 +892,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
           <i class="fa fa-check" style="font-size:36px;color:#16a34a;"></i>
         </div>
         <h3 style="font-size:21px;font-weight:800;color:#0f172a;margin:0 0 6px;">Quiz Successfully Submitted!</h3>
-        <p style="font-size:13.5px;color:#64748b;line-height:1.5;margin:0 0 20px;">
+        <p id="postSubmitSubtext" style="font-size:13.5px;color:#64748b;line-height:1.5;margin:0 0 20px;">
           Your responses have been recorded securely. Your score and AI educational feedback are currently pending teacher verification and release.
         </p>
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:22px;text-align:left;">
@@ -891,13 +900,20 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
             <span style="color:#64748b;">Submission Status:</span>
             <strong style="color:#16a34a;"><i class="fa fa-check-circle"></i> Securely Received</strong>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+          <div id="postSubmitScoreRow" style="display:none;justify-content:space-between;margin-bottom:6px;font-size:12.5px;">
+            <span style="color:#64748b;">Exam Score:</span>
+            <span style="color:#0284c7;font-weight:800;" id="postSubmitScoreVal">--</span>
+          </div>
+          <div id="postSubmitFeedbackRow" style="display:flex;justify-content:space-between;font-size:12.5px;">
             <span style="color:#64748b;">Score &amp; AI Feedback:</span>
             <span style="color:#d97706;font-weight:700;"><i class="fa fa-clock-o"></i> Pending Teacher Verification</span>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <button type="button" onclick="closePostSubmitModal()" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(2,132,199,0.35);">
+          <button type="button" id="postSubmitReviewBtn" onclick="closePostSubmitModalAndReview()" style="display:none;padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:700;font-size:14px;cursor:pointer;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(2,132,199,0.35);">
+            <i class="fa fa-lightbulb-o"></i> View My Score &amp; AI Feedback
+          </button>
+          <button type="button" onclick="closePostSubmitModal()" style="padding:12px 20px;border-radius:10px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(16,185,129,0.35);">
             <i class="fa fa-check"></i> Got It &mdash; Return to Quizzes
           </button>
         </div>
@@ -1400,7 +1416,8 @@ function stopQuizProctoring(){
   }
 }
 
-function closeQuizModalDirect(){
+function closeQuizModalDirect(shouldRedirect){
+  if(shouldRedirect === undefined) shouldRedirect = true;
   stopQuizProctoring();
 
   var modal = document.getElementById('takeQuizModal');
@@ -1411,6 +1428,9 @@ function closeQuizModalDirect(){
 
   var palBar = document.getElementById('quizPaletteBar');
   if(palBar) palBar.style.display = 'none';
+
+  var confModal = document.getElementById('quizConfirmSubmitModal');
+  if(confModal) confModal.style.display = 'none';
 
   if(_timerInt) { clearInterval(_timerInt); _timerInt = null; }
   if(_heartbeatInt) { clearInterval(_heartbeatInt); _heartbeatInt = null; }
@@ -1426,7 +1446,9 @@ function closeQuizModalDirect(){
   if(pStr) cleanUrl += '?' + pStr;
 
   window.history.replaceState({}, document.title, cleanUrl);
-  window.location.href = cleanUrl;
+  if(shouldRedirect){
+    window.location.href = cleanUrl;
+  }
 }
 
 function closeQuizModal(){
@@ -1469,7 +1491,16 @@ function takeQuiz(id){
       try { r = JSON.parse(r.trim()); } catch(e){ r = {success:false, msg:'Invalid data'}; }
     }
     if(!r || !r.success){
-      if(cardArea) cardArea.innerHTML='<div style="padding:32px;text-align:center;"><div style="width:60px;height:60px;border-radius:50%;background:#fef2f2;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;"><i class="fa fa-exclamation-circle" style="font-size:24px;color:#ef4444;"></i></div><h4 style="margin:0 0 6px;color:#0f172a;">Cannot Start Quiz</h4><p style="color:#64748b;font-size:13px;margin:0 0 16px;">'+(r && r.msg ? r.msg : 'Failed to load quiz')+'</p></div>';
+      if(cardArea) {
+        cardArea.innerHTML = '<div style="padding:48px 24px;text-align:center;">'
+          + '<div style="width:68px;height:68px;border-radius:50%;background:#fef2f2;border:2px solid #fecaca;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">'
+          + '<i class="fa fa-clock-o" style="font-size:32px;color:#ef4444;"></i>'
+          + '</div>'
+          + '<h4 style="margin:0 0 8px;color:#0f172a;font-size:18px;font-weight:800;">Cannot Take Quiz</h4>'
+          + '<p style="color:#64748b;font-size:13.5px;line-height:1.5;margin:0 auto 20px;max-width:380px;">' + escapeCqHtml(r && r.msg ? r.msg : 'This quiz has expired and is no longer accepting submissions.') + '</p>'
+          + '<button type="button" onclick="closeQuizModalDirect()" style="padding:10px 22px;border-radius:10px;border:none;background:#64748b;color:#fff;font-weight:700;font-size:13px;cursor:pointer;"><i class="fa fa-arrow-left"></i> Return to Quizzes</button>'
+          + '</div>';
+      }
       return;
     }
 
@@ -2054,63 +2085,112 @@ function submitQuizAnswers(auto){
   executeFinalSubmit();
 }
 
+var _submittedQuizId = null;
+
 function cancelQuizSubmit(){
   _confirmModalOpen = false;
   var confirmModal = document.getElementById('quizConfirmSubmitModal');
   if(confirmModal) confirmModal.style.display = 'none';
+  var btnConf = document.getElementById('btnConfirmFinalSubmit');
+  if(btnConf){ btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
 }
 
 function closePostSubmitModal(){
   var postModal = document.getElementById('quizPostSubmitModal');
   if(postModal) postModal.style.display = 'none';
-  location.reload();
+  window.location.href = 'quizzes';
+}
+
+function closePostSubmitModalAndReview(){
+  var postModal = document.getElementById('quizPostSubmitModal');
+  if(postModal) postModal.style.display = 'none';
+  if(_submittedQuizId){
+    window.location.href = 'quizzes?review=' + _submittedQuizId;
+  } else {
+    window.location.href = 'quizzes';
+  }
 }
 
 function executeFinalSubmit(){
-  if(_isSubmitting) return;
+  if(_isSubmitting || !_quizId) return;
   _isSubmitting = true;
   _confirmModalOpen = false;
+  _submittedQuizId = _quizId;
   stopQuizProctoring(); // Immediately detach all anti-cheat listeners & shield
 
-  var confirmModal = document.getElementById('quizConfirmSubmitModal');
-  if(confirmModal) confirmModal.style.display = 'none';
-
   if(_timerInt) { clearInterval(_timerInt); _timerInt = null; }
-  var btn = document.getElementById('btnSubmitQuiz');
-  if(btn) { btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
+
+  // Immediate responsive feedback on buttons
+  var btnConf = document.getElementById('btnConfirmFinalSubmit');
+  if(btnConf) { btnConf.disabled = true; btnConf.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting Exam...'; }
+
+  var btnSubmit = document.getElementById('btnSubmitQuiz');
+  if(btnSubmit) { btnSubmit.disabled = true; btnSubmit.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
 
   $.post(QUIZ_HANDLER_URL, {
     action: 'submit',
-    quiz_id: _quizId,
+    quiz_id: _submittedQuizId,
     answers: JSON.stringify(_answers),
     tab_switches: _tabSwitches,
     fullscreen_exits: _fsExits
   }, function(r){
     _isSubmitting = false;
-    if(btn) { btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
+    if(btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
+    if(btnConf) { btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
+
     if(r && (r.success || r.already_submitted || (r.msg && r.msg.toLowerCase().indexOf('already submitted') !== -1))){
-      closeQuizModalDirect();
+      // Close taking modal without reloading page
+      closeQuizModalDirect(false);
 
       var postModal = document.getElementById('quizPostSubmitModal');
       if(postModal){
+        var isReleased = parseInt(r.scores_released || 0) === 1;
+        var subtextEl = document.getElementById('postSubmitSubtext');
+        var scoreRow = document.getElementById('postSubmitScoreRow');
+        var scoreVal = document.getElementById('postSubmitScoreVal');
+        var feedbackRow = document.getElementById('postSubmitFeedbackRow');
+        var revBtn = document.getElementById('postSubmitReviewBtn');
+
+        if(isReleased && r.score !== undefined && r.total !== undefined){
+          var totalPts = parseFloat(r.total) || 0;
+          var earnedPts = parseFloat(r.score) || 0;
+          var pct = totalPts > 0 ? Math.round((earnedPts / totalPts) * 100) : 0;
+
+          if(subtextEl) subtextEl.innerHTML = 'Your exam responses have been evaluated and your score is available.';
+          if(scoreRow) {
+            scoreRow.style.display = 'flex';
+            if(scoreVal) scoreVal.innerHTML = '<strong>' + earnedPts + ' / ' + totalPts + '</strong> (' + pct + '%)';
+          }
+          if(feedbackRow) {
+            feedbackRow.innerHTML = '<span style="color:#64748b;">AI Feedback:</span><strong style="color:#16a34a;"><i class="fa fa-check-circle"></i> Available to Review</strong>';
+          }
+          if(revBtn) revBtn.style.display = 'inline-flex';
+        } else {
+          if(subtextEl) subtextEl.innerHTML = 'Your responses have been recorded securely. Your score and AI educational feedback are currently pending teacher verification and release.';
+          if(scoreRow) scoreRow.style.display = 'none';
+          if(feedbackRow) {
+            feedbackRow.innerHTML = '<span style="color:#64748b;">Score &amp; AI Feedback:</span><span style="color:#d97706;font-weight:700;"><i class="fa fa-clock-o"></i> Pending Teacher Verification</span>';
+          }
+          if(revBtn) revBtn.style.display = 'none';
+        }
+
         postModal.style.display = 'flex';
       } else {
         window.location.href = 'quizzes';
       }
     } else {
-      alert((r && r.msg) || 'Submission failed');
+      var confirmModal = document.getElementById('quizConfirmSubmitModal');
+      if(confirmModal) confirmModal.style.display = 'none';
+      alert((r && r.msg) || 'Submission failed. Please try again.');
     }
   }, 'json').fail(function(){
     _isSubmitting = false;
-    if(btn) { btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
-    alert('Network error while submitting. Please try again.');
+    if(btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
+    if(btnConf) { btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
+    var confirmModal = document.getElementById('quizConfirmSubmitModal');
+    if(confirmModal) confirmModal.style.display = 'none';
+    alert('Network error while submitting. Please check your connection and try again.');
   });
-}
-
-function closePostSubmitModal(){
-  var m = document.getElementById('quizPostSubmitModal');
-  if(m) m.style.display = 'none';
-  window.location.href = 'quizzes';
 }
 
 function showPendingReleaseNotice(quizTitle){

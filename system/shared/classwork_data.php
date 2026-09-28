@@ -880,7 +880,7 @@ if($action === 'quizzes_for_class' && in_array($role, ['TEACHER', 'ADMIN', 'SUPE
 }
 
 // ── Teacher: Allow Student to Retake Quiz (Reset Attempt) ────────────────────
-if(($action === 'allow_retake' || $action === 'reset_student_quiz') && ($role === 'TEACHER' || $role === 'ADMIN')){
+if(($action === 'allow_retake' || $action === 'reset_student_quiz') && in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'])){
     $quiz_id = intval($_POST['quiz_id'] ?? $_GET['quiz_id'] ?? 0);
     $student_code = trim($conn->real_escape_string($_POST['student_code'] ?? $_GET['student_code'] ?? ''));
 
@@ -916,7 +916,8 @@ if(($action === 'allow_retake' || $action === 'reset_student_quiz') && ($role ==
             $linkedIds[] = intval($lr['id']);
         }
     }
-    $linkedIdsList = implode(',', array_unique($linkedIds));
+    $linkedIds = array_unique(array_filter($linkedIds));
+    $linkedIdsList = implode(',', $linkedIds);
 
     // 1. Delete quiz submission
     $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($linkedIdsList) AND student_code='$student_code'");
@@ -929,10 +930,30 @@ if(($action === 'allow_retake' || $action === 'reset_student_quiz') && ($role ==
                   JOIN class_record_columns crc ON crs.column_id = crc.id
                   WHERE crc.quiz_id IN ($linkedIdsList) AND crs.student_code='$student_code'");
 
+    // 4. Record retake permission so student can retake even if expired
+    $conn->query("CREATE TABLE IF NOT EXISTS `quiz_retake_permissions` (
+        `id` int(11) NOT NULL AUTO_INCREMENT,
+        `quiz_id` int(11) NOT NULL,
+        `student_code` varchar(50) NOT NULL,
+        `granted_by` varchar(50) DEFAULT NULL,
+        `granted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `is_used` tinyint(1) NOT NULL DEFAULT 0,
+        `used_at` datetime DEFAULT NULL,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `idx_quiz_student_retake` (`quiz_id`, `student_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    foreach ($linkedIds as $lid) {
+        $lid = intval($lid);
+        $conn->query("INSERT INTO quiz_retake_permissions (quiz_id, student_code, granted_by, granted_at, is_used, used_at)
+                      VALUES ($lid, '$student_code', '$uc', NOW(), 0, NULL)
+                      ON DUPLICATE KEY UPDATE is_used = 0, granted_at = NOW(), granted_by = '$uc', used_at = NULL");
+    }
+
     if(ob_get_length()) ob_clean();
     echo json_encode([
         'success' => true,
-        'msg' => "Quiz attempt reset successfully. The student ($student_code) is now allowed to retake the quiz."
+        'msg' => "Quiz attempt reset successfully. The student ($student_code) is now allowed to retake the quiz even if it has expired."
     ]);
     exit;
 }

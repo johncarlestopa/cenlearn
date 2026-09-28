@@ -7,17 +7,55 @@ if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not log
 $user = $_SESSION['user'];
 $uc   = $conn->real_escape_string($user['user_code']);
 $role = strtoupper($user['user_group']);
+$dept = $conn->real_escape_string($user['department'] ?? '');
 
-// BUG 17 FIX: resolve accent colors here so sessions_list HTML builder can use them
-// (live_class.php has these too, but this file is a separate request)
-$_isTeacherRole = ($role === 'TEACHER');
+// Multi-role support for Teacher, Department Head (ADMIN / HEAD / DEPT_HEAD), and Superadmin
+$_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'HEAD', 'DEPT_HEAD', 'SUPERADMIN']);
 $_accent   = $_isTeacherRole ? '#10b981' : '#1792bb';
 $_accentDk = $_isTeacherRole ? '#059669' : '#0f5f80';
 
+// Permission helper to verify if user can manage the class
+function canUserManageLiveClass($conn, $cid, $uc, $role, $dept) {
+    $cid = intval($cid);
+    if ($cid <= 0) return false;
+    if ($role === 'SUPERADMIN') return true;
+    if (in_array($role, ['ADMIN', 'HEAD', 'DEPT_HEAD'])) {
+        $q = $conn->query("
+            SELECT c.id 
+            FROM classes c
+            LEFT JOIN users u ON c.teacher_code = u.user_code
+            WHERE c.id = $cid 
+              AND (
+                  UPPER(TRIM(c.teacher_code)) = UPPER(TRIM('$uc')) 
+                  OR c.program_code = '$dept' 
+                  OR u.department = '$dept'
+                  OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$cid AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc')))
+              )
+            LIMIT 1
+        ");
+        return ($q && $q->num_rows > 0);
+    }
+    // Standard Teacher
+    $q = $conn->query("SELECT id FROM classes WHERE id=$cid AND UPPER(TRIM(teacher_code))=UPPER(TRIM('$uc')) LIMIT 1");
+    return ($q && $q->num_rows > 0);
+}
+
+// Permission helper to verify if user can manage a specific live session
+function canUserManageLiveSession($conn, $sessionId, $uc, $role, $dept) {
+    $sessionId = intval($sessionId);
+    if ($sessionId <= 0) return false;
+    $sq = $conn->query("SELECT class_id, teacher_code FROM live_sessions WHERE id=$sessionId LIMIT 1");
+    if (!$sq || $sq->num_rows === 0) return false;
+    $sRow = $sq->fetch_assoc();
+    if ($role === 'SUPERADMIN') return true;
+    if (strcasecmp($sRow['teacher_code'] ?? '', $uc) === 0) return true;
+    return canUserManageLiveClass($conn, $sRow['class_id'], $uc, $role, $dept);
+}
+
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ── Teacher: Schedule a session ───────────────────────────────────────────
-if($action === 'schedule' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Schedule a session ────────────────────────────────
+if($action === 'schedule' && $_isTeacherRole){
     $class_id    = intval($_POST['class_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     if(!$title)  $title = $conn->real_escape_string('Online Class: ' . date('M d, g:i A'));
@@ -28,8 +66,9 @@ if($action === 'schedule' && $role === 'TEACHER'){
     $present_thresh = isset($_POST['present_threshold']) ? max(1, min(100, intval($_POST['present_threshold']))) : 70;
     $late_thresh    = isset($_POST['late_threshold']) ? max(0, min(99, intval($_POST['late_threshold']))) : 30;
 
-    $q = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$uc'");
-    if($q->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+    if(!canUserManageLiveClass($conn, $class_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit;
+    }
 
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
@@ -40,31 +79,36 @@ if($action === 'schedule' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Start session ────────────────────────────────────────────────
-if($action === 'start' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Start session ────────────────────────────────────
+if($action === 'start' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
+    if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'Session not found or unauthorized']); exit;
+    }
     // Get the class_id and room_id for this session
-    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc'");
-    if($sr->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Session not found']); exit; }
+    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id LIMIT 1");
     $sRow = $sr->fetch_assoc();
     $class_id_for_session = intval($sRow['class_id']);
     $room_id = $sRow['room_id'];
     // End any currently live session for this class
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
-                  WHERE class_id=$class_id_for_session AND status='live' AND teacher_code='$uc' AND id != $session_id");
+                  WHERE class_id=$class_id_for_session AND status='live' AND id != $session_id");
     $conn->query("UPDATE live_sessions SET status='live', started_at=NOW()
-                  WHERE id=$session_id AND teacher_code='$uc'");
+                  WHERE id=$session_id");
     echo json_encode(['success'=>true, 'room_id'=>$room_id, 'session_id'=>$session_id]);
     exit;
 }
 
 require_once __DIR__ . '/live_attendance_bridge.php';
 
-// ── Teacher: End session ──────────────────────────────────────────────────
-if($action === 'end' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: End session ──────────────────────────────────────
+if($action === 'end' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
+    if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit;
+    }
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
-                  WHERE id=$session_id AND teacher_code='$uc'");
+                  WHERE id=$session_id");
     // Mark all waiting/admitted as denied, close attendance
     $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$session_id AND status='waiting'");
     $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$session_id AND left_at IS NULL");
@@ -73,17 +117,15 @@ if($action === 'end' && $role === 'TEACHER'){
     exit;
 }
 
-// ── Teacher: Delete scheduled session ────────────────────────────────────
-if($action === 'delete_session' && $role === 'TEACHER'){
+// ── Teacher / Dept Head: Delete scheduled session ────────────────────────
+if($action === 'delete_session' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
-    // BUG 18 FIX: verify ownership FIRST before deleting any related records.
-    // Previously, live_admission and live_attendance were deleted before the
-    // ownership check on live_sessions, allowing any teacher to wipe another's data.
-    $own = $conn->query("SELECT id FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
-    if(!$own || $own->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit; }
+    if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit;
+    }
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_attendance WHERE session_id=$session_id");
-    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND teacher_code='$uc' AND status='scheduled'");
+    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND status='scheduled'");
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -143,8 +185,11 @@ if($action === 'session_status'){
 }
 
 // ── Get attendance for a session ──────────────────────────────────────────
-if($action === 'attendance' && $role === 'TEACHER'){
+if($action === 'attendance' && $_isTeacherRole){
     $session_id = intval($_GET['session_id'] ?? 0);
+    if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false, 'msg'=>'Unauthorized']); exit;
+    }
     $list = calculateSessionParticipation($conn, $session_id);
     echo json_encode(['success'=>true, 'attendance'=>$list]);
     exit;
@@ -175,7 +220,6 @@ if($action === 'leave' && $role === 'STUDENT'){
 }
 
 // ── Ping (connectivity check) ─────────────────────────────────────────────
-// Ping (connectivity check)
 if($action === 'ping'){
     echo json_encode(['ok'=>true,'ts'=>time()]);
     exit;
@@ -190,13 +234,13 @@ if($action === 'register_peer'){
     $isVideoOn  = isset($_POST['is_video_on']) ? intval($_POST['is_video_on']) : 1;
     $isAudioOn  = isset($_POST['is_audio_on']) ? intval($_POST['is_audio_on']) : 1;
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $r = ($role === 'TEACHER' || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
+    $r = ($_isTeacherRole || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
     $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on)
                   VALUES ($session_id,'$uc','$peer_id','$name','$r',$isVideoOn,$isAudioOn)
                   ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', is_video_on=$isVideoOn, is_audio_on=$isAudioOn, last_seen=NOW()");
     
     if($r === 'TEACHER'){
-        $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id AND teacher_code='$uc'");
+        $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id");
     }
     echo json_encode(['success'=>true]);
     exit;
@@ -249,14 +293,20 @@ if($action === 'peer_heartbeat'){
 }
 if($action === 'sessions_list'){
     $class_id = intval($_GET['class_id'] ?? 0);
-    // BUG 17 FIX: use $role already set at top — don't re-declare and shadow it
     $uc2  = $conn->real_escape_string($user['user_code']);
 
     // Verify access
-    $cq = $conn->query("SELECT * FROM classes WHERE id=$class_id AND (teacher_code='$uc2' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc2'))");
-    if(!$cq || $cq->num_rows === 0){ echo json_encode(['success'=>false]); exit; }
-    $class = $cq->fetch_assoc();
-    $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+    $hasAccess = canUserManageLiveClass($conn, $class_id, $uc, $role, $dept);
+    if(!$hasAccess){
+        $cq = $conn->query("SELECT * FROM classes WHERE id=$class_id AND (teacher_code='$uc2' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc2'))");
+        $hasAccess = ($cq && $cq->num_rows > 0);
+        $class = $hasAccess ? $cq->fetch_assoc() : null;
+    } else {
+        $cq = $conn->query("SELECT * FROM classes WHERE id=$class_id LIMIT 1");
+        $class = $cq ? $cq->fetch_assoc() : null;
+    }
+    if(!$hasAccess || !$class){ echo json_encode(['success'=>false]); exit; }
+    $isTeacher = ($_isTeacherRole || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
 
     $sessQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id ORDER BY created_at DESC");
     $sessions = [];

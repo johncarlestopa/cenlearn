@@ -126,13 +126,17 @@ $qq = $conn->query("
 if($qq) while($q = $qq->fetch_assoc()) $quizzes[] = $q;
 
 // ── Student submission status ──────────────────────────────────────────────
-$myAssignSubs = []; $myQuizSubs = [];
+$myAssignSubs = []; $myQuizSubs = []; $myQuizRetakes = [];
 if(!$isTeacher){
-    $as = $conn->query("SELECT assignment_id, grade FROM assignment_submissions WHERE student_code='$uc'");
+    $as = $conn->query("SELECT id, assignment_id, file_name, original_name, file_size, remarks, grade, submitted_at FROM assignment_submissions WHERE student_code='$uc'");
     if($as) while($r = $as->fetch_assoc()) $myAssignSubs[$r['assignment_id']] = $r;
     $qs2 = $conn->query("SELECT qs.quiz_id, qs.score, qs.total_points, COALESCE(qs.is_released, q.scores_released, 0) AS is_released, q.title FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id = q.id WHERE qs.student_code='$uc'");
     if($qs2) while($r = $qs2->fetch_assoc()) {
         $myQuizSubs[$r['quiz_id']] = $r;
+    }
+    $qr = $conn->query("SELECT quiz_id FROM quiz_retake_permissions WHERE student_code='$uc' AND is_used = 0");
+    if($qr) while($r = $qr->fetch_assoc()) {
+        $myQuizRetakes[$r['quiz_id']] = true;
     }
 }
 
@@ -1785,6 +1789,21 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
                 <?php else: ?>
                 <span class="status-pill status-submitted"><i class="fa fa-check"></i> Submitted</span>
                 <?php endif; ?>
+
+                <!-- View Submission Button -->
+                <button type="button" class="btn-accent btn-accent-sm" style="background:#0284c7;color:#fff;box-shadow:none;cursor:pointer;" onclick="viewMyAssignmentSubmission(<?php echo (int)$a['id']; ?>, <?php echo htmlspecialchars(json_encode($a['title']), ENT_QUOTES, 'UTF-8'); ?>)" title="View your submitted files and notes">
+                  <i class="fa fa-eye"></i> View
+                </button>
+
+                <!-- Change / Update Submission Button (Allowed ONLY IF due date has NOT passed) -->
+                <?php if(!$isDue): ?>
+                <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="changeAssignment(<?php echo (int)$a['id']; ?>, <?php echo htmlspecialchars(json_encode($a['title']), ENT_QUOTES, 'UTF-8'); ?>)" title="Due date has not passed. You can change your submission.">
+                  <i class="fa fa-pencil"></i> Change
+                </button>
+                <?php else: ?>
+                <span class="status-pill status-closed" style="font-size:11px;" title="Due date has passed. Submission is now locked."><i class="fa fa-lock"></i> Locked</span>
+                <?php endif; ?>
+
               <?php elseif(!$isDue): ?>
               <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1.5px solid #fde68a;font-weight:700;"><i class="fa fa-clock-o"></i> Coming Task</span>
               <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="submitAssignment(<?php echo (int)$a['id']; ?>, <?php echo htmlspecialchars(json_encode($a['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-upload"></i> Submit</button>
@@ -1840,7 +1859,10 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
             <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="viewQuizResults(<?php echo (int)$qz['id']; ?>, <?php echo htmlspecialchars(json_encode($qz['title']), ENT_QUOTES, 'UTF-8'); ?>)"><i class="fa fa-bar-chart"></i> Results</button>
             <button type="button" class="btn-icon-del" onclick="deleteQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-trash"></i></button>
             <?php else: ?>
-              <?php if($mySub): ?>
+              <?php 
+                $hasRetake = !empty($myQuizRetakes[$qz['id']]);
+              ?>
+              <?php if($mySub && !$hasRetake): ?>
                 <?php if(intval($mySub['is_released'] ?? 0) === 1 || intval($qz['scores_released'] ?? 0) === 1): ?>
                   <span class="status-pill status-done"><i class="fa fa-check"></i> <?php echo $mySub['score']; ?>/<?php echo $mySub['total_points']; ?></span>
                   <a href="quizzes?review=<?php echo (int)$qz['id']; ?>" class="btn-accent btn-accent-sm" style="background:#0284c7;box-shadow:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:6px 12px;"><i class="fa fa-lightbulb-o"></i> Review Feedback</a>
@@ -1848,13 +1870,17 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
                   <span class="status-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;"><i class="fa fa-clock-o"></i> Under Review</span>
                   <span style="font-size:12px;font-weight:600;color:#64748b;display:inline-flex;align-items:center;gap:4px;"><i class="fa fa-hourglass-half"></i> Awaiting Release</span>
                 <?php endif; ?>
-              <?php elseif($isUpcoming): ?>
-              <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
+              <?php elseif($isUpcoming && !$hasRetake): ?>
+                <span class="status-pill" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;"><i class="fa fa-lock"></i> Opens <?php echo date('M d, g:i A', strtotime($qz['start_date'])); ?></span>
+              <?php elseif($hasRetake): ?>
+                <span class="status-pill" style="background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;font-weight:700;"><i class="fa fa-refresh"></i> Retake Allowed</span>
+                <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="takeQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-refresh"></i> Retake Quiz</button>
               <?php elseif($qz['is_active'] && !$isDue): ?>
-              <span class="status-pill" style="background:#ecfdf5;color:#059669;border:1.5px solid #a7f3d0;font-weight:700;"><i class="fa fa-check-circle"></i> Available</span>
-              <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="takeQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-play"></i> Take Quiz</button>
+                <span class="status-pill" style="background:#ecfdf5;color:#059669;border:1.5px solid #a7f3d0;font-weight:700;"><i class="fa fa-check-circle"></i> Available</span>
+                <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="takeQuiz(<?php echo (int)$qz['id']; ?>)"><i class="fa fa-play"></i> Take Quiz</button>
               <?php else: ?>
-              <span class="status-pill status-closed"><i class="fa fa-times"></i> <?php echo $isDue?'Past Due':'Closed'; ?></span>
+                <span class="status-pill status-closed" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;font-weight:700;"><i class="fa fa-clock-o"></i> <?php echo $isDue?'Expired':'Closed'; ?></span>
+                <button type="button" class="btn-accent btn-accent-sm" disabled style="background:#e2e8f0;color:#94a3b8;border:1px solid #cbd5e1;cursor:not-allowed;box-shadow:none;opacity:0.8;" title="This quiz has expired and submissions are closed."><i class="fa fa-lock"></i> Expired</button>
               <?php endif; ?>
             <?php endif; ?>
           </div>
@@ -2507,30 +2533,76 @@ Essay: (teacher grades)</pre>
 </div>
 
 <?php if(!$isTeacher): ?>
-<!-- ═══════════ SUBMIT ASSIGNMENT MODAL ═══════════ -->
+<!-- ═══════════ SUBMIT / CHANGE ASSIGNMENT MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="submitAssignModal">
-  <div class="cv-modal" style="max-width:500px;">
+  <div class="cv-modal" style="max-width:520px;">
     <div class="cv-modal-head" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
       <h4 id="submitAssignTitle"><i class="fa fa-upload"></i> Submit Assignment</h4>
       <button class="cv-modal-x" onclick="closeModal('submitAssignModal')">&times;</button>
     </div>
     <div class="cv-modal-body">
       <input type="hidden" id="submitAssignId">
-      <div class="cv-field"><label>Remarks / Notes</label><textarea id="submitRemarks" class="cv-fc" placeholder="Optional notes for your teacher..."></textarea></div>
+
+      <!-- Change Notice (shown when modifying an existing submission before due date) -->
+      <div id="submitChangeNotice" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 14px;border-radius:10px;font-size:12.5px;margin-bottom:14px;line-height:1.45;">
+        <i class="fa fa-info-circle" style="color:#2563eb;margin-right:4px;"></i>
+        <strong>Due date has not passed yet.</strong> You can update your submission notes or upload a new file below.
+      </div>
+
+      <!-- Current Attached File (shown when modifying) -->
+      <div id="currentAttachedFileBox" style="display:none;margin-bottom:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">
+        <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Current Attached File:</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <i class="fa fa-file-text-o" style="color:#f59e0b;font-size:16px;"></i>
+            <span id="currentAttachedFileName" style="font-size:12.5px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+          </div>
+          <span style="font-size:11px;color:#64748b;white-space:nowrap;" id="currentAttachedFileSize"></span>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Attach a new file below if you wish to replace it, or leave as is to keep current file.</div>
+      </div>
+
+      <div class="cv-field">
+        <label>Remarks / Notes</label>
+        <textarea id="submitRemarks" class="cv-fc" placeholder="Optional notes for your teacher..." rows="3"></textarea>
+      </div>
+
       <div class="cv-field" style="margin-bottom:0;">
-        <label>Attach File (optional)</label>
-        <div onclick="document.getElementById('submitFile').click()" style="border:2px dashed #d1d5db;border-radius:12px;padding:22px 20px;text-align:center;cursor:pointer;background:#f9fafb;">
+        <label id="lblAttachFile">Attach File (optional)</label>
+        <div onclick="document.getElementById('submitFile').click()" style="border:2px dashed #d1d5db;border-radius:12px;padding:20px 20px;text-align:center;cursor:pointer;background:#f9fafb;transition:all .15s ease;">
           <i class="fa fa-paperclip" style="font-size:20px;color:#94a3b8;display:block;margin-bottom:8px;"></i>
-          <p style="font-size:13px;color:#64748b;margin:0;">Click to attach a file</p>
+          <p style="font-size:13px;color:#64748b;margin:0;" id="attachFilePrompt">Click to attach a file</p>
           <div id="submitFileChosen" style="display:none;margin-top:8px;font-size:12px;font-weight:600;color:#f59e0b;"></div>
         </div>
         <input type="file" id="submitFile" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.png,.jpg,.jpeg">
       </div>
+
       <div id="submitAssignAlert" style="display:none;margin-top:12px;"></div>
     </div>
     <div class="cv-modal-foot">
       <button class="btn-modal-cancel" onclick="closeModal('submitAssignModal')">Cancel</button>
-      <button class="btn-modal-ok" id="btnSubmitAssign" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(245,158,11,.3);"><i class="fa fa-upload"></i> Submit</button>
+      <button class="btn-modal-ok" id="btnSubmitAssign" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 3px 10px rgba(245,158,11,.3);">
+        <i class="fa fa-upload"></i> <span id="btnSubmitAssignText">Submit</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ VIEW MY SUBMISSION MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="viewMySubmissionModal">
+  <div class="cv-modal" style="max-width:540px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#0284c7,#0369a1);">
+      <h4 id="viewMySubTitle"><i class="fa fa-file-text-o"></i> My Assignment Submission</h4>
+      <button class="cv-modal-x" onclick="closeModal('viewMySubmissionModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body" id="viewMySubBody">
+      <div style="text-align:center;padding:24px 0;"><i class="fa fa-spinner fa-spin" style="font-size:24px;color:#0284c7;"></i> Loading submission...</div>
+    </div>
+    <div class="cv-modal-foot">
+      <button class="btn-modal-cancel" onclick="closeModal('viewMySubmissionModal')">Close</button>
+      <button type="button" class="btn-accent" id="btnChangeFromView" style="display:none;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:700;font-size:13px;cursor:pointer;">
+        <i class="fa fa-pencil"></i> Change Submission
+      </button>
     </div>
   </div>
 </div>
@@ -4610,31 +4682,185 @@ function saveTeacherEssayScore(quizId, studentCode, questionId){
 <?php endif; ?>
 
 <?php if(!$isTeacher): ?>
-// ── Submit Assignment ──────────────────────────────────────────────────────
+// ── Helper to escape HTML safely in student modals ──────────────────────────
+function escapeSubHtml(s){
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ── Submit Assignment (First Time) ──────────────────────────────────────────
 function submitAssignment(id, title){
   document.getElementById('submitAssignId').value = id;
-  document.getElementById('submitAssignTitle').innerHTML='<i class="fa fa-upload"></i> '+title;
-  document.getElementById('submitRemarks').value='';
-  document.getElementById('submitFile').value='';
-  document.getElementById('submitFileChosen').style.display='none';
-  document.getElementById('submitAssignAlert').style.display='none';
+  document.getElementById('submitAssignTitle').innerHTML = '<i class="fa fa-upload"></i> Submit: ' + escapeSubHtml(title);
+  document.getElementById('submitRemarks').value = '';
+  document.getElementById('submitFile').value = '';
+  document.getElementById('submitFileChosen').style.display = 'none';
+  document.getElementById('submitChangeNotice').style.display = 'none';
+  document.getElementById('currentAttachedFileBox').style.display = 'none';
+  document.getElementById('btnSubmitAssignText').textContent = 'Submit';
+  document.getElementById('attachFilePrompt').textContent = 'Click to attach a file';
+  document.getElementById('submitAssignAlert').style.display = 'none';
   openModal('submitAssignModal');
 }
+
+// ── Change / Update Assignment (Before Due Date) ────────────────────────────
+function changeAssignment(id, title){
+  document.getElementById('submitAssignId').value = id;
+  document.getElementById('submitAssignTitle').innerHTML = '<i class="fa fa-pencil"></i> Change Submission: ' + escapeSubHtml(title);
+  document.getElementById('submitRemarks').value = '';
+  document.getElementById('submitFile').value = '';
+  document.getElementById('submitFileChosen').style.display = 'none';
+  document.getElementById('submitChangeNotice').style.display = 'block';
+  document.getElementById('btnSubmitAssignText').textContent = 'Save Changes';
+  document.getElementById('attachFilePrompt').textContent = 'Click to choose replacement file (optional)';
+  document.getElementById('submitAssignAlert').style.display = 'none';
+
+  // Fetch current submission details to pre-populate form
+  $.get(ASSIGNMENT_HANDLER_URL, { action: 'get_my_submission', assignment_id: id }, function(res){
+    if(res.success && res.submission){
+      var sub = res.submission;
+      if(!sub.can_change){
+        alert('Due date has passed. This assignment submission is now locked.');
+        return;
+      }
+      document.getElementById('submitRemarks').value = sub.remarks || '';
+      if(sub.original_name){
+        document.getElementById('currentAttachedFileName').textContent = sub.original_name;
+        document.getElementById('currentAttachedFileSize').textContent = sub.file_size_formatted || '';
+        document.getElementById('currentAttachedFileBox').style.display = 'block';
+      } else {
+        document.getElementById('currentAttachedFileBox').style.display = 'none';
+      }
+      closeModal('viewMySubmissionModal');
+      openModal('submitAssignModal');
+    } else {
+      alert(res.msg || 'Could not load existing submission details.');
+    }
+  }, 'json').fail(function(){
+    openModal('submitAssignModal');
+  });
+}
+
+// ── View My Submitted Assignment ───────────────────────────────────────────
+function viewMyAssignmentSubmission(id, title){
+  document.getElementById('viewMySubTitle').innerHTML = '<i class="fa fa-file-text-o"></i> My Submission: ' + escapeSubHtml(title);
+  document.getElementById('viewMySubBody').innerHTML = '<div style="text-align:center;padding:24px 0;"><i class="fa fa-spinner fa-spin" style="font-size:24px;color:#0284c7;"></i> Loading submission...</div>';
+  document.getElementById('btnChangeFromView').style.display = 'none';
+  openModal('viewMySubmissionModal');
+
+  $.get(ASSIGNMENT_HANDLER_URL, { action: 'get_my_submission', assignment_id: id }, function(res){
+    if(res.success && res.submission){
+      var sub = res.submission;
+      var statusHtml = '';
+      if(sub.grade !== null){
+        statusHtml = '<span class="status-pill status-graded" style="font-size:12px;"><i class="fa fa-check"></i> Graded: <strong>' + sub.grade + '/' + sub.points + ' pts</strong></span>';
+      } else {
+        statusHtml = '<span class="status-pill status-submitted" style="font-size:12px;"><i class="fa fa-check"></i> Submitted</span>';
+      }
+
+      var dueStatusHtml = '';
+      if(!sub.is_due){
+        dueStatusHtml = '<span class="status-pill" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;"><i class="fa fa-clock-o"></i> Due Date: ' + (sub.due_date_formatted || 'Open') + ' (Changes Allowed)</span>';
+      } else {
+        dueStatusHtml = '<span class="status-pill status-closed" style="font-size:11px;"><i class="fa fa-lock"></i> Due Date Passed: ' + (sub.due_date_formatted || 'Past Due') + ' (Locked)</span>';
+      }
+
+      var fileHtml = '';
+      if(sub.file_name){
+        fileHtml = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin:12px 0;">' +
+          '<div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Submitted File</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+            '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+              '<i class="fa fa-paperclip" style="color:#0284c7;font-size:18px;"></i>' +
+              '<div>' +
+                '<div style="font-size:13px;font-weight:700;color:#0f172a;word-break:break-all;">' + escapeSubHtml(sub.original_name || sub.file_name) + '</div>' +
+                (sub.file_size_formatted ? '<div style="font-size:11px;color:#64748b;">' + sub.file_size_formatted + '</div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<a href="' + sub.download_url + '" class="btn-accent btn-accent-sm" style="background:#0284c7;color:#fff;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-download"></i> Download</a>' +
+              '<a href="' + sub.view_url + '" target="_blank" class="btn-accent btn-accent-sm" style="background:#059669;color:#fff;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-external-link"></i> View Online</a>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      } else {
+        fileHtml = '<div style="padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin:12px 0;font-size:12.5px;color:#94a3b8;font-style:italic;"><i class="fa fa-info-circle"></i> No file attached (text notes only).</div>';
+      }
+
+      var remarksHtml = '';
+      if(sub.remarks){
+        remarksHtml = '<div style="margin-top:12px;">' +
+          '<div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Your Notes / Remarks</div>' +
+          '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;font-size:13px;color:#334155;white-space:pre-wrap;line-height:1.5;">' + escapeSubHtml(sub.remarks) + '</div>' +
+        '</div>';
+      }
+
+      var bodyHtml = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+          statusHtml + dueStatusHtml +
+        '</div>' +
+        '<div style="font-size:12.5px;color:#64748b;margin-bottom:12px;"><i class="fa fa-calendar-check-o"></i> Submitted on: <strong>' + (sub.submitted_at_formatted || 'N/A') + '</strong></div>' +
+        fileHtml +
+        remarksHtml;
+
+      document.getElementById('viewMySubBody').innerHTML = bodyHtml;
+
+      // If student is allowed to change (due date has not passed)
+      var changeBtn = document.getElementById('btnChangeFromView');
+      if(sub.can_change){
+        changeBtn.style.display = 'inline-flex';
+        changeBtn.onclick = function(){
+          changeAssignment(id, title);
+        };
+      } else {
+        changeBtn.style.display = 'none';
+      }
+    } else {
+      document.getElementById('viewMySubBody').innerHTML = '<div style="padding:20px;text-align:center;color:#ef4444;"><i class="fa fa-exclamation-circle"></i> ' + escapeSubHtml(res.msg || 'Could not load submission.') + '</div>';
+    }
+  }, 'json').fail(function(){
+    document.getElementById('viewMySubBody').innerHTML = '<div style="padding:20px;text-align:center;color:#ef4444;"><i class="fa fa-exclamation-circle"></i> Failed to connect to server.</div>';
+  });
+}
+
 document.getElementById('submitFile').addEventListener('change', function(){
-  if(this.files.length){ document.getElementById('submitFileChosen').textContent=this.files[0].name; document.getElementById('submitFileChosen').style.display='block'; }
+  if(this.files.length){ 
+    document.getElementById('submitFileChosen').textContent = this.files[0].name; 
+    document.getElementById('submitFileChosen').style.display = 'block'; 
+  }
 });
+
 document.getElementById('btnSubmitAssign').addEventListener('click', function(){
   var id = document.getElementById('submitAssignId').value;
   var fd = new FormData();
-  fd.append('action','submit'); fd.append('assignment_id',id);
-  fd.append('remarks',document.getElementById('submitRemarks').value);
+  fd.append('action', 'submit'); 
+  fd.append('assignment_id', id);
+  fd.append('remarks', document.getElementById('submitRemarks').value);
   var fi = document.getElementById('submitFile');
-  if(fi.files.length) fd.append('file',fi.files[0]);
-  this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Submitting...';
-  var btn=this;
-  var xhr=new XMLHttpRequest(); xhr.open('POST','assignment_handler.php');
-  xhr.onload=function(){ btn.disabled=false; btn.innerHTML='<i class="fa fa-upload"></i> Submit';
-    try{ var r=JSON.parse(xhr.responseText); if(r.success){ showAlert('submitAssignAlert','success',r.msg); setTimeout(function(){ location.reload(); },1000); } else showAlert('submitAssignAlert','danger',r.msg); }catch(e){ showAlert('submitAssignAlert','danger','Error'); } };
+  if(fi.files.length) fd.append('file', fi.files[0]);
+  
+  this.disabled = true; 
+  this.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...';
+  var btn = this;
+  var xhr = new XMLHttpRequest(); 
+  xhr.open('POST', ASSIGNMENT_HANDLER_URL);
+  xhr.onload = function(){ 
+    btn.disabled = false; 
+    btn.innerHTML = '<i class="fa fa-upload"></i> <span id="btnSubmitAssignText">' + (document.getElementById('btnSubmitAssignText') ? document.getElementById('btnSubmitAssignText').textContent : 'Submit') + '</span>';
+    try { 
+      var r = JSON.parse(xhr.responseText); 
+      if(r.success){ 
+        showAlert('submitAssignAlert', 'success', r.msg); 
+        setTimeout(function(){ location.reload(); }, 1000); 
+      } else {
+        showAlert('submitAssignAlert', 'danger', r.msg); 
+      }
+    } catch(e){ 
+      showAlert('submitAssignAlert', 'danger', 'Error processing request.'); 
+    } 
+  };
+  xhr.onerror = function(){
+    btn.disabled = false;
+    showAlert('submitAssignAlert', 'danger', 'Network error. Please try again.');
+  };
   xhr.send(fd);
 });
 
@@ -5061,12 +5287,16 @@ function stopProctoring(){
   if(bar) bar.classList.remove('show');
 }
 
-function closeQuizModalDirect(){
+function closeQuizModalDirect(shouldRedirect){
+  if(shouldRedirect === undefined) shouldRedirect = true;
   var modal = document.getElementById('takeQuizModal');
   if(modal) modal.style.display = 'none';
 
   var bar = document.getElementById('quizViolationBar');
   if(bar) bar.classList.remove('show');
+
+  var confModal = document.getElementById('quizConfirmSubmitModal');
+  if(confModal) confModal.style.display = 'none';
 
   stopProctoring();
   if(_timerInterval) { clearInterval(_timerInterval); _timerInterval = null; }
@@ -5082,7 +5312,9 @@ function closeQuizModalDirect(){
   if(pStr) cleanUrl += '?' + pStr;
 
   window.history.replaceState({}, document.title, cleanUrl);
-  window.location.href = cleanUrl;
+  if(shouldRedirect){
+    window.location.href = cleanUrl;
+  }
 }
 
 function escapeCqHtml(str){ return (str||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
@@ -5336,6 +5568,8 @@ function cancelQuizSubmit(){
   _confirmModalOpen = false;
   var confirmModal = document.getElementById('quizConfirmSubmitModal');
   if(confirmModal) confirmModal.style.display = 'none';
+  var btnConf = document.getElementById('btnConfirmFinalSubmit');
+  if(btnConf){ btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
 }
 
 function closePostSubmitModal(){
@@ -5348,28 +5582,32 @@ function executeFinalSubmit(){
   if(_isSubmitting || !_quizId) return;
   _isSubmitting = true;
   _confirmModalOpen = false;
+  var submittedQuizId = _quizId;
   stopProctoring(); // Immediately detach all anti-cheat listeners & shield
 
-  var confirmModal = document.getElementById('quizConfirmSubmitModal');
-  if(confirmModal) confirmModal.style.display = 'none';
-
   if(_timerInterval) clearInterval(_timerInterval);
+
+  var btnConf = document.getElementById('btnConfirmFinalSubmit');
+  if(btnConf){ btnConf.disabled = true; btnConf.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting Exam...'; }
+
   var btn = document.getElementById('btnSubmitQuiz');
   if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Submitting...'; }
 
   var postUrl = QUIZ_HANDLER_URL;
   $.post(postUrl, {
     action: 'submit',
-    quiz_id: _quizId,
+    quiz_id: submittedQuizId,
     answers: JSON.stringify(_quizAnswers),
     tab_switches: _tabSwitches,
     fullscreen_exits: _fsExits
   }, function(r){
     _isSubmitting = false;
     if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
-    if(r.success){
-      var submittedQuizId = _quizId;
-      closeQuizModalDirect();
+    if(btnConf){ btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
+
+    if(r && (r.success || r.already_submitted)){
+      // Close quiz modal without full-page redirect
+      closeQuizModalDirect(false);
 
       // Show post-submission confirmation dialog
       var postModal = document.getElementById('quizPostSubmitModal');
@@ -5381,11 +5619,18 @@ function executeFinalSubmit(){
         location.href = CENLEARN_BASE_URL + '/quizzes?review=' + submittedQuizId;
       }
     } else {
-      document.getElementById('takeQuizBody').insertAdjacentHTML('beforeend',
-        '<div style="padding:10px 13px;border-radius:9px;font-size:12px;display:flex;align-items:flex-start;gap:8px;margin-top:12px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;">'
-        +'<i class="fa fa-exclamation-circle"></i> '+r.msg+'</div>');
+      var confirmModal = document.getElementById('quizConfirmSubmitModal');
+      if(confirmModal) confirmModal.style.display = 'none';
+      alert((r && r.msg) || 'Submission failed. Please try again.');
     }
-  }, 'json');
+  }, 'json').fail(function(){
+    _isSubmitting = false;
+    if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa fa-check"></i> Submit Quiz'; }
+    if(btnConf){ btnConf.disabled = false; btnConf.innerHTML = 'Yes, Submit'; }
+    var confirmModal = document.getElementById('quizConfirmSubmitModal');
+    if(confirmModal) confirmModal.style.display = 'none';
+    alert('Network error while submitting. Please check your connection and try again.');
+  });
 }
 
 var btnSubmitQuizEl = document.getElementById('btnSubmitQuiz');

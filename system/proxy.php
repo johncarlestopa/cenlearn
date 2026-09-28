@@ -13,6 +13,7 @@ if(!$username || !$password){
 }
 
 include 'includes/conn.php';
+include_once 'includes/programs.php';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function normalizeRole($raw){
@@ -94,7 +95,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
     $tc_esc = $conn->real_escape_string($teacher_code);
     $ay_esc = $conn->real_escape_string($ay);
 
-    // Aggregate & unify groups by (subject_name, course_code, section_name)
+    // Aggregate & unify groups by (subject_code, subject_description, course_code, section_name)
     $aggregated = [];
     foreach ($data['groups'] as $group) {
         $raw_subj_code = trim($group['subject_code'] ?? '');
@@ -112,7 +113,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
         $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
 
-        $aggKey = strtoupper($norm_subj_name . '||' . $course_code . '||' . $sec_name);
+        $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $course_code . '||' . $sec_name);
         if (!isset($aggregated[$aggKey])) {
             $aggregated[$aggKey] = [
                 'subject_code'        => $norm_subj_code,
@@ -185,7 +186,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         } else {
             $catRow = $catCheck->fetch_assoc();
             $catId = (int)$catRow['id'];
-            $conn->query("UPDATE classes SET subject = '$subj_code_esc' WHERE id = $catId AND (subject != '$subj_code_esc' OR subject IS NULL)");
+            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' WHERE id = $catId");
         }
 
         // 2. Active Class
@@ -194,7 +195,10 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
             WHERE teacher_code = '$tc_esc'
               AND (is_subject_only = 0 OR is_subject_only IS NULL)
               AND (is_archived = 0 OR is_archived IS NULL)
-              AND UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc'))
+              AND (
+                  UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc'))
+                  OR UPPER(TRIM(subject)) = UPPER(TRIM('$subj_code_esc'))
+              )
               AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
               AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
               AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
@@ -215,7 +219,10 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
             $conn->query("
                 UPDATE classes SET 
                     subject       = '$subj_code_esc',
+                    class_name    = '$subj_name_esc',
                     year_level    = $primary_year_lvl,
+                    program_code  = '$course_esc',
+                    section       = '$sec_esc',
                     school_year   = '$ay_esc',
                     schedule_json = '$schedJson'
                 WHERE id = $class_id
@@ -239,8 +246,9 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         }
 
         if ($class_id && !empty($students)) {
-            $userValues = [];
-            $memberValues = [];
+            $deptCode = function_exists('get_department_for_program') ? get_department_for_program($course_code) : '';
+            $deptEsc = $conn->real_escape_string($deptCode);
+
             foreach ($students as $st) {
                 $st_code = trim($st['user_code'] ?? '');
                 if (empty($st_code)) continue;
@@ -252,14 +260,30 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
                 if ($st_yl <= 0) $st_yl = $primary_year_lvl;
                 $defaultPw = $conn->real_escape_string(password_hash($st_code, PASSWORD_DEFAULT));
 
-                $userValues[] = "('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', 'STUDENT', 1, NULL, NOW())";
-                $memberValues[] = "($class_id, '$st_code_esc')";
-            }
-            if (!empty($userValues)) {
-                $conn->query("INSERT IGNORE INTO users (user_code, password_hash, first_name, middle_name, last_name, year_level, section, program_code, user_group, is_active, last_login, api_cached_at) VALUES " . implode(',', $userValues));
-            }
-            if (!empty($memberValues)) {
-                $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES " . implode(',', $memberValues));
+                $checkUser = $conn->query("SELECT id FROM users WHERE user_code = '$st_code_esc' LIMIT 1");
+                if (!$checkUser || $checkUser->num_rows === 0) {
+                    $conn->query("
+                        INSERT INTO users 
+                        (user_code, password_hash, first_name, middle_name, last_name, year_level, section, program_code, department, user_group, is_active, last_login, api_cached_at)
+                        VALUES 
+                        ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', '$deptEsc', 'STUDENT', 1, NULL, NOW())
+                    ");
+                } else {
+                    $conn->query("
+                        UPDATE users SET
+                            first_name   = IF('$st_fn_esc' != '', '$st_fn_esc', first_name),
+                            middle_name  = IF('$st_mn_esc' != '', '$st_mn_esc', middle_name),
+                            last_name    = IF('$st_ln_esc' != '', '$st_ln_esc', last_name),
+                            year_level   = IF($st_yl > 0, $st_yl, year_level),
+                            section      = IF('$sec_esc' != '', '$sec_esc', section),
+                            program_code = IF('$course_esc' != '', '$course_esc', program_code),
+                            department   = IF('$deptEsc' != '', '$deptEsc', department),
+                            api_cached_at= NOW()
+                        WHERE user_code = '$st_code_esc'
+                    ");
+                }
+
+                $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$st_code_esc')");
             }
         }
     }

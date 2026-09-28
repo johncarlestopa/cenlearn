@@ -180,7 +180,8 @@ $teacherOnlyRoutes = [
     'analytics'          => 'system/teacher/analytics.php',
     'subject_repository' => 'system/teacher/subject_repository.php',
     'quiz_creator'       => 'system/teacher/quiz_creator.php',
-    'sync_subjects'      => 'system/teacher/sync_subjects.php'
+    'sync_subjects'      => 'system/teacher/sync_subjects.php',
+    'student_study_plan' => 'system/teacher/student_study_plan.php'
 ];
 
 if (isset($teacherOnlyRoutes[$cleanPath])) {

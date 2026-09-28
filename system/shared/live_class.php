@@ -8,10 +8,18 @@ $role     = strtoupper($user['user_group']);
 
 if(!$class_id){ header('Location: ' . cenlearn_base_url() . '/classes'); exit; }
 
-$cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$uc' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND user_code='$uc'))");
-if($cq->num_rows === 0){ die('Access denied.'); }
+if (in_array($role, ['SUPERADMIN'])) {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id");
+} elseif (in_array($role, ['ADMIN', 'HEAD', 'DEPT_HEAD'])) {
+    $myDept = $conn->real_escape_string($user['department'] ?? '');
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (UPPER(TRIM(c.teacher_code))=UPPER(TRIM('$uc')) OR u.department='$myDept' OR c.program_code='$myDept' OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc'))))");
+} else {
+    $cq = $conn->query("SELECT c.*, u.first_name AS tf, u.last_name AS tl FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (UPPER(TRIM(c.teacher_code))=UPPER(TRIM('$uc')) OR EXISTS (SELECT 1 FROM class_members WHERE class_id=$class_id AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc'))))");
+}
+if(!$cq || $cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
-$isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+$isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'HEAD', 'DEPT_HEAD', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+$teacherFullName = trim(($class['tf'] ?? '') . ' ' . ($class['tl'] ?? '')) ?: 'Instructor';
 
 $userName = htmlspecialchars($user['first_name'].' '.$user['last_name']);
 
@@ -39,7 +47,7 @@ $iceServersJson = json_encode($iceServers);
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CenLearn — Live Class</title>
+  <title>CenLearn — Online Class</title>
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1726,10 +1734,10 @@ $iceServersJson = json_encode($iceServers);
       <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
       <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
       <li class="nav-item active"><a href="live_class?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
-      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Class Record</a></li>
       <li class="nav-item"><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li class="nav-item"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li class="nav-item"><a href="grades"><i class="fa fa-graduation-cap"></i> Overall Grades</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -2345,6 +2353,7 @@ var CLASS_ID   = <?php echo $class_id; ?>;
 var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
+var TEACHER_NAME = '<?php echo addslashes($teacherFullName); ?>';
 var MY_PEER_ID = '';
 
 // ── Dynamic Multi-Network ICE config (STUN + Dynamic Authenticated TURN Relay) ──
@@ -2397,14 +2406,18 @@ function _getInitialVideoConstraints(){
   };
 }
 
-// High-fidelity, ultra-low-latency microphone audio constraints (no delay, smooth voice)
+// High-fidelity, ultra-low-latency microphone audio constraints (crystal clear voice, no echo or noise)
 var AUDIO_CONSTRAINTS = {
   echoCancellation: true,
   noiseSuppression: true,
   autoGainControl: true,
   channelCount: { ideal: 1 }, // Mono voice stream: cuts packet processing overhead and eliminates phase delay
   sampleRate: { ideal: 48000 }, // 48kHz HD voice
-  latency: { ideal: 0 } // Request direct zero-latency hardware buffer from operating system
+  latency: { ideal: 0 }, // Request direct zero-latency hardware buffer from operating system
+  googEchoCancellation: true,
+  googNoiseSuppression: true,
+  googHighpassFilter: true,
+  googTypingNoiseDetection: true
 };
 
 // Current quality tier: 0=low, 1=medium, 2=high
@@ -2443,7 +2456,7 @@ async function _applyQualityToPeers(tier){
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
   var sbr = SCREEN_BITRATE_TABLE[tier][bucket];
-  var abr = (bucket === 'classroom') ? 32000 : 48000; // 32kbps Voice in large classes
+  var abr = (bucket === 'classroom') ? 40000 : 64000; // 40kbps-64kbps HD Opus voice for crystal-clear speaking
   var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
   var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms
   var maxFps    = (bucket === 'classroom') ? 15 : (tier === 0 ? 18 : (tier === 1 ? 24 : 30));
@@ -3068,26 +3081,34 @@ function cleanupDuplicateTiles(peerId, studentCode, name){
     if(t.id === 'tile_local' || t.id === 'tile_screen') return;
     var match = false;
     if(peerId && t.id === 'tile_' + peerId) match = true;
-    if(!match && studentCode && t.dataset.code && String(t.dataset.code).toLowerCase() === String(studentCode).toLowerCase()) match = true;
+    if(!match && studentCode && t.dataset.code && String(t.dataset.code).trim().toLowerCase() === String(studentCode).trim().toLowerCase()) match = true;
     if(!match && name){
       var lbl = t.querySelector('.tile-label');
       if(lbl){
         var txt = lbl.textContent.replace(/\(You\)/gi, '').replace(/Muted/gi, '').trim().toLowerCase();
         var searchName = String(name).replace(/\(You\)/gi, '').trim().toLowerCase();
-        if(txt && searchName && (txt === searchName || txt.indexOf(searchName) !== -1 || searchName.indexOf(txt) !== -1)){
+        // Strict exact full-name matching only — never substring indexOf to protect students with similar names
+        if(txt && searchName && txt === searchName && txt !== 'student' && txt !== 'teacher' && txt !== 'participant'){
           match = true;
         }
       }
     }
     if(match){
       var oldPeerId = t.id.replace('tile_', '');
-      if(oldPeerId && oldPeerId !== peerId && peers[oldPeerId]){
-        try { peers[oldPeerId]._superseded = true; peers[oldPeerId].close(); } catch(e){}
-        delete peers[oldPeerId];
-      }
       if(oldPeerId && oldPeerId !== peerId){
+        if(peers[oldPeerId]){
+          try { peers[oldPeerId]._superseded = true; peers[oldPeerId].close(); } catch(e){}
+          delete peers[oldPeerId];
+        }
         _removeRemoteAudio(oldPeerId);
         delete dataChannels[oldPeerId];
+        // Clean up tracking maps so student name doesn't appear redundantly in engagement/connectivity
+        if(typeof _studentInteractions !== 'undefined' && _studentInteractions[oldPeerId]){
+          delete _studentInteractions[oldPeerId];
+        }
+        if(typeof removeFromConnPanel === 'function'){
+          removeFromConnPanel(oldPeerId);
+        }
       }
       t.remove();
     }
@@ -3499,14 +3520,13 @@ function _doUpdateGrid(){
   
   var isScreenMode = grid.classList.contains('screen-mode');
   
-  // Count active video tiles, ignoring leaving animations
+  // Count active human video tiles, ignoring leaving animations
   var tiles = Array.from(grid.querySelectorAll('.video-tile:not(.screen-tile):not(.tile-leaving)'));
   var total = tiles.length;
   
-  // Include screensharing tiles in participant count
-  var screens = grid.querySelectorAll('.screen-tile:not(.tile-leaving)').length;
+  // Participant counter reflects real human attendees (never inflate with screen share tiles)
   var partCountEl = document.getElementById('partCount');
-  if(partCountEl) partCountEl.textContent = total + screens;
+  if(partCountEl) partCountEl.textContent = total;
 
   if (isScreenMode) {
     grid.style.gridTemplateColumns = '';
@@ -3579,10 +3599,12 @@ function _doUpdateGrid(){
   
   var isMobile = window.innerWidth <= 600;
   var isTablet = window.innerWidth <= 900 && !isMobile;
-  var paddingX = isMobile ? 12 : 24;
-  var paddingY = isMobile ? 12 : 24;
+  var isPortrait = window.innerHeight > window.innerWidth;
+  var paddingX = isMobile ? 8 : 24;
+  var paddingY = isMobile ? 8 : 24;
+  var bottomNavOffset = isMobile ? 85 : 130;
   var containerWidth  = Math.max(100, (grid.clientWidth || window.innerWidth) - paddingX);
-  var containerHeight = Math.max(100, (grid.clientHeight || (window.innerHeight - 130)) - paddingY);
+  var containerHeight = Math.max(100, (grid.clientHeight || (window.innerHeight - bottomNavOffset)) - paddingY);
   
   if (total === 0) return;
   
@@ -3591,8 +3613,10 @@ function _doUpdateGrid(){
   var bestWidth = 0;
   var bestHeight = 0;
   var maxArea = 0;
-  var aspectRatio = (isMobile && total === 1) ? Math.min(16/9, Math.max(9/16, containerWidth / containerHeight)) : (16 / 9);
-  var gap = isMobile ? 8 : (total > 6 ? 10 : 12);
+  var aspectRatio = isMobile 
+    ? (isPortrait ? (total === 1 ? Math.min(16/9, Math.max(9/16, containerWidth / containerHeight)) : (total === 2 ? 1 : 4/3)) : (16 / 9))
+    : (16 / 9);
+  var gap = isMobile ? 6 : (total > 6 ? 10 : 12);
   
   // Compute optimal matrix dimensions for N participants
   for (var cols = 1; cols <= total; cols++) {
@@ -3623,15 +3647,15 @@ function _doUpdateGrid(){
   }
 
   // Minimum tile dimension floor to prevent microscopic unreadable video tiles in large classes
-  var minTileW = isMobile ? 110 : 140;
-  var minTileH = Math.floor(minTileW / (16 / 9));
+  var minTileW = isMobile ? (isPortrait && total <= 2 ? Math.floor(containerWidth * 0.95) : 110) : 140;
+  var minTileH = Math.floor(minTileW / aspectRatio);
 
   if (bestWidth < minTileW || bestHeight < minTileH) {
     // When participants exceed single-screen capacity, switch to scrollable grid layout
     var maxColsFit = Math.max(1, Math.floor((containerWidth + gap) / (minTileW + gap)));
     bestCols = maxColsFit;
     bestWidth = Math.floor((containerWidth - (maxColsFit - 1) * gap) / maxColsFit);
-    bestHeight = Math.floor(bestWidth / (16 / 9));
+    bestHeight = Math.floor(bestWidth / aspectRatio);
     grid.style.overflowY = 'auto';
     grid.style.alignContent = 'start';
   } else {
@@ -4179,14 +4203,15 @@ function joinAsStudent(sessionId, roomId){
             }
           }
           peers[teacherCall.peer] = teacherCall;
-          addTile(rs, 'Teacher', false, teacherCall.peer);
+          var tDisplayName = (typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor';
+          addTile(rs, tDisplayName, false, teacherCall.peer);
           setPeerCamState(teacherCall.peer, true);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
           watchLowLatencyReceiver(teacherCall.peerConnection);
 
           // Fast real-time ICE disconnect detection & auto-recovery
-          _attachPeerIceMonitor(teacherCall, teacherCall.peer, null, 'Teacher', false);
+          _attachPeerIceMonitor(teacherCall, teacherCall.peer, null, tDisplayName, false);
 
           setTimeout(function(){ _broadcastEngagement(); }, 800);
           setTimeout(function(){
@@ -4243,6 +4268,7 @@ function joinAsStudent(sessionId, roomId){
       var name = (incomingCall.metadata && incomingCall.metadata.name) ? incomingCall.metadata.name : 'Participant';
       var code = (incomingCall.metadata && incomingCall.metadata.code) ? incomingCall.metadata.code : null;
       var isTeacherCall = (incomingCall.metadata && incomingCall.metadata.role === 'TEACHER') || (incomingCall.peer === currentRoomId);
+      var resolvedTileName = isTeacherCall ? ((typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor') : name;
       
       incomingCall.answer(myStream);
       _applyScreenTrackToPeer(incomingCall);
@@ -4258,17 +4284,17 @@ function joinAsStudent(sessionId, roomId){
             setupDataChannel(incomingCall, incomingCall.peer);
             capBitrate(incomingCall.peerConnection);
             watchLowLatencyReceiver(incomingCall.peerConnection);
-            _attachPeerIceMonitor(incomingCall, incomingCall.peer, code, name, false);
+            _attachPeerIceMonitor(incomingCall, incomingCall.peer, code, resolvedTileName, false);
             return;
           }
         }
         peers[incomingCall.peer] = incomingCall;
-        addTile(rs, isTeacherCall ? 'Teacher' : name, false, incomingCall.peer, code);
+        addTile(rs, resolvedTileName, false, incomingCall.peer, code);
         setPeerCamState(incomingCall.peer, true);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
         watchLowLatencyReceiver(incomingCall.peerConnection);
-        _attachPeerIceMonitor(incomingCall, incomingCall.peer, code, name, false);
+        _attachPeerIceMonitor(incomingCall, incomingCall.peer, code, resolvedTileName, false);
       });
       incomingCall.on('close', function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
       incomingCall.on('error',  function(){ removeTile(incomingCall.peer); delete dataChannels[incomingCall.peer]; });
@@ -4552,9 +4578,9 @@ function handleDataMsg(raw, peerId){
       var lvl   = data.level || (data.focused ? 'focused' : 'away');
       var score = (typeof data.score === 'number') ? data.score : null;
       var reason = '';
-      if(data.camOff && !data.tabVisible)      reason = 'Cam Off + Away';
-      else if(!data.tabVisible)                reason = 'Tab Hidden';
-      else if(!data.winFocused)                reason = 'Window Blur';
+      if(data.camOff && !data.tabVisible)      reason = 'Cam Off + Switched Tab';
+      else if(!data.tabVisible)                reason = 'Switched Tab';
+      else if(!data.winFocused)                reason = 'Window Inactive';
       else if(data.camOff)                     reason = 'Cam Off';
       else if(data.faceReason)                 reason = data.faceReason;
       else                                     reason = 'Away';
@@ -4566,7 +4592,7 @@ function handleDataMsg(raw, peerId){
           name: data.name || tileName || 'Student',
           level: lvl,
           score: score,
-          reason: (lvl === 'focused' ? 'Focused' : (lvl === 'partial' ? (data.faceReason || 'Partial') : reason)),
+          reason: (!data.tabVisible ? 'Switched Tab' : (!data.winFocused ? 'Window Inactive' : (lvl === 'focused' ? 'Focused' : (lvl === 'partial' ? (data.faceReason || 'Partial') : reason)))),
           camOff: !!data.camOff,
           tabVisible: !!data.tabVisible,
           winFocused: !!data.winFocused,
@@ -4584,7 +4610,13 @@ function handleDataMsg(raw, peerId){
         if(lvl === 'focused'){
           ab.innerHTML = '<span class="away-icon">&#128065;</span> <span class="away-lbl-text">Focused</span>'
             + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
+          ab.style.background = '';
           ab.classList.add('show', 'focused');
+        } else if(!data.tabVisible){
+          ab.innerHTML = '<span class="away-icon">&#128471;</span> <span class="away-lbl-text">Switched Tab</span>'
+            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
+          ab.style.background = 'rgba(239, 68, 68, 0.88)';
+          ab.classList.add('show', 'away');
         } else if(lvl === 'partial'){
           var pReason = data.faceReason || 'Partial';
           ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(pReason) + '</span>'
@@ -4592,7 +4624,8 @@ function handleDataMsg(raw, peerId){
           ab.style.background = '';
           ab.classList.add('show', 'partial');
         } else {
-          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(reason) + '</span>';
+          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(reason) + '</span>'
+            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
           ab.style.background = '';
           ab.classList.add('show', 'away');
         }
@@ -5157,11 +5190,13 @@ function renderInteractionsModal(){
   var focusedCount = 0;
   var partialCount = 0;
   var awayCount = 0;
+  var switchedTabCount = 0;
 
   keys.forEach(function(pid){
     var s = _studentInteractions[pid];
     var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
     sum += sc;
+    if(s.tabVisible === false || s.reason === 'Switched Tab') switchedTabCount++;
     if(s.level === 'focused') focusedCount++;
     else if(s.level === 'partial') partialCount++;
     else awayCount++;
@@ -5172,7 +5207,7 @@ function renderInteractionsModal(){
 
   var html = '';
   // Top Stats Cards
-  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;">';
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px;">';
   html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
   html += '    <div style="font-size:22px;font-weight:800;color:' + avgColor + ';">' + avg + '%</div>';
   html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Class Est. Engagement</div>';
@@ -5188,6 +5223,10 @@ function renderInteractionsModal(){
   html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
   html += '    <div style="font-size:22px;font-weight:800;color:#ef4444;">' + awayCount + '</div>';
   html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Away / Distracted</div>';
+  html += '  </div>';
+  html += '  <div style="background:#1e293b;border:1px solid ' + (switchedTabCount > 0 ? '#ef4444' : '#334155') + ';border-radius:10px;padding:12px;text-align:center;">';
+  html += '    <div style="font-size:22px;font-weight:800;color:' + (switchedTabCount > 0 ? '#ef4444' : '#94a3b8') + ';">' + switchedTabCount + '</div>';
+  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Switched Tab</div>';
   html += '  </div>';
   html += '</div>';
 
@@ -5215,6 +5254,10 @@ function renderInteractionsModal(){
     var statusIcon = (s.level === 'focused') ? '👁' : '⚠';
     var reasonText = s.reason || (s.level === 'focused' ? 'Focused' : 'Away');
 
+    var tabBadge = s.tabVisible === false
+      ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:rgba(239,68,68,.25);color:#f87171;border:1px solid rgba(239,68,68,.4);"><i class="fa fa-clone"></i> Switched Tab</span>'
+      : '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.25);"><i class="fa fa-window-maximize"></i> In Tab</span>';
+
     var init = (s.name || 'S').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0,2).toUpperCase();
 
     html += '<div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;">';
@@ -5223,6 +5266,7 @@ function renderInteractionsModal(){
     html += '    <div style="min-width:0;flex:1;">';
     html += '      <div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(s.name) + '</div>';
     html += '      <div style="display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap;">';
+    html += '        ' + tabBadge;
     html += '        <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:' + badgeBg + ';color:' + badgeColor + ';border:1px solid ' + badgeBorder + ';">';
     html += '          ' + statusIcon + ' ' + escHtml(reasonText);
     html += '        </span>';
@@ -5509,15 +5553,15 @@ function toggleScreen(){
         displaySurface: "monitor",
         width: { ideal: 1920, max: 1920 },
         height: { ideal: 1080, max: 1080 },
-        frameRate: { ideal: 60, max: 60 },
+        frameRate: { ideal: 30, max: 60 },
         cursor: 'motion'
       },
-      audio: false
+      audio: true
     }).then(function(stream){
-      /* Best-effort focus behavior; browser support varies. */
+      /* Optimize for razor-sharp presentation text, slides, and diagrams */
       try {
         var _screenTrack = stream.getVideoTracks()[0];
-        if(_screenTrack && _screenTrack.contentHint !== undefined) _screenTrack.contentHint = 'motion';
+        if(_screenTrack && _screenTrack.contentHint !== undefined) _screenTrack.contentHint = 'detail';
       } catch(e) {}
       screenStream = stream;
       screenOn = true;
@@ -5543,7 +5587,7 @@ function toggleScreen(){
       placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:#0b0f19;color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
       placeholder.innerHTML = '<div style="width:48px;height:48px;border-radius:50%;background:rgba(56,189,248,.12);display:flex;align-items:center;justify-content:center;color:#38bdf8;font-size:20px;margin-bottom:4px;"><i class="fa fa-desktop"></i></div>'
                             + '<h4 style="margin:0;font-size:14px;font-weight:700;">You are presenting to everyone</h4>'
-                            + '<p style="margin:0;font-size:11px;color:#94a3b8;max-width:260px;line-height:1.4;">To prevent an infinite screen loop, your own preview is hidden here. All other participants can see your screen.</p>'
+                            + '<p style="margin:0;font-size:11px;color:#94a3b8;max-width:260px;line-height:1.4;">To prevent an infinite screen loop, your own preview is hidden here. All other participants can see your screen in crystal-clear quality.</p>'
                             + '<button class="btn-lc red sm" onclick="stopScreen()" style="margin-top:6px;padding:5px 12px;font-size:11px;border-radius:6px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>';
       tile.appendChild(placeholder);
 
@@ -5555,10 +5599,11 @@ function toggleScreen(){
       vid.play().catch(function(){});
 
       var screenTrack = stream.getVideoTracks()[0];
-       if(screenTrack){
-         try{ screenTrack.contentHint = 'motion'; }catch(e){}
-         try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:60,max:60}}); }catch(e){}
-       }
+      if(screenTrack){
+        try{ screenTrack.contentHint = 'detail'; }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:30,max:60}}); }catch(e){}
+      }
+      var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender){
@@ -5572,13 +5617,19 @@ function toggleScreen(){
               enc.maxBitrate = sbr;
               enc.maxFramerate = 60;
               enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'maintain-framerate';
+              enc.degradationPreference = 'maintain-resolution';
               try { enc.priority = 'high'; } catch(e) {}
               try { enc.networkPriority = 'high'; } catch(e) {}
               try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
               return sender.setParameters(params);
             } catch(e) { return null; }
           }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
+        }
+        if(screenAudioTrack && call.peerConnection && call.peerConnection.addTrack){
+          try {
+            var audioSender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'audio'; });
+            if(!audioSender){ call.peerConnection.addTrack(screenAudioTrack, stream); }
+          } catch(e){}
         }
       });
       screenTrack.onended = function(){ stopScreen(); };
@@ -5819,7 +5870,7 @@ function launchPowerPointScreenShare() {
         frameRate: { ideal: 60, max: 60 },
         cursor: 'motion'
       },
-      audio: false
+      audio: true
     };
     var captureController = null;
     try {
@@ -5834,7 +5885,7 @@ function launchPowerPointScreenShare() {
       }
       try {
         var _screenTrack = stream.getVideoTracks()[0];
-        if(_screenTrack && _screenTrack.contentHint !== undefined) _screenTrack.contentHint = 'motion';
+        if(_screenTrack && _screenTrack.contentHint !== undefined) _screenTrack.contentHint = 'detail';
       } catch(e) {}
       screenStream = stream;
       screenOn = true;
@@ -5863,7 +5914,7 @@ function launchPowerPointScreenShare() {
       placeholder.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;width:100%;background:radial-gradient(ellipse at center, #0f172a 0%, #050811 100%);color:#fff;gap:12px;padding:20px;text-align:center;position:absolute;inset:0;z-index:2;';
       placeholder.innerHTML = '<div style="width:52px;height:52px;border-radius:50%;background:rgba(249,115,22,.15);border:1px solid rgba(249,115,22,.3);display:flex;align-items:center;justify-content:center;color:#fb923c;font-size:22px;"><i class="fa fa-file-powerpoint-o"></i></div>'
                             + '<h4 style="margin:0;font-size:15px;font-weight:700;color:#f8fafc;">Presenting Follow Presenter / Entire Monitor</h4>'
-                            + '<p style="margin:0;font-size:12px;color:#94a3b8;max-width:320px;line-height:1.5;">Local preview is paused to save GPU resources and prevent recursive screen lag. All students receive the selected monitor in up to 1080p/60 FPS when the device and network can sustain it.</p>'
+                            + '<p style="margin:0;font-size:12px;color:#94a3b8;max-width:320px;line-height:1.5;">Local preview is paused to save GPU resources and prevent recursive screen lag. All students receive the selected monitor in razor-sharp 1080p presentation quality.</p>'
                             + '<div style="display:flex;gap:8px;margin-top:6px;">'
                             + '<button type="button" class="btn-lc red sm" onclick="stopScreen()" style="padding:6px 14px;font-size:12px;border-radius:8px;font-weight:600;"><i class="fa fa-stop"></i> Stop Presenting</button>'
                             + '</div>';
@@ -5901,10 +5952,11 @@ function launchPowerPointScreenShare() {
       vid.play().catch(function(){});
 
       var screenTrack = stream.getVideoTracks()[0];
-       if(screenTrack){
-         try{ screenTrack.contentHint = 'motion'; }catch(e){}
-         try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:60,max:60}}); }catch(e){}
-       }
+      if(screenTrack){
+        try{ screenTrack.contentHint = 'detail'; }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:30,max:60}}); }catch(e){}
+      }
+      var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender){
@@ -5918,13 +5970,19 @@ function launchPowerPointScreenShare() {
               enc.maxBitrate = sbr;
               enc.maxFramerate = 60;
               enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'maintain-framerate';
+              enc.degradationPreference = 'maintain-resolution';
               try { enc.priority = 'high'; } catch(e) {}
               try { enc.networkPriority = 'high'; } catch(e) {}
               try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
               return sender.setParameters(params);
             } catch(e) { return null; }
           }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
+        }
+        if(screenAudioTrack && call.peerConnection && call.peerConnection.addTrack){
+          try {
+            var audioSender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'audio'; });
+            if(!audioSender){ call.peerConnection.addTrack(screenAudioTrack, stream); }
+          } catch(e){}
         }
       });
       screenTrack.onended = function(){ stopScreen(); };
@@ -6481,23 +6539,35 @@ function _computeEngagement(){
   // Camera OFF is a neutral/distinct state — return null so it is never scored
   if(!camOn) return null;
 
+  // Strict Tab Tracking: if student navigated away from online class tab, engagement is strictly 0%
+  if(!_tabVisible) {
+    _faceReason = 'Switched Tab';
+    return 0;
+  }
+
+  // Window blurred / out-of-focus (student clicked outside or has secondary window over class)
+  if(!_windowFocused) {
+    _faceReason = 'Window Inactive';
+    return 15;
+  }
+
   var score = 0;
   var secs = (Date.now() - _lastInteraction) / 1000;
 
-  // Tab / window presence (max 30 pts)
-  if(_tabVisible)    score += 18;
-  if(_windowFocused) score += 12;
+  // Tab & Window Presence (Active in-class tab base: 30 pts)
+  score += 18; // In class tab
+  score += 12; // Window in focus
 
-  // Face pose signal (max 60 pts) — verified human face looking at lecture
+  // Face AI MediaPipe Pose & Gaze Signal (max 55 pts) — verified human face looking at lecture
   if(_faceReason === 'Static Photo Detected') {
     score += 0; // spoofing detected — zero face score
   } else if(_lastFaceDetected && _currentAttentionState === 'ATTENTIVE') {
-    score += 60; // verified human face looking directly at lecture
+    score += 55; // verified human face looking directly at lecture
   } else if(_lastFaceDetected && (_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up')) {
-    score += 25; // face present but looking away
+    score += 20; // face present but looking away
   } else if(_lastFaceDetected && _faceReason === 'Looking Down') {
     // Note-taking leniency: recent interaction (typing notes) gives higher score
-    score += (secs < 10) ? 35 : 20;
+    score += (secs < 10) ? 35 : 18;
   } else {
     score += 0; // NO_FACE / covered camera / dark feed
   }
@@ -6530,11 +6600,21 @@ function _broadcastEngagement(immediate){
   var cameraOff = !camOn;
   _engagementScore = (score === null) ? 0 : score;
 
+  var currentFaceReason = cameraOff ? 'Camera Off' : _faceReason;
   var level;
+
   if(cameraOff) {
     level = 'cam_off'; // distinct state — never away or focused
-  } else if(!_tabVisible || !_windowFocused) {
+  } else if(!_tabVisible) {
     level = 'away';
+    currentFaceReason = 'Switched Tab';
+    score = 0;
+    _engagementScore = 0;
+  } else if(!_windowFocused) {
+    level = 'away';
+    currentFaceReason = 'Window Inactive';
+    score = 15;
+    _engagementScore = 15;
   } else if(!_lastFaceDetected || _currentAttentionState === 'NO_FACE') {
     level = (score >= 40) ? 'partial' : 'away'; // Never focused if no face verified
   } else if(score >= 75) {

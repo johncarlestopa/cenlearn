@@ -2,6 +2,7 @@
 if(session_status() === PHP_SESSION_NONE) session_start();
 include '../includes/conn.php';
 include '../includes/session.php';
+include_once '../includes/programs.php';
 
 $role   = strtoupper($user['user_group'] ?? '');
 $myDept = strtoupper(trim($user['department'] ?? ''));
@@ -10,17 +11,10 @@ if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
     header('Location: ' . cenlearn_base_url() . '/dashboard'); exit;
 }
 
-$DEPT_COURSES = [
-    'IS'   => ['IS'],
-    'CRIM' => ['CRIM'],
-    'EDUC' => ['BSED-FILIPINO','BSED-MATHEMATICS','BSED-SOCIAL STUDIES','BPED','BEED'],
-    'ART'  => ['BSOA','AB HISTORY','AB ENGLISH']
-];
-
-$deptCourses = $DEPT_COURSES[$myDept] ?? [];
+$deptCourses = get_programs_for_department($myDept);
 if(!empty($user['program_description'])){
     $customCourses = array_filter(array_map('trim', explode(',', $user['program_description'])));
-    if(!empty($customCourses)) $deptCourses = $customCourses;
+    if(!empty($customCourses)) $deptCourses = array_unique(array_merge($deptCourses, $customCourses));
 }
 
 $deptEsc = $conn->real_escape_string($myDept);
@@ -120,6 +114,14 @@ if($studentsQ){
     .yl-2 { background: #dcfce7; color: #166534; }
     .yl-3 { background: #fef9c3; color: #92400e; }
     .yl-4 { background: #fce7f3; color: #9d174d; }
+
+    .btn-sync-t {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px;
+      background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+      border: none; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity .18s; box-shadow: 0 4px 12px rgba(16,185,129,.25);
+    }
+    .btn-sync-t:hover { opacity: .9; }
   </style>
 </head>
 <body>
@@ -154,9 +156,9 @@ if($studentsQ){
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
-      <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
+      <div class="sb-av"><?php echo htmlspecialchars($initials ?? 'DH'); ?></div>
       <div class="sb-meta">
-        <strong><?php echo htmlspecialchars($displayName); ?></strong>
+        <strong><?php echo htmlspecialchars($displayName ?? 'Dept Head'); ?></strong>
         <span>Dept Head (<?php echo htmlspecialchars($myDept); ?>)</span>
       </div>
     </div>
@@ -173,8 +175,9 @@ if($studentsQ){
         <p>Enrolled students under <?php echo htmlspecialchars($myDept); ?> Department programs</p>
       </div>
     </div>
-    <div>
+    <div style="display:flex;align-items:center;gap:10px;">
       <span class="badge-cl badge-amber"><i class="fa fa-shield"></i> Programs: <?php echo htmlspecialchars(implode(', ', $deptCourses)); ?></span>
+      <button class="btn-sync-t" onclick="openDeptSyncModal()"><i class="fa fa-refresh" id="deptSyncIcon"></i> Sync from TechnoPal</button>
     </div>
   </header>
 
@@ -241,7 +244,7 @@ if($studentsQ){
                 <td style="color:#94a3b8;"><?php echo $i++; ?></td>
                 <td style="font-family:monospace;font-weight:700;"><?php echo htmlspecialchars($s['user_code']); ?></td>
                 <td>
-                  <strong style="color:#0f172a;"><?php echo htmlspecialchars($fullName ?: $s['user_code']); ?></strong>
+                  <strong style="color:#0f172a;"><?php echo htmlspecialchars($fullName ?: 'Student'); ?></strong>
                   <span style="display:block;font-size:11.5px;color:#64748b;"><?php echo htmlspecialchars($s['email_address'] ?: 'No email'); ?></span>
                 </td>
                 <td>
@@ -275,6 +278,58 @@ if($studentsQ){
   <footer class="cl-footer">CenLearn — Department Head Supervision</footer>
 </div>
 
+<!-- Department Sync Modal -->
+<div class="modal fade" id="deptSyncModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:520px;">
+    <div class="modal-content" style="border-radius:18px;border:none;box-shadow:0 25px 50px -12px rgba(0,0,0,.25);overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#0a1f0f,#065f46);padding:24px 28px;color:#fff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <h4 style="margin:0;font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+            <i class="fa fa-refresh"></i> Sync Department from TechnoPal
+          </h4>
+          <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;font-size:22px;font-weight:300;">&times;</button>
+        </div>
+        <p style="margin:8px 0 0;font-size:12.5px;color:rgba(255,255,255,.8);line-height:1.5;">
+          Synchronize subjects, class rosters, and detailed student enrollments for all faculty under the <strong><?php echo htmlspecialchars($myDept); ?> Department</strong>.
+        </p>
+      </div>
+      <div style="padding:24px 28px;">
+        <div id="deptSyncAlert" style="display:none;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:500;margin-bottom:18px;"></div>
+        
+        <div class="form-group" style="margin-bottom:16px;">
+          <label style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px;">Academic Year</label>
+          <select id="dept_sync_ay" class="form-control" style="border-radius:9px;border:1.5px solid #e2e8f0;padding:8px 12px;font-size:13.5px;height:auto;">
+            <?php
+            $academicYears = get_academic_years($conn);
+            foreach ($academicYears as $ayItem):
+            ?>
+              <option value="<?php echo htmlspecialchars($ayItem['year']); ?>" <?php echo $ayItem['is_current'] ? 'selected' : ''; ?>>
+                <?php echo htmlspecialchars($ayItem['label']); ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:20px;">
+          <label style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px;">Semester</label>
+          <select id="dept_sync_sem" class="form-control" style="border-radius:9px;border:1.5px solid #e2e8f0;padding:8px 12px;font-size:13.5px;height:auto;">
+            <option value="1" selected>1st Semester</option>
+            <option value="2">2nd Semester</option>
+            <option value="Summer">Summer / Midyear</option>
+          </select>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:20px;">
+          <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:9px;font-weight:600;padding:8px 18px;font-size:13px;">Cancel</button>
+          <button type="button" id="btnStartDeptSync" onclick="performDeptSync()" style="display:inline-flex;align-items:center;gap:7px;padding:9px 20px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 3px 10px rgba(16,185,129,.25);">
+            <i class="fa fa-cloud-download"></i> Start Department Sync
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
@@ -283,6 +338,48 @@ if($studentsQ){
 $(document).ready(function(){
   $('#studentsTable').DataTable({ autoWidth:false, scrollX:true, pageLength:25 });
 });
+
+function openDeptSyncModal(){
+  $('#deptSyncAlert').hide();
+  $('#btnStartDeptSync').prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Department Sync');
+  $('#deptSyncModal').modal('show');
+}
+
+function performDeptSync(){
+  var ay = $('#dept_sync_ay').val();
+  var sem = $('#dept_sync_sem').val();
+  var btn = $('#btnStartDeptSync');
+  var alertBox = $('#deptSyncAlert');
+
+  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Syncing with TechnoPal...');
+  alertBox.css('background', '#eff6ff').css('color', '#1e40af').css('border', '1px solid #bfdbfe').html('<i class="fa fa-spinner fa-spin"></i> Synchronizing department faculty & student rosters for ' + ay + '...').show();
+
+  $.ajax({
+    url: 'sync_subjects.php',
+    type: 'POST',
+    data: { ay: ay, sem: sem, sync_dept: 1, archive_old: 1 },
+    dataType: 'json',
+    timeout: 60000,
+    success: function(res){
+      if(res.success){
+        alertBox.css('background', '#f0fdf4').css('color', '#166534').css('border', '1px solid #bbf7d0').html('<i class="fa fa-check-circle"></i> ' + res.msg).show();
+        btn.html('<i class="fa fa-check"></i> Synced!').css('background', '#10b981');
+        setTimeout(function(){
+          $('#deptSyncModal').modal('hide');
+          location.reload();
+        }, 1500);
+      } else {
+        btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Department Sync');
+        alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + res.msg).show();
+      }
+    },
+    error: function(){
+      btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Department Sync');
+      alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> Synchronization failed. Please check network connection.').show();
+    }
+  });
+}
+
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 </script>

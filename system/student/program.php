@@ -336,10 +336,6 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
           <div class="val"><?php echo htmlspecialchars($section ?: '—'); ?></div>
         </div>
         <div class="info-cell">
-          <div class="lbl">Student ID</div>
-          <div class="val" style="font-size:13px;font-family:monospace;"><?php echo htmlspecialchars($user['user_code']); ?></div>
-        </div>
-        <div class="info-cell">
           <div class="lbl">Student Name</div>
           <div class="val" style="font-size:13px;"><?php echo htmlspecialchars($fullName); ?></div>
         </div>
@@ -374,7 +370,6 @@ $fullName  = trim(($user['first_name']??'').' '.(isset($user['middle_name'])&&$u
           <div class="cm-av"><?php echo htmlspecialchars($cIni); ?></div>
           <div>
             <div class="cm-name"><?php echo htmlspecialchars($cm['last_name'].', '.$cm['first_name']); ?></div>
-            <div class="cm-code"><?php echo htmlspecialchars($cm['user_code']); ?></div>
           </div>
         </div>
         <?php endforeach; ?>

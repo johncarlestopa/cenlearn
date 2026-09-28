@@ -406,7 +406,6 @@ $displayName = $user['display_name'] ?? 'Teacher';
                   <div class="stu-av"><?php echo strtoupper(substr($s['first_name'],0,1).substr($s['last_name'],0,1)); ?></div>
                   <div>
                     <div class="stu-name"><?php echo htmlspecialchars($s['first_name'].' '.$s['last_name']); ?></div>
-                    <div class="stu-id"><?php echo htmlspecialchars($s['user_code']); ?></div>
                   </div>
                 </div>
               </td>
@@ -789,6 +788,9 @@ $(document).ready(function(){
                 '<td id="cell_tr_' + idx + '">' + trBadge + '</td>' +
                 '<td>' + loCol + '</td>' +
                 '<td>' +
+                  '<a href="student_study_plan?student_code=' + encodeURIComponent(t.student_code) + '&class_id=<?php echo $selectedId ?: 0; ?>" style="display:inline-flex;align-items:center;gap:4px;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-weight:700;font-size:11px;padding:4px 9px;border-radius:6px;text-decoration:none;margin-right:4px;" title="View full study plan history">' +
+                    '<i class="fa fa-history"></i> View Plan' +
+                  '</a>' +
                   '<button type="button" class="btn btn-xs" onclick="openTeacherReviewModal(' + idx + ', \'' + tDataJson + '\')" style="background:#4f46e5;color:#fff;font-weight:700;font-size:11px;padding:4px 10px;border-radius:6px;border:none;">' +
                     '<i class="fa fa-check-square-o"></i> Review' +
                   '</button>' +

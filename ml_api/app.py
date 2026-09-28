@@ -907,83 +907,141 @@ def study_plan():
         reason += f" (Recommendation confidence: {model_conf}%. Teacher review recommended.)"
 
     # 8. Match Real Class Module and Quiz (scoped specifically to focus_topic)
+    # 8. Match Real Class Module and Quiz (scoped specifically to focus_topic)
     matched_module = None
     avail_mods = metrics.get("available_modules", [])
-    f_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', focus_topic.lower())) - {"the", "and", "for", "with", "from"}
+    f_clean = re.sub(r'[^a-zA-Z0-9\s]', ' ', focus_topic.lower())
+    f_words = [w for w in f_clean.split() if len(w) >= 3 and w not in {"the", "and", "for", "with", "from", "week", "unit", "mod", "pdf"}]
+
+    # 1. Exact or substring match on topic / title
     for m in avail_mods:
-        m_str = f"{m.get('topic') or ''} {m.get('title') or ''}".lower()
-        if focus_topic.lower() in m_str or m_str in focus_topic.lower():
+        m_topic = (m.get('topic') or '').lower().strip()
+        m_title = (m.get('title') or '').lower().strip()
+        if (m_topic and m_topic in focus_topic.lower()) or (focus_topic.lower() in m_topic):
             matched_module = m
             break
-        m_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', m_str)) - {"the", "and", "for", "with", "from"}
-        if f_words and len(f_words.intersection(m_words)) >= 1:
+        if focus_topic.lower() in m_title or m_title in focus_topic.lower():
             matched_module = m
             break
 
+    # 2. Token overlap match (e.g. QUANTITATIVE-METHODS matching Quantitative Methods)
+    if not matched_module and f_words:
+        best_mod = None
+        best_score = 0
+        for m in avail_mods:
+            m_combined = f"{m.get('topic') or ''} {m.get('title') or ''} {m.get('filename') or ''}".lower()
+            m_clean = re.sub(r'[^a-zA-Z0-9\s]', ' ', m_combined)
+            m_words = set(w for w in m_clean.split() if len(w) >= 3)
+            overlap = sum(1 for w in f_words if w in m_words)
+            if overlap > best_score:
+                best_score = overlap
+                best_mod = m
+        if best_score > 0:
+            matched_module = best_mod
+
+    # 3. Match quiz
     matched_quiz = None
     avail_quizzes = metrics.get("available_quizzes", [])
     for q in avail_quizzes:
-        q_str = f"{q.get('title') or ''} {q.get('term') or ''}".lower()
-        if focus_topic.lower() in q_str or q_str in focus_topic.lower():
+        q_title = (q.get("title") or "").lower()
+        if focus_topic.lower() in q_title or q_title in focus_topic.lower():
             matched_quiz = q
             break
-        q_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', q_str)) - {"the", "and", "for", "with", "from"}
-        if f_words and len(f_words.intersection(q_words)) >= 1:
+        q_clean = re.sub(r'[^a-zA-Z0-9\s]', ' ', q_title)
+        q_words = set(w for w in q_clean.split() if len(w) >= 3)
+        if f_words and any(w in q_words for w in f_words):
             matched_quiz = q
             break
+    if not matched_quiz and avail_quizzes:
+        matched_quiz = avail_quizzes[0]
 
-    # 9. Adaptive Day-by-Day Plan Schedule (Sections 10, 11)
+    # 9. Adaptive Learning Recommendation Steps (Connected to Module & Quiz Weak Spot)
     day_by_day_plan = []
-    num_days = max(3, min(7, final_days))
+    mod_id = matched_module["id"] if matched_module else None
+    mod_title = matched_module["title"] if matched_module else None
+    quiz_id = matched_quiz["id"] if matched_quiz else None
+    quiz_title = matched_quiz["title"] if matched_quiz else "Mastery Assessment"
 
-    if final_need == "REMEDIATION":
-        # Sequence: Module Review -> Concept Review -> Guided Examples -> Basic Practice -> Targeted Practice -> Quiz -> Mistake Review -> Reassessment
-        schedule_templates = [
-            ("MODULE_REVIEW", "Review Teacher Module", f"Open and read instructor learning materials for {focus_topic}", 40, matched_module["id"] if matched_module else None, None),
-            ("CONCEPT_REVIEW", "Core Concept Breakdown", f"Study foundational terminology, rules, and definitions for {focus_topic}", 35, None, None),
-            ("GUIDED_EXAMPLE", "Guided Problem Walkthrough", f"Analyze worked examples and step-by-step problem solutions for {focus_topic}", 40, None, None),
-            ("BASIC_PRACTICE", "Independent Practice Drills", f"Solve 5-8 foundational practice questions without consulting solution guides", 35, None, None),
-            ("TARGETED_PRACTICE", "Targeted Weak-Area Practice", f"Address specific error patterns identified during initial drills", 35, None, None),
-            ("QUIZ", "Formative Practice Quiz", f"Complete the practice assessment for {focus_topic} to benchmark progress", 30, None, matched_quiz["id"] if matched_quiz else None),
-            ("REASSESSMENT", "Post-Assessment Re-Evaluation", f"Take final topic evaluation to measure post-study learning gain", 30, None, matched_quiz["id"] if matched_quiz else None),
-        ]
-    elif final_need == "REINFORCEMENT":
-        # Sequence: Quick Review -> Practice -> Formative Quiz -> Mistake Review -> Reassessment
-        schedule_templates = [
-            ("CONCEPT_REVIEW", "High-Yield Concept Refresh", f"Review summary notes and key formulas for {focus_topic}", 30, matched_module["id"] if matched_module else None, None),
-            ("BASIC_PRACTICE", "Focused Practice Problems", f"Complete problem sets focusing on intermediate-level questions", 35, None, None),
-            ("QUIZ", "Practice Checkpoint Quiz", f"Take the progress checkpoint quiz for {focus_topic}", 30, None, matched_quiz["id"] if matched_quiz else None),
-            ("MISTAKE_REVIEW", "Error Correction & Review", f"Review incorrect quiz responses and annotate corrective solutions", 25, None, None),
-            ("REASSESSMENT", "Topic Mastery Reassessment", f"Complete the post-assessment to demonstrate mastery above {target_score}%", 30, None, matched_quiz["id"] if matched_quiz else None),
-            ("TARGETED_PRACTICE", "Supplementary Exercise Drill", f"Additional problem-solving drill to secure retention", 30, None, None),
-            ("APPLICATION", "Practical Context Application", f"Solve applied problem scenario linking {focus_topic} to real settings", 30, None, None),
-        ]
-    else: # ENRICHMENT
-        # Sequence: Advanced Reading -> Challenge Activity -> Real-World Application -> Advanced Practice -> Advanced Assessment
-        schedule_templates = [
-            ("ADVANCED_READING", "Advanced Concept Exploration", f"Explore advanced literature and extended theories for {focus_topic}", 35, matched_module["id"] if matched_module else None, None),
-            ("CHALLENGE_ACTIVITY", "Higher-Order Challenge Task", f"Solve complex non-routine challenge problems on {focus_topic}", 45, None, None),
-            ("APPLICATION", "Real-World Case Study", f"Apply principles of {focus_topic} to a practical industry or research scenario", 45, None, None),
-            ("TARGETED_PRACTICE", "Advanced Problem Set", f"Complete rigorous mastery problem set", 35, None, None),
-            ("QUIZ", "Mastery Quiz / Competition Challenge", f"Take advanced assessment to achieve distinction", 30, None, matched_quiz["id"] if matched_quiz else None),
-            ("APPLICATION", "Project Synthesis", f"Synthesize findings and document project takeaway", 35, None, None),
-            ("REASSESSMENT", "Curricular Extension Assessment", f"Final advanced evaluation for {focus_topic}", 30, None, matched_quiz["id"] if matched_quiz else None),
-        ]
-
-    for d in range(1, num_days + 1):
-        tpl = schedule_templates[(d - 1) % len(schedule_templates)]
-        day_by_day_plan.append({
-            "day_number": d,
-            "activity_type": tpl[0],
-            "title": f"Day {d}: {tpl[1]}",
-            "description": tpl[2],
-            "estimated_minutes": tpl[3],
-            "module_id": tpl[4],
-            "module_title": matched_module["title"] if (tpl[4] and matched_module) else None,
-            "quiz_id": tpl[5],
-            "quiz_title": matched_quiz["title"] if (tpl[5] and matched_quiz) else None,
+    step_templates = [
+        {
+            "step_number": 1,
+            "step_badge": "MODULE REVIEW",
+            "activity_type": "MODULE_REVIEW",
+            "title": f"Step 1: Review Uploaded Module — {mod_title}" if matched_module else f"Step 1: Review Core Module Concepts for {focus_topic}",
+            "description": f"Thoroughly review instructor uploaded learning material '{mod_title}' to build conceptual foundations on {focus_topic}." if matched_module else f"Read and review curriculum lecture materials for {focus_topic}.",
+            "estimated_minutes": 45,
+            "module_id": mod_id,
+            "module_title": mod_title,
+            "quiz_id": None,
+            "quiz_title": None,
             "completed": False
-        })
+        },
+        {
+            "step_number": 2,
+            "step_badge": "DIAGNOSTIC ANALYSIS",
+            "activity_type": "CONCEPT_REVIEW",
+            "title": f"Step 2: Diagnostic Weak-Spot Analysis on {focus_topic}",
+            "description": f"Analyze error patterns identified in previous quiz evaluations (Current score: {current_mastery}%). Review target concepts where marks were lost.",
+            "estimated_minutes": 35,
+            "module_id": mod_id,
+            "module_title": mod_title,
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False
+        },
+        {
+            "step_number": 3,
+            "step_badge": "TARGETED DRILL",
+            "activity_type": "TARGETED_PRACTICE",
+            "title": f"Step 3: Guided Exercise Drills & Step-by-Step Practice",
+            "description": f"Work through guided problem sets for {focus_topic} to bridge the {learning_gap} point performance gap and build analytical confidence before the test.",
+            "estimated_minutes": 40,
+            "module_id": mod_id,
+            "module_title": mod_title,
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False
+        },
+        {
+            "step_number": 4,
+            "step_badge": "KNOWLEDGE CHECK",
+            "activity_type": "BASIC_PRACTICE",
+            "title": f"Step 4: Self-Check & Formative Knowledge Drill",
+            "description": f"Test your independent recall on foundational {focus_topic} questions without consulting solution keys. Correct any miscalculations.",
+            "estimated_minutes": 30,
+            "module_id": None,
+            "module_title": None,
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False
+        },
+        {
+            "step_number": 5,
+            "step_badge": "POST-ASSESSMENT",
+            "activity_type": "REASSESSMENT",
+            "title": f"Step 5: Post-Assessment Quiz — {quiz_title}",
+            "description": f"Take the assessment quiz '{quiz_title}' to measure your post-study score gain and confirm that topic proficiency reaches at least {target_score}%.",
+            "estimated_minutes": 30,
+            "module_id": None,
+            "module_title": None,
+            "quiz_id": quiz_id,
+            "quiz_title": quiz_title if matched_quiz else None,
+            "completed": False
+        }
+    ]
+
+    num_steps = max(3, min(5, final_days))
+    day_by_day_plan = step_templates[:num_steps]
+    if day_by_day_plan:
+        last_idx = len(day_by_day_plan) - 1
+        day_by_day_plan[last_idx]["activity_type"] = "REASSESSMENT"
+        day_by_day_plan[last_idx]["quiz_id"] = quiz_id
+        day_by_day_plan[last_idx]["quiz_title"] = quiz_title if matched_quiz else None
+        day_by_day_plan[last_idx]["title"] = f"Step {last_idx + 1}: Post-Assessment Quiz — {quiz_title}"
+
+    # Ensure day_number equals step_number for backward compatibility
+    for step in day_by_day_plan:
+        step["day_number"] = step["step_number"]
 
     # 10. Adaptive Next Recommendation (Section 13)
     adaptive_recommendation = {}
@@ -1020,7 +1078,7 @@ def study_plan():
     else:
         adaptive_recommendation = {
             "category": "BASELINE_INITIAL_PLAN",
-            "message": f"Initial personalized study plan generated from baseline LMS performance. Complete Day 1 to Day {num_days} and take the post-assessment to measure improvement.",
+            "message": f"Initial personalized study plan generated from baseline LMS performance. Complete Step 1 to Step {len(day_by_day_plan)} and take the post-assessment to measure improvement.",
             "action": "INITIAL_STUDY_SEQUENCE"
         }
 
@@ -1045,6 +1103,26 @@ def study_plan():
         "model_confidence": model_conf,
         "confidence_level": "HIGH" if model_conf >= 80.0 else ("MODERATE" if model_conf >= 65.0 else "LOW"),
         "weak_topics": scored_topics,
+        "connected_module": {
+            "id": int(matched_module["id"]),
+            "title": matched_module["title"],
+            "filename": matched_module.get("filename"),
+            "topic": matched_module.get("topic") or focus_topic,
+            "description": matched_module.get("description", "")
+        } if matched_module else None,
+        "connected_quiz": {
+            "id": int(matched_quiz["id"]),
+            "title": matched_quiz["title"]
+        } if matched_quiz else None,
+        "weak_spot_analysis": {
+            "topic": focus_topic,
+            "score": current_mastery,
+            "target": target_score,
+            "gap": learning_gap,
+            "quiz_title": matched_quiz["title"] if matched_quiz else "Assessment Quiz",
+            "quiz_id": int(matched_quiz["id"]) if matched_quiz else None,
+            "summary": f"Diagnostic assessment on '{focus_topic}' identified a performance gap of {learning_gap} points (Current Mastery: {current_mastery}%, Target: {target_score}%). " + (f"Connected to uploaded module '{matched_module['title']}' for concept remediation." if matched_module else "")
+        },
         "day_by_day_plan": day_by_day_plan,
         "study_plan": [d["title"] + " - " + d["description"] for d in day_by_day_plan],
         "adaptive_recommendation": adaptive_recommendation,

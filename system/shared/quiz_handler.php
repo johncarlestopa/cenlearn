@@ -18,8 +18,14 @@ $role = strtoupper($user['user_group']);
 $_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ── Helper: Call Python ML Microservice ──────────────────────────────────────
-function callQuizMlApi($endpoint, $payload, $timeout = 10) {
+// ── Helper: Call Python ML Microservice (Fast Circuit-Breaker Protected) ────
+function callQuizMlApi($endpoint, $payload, $timeout = 2) {
+    static $mlOffline = null;
+    // Circuit breaker: If ML microservice was already detected offline/timed-out in this request, skip instantly (0ms)
+    if ($mlOffline === true) {
+        return null;
+    }
+
     $baseMlUrl = rtrim(getenv('ML_API_URL') ?: 'http://127.0.0.1:5000', '/');
     $url = $baseMlUrl . $endpoint;
     $ch = curl_init($url);
@@ -28,7 +34,8 @@ function callQuizMlApi($endpoint, $payload, $timeout = 10) {
     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type:application/json']);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT_MS, 400); // 400ms fast connect timeout (not 3000ms)
+    curl_setopt($ch, CURLOPT_NOSIGNAL, 1);
     $result = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
@@ -36,9 +43,13 @@ function callQuizMlApi($endpoint, $payload, $timeout = 10) {
     if ($result && $httpCode >= 200 && $httpCode < 300) {
         $decoded = json_decode($result, true);
         if (is_array($decoded)) {
+            $mlOffline = false;
             return $decoded;
         }
     }
+
+    // Trip circuit breaker for remaining questions in this request to guarantee sub-second completion
+    $mlOffline = true;
     return null;
 }
 
@@ -1425,29 +1436,44 @@ if ($action === 'get_questions') {
             echo json_encode(['success' => false, 'msg' => 'This quiz is scheduled to start on ' . date('M d, Y g:i A', strtotime($quiz['start_date']))]);
             exit;
         }
-        if (!empty($quiz['due_date']) && strtotime($quiz['due_date']) < time()) {
-            echo json_encode(['success' => false, 'msg' => 'This quiz has expired.']);
-            exit;
+
+        // Check if student has an active retake permission granted by teacher / dept head
+        $hasRetakePermission = false;
+        $retakeChk = $conn->query("SELECT id FROM quiz_retake_permissions WHERE quiz_id=$id AND student_code='$uc' AND is_used=0 LIMIT 1");
+        if ($retakeChk && $retakeChk->num_rows > 0) {
+            $hasRetakePermission = true;
         }
-        $done = $conn->query("
-            SELECT s.score, s.total_points 
-            FROM quiz_submissions s 
-            JOIN quizzes q2 ON s.quiz_id = q2.id 
-            WHERE s.student_code='$uc' 
-              AND (s.quiz_id=$id OR (q2.title='".addslashes($quiz['title'])."' AND q2.teacher_code='".addslashes($quiz['teacher_code'])."' AND q2.term='".addslashes($quiz['term'])."'))
-            LIMIT 1
-        ");
-        if ($done && $done->num_rows > 0) {
-            $sub = $done->fetch_assoc();
-            echo json_encode([
-                'success' => true,
-                'already_submitted' => true,
-                'msg' => 'Already submitted',
-                'score' => floatval($sub['score']),
-                'total' => intval($sub['total_points']),
-                'quiz' => ['title' => $quiz['title'], 'time_limit' => $quiz['time_limit'], 'instructions' => $quiz['instructions']]
-            ]);
-            exit;
+
+        // If quiz is expired, block unless retake permission is granted
+        if (!empty($quiz['due_date']) && strtotime($quiz['due_date']) < time()) {
+            if (!$hasRetakePermission) {
+                echo json_encode(['success' => false, 'msg' => 'This quiz has expired and submissions are closed.']);
+                exit;
+            }
+        }
+
+        // If retake is granted, allow them to proceed fresh (do not block by old submission)
+        if (!$hasRetakePermission) {
+            $done = $conn->query("
+                SELECT s.score, s.total_points 
+                FROM quiz_submissions s 
+                JOIN quizzes q2 ON s.quiz_id = q2.id 
+                WHERE s.student_code='$uc' 
+                  AND (s.quiz_id=$id OR (q2.title='".addslashes($quiz['title'])."' AND q2.teacher_code='".addslashes($quiz['teacher_code'])."' AND q2.term='".addslashes($quiz['term'])."'))
+                LIMIT 1
+            ");
+            if ($done && $done->num_rows > 0) {
+                $sub = $done->fetch_assoc();
+                echo json_encode([
+                    'success' => true,
+                    'already_submitted' => true,
+                    'msg' => 'Already submitted',
+                    'score' => floatval($sub['score']),
+                    'total' => intval($sub['total_points']),
+                    'quiz' => ['title' => $quiz['title'], 'time_limit' => $quiz['time_limit'], 'instructions' => $quiz['instructions']]
+                ]);
+                exit;
+            }
         }
     }
 
@@ -1688,8 +1714,14 @@ if ($action === 'submit') {
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
     $answers = json_decode($_POST['answers'] ?? '{}', true) ?: [];
 
+    $hasRetakePermission = false;
+    $retakeChk = $conn->query("SELECT id FROM quiz_retake_permissions WHERE quiz_id=$quiz_id AND student_code='$uc' AND is_used=0 LIMIT 1");
+    if ($retakeChk && $retakeChk->num_rows > 0) {
+        $hasRetakePermission = true;
+    }
+
     $chk = $conn->query("SELECT id FROM quiz_submissions WHERE quiz_id=$quiz_id AND student_code='$uc'");
-    if ($chk && $chk->num_rows > 0) {
+    if ($chk && $chk->num_rows > 0 && !$hasRetakePermission) {
         echo json_encode(['success' => false, 'msg' => 'Already submitted']);
         exit;
     }
@@ -1699,12 +1731,52 @@ if ($action === 'submit') {
     $quiz = $qz->fetch_assoc();
     $class_id = intval($quiz['class_id'] ?? 0);
     $msScoringMode = $quiz['multi_select_scoring_mode'] ?? 'partial_credit';
+    $isTeacherOrAdmin = $_isTeacherRole || strcasecmp($quiz['teacher_code'] ?? '', $uc) === 0;
+
+    if (!$isTeacherOrAdmin) {
+        if (empty($quiz['is_active'])) {
+            echo json_encode(['success' => false, 'msg' => 'Quiz is currently inactive']);
+            exit;
+        }
+        if (!empty($quiz['due_date']) && strtotime($quiz['due_date']) < time()) {
+            if (!$hasRetakePermission) {
+                echo json_encode(['success' => false, 'msg' => 'This quiz has expired and submissions are closed.']);
+                exit;
+            }
+        }
+    }
 
     // Fetch module text for essay evaluation
     $modText = "";
+    $defaultTopic = "";
     if (!empty($quiz['module_id'])) {
         $maQ = $conn->query("SELECT extracted_text FROM class_material_analysis WHERE module_id=".intval($quiz['module_id']));
         if ($maQ && $maQ->num_rows > 0) $modText = $maQ->fetch_assoc()['extracted_text'] ?? '';
+
+        $mLookup = $conn->query("SELECT title, topic FROM class_modules WHERE id=" . intval($quiz['module_id']) . " LIMIT 1");
+        if ($mLookup && ($mRow = $mLookup->fetch_assoc())) {
+            $mTopic = trim($mRow['topic'] ?? '');
+            if (!empty($mTopic) && strtolower($mTopic) !== 'general') {
+                $defaultTopic = $mTopic;
+            } elseif (!empty($mRow['title'])) {
+                $cleanMTitle = preg_replace('/[_\-]+/i', ' ', preg_replace('/\.[a-z0-9]+$/i', '', $mRow['title']));
+                $defaultTopic = ucwords(strtolower(trim($cleanMTitle))) . " Core Principles";
+            }
+        }
+    }
+
+    if (empty($defaultTopic)) {
+        $qTitleClean = trim($quiz['title'] ?? '');
+        if (!empty($qTitleClean) && strtolower($qTitleClean) !== 'quiz') {
+            $defaultTopic = $qTitleClean;
+        } else {
+            $clsLookup = $conn->query("SELECT subject, class_name FROM classes WHERE id=$class_id LIMIT 1");
+            if ($clsLookup && ($cRow = $clsLookup->fetch_assoc())) {
+                $defaultTopic = (!empty($cRow['subject']) ? $cRow['subject'] : $cRow['class_name']) . " Core Concepts";
+            } else {
+                $defaultTopic = function_exists('cenlearn_resolve_specific_topic') ? cenlearn_resolve_specific_topic('', $class_id, $conn) : 'Core Concepts';
+            }
+        }
     }
 
     // Grade all 8 question types authoritatively
@@ -1725,34 +1797,9 @@ if ($action === 'submit') {
         $type = strtolower(trim($q['question_type'] ?? 'multiple_choice'));
         $rawTopic = trim($q['topic'] ?? '');
         if (empty($rawTopic) || strtolower($rawTopic) === 'general') {
-            // Infer intelligent topic from module, quiz title, or class subject
-            if (!empty($quiz['module_id'])) {
-                $mLookup = $conn->query("SELECT title, topic FROM class_modules WHERE id=" . intval($quiz['module_id']) . " LIMIT 1");
-                if ($mLookup && ($mRow = $mLookup->fetch_assoc())) {
-                    $mTopic = trim($mRow['topic'] ?? '');
-                    if (!empty($mTopic) && strtolower($mTopic) !== 'general') {
-                        $rawTopic = $mTopic;
-                    } elseif (!empty($mRow['title'])) {
-                        $cleanMTitle = preg_replace('/[_\-]+/i', ' ', preg_replace('/\.[a-z0-9]+$/i', '', $mRow['title']));
-                        $rawTopic = ucwords(strtolower(trim($cleanMTitle))) . " Core Principles";
-                    }
-                }
-            }
-            if (empty($rawTopic) || strtolower($rawTopic) === 'general') {
-                $qTitleClean = trim($quiz['title'] ?? '');
-                if (!empty($qTitleClean) && strtolower($qTitleClean) !== 'quiz') {
-                    $rawTopic = $qTitleClean;
-                } else {
-                    $clsLookup = $conn->query("SELECT subject, class_name FROM classes WHERE id=$class_id LIMIT 1");
-                    if ($clsLookup && ($cRow = $clsLookup->fetch_assoc())) {
-                        $rawTopic = (!empty($cRow['subject']) ? $cRow['subject'] : $cRow['class_name']) . " Core Concepts";
-                    } else {
-                        $rawTopic = cenlearn_resolve_specific_topic('', $class_id, $conn);
-                    }
-                }
-            }
+            $rawTopic = $defaultTopic;
         }
-        $topic = cenlearn_resolve_specific_topic($rawTopic, $class_id, $conn);
+        $topic = $rawTopic;
         $given = $answers[$qId] ?? null;
 
         $eval = evaluateQuestionAuthoritative($q, $given, $modText);
@@ -1803,6 +1850,7 @@ if ($action === 'submit') {
     }
 
     $conn->query("UPDATE quiz_attempts SET status='submitted', tab_switches=$tabSw WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    $conn->query("UPDATE quiz_retake_permissions SET is_used=1, used_at=NOW() WHERE quiz_id=$quiz_id AND student_code='$uc'");
 
     // Update topic performance table and sync teacher recommendations
     foreach ($topicScores as $tName => $tData) {
@@ -1851,11 +1899,13 @@ if ($action === 'submit') {
                       ON DUPLICATE KEY UPDATE score = $scaledScore");
     }
 
+    $isReleased = intval($quiz['scores_released'] ?? 0);
     echo json_encode([
-        'success' => true,
-        'score'   => $finalScore,
-        'total'   => $totalPossible,
-        'msg'     => "Score: $finalScore / $totalPossible"
+        'success'         => true,
+        'score'           => $finalScore,
+        'total'           => $totalPossible,
+        'scores_released' => $isReleased,
+        'msg'             => "Score: $finalScore / $totalPossible"
     ]);
     exit;
 }
@@ -2229,7 +2279,36 @@ if (($action === 'allow_retake' || $action === 'reset_student_quiz') && $_isTeac
         $conn->query("DELETE crs FROM class_record_scores crs JOIN class_record_columns crc ON crs.column_id=crc.id WHERE crc.quiz_id=$quiz_id AND crs.student_code='$student_code'");
     }
 
-    echo json_encode(['success' => true, 'msg' => 'Student quiz attempt reset. Student can now retake the quiz.']);
+    // Record retake permission so student can retake even if the quiz is expired
+    $conn->query("CREATE TABLE IF NOT EXISTS `quiz_retake_permissions` (
+        `id` int(11) NOT NULL AUTO_INCREMENT,
+        `quiz_id` int(11) NOT NULL,
+        `student_code` varchar(50) NOT NULL,
+        `granted_by` varchar(50) DEFAULT NULL,
+        `granted_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `is_used` tinyint(1) NOT NULL DEFAULT 0,
+        `used_at` datetime DEFAULT NULL,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `idx_quiz_student_retake` (`quiz_id`, `student_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $targetQuizIds = [$quiz_id];
+    if (!empty($qTitleEsc) && !empty($qTcEsc)) {
+        $lq = $conn->query("SELECT id FROM quizzes WHERE title='$qTitleEsc' AND teacher_code='$qTcEsc' AND term='$qTermEsc'");
+        if ($lq) {
+            while ($lr = $lq->fetch_assoc()) {
+                $targetQuizIds[] = intval($lr['id']);
+            }
+        }
+    }
+    $targetQuizIds = array_unique(array_filter($targetQuizIds));
+    foreach ($targetQuizIds as $tqId) {
+        $conn->query("INSERT INTO quiz_retake_permissions (quiz_id, student_code, granted_by, granted_at, is_used, used_at)
+                      VALUES ($tqId, '$student_code', '$uc', NOW(), 0, NULL)
+                      ON DUPLICATE KEY UPDATE is_used = 0, granted_at = NOW(), granted_by = '$uc', used_at = NULL");
+    }
+
+    echo json_encode(['success' => true, 'msg' => 'Student quiz attempt reset. The student can now retake the quiz even if it has expired.']);
     exit;
 }
 

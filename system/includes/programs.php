@@ -57,14 +57,92 @@ if (!function_exists('get_program_alias_map')) {
             'CRIMINOLOGY'           => 'CRIM',
             'EDUC'                  => 'EDUCATION',
             'BSE'                   => 'EDUCATION',
+            'BSEDUC'                => 'EDUCATION',
             'BSIT'                  => 'IS',
             'AB-ENGLISH'            => 'AB ENGLISH',
+            'ABENG'                 => 'AB ENGLISH',
             'AB-HISTORY'            => 'AB HISTORY',
+            'ABH'                   => 'AB HISTORY',
             'BS-OA'                 => 'BSOA',
             'BSED FILIPINO'         => 'BSED-FILIPINO',
+            'BSEDFIL'               => 'BSED-FILIPINO',
             'BSED MATHEMATICS'      => 'BSED-MATHEMATICS',
+            'BSEDMATH'              => 'BSED-MATHEMATICS',
             'BSED SOCIAL STUDIES'   => 'BSED-SOCIAL STUDIES',
+            'BSEDSS'                => 'BSED-SOCIAL STUDIES',
+            'BSEDMAPEH'             => 'BPED',
         ];
+    }
+}
+
+/**
+ * Canonical mapping between college departments and all associated academic program codes.
+ */
+if (!function_exists('get_department_programs_map')) {
+    function get_department_programs_map(): array {
+        return [
+            'IS'   => ['IS', 'BSIS', 'BS-IS', 'BSIT', 'IT', 'INFO SYSTEMS'],
+            'CRIM' => ['CRIM', 'BSCRIM', 'BS-CRIM', 'CRIMINOLOGY'],
+            'EDUC' => [
+                'EDUC', 'EDUCATION', 'BSE', 'BSEDUC', 'BEED', 'BPED',
+                'BSED-FILIPINO', 'BSED-MATHEMATICS', 'BSED-SOCIAL STUDIES',
+                'BSED FILIPINO', 'BSED MATHEMATICS', 'BSED SOCIAL STUDIES',
+                'BSEDFIL', 'BSEDMATH', 'BSEDSS', 'BSEDMAPEH'
+            ],
+            'ART'  => [
+                'ART', 'ARTS', 'BSOA', 'BS-OA',
+                'AB ENGLISH', 'AB HISTORY',
+                'AB-ENGLISH', 'AB-HISTORY',
+                'ABENG', 'ABH'
+            ]
+        ];
+    }
+}
+
+/**
+ * Determine the parent department code ('IS', 'CRIM', 'EDUC', 'ART') from any program code.
+ */
+if (!function_exists('get_department_for_program')) {
+    function get_department_for_program(?string $programCode): string {
+        if ($programCode === null || trim($programCode) === '') return '';
+        $raw = strtoupper(trim($programCode));
+        $clean = preg_replace('/\s+/', ' ', $raw);
+        $norm = normalize_program_code($clean);
+
+        $map = get_department_programs_map();
+        foreach ($map as $dept => $progs) {
+            if ($raw === $dept || $norm === $dept || in_array($raw, $progs, true) || in_array($norm, $progs, true)) {
+                return $dept;
+            }
+        }
+
+        // Substring / prefix heuristics for any future or unlisted program code variations
+        if (strpos($raw, 'BSED') === 0 || strpos($raw, 'BEED') === 0 || strpos($raw, 'BPED') === 0 || strpos($raw, 'EDUC') !== false) {
+            return 'EDUC';
+        }
+        if (strpos($raw, 'IS') !== false || strpos($raw, 'IT') !== false || strpos($raw, 'COMP') !== false) {
+            return 'IS';
+        }
+        if (strpos($raw, 'CRIM') !== false) {
+            return 'CRIM';
+        }
+        if (strpos($raw, 'AB') === 0 || strpos($raw, 'OA') !== false || strpos($raw, 'ART') !== false || strpos($raw, 'HIST') !== false || strpos($raw, 'ENG') !== false) {
+            return 'ART';
+        }
+
+        return '';
+    }
+}
+
+/**
+ * Fetch list of all program codes belonging to a department.
+ */
+if (!function_exists('get_programs_for_department')) {
+    function get_programs_for_department(?string $dept): array {
+        if ($dept === null || trim($dept) === '') return [];
+        $d = strtoupper(trim($dept));
+        $map = get_department_programs_map();
+        return $map[$d] ?? [$d];
     }
 }
 
