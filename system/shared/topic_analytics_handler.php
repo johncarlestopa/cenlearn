@@ -452,7 +452,8 @@ if($action === 'get_topic_study_plan'){
         echo json_encode(['success'=>false, 'msg'=>'Unauthorized.']); exit;
     }
 
-    $plan = cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $topic);
+    $quizIdParam = intval($_REQUEST['quiz_id'] ?? 0);
+    $plan = cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $topic, $quizIdParam);
     echo json_encode(['success' => true, 'plan' => $plan]);
     exit;
 }

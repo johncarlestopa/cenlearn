@@ -18,6 +18,33 @@ $role = strtoupper($user['user_group']);
 $_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
+function cenlearn_guard_practice_quiz($conn, $quizId, $userCode, $role, $requireSteps = false) {
+    $quizId = intval($quizId);
+    if ($quizId <= 0) return;
+    $q = $conn->query("SELECT instructions FROM quizzes WHERE id = $quizId LIMIT 1");
+    if (!$q || !($row = $q->fetch_assoc())) return;
+    $ins = (string)($row['instructions'] ?? '');
+    if (strpos($ins, 'cenlearn-study-plan ') !== 0) return;
+    $owner = '';
+    if (preg_match('/student=(\S+)/', $ins, $match)) $owner = $match[1];
+    $isOwner = strcasecmp($owner, (string)$userCode) === 0 && strtoupper((string)$role) === 'STUDENT';
+    if (!$isOwner) {
+        echo json_encode(['success' => false, 'msg' => 'This practice quiz stays in the student study plan.']);
+        exit;
+    }
+    if (!$requireSteps) return;
+    $act = $conn->query("SELECT study_plan_id, day_number FROM study_plan_activities WHERE quiz_id = $quizId AND activity_type = 'REASSESSMENT' ORDER BY id DESC LIMIT 1");
+    if ($act && ($step = $act->fetch_assoc())) {
+        $planId = intval($step['study_plan_id']);
+        $day = intval($step['day_number']);
+        $pending = $conn->query("SELECT id FROM study_plan_activities WHERE study_plan_id = $planId AND day_number < $day AND completed = 0 LIMIT 1");
+        if ($pending && $pending->num_rows > 0) {
+            echo json_encode(['success' => false, 'msg' => 'Finish the earlier study plan steps before taking this practice quiz.']);
+            exit;
+        }
+    }
+}
+
 // ── Helper: Call Python ML Microservice (Fast Circuit-Breaker Protected) ────
 function callQuizMlApi($endpoint, $payload, $timeout = 2) {
     static $mlOffline = null;
@@ -1427,6 +1454,7 @@ if ($action === 'get_questions') {
     $qz = $conn->query("SELECT q.*, c.id AS cid FROM quizzes q LEFT JOIN classes c ON q.class_id=c.id WHERE q.id=$id");
     if (!$qz || $qz->num_rows === 0) { echo json_encode(['success' => false, 'msg' => 'Quiz not available']); exit; }
     $quiz = $qz->fetch_assoc();
+    cenlearn_guard_practice_quiz($conn, $id, $user['user_code'], $role, true);
 
     $isTeacherOrAdmin = in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($quiz['teacher_code'] ?? '', $uc) === 0;
 
@@ -1729,6 +1757,7 @@ if ($action === 'submit') {
     $qz = $conn->query("SELECT * FROM quizzes WHERE id=$quiz_id");
     if (!$qz || $qz->num_rows === 0) { echo json_encode(['success' => false, 'msg' => 'Quiz not found']); exit; }
     $quiz = $qz->fetch_assoc();
+    cenlearn_guard_practice_quiz($conn, $quiz_id, $user['user_code'], $role, true);
     $class_id = intval($quiz['class_id'] ?? 0);
     $msScoringMode = $quiz['multi_select_scoring_mode'] ?? 'partial_credit';
     $isTeacherOrAdmin = $_isTeacherRole || strcasecmp($quiz['teacher_code'] ?? '', $uc) === 0;
@@ -1996,6 +2025,7 @@ if ($action === 'get_submissions') {
         exit;
     }
     $quiz = $qz->fetch_assoc();
+    cenlearn_guard_practice_quiz($conn, intval($quiz['id']), $user['user_code'], $role, false);
 
     $subsQ = $conn->query("
         SELECT s.*, COALESCE(s.is_released, 0) AS is_released, u.first_name, u.last_name, u.user_code,
@@ -2106,6 +2136,7 @@ if ($action === 'get_student_answers') {
         exit;
     }
     $quizRow = $qzQ->fetch_assoc();
+    cenlearn_guard_practice_quiz($conn, $quiz_id, $user['user_code'], $role, false);
     $quizTitle = $quizRow['title'] ?? 'Quiz';
     $className = $quizRow['class_name'] ?? 'Class';
     $subjectName = $quizRow['subject'] ?? 'Subject';

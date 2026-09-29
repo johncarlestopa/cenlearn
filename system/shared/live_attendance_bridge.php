@@ -145,24 +145,29 @@ if (!function_exists('calculateSessionParticipation')) {
 
         // Record absence for enrolled students who did not join the online session
         if (!$student_code && $sess['status'] === 'ended') {
-            $enrolledQ = $conn->query("SELECT user_code FROM class_members WHERE class_id=$class_id");
-            if ($enrolledQ) {
-                while ($em = $enrolledQ->fetch_assoc()) {
-                    $emCode = $em['user_code'];
-                    $emCodeEsc = $conn->real_escape_string($emCode);
-                    if (!isset($attendedCodes[$emCode])) {
-                        if ($casId > 0) {
-                            $conn->query("INSERT INTO class_attendance_records (session_id, class_id, student_code, status, remarks)
-                                          VALUES ($casId, $class_id, '$emCodeEsc', 'absent', 'Did not join online session')
-                                          ON DUPLICATE KEY UPDATE status = IF(status IS NULL, 'absent', status)");
-                        }
-                        if ($colId > 0) {
-                            $conn->query("INSERT INTO class_record_scores (column_id, class_id, student_code, score)
-                                          VALUES ($colId, $class_id, '$emCodeEsc', 0.00)
-                                          ON DUPLICATE KEY UPDATE score = COALESCE(score, 0.00)");
-                        }
-                    }
-                }
+            if ($casId > 0) {
+                $conn->query("
+                    INSERT INTO class_attendance_records (session_id, class_id, student_code, status, remarks)
+                    SELECT $casId, $class_id, cm.user_code, 'absent', 'Did not join online session'
+                    FROM class_members cm
+                    WHERE cm.class_id = $class_id
+                      AND cm.user_code NOT IN (
+                          SELECT student_code FROM live_attendance WHERE session_id = $session_id
+                      )
+                    ON DUPLICATE KEY UPDATE status = IF(status IS NULL, 'absent', status)
+                ");
+            }
+            if ($colId > 0) {
+                $conn->query("
+                    INSERT INTO class_record_scores (column_id, class_id, student_code, score)
+                    SELECT $colId, $class_id, cm.user_code, 0.00
+                    FROM class_members cm
+                    WHERE cm.class_id = $class_id
+                      AND cm.user_code NOT IN (
+                          SELECT student_code FROM live_attendance WHERE session_id = $session_id
+                      )
+                    ON DUPLICATE KEY UPDATE score = COALESCE(score, 0.00)
+                ");
             }
         }
 

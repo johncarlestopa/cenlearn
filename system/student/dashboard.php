@@ -265,19 +265,27 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     .sb-nav li a i{width:17px;text-align:center;font-size:14px;}
 
     /* ── Main ── */
-    .sd-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;transition:margin 0s;}
+    .sd-main{margin-left:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;transition:margin 0s;background:#f0f4f8;}
     @media(min-width:901px){.sd-main{margin-left:260px;}}
-    .sd-topbar{background:#fff;padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);}
-    .sd-topbar-title h3{font-size:16px;font-weight:700;color:#0f172a;margin:0;}
-    .sd-topbar-title p{font-size:12px;color:#64748b;margin:0;}
-    .btn-primary-sm{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:linear-gradient(135deg,#1792bb,#0f5f80);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;text-decoration:none;transition:opacity .2s;}
-    .btn-primary-sm:hover{opacity:.88;color:#fff;}
 
-    /* ── Content ── */
-    .sd-content{padding:24px 28px 40px;flex:1;}
+    /* ── Pinned Profile Hero Header (Excluded from scroll) ── */
+    .sd-hero-pinned{flex-shrink:0;padding:20px 28px 10px 28px;background:#f0f4f8;position:relative;z-index:30;}
+    .mobile-only-toggle{display:none;}
+    @media(max-width:900px){
+      .sd-main{height:100vh;}
+      .sd-hero-pinned{padding:14px 14px 8px 14px;}
+      .mobile-only-toggle{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:22px;right:22px;z-index:40;background:rgba(255,255,255,.25);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 11px;font-size:15px;cursor:pointer;}
+    }
+
+    /* ── Content (Scrollable down & up) ── */
+    .sd-content{padding:10px 28px 40px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scroll-behavior:smooth;}
+    .sd-content::-webkit-scrollbar{width:8px;height:8px;}
+    .sd-content::-webkit-scrollbar-track{background:transparent;}
+    .sd-content::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px;}
+    .sd-content::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
 
     /* ── Profile Hero Card ── */
-    .profile-hero{background:linear-gradient(135deg,#0f2d4a 0%,#1792bb 100%);border-radius:20px;padding:0;overflow:hidden;margin-bottom:24px;position:relative;min-height:140px;}
+    .profile-hero{background:linear-gradient(135deg,#0f2d4a 0%,#1792bb 100%);border-radius:20px;padding:0;overflow:hidden;margin-bottom:0;position:relative;min-height:140px;}
     .profile-hero-dots{position:absolute;inset:0;opacity:.06;background-image:radial-gradient(circle,#fff 1.5px,transparent 1.5px);background-size:24px 24px;pointer-events:none;}
     .profile-hero-inner{position:relative;z-index:1;padding:28px 32px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;}
     .profile-av{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.15);border:3px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#fff;flex-shrink:0;box-shadow:0 4px 20px rgba(0,0,0,.2);}
@@ -525,54 +533,15 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 </aside>
 
 <div class="sd-main">
-  <header class="sd-topbar">
-    <div style="display:flex;align-items:center;gap:12px;">
-      <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <div class="sd-topbar-title">
-        <h3>Dashboard</h3>
-        <p><?php echo date('l, F j, Y'); ?></p>
-      </div>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px;">
-    </div>
-  </header>
-
-  <div class="sd-content">
-
-    <?php if($isGraduated): ?>
-    <div style="background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:14px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;">
-      <i class="fa fa-graduation-cap" style="font-size:22px;color:#fff;flex-shrink:0;"></i>
-      <div>
-        <div style="font-size:14px;font-weight:700;color:#fff;">Congratulations, Graduate!</div>
-        <div style="font-size:12px;color:rgba(255,255,255,.85);">Graduated<?php echo $graduatedAt?' on '.date('F d, Y',strtotime($graduatedAt)):''; ?>. You can still view your class materials.</div>
-      </div>
-    </div>
-    <?php endif; ?>
-
-    <div id="liveBannerContainer">
-    <?php if($liveSessions->num_rows > 0): ?>
-    <?php while($ls = $liveSessions->fetch_assoc()): ?>
-    <div class="live-banner">
-      <div class="live-dot"></div>
-      <div style="flex:1;">
-        <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Class Now</div>
-        <div style="font-size:12px;color:rgba(255,255,255,.85);"><?php echo htmlspecialchars($ls['title']?:'Live Class'); ?> &mdash; <?php echo htmlspecialchars($ls['class_name']); ?></div>
-      </div>
-      <a href="live_class?id=<?php echo $ls['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">
-        <i class="fa fa-sign-in"></i> Join Now
-      </a>
-    </div>
-    <?php endwhile; ?>
-    <?php endif; ?>
-    </div>
-
-    <!-- Profile Hero -->
+  <!-- Pinned Profile Hero Header (Excluded from scroll down & up) -->
+  <div class="sd-hero-pinned">
+    <button class="cl-hamburger mobile-only-toggle" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
     <?php
       $yrVal = intval($user['year_level'] ?? 0);
       $yrLabel = $yrVal == 1 ? '1st Year' : ($yrVal == 2 ? '2nd Year' : ($yrVal == 3 ? '3rd Year' : ($yrVal == 4 ? '4th Year' : ($yrVal > 0 ? $yrVal.'th Year' : ''))));
       $courseStanding = trim(($user['program_code'] ?? '').($yrLabel ? ' • '.$yrLabel : '').($user['section'] ? ' (Sec '.$user['section'].')' : ''));
     ?>
-    <div class="profile-hero">
+    <div class="profile-hero" style="margin-bottom:0;">
       <div class="profile-hero-dots"></div>
       <div class="profile-hero-inner">
         <div class="profile-av"><?php echo $initials; ?></div>
@@ -608,6 +577,36 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="sd-content" id="sdContentScroll">
+
+    <?php if($isGraduated): ?>
+    <div style="background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:14px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;">
+      <i class="fa fa-graduation-cap" style="font-size:22px;color:#fff;flex-shrink:0;"></i>
+      <div>
+        <div style="font-size:14px;font-weight:700;color:#fff;">Congratulations, Graduate!</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.85);">Graduated<?php echo $graduatedAt?' on '.date('F d, Y',strtotime($graduatedAt)):''; ?>. You can still view your class materials.</div>
+      </div>
+    </div>
+    <?php endif; ?>
+
+    <div id="liveBannerContainer">
+    <?php if($liveSessions->num_rows > 0): ?>
+    <?php while($ls = $liveSessions->fetch_assoc()): ?>
+    <div class="live-banner">
+      <div class="live-dot"></div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;color:#fff;">🔴 Live Class Now</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.85);"><?php echo htmlspecialchars($ls['title']?:'Live Class'); ?> &mdash; <?php echo htmlspecialchars($ls['class_name']); ?></div>
+      </div>
+      <a href="live_class?id=<?php echo $ls['class_id']; ?>" style="background:rgba(255,255,255,.2);color:#fff;padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid rgba(255,255,255,.3);">
+        <i class="fa fa-sign-in"></i> Join Now
+      </a>
+    </div>
+    <?php endwhile; ?>
+    <?php endif; ?>
     </div>
 
     <!-- ── Live & Upcoming Online Classes Notification Card ── -->
@@ -703,100 +702,6 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     if(!empty($enrolledClassesPlans)):
     ?>
     <div class="ai-assistant-card" style="margin-bottom:24px;border-top:4px solid #6366f1;">
-      <div class="ai-hdr" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <div class="ai-title">
-          <i class="fa fa-graduation-cap" style="color:#6366f1;"></i> Personalized Adaptive Study Plan &amp; Learning Recommendation System
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-past-plans" onclick="$('#pastStudyPlansModal').modal('show')" style="border-radius:8px;font-weight:700;font-size:12px;padding:6px 14px;background:#ffffff;color:#4f46e5;border:1.5px solid #c7d2fe;box-shadow:0 1px 4px rgba(99,102,241,0.12);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:all 0.2s;">
-            <i class="fa fa-history" style="color:#6366f1;font-size:13px;"></i> Past Study Plans &amp; Recommendations
-            <span style="background:#6366f1;color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;"><?php echo $historyCount; ?></span>
-          </button>
-          <span class="ai-badge" style="background:#ede9fe;color:#4f46e5;">
-            <i class="fa fa-sliders"></i> Adaptive ML Engine
-          </span>
-        </div>
-      </div>
-
-      <!-- ── OVERALL LEARNING SUMMARY (Spec Section 21) ── -->
-      <div style="background:#ffffff;border:1.5px solid #e2e8f0;border-radius:14px;padding:18px 20px;margin-bottom:20px;box-shadow:0 3px 12px rgba(0,0,0,0.03);">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f1f5f9;">
-          <div>
-            <div style="font-size:11px;font-weight:800;color:#6366f1;text-transform:uppercase;letter-spacing:1px;">
-              <i class="fa fa-dashboard"></i> OVERALL ACADEMIC SUMMARY
-            </div>
-            <div style="font-size:15px;font-weight:800;color:#0f172a;margin-top:2px;">
-              Personalized Learning Needs &amp; Mastery Overview
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span style="background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid #e2e8f0;">
-              <i class="fa fa-book"></i> <?php echo intval($multiSummary['total_classes'] ?? count($enrolledClassesPlans)); ?> Enrolled Classes
-            </span>
-            <span style="background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid #e2e8f0;">
-              <i class="fa fa-tags"></i> <?php echo intval($multiSummary['total_topics_analyzed'] ?? 0); ?> Topics Analyzed
-            </span>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:10px;">
-          <?php
-            $attClasses = intval($multiSummary['classes_needing_attention'] ?? 0);
-            $hiTopics   = intval($multiSummary['high_priority_topics'] ?? 0);
-            $impTopics  = intval($multiSummary['improving_topics'] ?? 0);
-            $mstrTopics = intval($multiSummary['mastered_topics'] ?? 0);
-            $remCount   = intval($multiSummary['remediation_count'] ?? 0);
-            $reinfCount = intval($multiSummary['reinforcement_count'] ?? 0);
-            $enrCount   = intval($multiSummary['enrichment_count'] ?? 0);
-          ?>
-          <div style="background:<?php echo $attClasses > 0 ? '#fef2f2' : '#f0fdf4'; ?>;border:1px solid <?php echo $attClasses > 0 ? '#fecaca' : '#bbf7d0'; ?>;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10px;font-weight:700;color:<?php echo $attClasses > 0 ? '#991b1b' : '#166534'; ?>;text-transform:uppercase;">
-              Classes Needing Attention
-            </div>
-            <div style="font-size:18px;font-weight:800;color:<?php echo $attClasses > 0 ? '#dc2626' : '#16a34a'; ?>;margin-top:2px;">
-              <?php echo $attClasses; ?>
-            </div>
-          </div>
-          <div style="background:<?php echo $hiTopics > 0 ? '#fffbeb' : '#f8fafc'; ?>;border:1px solid <?php echo $hiTopics > 0 ? '#fde68a' : '#e2e8f0'; ?>;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10px;font-weight:700;color:#92400e;text-transform:uppercase;">
-              High-Priority Topics
-            </div>
-            <div style="font-size:18px;font-weight:800;color:#d97706;margin-top:2px;">
-              <?php echo $hiTopics; ?>
-            </div>
-          </div>
-          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10px;font-weight:700;color:#166534;text-transform:uppercase;">
-              Topics Improving
-            </div>
-            <div style="font-size:18px;font-weight:800;color:#16a34a;margin-top:2px;">
-              <?php echo $impTopics; ?>
-            </div>
-          </div>
-          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 14px;">
-            <div style="font-size:10px;font-weight:700;color:#1e40af;text-transform:uppercase;">
-              Topics Mastered (&ge;80%)
-            </div>
-            <div style="font-size:18px;font-weight:800;color:#2563eb;margin-top:2px;">
-              <?php echo $mstrTopics; ?>
-            </div>
-          </div>
-        </div>
-
-        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #e2e8f0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#475569;">
-          <span>Learning Need Distribution:</span>
-          <span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:99px;font-weight:800;">
-            Remediation: <?php echo $remCount; ?>
-          </span>
-          <span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:99px;font-weight:800;">
-            Reinforcement: <?php echo $reinfCount; ?>
-          </span>
-          <span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:99px;font-weight:800;">
-            Enrichment: <?php echo $enrCount; ?>
-          </span>
-        </div>
-      </div>
-
       <!-- ── STUDY PLAN & LEARNING RECOMMENDATIONS ── -->
       <div style="margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
@@ -842,7 +747,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <span style="font-size:12px;color:#475569;font-weight:700;">
-                  Average Topic Mastery: <strong><?php echo $cls['average_mastery']; ?>%</strong>
+                  Average Topic Mastery: <strong><?php echo $cls['average_mastery'] === null ? '—' : $cls['average_mastery'] . '%'; ?></strong>
                 </span>
                 <?php if($isAttention): ?>
                   <span style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">
@@ -860,7 +765,13 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;">
               <?php if(empty($topics)): ?>
                 <div style="padding:16px;text-align:center;color:#64748b;font-size:12.5px;background:#f8fafc;border-radius:8px;">
-                  No topic performance recorded for this class yet. As you take quizzes and submit activities, class-specific study recommendations will appear here.
+                  <?php if(($cls['quiz_state'] ?? '') === 'mastered'): ?>
+                    Quizzes in this class are at or above 75%. No retake plan is needed right now.
+                  <?php elseif(($cls['quiz_state'] ?? '') === 'no_attempt'): ?>
+                    Take a quiz in this class to receive a study plan based on the questions you miss.
+                  <?php else: ?>
+                    No low quiz score is waiting for a study plan in this class.
+                  <?php endif; ?>
                 </div>
               <?php else: ?>
                 <?php foreach($topics as $tItem):
@@ -895,7 +806,12 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                       <?php endif; ?>
                     </div>
 
-                    <div style="margin-top:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <?php if(!empty($tItem['why_low'])): ?>
+                  <div style="margin-top:6px;font-size:12px;color:#475569;line-height:1.45;">
+                    <?php echo htmlspecialchars($tItem['why_low']); ?>
+                  </div>
+                  <?php endif; ?>
+                  <div style="margin-top:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                       <div style="width:130px;height:7px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
                         <div style="width:<?php echo min(100, $tMastery); ?>%;height:100%;background:<?php echo $tPriClr; ?>;"></div>
                       </div>
@@ -918,7 +834,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                     </span>
                     <?php endif; ?>
                     <button type="button" 
-                            onclick="openClassTopicStudyPlan(<?php echo $cls['class_id']; ?>, '<?php echo addslashes($tItem['topic']); ?>')" 
+                            onclick="openClassTopicStudyPlan(<?php echo (int)$cls['class_id']; ?>, '<?php echo addslashes($tItem['topic']); ?>', <?php echo (int)($tItem['quiz_id'] ?? 0); ?>)" 
                             style="background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;padding:7px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(79,70,229,0.25);transition:background 0.2s;">
                       <i class="fa fa-graduation-cap"></i> View Study Plan
                     </button>
@@ -1140,8 +1056,8 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
 
     </div>
+    <footer class="sd-footer" style="margin-top:28px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">CenLearn</footer>
   </div>
-  <footer class="sd-footer">CenLearn</footer>
 </div>
 
 <!-- ── Past Study Plans & Learning Recommendations Modal ── -->
@@ -1676,7 +1592,7 @@ function toggleStudyPlanActivity(actId, isChecked) {
 }
 
 // Open Topic Study Plan Modal for specific class & topic (Section 9, 10, 20)
-function openClassTopicStudyPlan(classId, topicTitle) {
+function openClassTopicStudyPlan(classId, topicTitle, quizId) {
   $('#tspmClassBadge').text('Class #' + classId);
   $('#tspmSubjectCode').text('');
   $('#topicStudyPlanModalLabel').text(topicTitle);
@@ -1693,7 +1609,8 @@ function openClassTopicStudyPlan(classId, topicTitle) {
   $.getJSON(targetUrl, {
     action: 'get_topic_study_plan',
     class_id: classId,
-    topic: topicTitle
+    topic: topicTitle,
+    quiz_id: quizId || 0
   }, function(res) {
     if (!res || !res.success || !res.plan) {
       $('#topicStudyPlanModalBody').html(
@@ -1747,10 +1664,13 @@ function openClassTopicStudyPlan(classId, topicTitle) {
             '</div>';
 
     // Metrics Grid
+    var masteryValue = (p.current_mastery === null || p.current_mastery === undefined || p.current_mastery === '')
+      ? 'No quiz yet'
+      : (p.current_mastery + '%');
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px;margin-bottom:14px;">' +
             '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
-            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-tachometer"></i> Current Mastery</div>' +
-            '    <div style="font-size:18px;font-weight:800;color:' + priClr + ';margin-top:2px;">' + (p.current_mastery || p.baseline_score || '70.0') + '%</div>' +
+            '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-tachometer"></i> Quiz Score</div>' +
+            '    <div style="font-size:18px;font-weight:800;color:' + priClr + ';margin-top:2px;">' + masteryValue + '</div>' +
             '  </div>' +
             '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;">' +
             '    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;"><i class="fa fa-bullseye"></i> Target Mastery</div>' +
@@ -1766,17 +1686,11 @@ function openClassTopicStudyPlan(classId, topicTitle) {
             '  </div>' +
             '</div>';
 
-    // Rationale & Learning Objective
-    html += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:14px;">' +
-            '  <div style="font-size:12.5px;color:#334155;line-height:1.55;margin-bottom:8px;">' +
-            '    <strong style="color:#0f172a;"><i class="fa fa-question-circle" style="color:#6366f1;"></i> Why this recommendation?</strong><br>' +
-            '    ' + $('<div>').text(p.reason || 'Recommended based on your recent quiz and assignment performance.').html() +
-            '  </div>' +
-            '  <div style="font-size:12.5px;color:#334155;line-height:1.55;padding-top:8px;border-top:1px dashed #e2e8f0;">' +
-            '    <strong style="color:#0f172a;"><i class="fa fa-bullseye" style="color:#059669;"></i> Learning Objective:</strong><br>' +
-            '    ' + $('<div>').text(p.learning_objective || 'Achieve competency on core concepts.').html() +
-            '  </div>' +
-            '</div>';
+    if (p.evidence === false) {
+      html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:#475569;">' +
+              $('<div>').text(p.why_low || 'Take a quiz in this class before a study plan is generated.').html() +
+              '</div>';
+    }
 
     // Connected Instructor Module Card
     if (p.connected_module && p.connected_module.id) {
@@ -1795,7 +1709,7 @@ function openClassTopicStudyPlan(classId, topicTitle) {
               '    </div>' +
               '  </div>' +
               '  <div>' +
-              '    <a href="class_modules?class_id=' + classId + '&module_id=' + cMod.id + '" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:8px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:7px;box-shadow:0 2px 8px rgba(79,70,229,0.3);">' +
+              '    <a href="module_view?id=' + cMod.id + '" target="_blank" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:8px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:7px;box-shadow:0 2px 8px rgba(79,70,229,0.3);">' +
               '      <i class="fa fa-book"></i> Study Module Materials' +
               '    </a>' +
               '  </div>' +
@@ -1818,9 +1732,8 @@ function openClassTopicStudyPlan(classId, topicTitle) {
               '    </div>' +
               '  </div>' +
               '  <div style="font-size:12.5px;color:#334155;line-height:1.55;">' + $('<div>').text(ws.summary).html() + '</div>' +
-              (ws.quiz_id ? '  <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #fed7aa;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
-                            '    <span style="font-size:11.5px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Connected Assessment: <strong>' + $('<div>').text(ws.quiz_title).html() + '</strong></span>' +
-                            '    <a href="quiz_start?id=' + ws.quiz_id + '" style="font-size:11px;font-weight:800;color:#c2410c;background:#fff;border:1px solid #fdba74;padding:4px 10px;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-pencil-square-o"></i> Retake / Practice Quiz</a>' +
+              (ws.quiz_title ? '  <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #fed7aa;">' +
+                            '    <span style="font-size:11.5px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Reviewed assessment: <strong>' + $('<div>').text(ws.quiz_title).html() + '</strong>. The practice quiz is in step 3.</span>' +
                             '  </div>' : '') +
               '</div>';
     }
@@ -1839,10 +1752,11 @@ function openClassTopicStudyPlan(classId, topicTitle) {
 
     if (todaysTask) {
       html += '<div style="font-size:16px;font-weight:800;color:#fff;margin-bottom:5px;">' + $('<div>').text(todaysTask.title).html() + '</div>' +
-              '<div style="font-size:12.5px;color:#cbd5e1;line-height:1.55;margin-bottom:12px;">' + $('<div>').text(todaysTask.description).html() + '</div>' +
+              '<div style="font-size:12.5px;color:#cbd5e1;line-height:1.55;margin-bottom:12px;white-space:pre-wrap;">' + $('<div>').text(todaysTask.description).html() + '</div>' +
               '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
-              (todaysTask.module_id ? '  <a href="class_modules?class_id=' + classId + '&module_id=' + todaysTask.module_id + '" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(79,70,229,0.3);"><i class="fa fa-book"></i> Read Uploaded Module</a>' : '') +
-              (todaysTask.quiz_id ? '  <a href="quiz_start?id=' + todaysTask.quiz_id + '" style="background:#10b981;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fa fa-pencil-square-o"></i> Take Assessment Quiz</a>' : '') +
+              (todaysTask.module_id ? '  <a href="module_view?id=' + todaysTask.module_id + '" target="_blank" style="background:#4f46e5;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(79,70,229,0.3);"><i class="fa fa-book"></i> Read Uploaded Module</a>' : '') +
+              (todaysTask.activity_type === 'REASSESSMENT' && todaysTask.quiz_id ? '  <a href="quizzes?take=' + todaysTask.quiz_id + '" style="background:#10b981;color:#fff;font-weight:800;font-size:12px;padding:7px 16px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fa fa-pencil-square-o"></i> Take Practice Quiz</a>' : '') +
+              (todaysTask.practice_pct !== null && todaysTask.practice_pct !== undefined ? '  <span style="font-size:12px;font-weight:800;color:#a7f3d0;">Score: ' + todaysTask.practice_score + '/' + todaysTask.practice_total + ' (' + todaysTask.practice_pct + '%)</span>' : '') +
               '  <button type="button" onclick="toggleModalStudyPlanActivity(' + todaysTask.id + ', true, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.25);font-weight:700;font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-check"></i> Mark Step Complete</button>' +
               '</div>';
     } else {
@@ -1868,20 +1782,30 @@ function openClassTopicStudyPlan(classId, topicTitle) {
       var sBadge = act.step_badge || 'STEP ' + (act.step_number || (j + 1));
       var badgeClr = act.activity_type === 'MODULE_REVIEW' ? '#4f46e5' : (act.activity_type === 'REASSESSMENT' ? '#059669' : '#d97706');
       var badgeBg = act.activity_type === 'MODULE_REVIEW' ? '#ede9fe' : (act.activity_type === 'REASSESSMENT' ? '#d1fae5' : '#fef3c7');
+      var earlierStepsDone = true;
+      for (var prev = 0; prev < j; prev++) {
+        if (!activities[prev].completed) earlierStepsDone = false;
+      }
+      var practiceReady = act.activity_type === 'REASSESSMENT' && act.quiz_id && earlierStepsDone;
+      var scoreLabel = (act.practice_pct !== null && act.practice_pct !== undefined)
+        ? '<span style="font-size:10.5px;font-weight:800;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:4px;padding:3px 8px;">Score: ' + act.practice_score + '/' + act.practice_total + ' (' + act.practice_pct + '%)</span>'
+        : '';
 
-      html += '    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:' + (isDone ? '#f8fafc' : '#f1f5f9') + ';border:1px solid #e2e8f0;opacity:' + (isDone ? '0.75' : '1') + ';text-decoration:' + (isDone ? 'line-through' : 'none') + ';">' +
+      html += '    <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:' + (isDone ? '#f8fafc' : '#f1f5f9') + ';border:1px solid #e2e8f0;opacity:' + (isDone ? '0.75' : '1') + ';">' +
               '      <input type="checkbox" ' + (isDone ? 'checked' : '') + ' onchange="toggleModalStudyPlanActivity(' + act.id + ', this.checked, ' + classId + ', \'' + topicTitle.replace(/'/g, "\\'") + '\')" style="width:16px;height:16px;cursor:pointer;accent-color:#4f46e5;">' +
               '      <div style="flex:1;">' +
               '        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-              '          <strong style="font-size:12.5px;color:#0f172a;">' + $('<div>').text(act.title).html() + '</strong>' +
+              '          <strong style="font-size:12.5px;color:#0f172a;text-decoration:' + (isDone ? 'line-through' : 'none') + ';">' + $('<div>').text(act.title).html() + '</strong>' +
               '          <span style="font-size:9.5px;font-weight:800;background:' + badgeBg + ';color:' + badgeClr + ';padding:2px 6px;border-radius:4px;">' + $('<div>').text(sBadge).html() + '</span>' +
               '          <span style="font-size:10.5px;color:#64748b;"><i class="fa fa-clock-o"></i> ~' + act.estimated_minutes + 'm</span>' +
               '        </div>' +
-              '        <div style="font-size:11px;color:#475569;margin-top:2px;">' + $('<div>').text(act.description).html() + '</div>' +
+              '        <div style="font-size:11px;color:#475569;margin-top:2px;white-space:pre-wrap;">' + $('<div>').text(act.description).html() + '</div>' +
               '      </div>' +
               '      <div style="display:flex;align-items:center;gap:6px;">' +
-              (act.module_id ? '        <a href="class_modules?class_id=' + classId + '&module_id=' + act.module_id + '" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>' : '') +
-              (act.quiz_id ? '        <a href="quiz_start?id=' + act.quiz_id + '" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>' : '') +
+              (act.module_id && act.activity_type !== 'REASSESSMENT' ? '        <a href="module_view?id=' + act.module_id + '" target="_blank" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>' : '') +
+              (practiceReady ? '        <a href="quizzes?take=' + act.quiz_id + '" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>' : '') +
+              (act.activity_type === 'REASSESSMENT' && act.quiz_id && !earlierStepsDone ? '        <span style="font-size:10.5px;font-weight:700;color:#94a3b8;padding:3px 8px;background:#fff;border:1px solid #e2e8f0;border-radius:4px;">Finish earlier steps first</span>' : '') +
+              scoreLabel +
               '      </div>' +
               '    </div>';
     }
@@ -1964,6 +1888,17 @@ setInterval(function(){
     $('#liveBannerContainer').html(html);
   });
 }, 10000);
+
+// Forward mouse wheel from pinned Profile Hero to scrollable dashboard content
+(function(){
+  var heroPinned = document.querySelector('.sd-hero-pinned');
+  var sdScroll = document.getElementById('sdContentScroll');
+  if (heroPinned && sdScroll) {
+    heroPinned.addEventListener('wheel', function(e) {
+      sdScroll.scrollTop += e.deltaY;
+    }, { passive: true });
+  }
+})();
 </script>
 </body>
 </html>

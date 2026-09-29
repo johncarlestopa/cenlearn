@@ -104,15 +104,20 @@ $iceServersJson = json_encode($iceServers);
     /* ── Dashboard panel ── */
     #dashPanel {
       position: absolute; inset: 0;
-      overflow-y: auto; padding: 24px;
-      display: flex; flex-direction: column; gap: 20px;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
     }
     .lc-card {
       background: #111827; border: 1px solid rgba(255,255,255,.07);
-      border-radius: 16px; overflow: hidden;
+      border-radius: 16px;
+    }
+    .lc-card-hdr-wrap {
+      flex-shrink: 0;
     }
     .lc-card-hdr {
-      padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 15px 20px;
       display: flex; align-items: center; justify-content: space-between;
     }
     .lc-card-hdr h3 {
@@ -120,7 +125,43 @@ $iceServersJson = json_encode($iceServers);
       display: flex; align-items: center; gap: 8px;
     }
     .lc-card-hdr h3 i { color: <?php echo $accent; ?>; }
-    .lc-card-body { padding: 16px 20px; }
+    .lc-card-sessions {
+      flex: 1; min-height: 0;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .lc-card-sessions .lc-card-body {
+      flex: 1; min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px 20px;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scroll-behavior: smooth;
+    }
+    /* Sessions scrollbar */
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-track {
+      background: rgba(10, 15, 30, 0.7);
+      border-radius: 8px;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      border: 2px solid rgba(10, 15, 30, 0.7);
+      background-clip: padding-box;
+      transition: background 0.2s ease;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-thumb:hover {
+      background: <?php echo $accent; ?>;
+    }
+    .lc-card-sessions .lc-card-body {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.25) rgba(10, 15, 30, 0.7);
+    }
 
     /* ── Session cards ── */
     .sess-card {
@@ -596,14 +637,17 @@ $iceServersJson = json_encode($iceServers);
     .tile-avatar {
       position: absolute; inset: 0; display: none; flex-direction: column;
       align-items: center; justify-content: center; gap: 10px;
-      background: #0d1424; z-index: 2;
+      background: #0d1424; z-index: 5;
     }
     .video-tile.cam-off-state .tile-avatar {
       display: flex !important;
+      z-index: 5 !important;
     }
     .video-tile.cam-off-state video {
+      display: none !important;
       opacity: 0 !important;
-      pointer-events: none;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
     .tile-avatar .av-ring {
       width: 68px; height: 68px; border-radius: 50%;
@@ -616,15 +660,20 @@ $iceServersJson = json_encode($iceServers);
       font-size: 12px; font-weight: 600; color: rgba(255,255,255,.55);
       max-width: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .tile-avatar .av-camoff {
+      display: none; font-size: 11px; font-weight: 700; color: #fecaca;
+      background: rgba(127,29,29,.55); padding: 3px 10px; border-radius: 99px;
+    }
+    .video-tile.cam-off-state .av-camoff { display: block !important; }
     .tile-label {
-      position: absolute; bottom: 9px; left: 10px; z-index: 3;
+      position: absolute; bottom: 9px; left: 10px; z-index: 6;
       background: rgba(0,0,0,.65); color: #fff; padding: 3px 10px;
       border-radius: 99px; font-size: 11px; font-weight: 600;
       backdrop-filter: blur(4px); display: flex; align-items: center; gap: 5px;
     }
     .tile-label .role-dot { width: 6px; height: 6px; border-radius: 50%; background: <?php echo $accent; ?>; }
     .tile-mic-off {
-      position: absolute; bottom: 6px; right: 6px; z-index: 3;
+      position: absolute; bottom: 6px; right: 6px; z-index: 6;
       background: rgba(239,68,68,.9); color: #fff; padding: 2px 6px;
       border-radius: 99px; font-size: 8.5px; font-weight: 700;
       display: none; align-items: center; gap: 3px; backdrop-filter: blur(8px);
@@ -635,7 +684,7 @@ $iceServersJson = json_encode($iceServers);
     .tile-mic-off.show { display: flex; }
     .tile-mic-off i { font-size: 8.5px; }
     .tile-away {
-      position: absolute; top: 6px; left: 6px; z-index: 3;
+      position: absolute; top: 6px; left: 6px; z-index: 6;
       padding: 2px 6px; border-radius: 99px; font-size: 8.5px; font-weight: 700;
       color: #fff; display: none; align-items: center; gap: 3px;
       backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.2);
@@ -1392,11 +1441,11 @@ $iceServersJson = json_encode($iceServers);
     /* ── Responsive: Phone (≤600px) ── */
     @media (max-width: 600px) {
 
-      #dashPanel { padding: 12px; gap: 12px; }
+      #dashPanel { padding: 12px; gap: 10px; }
       .lc-card { border-radius: 12px; }
       .lc-card-hdr { padding: 10px 14px; }
       .lc-card-hdr h3 { font-size: 13px; }
-      .lc-card-body { padding: 12px 14px; }
+      .lc-card-sessions .lc-card-body { padding: 12px 14px; }
       .sess-card { padding: 10px 12px; gap: 8px; flex-direction: column; align-items: flex-start; }
       .sess-actions { width: 100%; display: flex; gap: 6px; margin-top: 4px; }
       .btn-lc { padding: 5px 10px; font-size: 11px; height: 28px; }
@@ -1794,10 +1843,10 @@ $iceServersJson = json_encode($iceServers);
 <div class="lc-main" id="lcMain">
 
   <!-- Dashboard panel -->
-  <div id="dashPanel">
+  <div id="dashPanel" tabindex="0" style="outline:none;">
 
-    <!-- Sessions card -->
-    <div class="lc-card">
+    <!-- Top Action / Header Bar (Separated from scroll) -->
+    <div class="lc-card lc-card-hdr-wrap">
       <div class="lc-card-hdr">
         <h3><i class="fa fa-video-camera"></i> Online Classes</h3>
         <?php if($isTeacher): ?>
@@ -1806,6 +1855,10 @@ $iceServersJson = json_encode($iceServers);
         </button>
         <?php endif; ?>
       </div>
+    </div>
+
+    <!-- Sessions list card (Scrollable area) -->
+    <div class="lc-card lc-card-sessions">
       <div class="lc-card-body" id="sessListWrap">
         <?php if(empty($sessions)): ?>
         <div class="empty-state">
@@ -1818,7 +1871,7 @@ $iceServersJson = json_encode($iceServers);
           $attQ = $conn->query("SELECT COUNT(*) AS c FROM live_attendance WHERE session_id={$s['id']}");
           $attCount = $attQ->fetch_assoc()['c'];
         ?>
-        <div class="sess-card">
+        <div class="sess-card" id="sessCard_<?php echo $s['id']; ?>" data-session-id="<?php echo $s['id']; ?>">
           <div class="sess-dot <?php echo $s['status']; ?>"></div>
           <div class="sess-info">
             <div class="sess-title"><?php echo htmlspecialchars(str_ireplace('Live Class', 'Online Class', $s['title'] ?: 'Online Class')); ?></div>
@@ -1837,7 +1890,6 @@ $iceServersJson = json_encode($iceServers);
             <?php if($isTeacher): ?>
               <?php if($s['status']==='scheduled'): ?>
               <button class="btn-lc accent sm" onclick="startSession(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars($s['room_id'] ?? ''); ?>')"><i class="fa fa-play"></i> Start</button>
-              <button class="btn-lc ghost sm" onclick="deleteSession(<?php echo $s['id']; ?>)"><i class="fa fa-trash"></i></button>
               <?php elseif($s['status']==='live'): ?>
               <button class="btn-lc accent sm" onclick="joinCall(<?php echo $s['id']; ?>,'<?php echo $s['room_id']; ?>')"><i class="fa fa-video-camera"></i> Join</button>
               <button class="btn-lc red sm" onclick="endSession(<?php echo $s['id']; ?>)"><i class="fa fa-stop"></i> End</button>
@@ -1845,6 +1897,7 @@ $iceServersJson = json_encode($iceServers);
               <?php if($s['status']==='ended' || $s['status']==='live'): ?>
               <button class="btn-lc blue sm" onclick="viewAttendance(<?php echo $s['id']; ?>,'<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $s['title']?:'Online Class'))); ?>')"><i class="fa fa-list"></i> Attendance</button>
               <?php endif; ?>
+              <button class="btn-lc ghost sm" onclick="deleteSession(<?php echo $s['id']; ?>, this)" title="Delete Session"><i class="fa fa-trash"></i></button>
             <?php else: ?>
               <?php if($s['status']==='live'): ?>
               <button class="btn-lc accent sm" onclick="joinAsStudent(<?php echo $s['id']; ?>,'<?php echo $s['room_id']; ?>')"><i class="fa fa-sign-in"></i> Join</button>
@@ -2480,10 +2533,9 @@ async function _applyQualityToPeers(tier){
           if(isScreen){
             // Screen sharing optimization: adaptive bitrate to prevent network bufferbloat on slide transitions
             enc.maxBitrate            = sbr;
-            enc.maxFramerate          = 60;
+            enc.maxFramerate          = 24;
             enc.scaleResolutionDownBy = 1;
-            // Preserve motion/detail for screen playback instead of sacrificing frames.
-            enc.degradationPreference = 'maintain-framerate';
+            enc.degradationPreference = 'balanced';
             try { enc.priority = 'high'; } catch(e) {}
             try { enc.networkPriority = 'high'; } catch(e) {}
             // Keep a single stream for predictable performance in full-mesh classrooms.
@@ -2671,18 +2723,28 @@ function scheduleSession(){
     present_threshold: presentThresh,
     late_threshold: lateThresh
   }, function(r){
-    if(r.success){
+    $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
+    if(r && r.success){
       closeModal('scheduleModal');
-      location.reload();
+      refreshSessList();
+      showToast('Online class saved.', 'green');
     }
     else {
-      $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
-      showSchedAlert(r.msg || 'Failed to schedule.');
+      showSchedAlert((r && r.msg) || 'Failed to schedule.');
     }
   }, 'json').fail(function(){
     $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
     showSchedAlert('Network error. Please try again.');
   });
+}
+
+function refreshSessList(){
+  $.get('live_handler.php', {action:'sessions_list', class_id:CLASS_ID, _ts:Date.now()}, function(r){
+    if(r && r.html){
+      var wrap = document.getElementById('sessListWrap');
+      if(wrap) wrap.innerHTML = r.html;
+    }
+  }, 'json');
 }
 function showSchedAlert(msg){
   var el = document.getElementById('scheduleAlert');
@@ -2829,43 +2891,59 @@ function endSession(sessionId){
         });
       }
       try { sessionStorage.removeItem('cenlearn_active_live_' + CLASS_ID); } catch(e){}
-      $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
-        done();
-        if(r.success){
-          setTimeout(function(){
-            if(inCall) stopCall();
-            location.reload();
-          }, 300);
-        } else {
-          showToast(r.msg || 'Failed to end.', 'red');
+      try {
+        var formData = new FormData();
+        formData.append('action', 'end');
+        formData.append('session_id', sessionId);
+        if(navigator.sendBeacon){
+          navigator.sendBeacon('live_handler.php', formData);
         }
+      } catch(e){}
+      done();
+      if(inCall) stopCall();
+      showToast('Ending online class...', 'blue');
+      $.post('live_handler.php', {action:'end', session_id:sessionId}, function(r){
+        refreshSessList();
+        showToast('Online class ended.', 'green');
       }, 'json').fail(function() {
-        done();
-        setTimeout(function(){
-          if(inCall) stopCall();
-          location.reload();
-        }, 300);
+        refreshSessList();
       });
     }
   });
 }
 
-function deleteSession(sessionId){
+function deleteSession(sessionId, btn){
   showLiveConfirm({
     type: 'danger',
     icon: 'fa-trash',
-    title: 'Delete Scheduled Session?',
-    desc: 'Are you sure you want to delete this scheduled session? <strong>This action cannot be undone.</strong>',
+    title: 'Delete Online Class Session?',
+    desc: 'Are you sure you want to delete this online class session? <strong>This will automatically delete it from the database and cannot be undone.</strong>',
     confirmText: 'Yes, Delete',
     confirmClass: 'lc-dialog-btn-confirm-danger',
     confirmIcon: 'fa-trash',
     onConfirm: function(done) {
       $.post('live_handler.php', {action:'delete_session', session_id:sessionId}, function(r){
         done();
-        if(r.success) {
-          location.reload();
+        if(r && r.success) {
+          // Dynamic removal without full page reload
+          var card = (btn && btn.closest) ? btn.closest('.sess-card') : (document.getElementById('sessCard_' + sessionId) || document.querySelector('[data-session-id="' + sessionId + '"]'));
+          if(card) {
+            $(card).slideUp(250, function() {
+              $(this).remove();
+              var wrap = document.getElementById('sessListWrap');
+              if(wrap && wrap.querySelectorAll('.sess-card').length === 0) {
+                wrap.innerHTML = '<div class="empty-state">'
+                  + '<i class="fa fa-video-camera"></i>'
+                  + (IS_TEACHER ? 'No online classes yet. Schedule your first online class.' : 'No online classes scheduled yet.')
+                  + '</div>';
+              }
+            });
+          } else {
+            refreshSessList();
+          }
+          showToast('Online class session deleted successfully.', 'green');
         } else {
-          showToast(r.msg || 'Failed to delete session.', 'red');
+          showToast((r && r.msg) ? r.msg : 'Failed to delete session.', 'red');
         }
       }, 'json').fail(function() {
         done();
@@ -2916,7 +2994,9 @@ function viewAttendance(sessionId, title){
     });
     html += '</tbody></table>';
     document.getElementById('attModalBody').innerHTML = html;
-  }, 'json');
+  }, 'json').fail(function(){
+    document.getElementById('attModalBody').innerHTML = '<p style="color:#ef4444;padding:16px;">Could not load attendance. Please try again.</p>';
+  });
 }
 
 /* ── Auto-refresh sessions list when NOT in call ── */
@@ -3207,6 +3287,7 @@ function setPeerCamState(tileId, isOn){
     if(av) av.style.display = 'none';
     if(vid){
       vid.style.display = 'block';
+      vid.style.visibility = 'visible';
       vid.style.opacity = '1';
       vid.style.pointerEvents = 'auto';
       if(vid.srcObject && vid.paused){
@@ -3214,14 +3295,18 @@ function setPeerCamState(tileId, isOn){
       }
     }
   } else {
-    // Keep decoding alive in background so when camera turns on, incoming frames render instantly
-    // Never set display:none on WebRTC video element as it halts browser hardware/software decoding pipeline
+    // When camera is off, hide video completely to prevent GPU compositor black overlays
     if(vid){
-      vid.style.display = 'block';
+      vid.style.display = 'none';
+      vid.style.visibility = 'hidden';
       vid.style.opacity = '0';
       vid.style.pointerEvents = 'none';
     }
-    if(av) av.style.display = 'flex';
+    if(av){
+      av.style.display = 'flex';
+      var camBadge = av.querySelector('.av-camoff');
+      if(camBadge) camBadge.style.display = 'block';
+    }
   }
 }
 
@@ -3260,8 +3345,18 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   avatar.className = 'tile-avatar';
   avatar.id = 'avatar_' + tileId;
   avatar.style.display = (isLocal && !camOn) ? 'flex' : 'none';
-  var init = (name || 'Student').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0, 2).toUpperCase();
-  avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + escHtml(name || 'Student') + '</div>';
+  var cleanName = (name || 'Student').replace(/\s*\([^)]*\)/g, '').trim();
+  var nameParts = cleanName.split(/\s+/).filter(Boolean);
+  var init = '';
+  if(nameParts.length >= 2){
+    init = (nameParts[0][0] || '') + (nameParts[nameParts.length - 1][0] || '');
+  } else if(nameParts.length === 1){
+    init = nameParts[0].substring(0, 2);
+  } else {
+    init = 'ST';
+  }
+  init = init.toUpperCase();
+  avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + escHtml(name || 'Student') + '</div><div class="av-camoff">Camera off</div>';
   tile.appendChild(avatar);
 
   /* Reconnecting overlay */
@@ -3283,13 +3378,15 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     } else {
       video.classList.remove('portrait');
     }
-    // If video has valid decodable frames, reveal video immediately unless cam is explicitly off
+    // If cam is explicitly turned off or local cam is off, DO NOT touch avatar or force video display
+    if(tile.classList.contains('cam-off-state') || (isLocal && !camOn)) return;
+
+    // If video has valid decodable frames, reveal video immediately
     if(video.videoWidth > 0 && video.videoHeight > 0){
-      if(!tile.classList.contains('cam-off-state')){
-        avatar.style.display = 'none';
-        video.style.display  = 'block';
-        video.style.opacity  = '1';
-      }
+      avatar.style.display = 'none';
+      video.style.display  = 'block';
+      video.style.visibility = 'visible';
+      video.style.opacity  = '1';
     }
   };
 
@@ -3360,14 +3457,19 @@ function addTile(stream, name, isLocal, tileId, studentCode){
       if(!st) return;
       var vTracks = st.getVideoTracks();
       vTracks.forEach(function(vt){
+        vt.addEventListener('mute', function(){
+          setPeerCamState(tileId, false);
+        });
         vt.addEventListener('unmute', function(){
-          tile.classList.remove('cam-off-state');
-          avatar.style.display = 'none';
-          video.style.display  = 'block';
-          video.style.opacity  = '1';
+          // Prevent local unmute events or initial track buffering from overriding user's Cam Off setting
+          if(isLocal && !camOn) return;
+          setPeerCamState(tileId, true);
           video.play().catch(function(){});
           checkOrientation();
         });
+        if(vt.muted || vt.enabled === false){
+          setPeerCamState(tileId, false);
+        }
       });
     }
     _bindTracks(stream);
@@ -3378,6 +3480,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
         tile.classList.remove('cam-off-state');
         avatar.style.display = 'none';
         video.style.display  = 'block';
+        video.style.visibility = 'visible';
         video.style.opacity  = '1';
         video.play().catch(function(){});
         _bindTracks(stream);
@@ -3391,8 +3494,18 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     }
   }
 
+  // Accurately initialize video/avatar state
+  var vTracks = stream ? stream.getVideoTracks() : [];
+  var hasActiveVideo = vTracks.length > 0 && vTracks.some(function(t){ return t.enabled && !t.muted; });
   if(isLocal){
-    setPeerCamState('local', camOn);
+    if(vTracks.length === 0 || !vTracks[0].enabled){
+      camOn = false;
+      var bCam = document.getElementById('btnCam'); if(bCam) bCam.className = 'ctrl-btn';
+      var cIco = document.getElementById('camIcon'); if(cIco) cIco.className = 'fa fa-ban';
+    }
+    setPeerCamState('local', camOn && hasActiveVideo);
+  } else {
+    setPeerCamState(tileId, hasActiveVideo);
   }
 
   updateGrid();
@@ -3768,7 +3881,9 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
         var vid = tile.querySelector('video');
         if(vid && vid.srcObject && vid.paused) vid.play().catch(function(){});
         if(vid && vid.videoWidth > 0 && vid.videoHeight > 0){
-          setPeerCamState(peerId, true);
+          if(!tile.classList.contains('cam-off-state')){
+            setPeerCamState(peerId, true);
+          }
         }
       }
     } else if(state === 'disconnected'){
@@ -3900,7 +4015,8 @@ function joinCall(sessionId, roomId){
           cleanupDuplicateTiles(call.peer, studentCode, name);
           peers[call.peer] = call;
           addTile(rs, name, false, call.peer, studentCode);
-          setPeerCamState(call.peer, true);
+          var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+          setPeerCamState(call.peer, hasVid);
           setupDataChannel(call, call.peer);
           capBitrate(call.peerConnection);
           watchLowLatencyReceiver(call.peerConnection);
@@ -4005,7 +4121,8 @@ function _teacherCallExistingStudents(sessionId){
               }
               cleanupDuplicateTiles(call.peer, p.user_code, p.name);
               addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
-              setPeerCamState(call.peer, true);
+              var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+              setPeerCamState(call.peer, hasVid);
               setupDataChannel(call, call.peer);
               capBitrate(call.peerConnection);
               watchLowLatencyReceiver(call.peerConnection);
@@ -4194,7 +4311,8 @@ function joinAsStudent(sessionId, roomId){
               existingVid.srcObject = rs;
               existingVid.play().catch(function(){});
               _attachRemoteAudio(rs, teacherCall.peer);
-              setPeerCamState(teacherCall.peer, true);
+              var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+              setPeerCamState(teacherCall.peer, hasVidExisting);
               setupDataChannel(teacherCall, teacherCall.peer);
               capBitrate(teacherCall.peerConnection);
               watchLowLatencyReceiver(teacherCall.peerConnection);
@@ -4205,7 +4323,8 @@ function joinAsStudent(sessionId, roomId){
           peers[teacherCall.peer] = teacherCall;
           var tDisplayName = (typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor';
           addTile(rs, tDisplayName, false, teacherCall.peer);
-          setPeerCamState(teacherCall.peer, true);
+          var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+          setPeerCamState(teacherCall.peer, hasVid);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
           watchLowLatencyReceiver(teacherCall.peerConnection);
@@ -4280,7 +4399,8 @@ function joinAsStudent(sessionId, roomId){
             existingVid.srcObject = rs;
             existingVid.play().catch(function(){});
             _attachRemoteAudio(rs, incomingCall.peer);
-            setPeerCamState(incomingCall.peer, true);
+            var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+            setPeerCamState(incomingCall.peer, hasVidExisting);
             setupDataChannel(incomingCall, incomingCall.peer);
             capBitrate(incomingCall.peerConnection);
             watchLowLatencyReceiver(incomingCall.peerConnection);
@@ -4290,7 +4410,8 @@ function joinAsStudent(sessionId, roomId){
         }
         peers[incomingCall.peer] = incomingCall;
         addTile(rs, resolvedTileName, false, incomingCall.peer, code);
-        setPeerCamState(incomingCall.peer, true);
+        var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+        setPeerCamState(incomingCall.peer, hasVid);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
         watchLowLatencyReceiver(incomingCall.peerConnection);
@@ -5464,8 +5585,15 @@ function toggleCam(){
             } catch(e){}
           }
         });
+        setPeerCamState('local', true);
       }
-    }).catch(function(err){ console.warn('[dynamic cam request failed]', err); });
+    }).catch(function(err){
+      console.warn('[dynamic cam request failed]', err);
+      camOn = false;
+      document.getElementById('camIcon').className = 'fa fa-ban';
+      document.getElementById('btnCam').className  = 'ctrl-btn';
+      setPeerCamState('local', false);
+    });
   } else {
     vTracks.forEach(function(t){ t.enabled = camOn; });
     if(camOn && vTracks.length > 0){
@@ -5549,11 +5677,10 @@ function toggleScreen(){
   if(!screenOn){
     navigator.mediaDevices.getDisplayMedia({
       video: {
-        /* Prefer the full monitor so Alt+Tab/app switching remains visible to viewers. */
-        displaySurface: "monitor",
-        width: { ideal: 1920, max: 1920 },
-        height: { ideal: 1080, max: 1080 },
-        frameRate: { ideal: 30, max: 60 },
+        displaySurface: { ideal: 'monitor' },
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1080 },
+        frameRate: { ideal: 15, max: 24 },
         cursor: 'motion'
       },
       audio: true
@@ -5601,7 +5728,7 @@ function toggleScreen(){
       var screenTrack = stream.getVideoTracks()[0];
       if(screenTrack){
         try{ screenTrack.contentHint = 'detail'; }catch(e){}
-        try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:30,max:60}}); }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:15,max:24}}); }catch(e){}
       }
       var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
@@ -5615,9 +5742,9 @@ function toggleScreen(){
               var bucket = _getPeerBucket();
               var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
               enc.maxBitrate = sbr;
-              enc.maxFramerate = 60;
+              enc.maxFramerate = 24;
               enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'maintain-resolution';
+              enc.degradationPreference = 'balanced';
               try { enc.priority = 'high'; } catch(e) {}
               try { enc.networkPriority = 'high'; } catch(e) {}
               try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
@@ -5730,9 +5857,9 @@ function _applyScreenTrackToPeer(call){
         var bucket = _getPeerBucket();
         var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
         enc.maxBitrate = sbr;
-        enc.maxFramerate = 60;
+        enc.maxFramerate = 24;
         enc.scaleResolutionDownBy = 1;
-        enc.degradationPreference = 'maintain-framerate';
+        enc.degradationPreference = 'balanced';
         try { enc.priority = 'high'; } catch(e) {}
         try { enc.networkPriority = 'high'; } catch(e) {}
         try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
@@ -5864,10 +5991,10 @@ function launchPowerPointScreenShare() {
       video: {
         /* Monitor capture is intentional: viewers follow whatever the presenter
            is currently showing on the selected monitor (PowerPoint, WPS, browser, etc.). */
-        displaySurface: "monitor",
-        width: { ideal: 1920, max: 1920 },
-        height: { ideal: 1080, max: 1080 },
-        frameRate: { ideal: 60, max: 60 },
+        displaySurface: { ideal: 'monitor' },
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1080 },
+        frameRate: { ideal: 15, max: 24 },
         cursor: 'motion'
       },
       audio: true
@@ -5954,7 +6081,7 @@ function launchPowerPointScreenShare() {
       var screenTrack = stream.getVideoTracks()[0];
       if(screenTrack){
         try{ screenTrack.contentHint = 'detail'; }catch(e){}
-        try{ screenTrack.applyConstraints({width:{ideal:1920,max:1920},height:{ideal:1080,max:1080},frameRate:{ideal:30,max:60}}); }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:15,max:24}}); }catch(e){}
       }
       var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
@@ -5968,9 +6095,9 @@ function launchPowerPointScreenShare() {
               var bucket = _getPeerBucket();
               var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
               enc.maxBitrate = sbr;
-              enc.maxFramerate = 60;
+              enc.maxFramerate = 24;
               enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'maintain-resolution';
+              enc.degradationPreference = 'balanced';
               try { enc.priority = 'high'; } catch(e) {}
               try { enc.networkPriority = 'high'; } catch(e) {}
               try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
@@ -6344,34 +6471,31 @@ function leaveCall(){
         if (_recState && _recState.isRecording) {
           try { stopScreenRecording(); } catch(e){}
         }
-        if(currentSessionId){
+        var sessId = currentSessionId;
+        if(sessId){
           // Broadcast session_ended to all connected peers immediately
           Object.keys(dataChannels).forEach(function(pid){
             var dc = dataChannels[pid];
             if(dc && dc.readyState === 'open'){
-              try { dc.send(JSON.stringify({type:'session_ended', sessionId:currentSessionId})); } catch(e){}
+              try { dc.send(JSON.stringify({type:'session_ended', sessionId:sessId})); } catch(e){}
             }
           });
-          $.post('live_handler.php', {action:'end', session_id:currentSessionId}, function(){
-            done();
-            setTimeout(function(){
-              stopCall();
-              showToast('Live session ended.', 'blue');
-              location.reload();
-            }, 200);
-          }, 'json').fail(function(){
-            done();
-            setTimeout(function(){
-              stopCall();
-              showToast('Live session ended.', 'blue');
-              location.reload();
-            }, 200);
-          });
-        } else {
-          done();
-          stopCall();
-          location.reload();
+          try {
+            var formData = new FormData();
+            formData.append('action', 'end');
+            formData.append('session_id', sessId);
+            if(navigator.sendBeacon){
+              navigator.sendBeacon('live_handler.php', formData);
+            }
+          } catch(e){}
+          $.post('live_handler.php', {action:'end', session_id:sessId});
         }
+        done();
+        stopCall();
+        showToast('Live session ended.', 'blue');
+        setTimeout(function(){
+          location.reload();
+        }, 150);
       }
     });
   } else {
@@ -7196,7 +7320,8 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
         existingVid.srcObject = rs;
         existingVid.play().catch(function(){});
         _attachRemoteAudio(rs, outCall.peer);
-        setPeerCamState(outCall.peer, true);
+        var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+        setPeerCamState(outCall.peer, hasVidExisting);
         setupDataChannel(outCall, outCall.peer);
         capBitrate(outCall.peerConnection);
         watchLowLatencyReceiver(outCall.peerConnection);
@@ -7205,7 +7330,8 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
       }
     }
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
-    setPeerCamState(outCall.peer, true);
+    var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+    setPeerCamState(outCall.peer, hasVid);
     setupDataChannel(outCall, outCall.peer);
     capBitrate(outCall.peerConnection);
     watchLowLatencyReceiver(outCall.peerConnection);
@@ -7299,9 +7425,8 @@ async function capBitrate(pc){
         var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track)) ||
                        (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
         if(isScreen){
-          // Screen sharing optimization: up to 60 FPS, maintain-framerate, high transmission priority
           enc.maxBitrate            = sbr;
-          enc.maxFramerate          = 60;
+          enc.maxFramerate          = 24;
           enc.scaleResolutionDownBy = 1;
           enc.degradationPreference = 'maintain-framerate';
           try { enc.priority = 'high'; } catch(e) {}
@@ -8094,6 +8219,7 @@ var _recState = {
 var _mediaRecorder = null;
 var _recStream = null;
 var _recDisplayStream = null;
+var _recOwnsDisplay = false;
 var _recAudioMixerContext = null;
 var _recChunks = [];
 var _recordedBlob = null;
@@ -8184,11 +8310,6 @@ function toggleScreenRecording() {
     showToast('Screen recording is only available for teachers.', 'blue');
     return;
   }
-  // Guard: browsers only support one getDisplayMedia stream at a time
-  if (!_recState.isRecording && (screenOn || (typeof pptState !== 'undefined' && pptState && pptState.active))) {
-    showToast('⚠️ Stop your screen share first before starting a recording.', 'red');
-    return;
-  }
   if (_recState.isRecording) {
     showLiveConfirm({
       type: 'warning',
@@ -8209,35 +8330,64 @@ function toggleScreenRecording() {
 }
 
 function startScreenRecording() {
+  var borrowed = null;
+  if (screenStream && screenStream.getVideoTracks().length && screenStream.getVideoTracks()[0].readyState === 'live') {
+    borrowed = screenStream;
+  } else if (typeof pptCanvasStream !== 'undefined' && pptCanvasStream && pptCanvasStream.getVideoTracks().length && pptCanvasStream.getVideoTracks()[0].readyState === 'live') {
+    borrowed = pptCanvasStream;
+  }
+  if (borrowed) {
+    _recOwnsDisplay = false;
+    _recDisplayStream = null;
+    _openRecorderOnStream(borrowed);
+    return;
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     showToast('Screen recording is not supported in this browser.', 'red');
     return;
   }
+  _requestRecordDisplay(true);
+}
 
-  // Request display capture (screen/window/tab)
+function _requestRecordDisplay(withAudio) {
   navigator.mediaDevices.getDisplayMedia({
     video: {
-      displaySurface: 'monitor',
-      width: { ideal: 1920, max: 1920 },
-      height: { ideal: 1080, max: 1080 },
-      frameRate: { ideal: 30, max: 60 },
+      displaySurface: { ideal: 'monitor' },
+      width: { ideal: 1280, max: 1920 },
+      height: { ideal: 720, max: 1080 },
+      frameRate: { ideal: 15, max: 24 },
       cursor: 'motion'
     },
-    audio: true
+    audio: !!withAudio
   }).then(function(dispStream) {
+    _recOwnsDisplay = true;
     _recDisplayStream = dispStream;
+    _openRecorderOnStream(dispStream);
+  }).catch(function(err) {
+    if (withAudio && err && err.name !== 'NotAllowedError' && err.name !== 'AbortError') {
+      _requestRecordDisplay(false);
+      return;
+    }
+    if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+      showToast('Screen recording cancelled.', 'blue');
+    } else {
+      showToast('Could not start screen recording: ' + ((err && err.message) || 'Permission denied'), 'red');
+    }
+  });
+}
+
+function _openRecorderOnStream(dispStream) {
     var videoTrack = dispStream.getVideoTracks()[0];
     if (!videoTrack) {
       showToast('No video track captured for recording.', 'red');
       return;
     }
 
-    // If teacher stops sharing from the browser's native banner
-    videoTrack.onended = function() {
-      if (_recState.isRecording) {
-        stopScreenRecording();
-      }
-    };
+    if (_recOwnsDisplay) {
+      videoTrack.onended = function() {
+        if (_recState.isRecording) stopScreenRecording();
+      };
+    }
 
     // Mix teacher mic + system audio
     var mixedAudio = _createMixedRecAudioStream(dispStream);
@@ -8302,14 +8452,6 @@ function startScreenRecording() {
     _startRecTimer();
 
     showToast('🔴 Screen recording started! Mic and screen audio are being captured.', 'green');
-  }).catch(function(err) {
-    if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
-      showToast('Screen recording cancelled.', 'blue');
-    } else {
-      console.warn('[Screen Recording start error]', err);
-      showToast('Could not start screen recording: ' + (err.message || 'Permission denied'), 'red');
-    }
-  });
 }
 
 function togglePauseScreenRecording() {
@@ -8596,6 +8738,45 @@ function saveRecordingToClassMaterials() {
     }
   });
 }
+
+// Keyboard and wheel scrolling delegation for Online Classes session list
+(function() {
+  window.addEventListener('wheel', function(e) {
+    if (document.body.classList.contains('in-call')) return;
+    var sw = document.getElementById('sessListWrap');
+    if (!sw || sw.offsetParent === null) return;
+    if (e.target && e.target.closest && e.target.closest('.lc-modal-body, .lc-chat-messages, #connOverlayBody, .reactions-bar-popover, .lc-more-popover')) return;
+    if (!sw.contains(e.target)) {
+      sw.scrollTop += e.deltaY;
+    }
+  }, { passive: true });
+
+  document.addEventListener('keydown', function(e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+    if (document.body.classList.contains('in-call')) return;
+    if (document.querySelector('.lc-modal-overlay.show, .lc-modal-overlay[style*="display: block"], .lc-modal-overlay[style*="display: flex"]')) return;
+
+    var sw = document.getElementById('sessListWrap');
+    if (!sw || sw.offsetParent === null) return;
+
+    if (e.key === 'ArrowDown') {
+      sw.scrollTop += 60;
+    } else if (e.key === 'ArrowUp') {
+      sw.scrollTop -= 60;
+    } else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+      e.preventDefault();
+      sw.scrollTop += (sw.clientHeight * 0.8);
+    } else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
+      e.preventDefault();
+      sw.scrollTop -= (sw.clientHeight * 0.8);
+    } else if (e.key === 'Home') {
+      sw.scrollTop = 0;
+    } else if (e.key === 'End') {
+      sw.scrollTop = sw.scrollHeight;
+    }
+  });
+})();
 </script>
 </body>
 </html>

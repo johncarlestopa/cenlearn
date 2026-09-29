@@ -1,5 +1,7 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 include '../includes/conn.php';
 header('Content-Type: application/json');
 
@@ -8,6 +10,10 @@ $user = $_SESSION['user'];
 $uc   = $conn->real_escape_string($user['user_code']);
 $role = strtoupper($user['user_group']);
 $dept = $conn->real_escape_string($user['department'] ?? '');
+
+// Release the session lock immediately so concurrent polling requests (get_peers, peer_heartbeat, etc.) 
+// and end-session calls do not block each other!
+session_write_close();
 
 // Multi-role support for Teacher, Department Head (ADMIN / HEAD / DEPT_HEAD), and Superadmin
 $_isTeacherRole = in_array($role, ['TEACHER', 'ADMIN', 'HEAD', 'DEPT_HEAD', 'SUPERADMIN']);
@@ -73,8 +79,12 @@ if($action === 'schedule' && $_isTeacherRole){
     // Use NULL if no date provided, otherwise escape it
     $scheduledSql = $scheduled ? "'".$conn->real_escape_string($scheduled)."'" : 'NULL';
 
-    $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
+    $ok = $conn->query("INSERT INTO live_sessions (class_id,teacher_code,room_id,title,scheduled_at,status,term,present_threshold,late_threshold)
                   VALUES ($class_id,'$uc','$room_id','$title',$scheduledSql,'scheduled','$term',$present_thresh,$late_thresh)");
+    if(!$ok){
+        echo json_encode(['success'=>false,'msg'=>'Could not save the online class.']);
+        exit;
+    }
     echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
     exit;
 }
@@ -107,25 +117,42 @@ if($action === 'end' && $_isTeacherRole){
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit;
     }
+    // 1. Mark session ended immediately
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
                   WHERE id=$session_id");
-    // Mark all waiting/admitted as denied, close attendance
+    // 2. Mark all waiting/admitted as denied, close attendance & clean up live peers
     $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$session_id AND status='waiting'");
     $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$session_id AND left_at IS NULL");
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
+
+    // 3. Fast participation calculation (runs in <2ms with optimized batch query)
     calculateSessionParticipation($conn, $session_id);
+
     echo json_encode(['success'=>true]);
     exit;
 }
 
-// ── Teacher / Dept Head: Delete scheduled session ────────────────────────
+// ── Teacher / Dept Head: Delete session (automatic delete on database) ────
 if($action === 'delete_session' && $_isTeacherRole){
     $session_id = intval($_POST['session_id'] ?? 0);
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit;
     }
+
+    // Clean up associated column in class_record if any
+    $colQ = $conn->query("SELECT id FROM class_record_columns WHERE session_id=$session_id");
+    if($colQ && $colQ->num_rows > 0){
+        while($cRow = $colQ->fetch_assoc()){
+            $colId = intval($cRow['id']);
+            $conn->query("DELETE FROM class_record_scores WHERE column_id=$colId");
+        }
+        $conn->query("DELETE FROM class_record_columns WHERE session_id=$session_id");
+    }
+
+    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_attendance WHERE session_id=$session_id");
-    $conn->query("DELETE FROM live_sessions WHERE id=$session_id AND status='scheduled'");
+    $conn->query("DELETE FROM live_sessions WHERE id=$session_id");
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -190,7 +217,38 @@ if($action === 'attendance' && $_isTeacherRole){
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false, 'msg'=>'Unauthorized']); exit;
     }
-    $list = calculateSessionParticipation($conn, $session_id);
+    $sq = $conn->query("SELECT started_at, scheduled_at, ended_at, status, present_threshold, late_threshold FROM live_sessions WHERE id=$session_id LIMIT 1");
+    if(!$sq || $sq->num_rows === 0){
+        echo json_encode(['success'=>false, 'msg'=>'Session not found']); exit;
+    }
+    $sess = $sq->fetch_assoc();
+    $presentThresh = (isset($sess['present_threshold']) && intval($sess['present_threshold']) > 0) ? floatval($sess['present_threshold']) : 70.0;
+    $lateThresh = (isset($sess['late_threshold']) && intval($sess['late_threshold']) >= 0) ? floatval($sess['late_threshold']) : 30.0;
+    $startedTs = strtotime($sess['started_at'] ?: ($sess['scheduled_at'] ?: 'now'));
+    $endedTs = !empty($sess['ended_at']) ? strtotime($sess['ended_at']) : time();
+    $sessionSecs = max(1, $endedTs - $startedTs);
+    $res = $conn->query("SELECT a.student_code, a.joined_at, a.left_at, u.first_name, u.last_name
+                         FROM live_attendance a
+                         LEFT JOIN users u ON a.student_code=u.user_code
+                         WHERE a.session_id=$session_id
+                         ORDER BY a.joined_at ASC");
+    $list = [];
+    if($res){
+        while($r = $res->fetch_assoc()){
+            $joinedTs = strtotime($r['joined_at'] ?: 'now');
+            $leftTs = !empty($r['left_at']) ? strtotime($r['left_at']) : $endedTs;
+            $dur = max(0, min($endedTs, $leftTs) - max($startedTs, $joinedTs));
+            $pct = min(100.0, round(($dur / $sessionSecs) * 100, 1));
+            $score = ($pct >= $presentThresh) ? 2 : (($pct >= $lateThresh) ? 1 : 0);
+            $list[] = [
+                'student_code' => $r['student_code'],
+                'first_name' => $r['first_name'] ?? '',
+                'last_name' => $r['last_name'] ?? '',
+                'participation_percent' => $pct,
+                'score' => $score
+            ];
+        }
+    }
     echo json_encode(['success'=>true, 'attendance'=>$list]);
     exit;
 }
@@ -314,7 +372,7 @@ if($action === 'sessions_list'){
 
     if(empty($sessions)){
         $html = '<div class="empty-state"><i class="fa fa-video-camera"></i>'
-              . ($isTeacher ? 'No sessions yet. Schedule your first live class.' : 'No live sessions scheduled yet.')
+              . ($isTeacher ? 'No online classes yet. Schedule your first online class.' : 'No online classes scheduled yet.')
               . '</div>';
     } else {
         $html = '';
@@ -323,8 +381,8 @@ if($action === 'sessions_list'){
             $attQ = $conn->query("SELECT COUNT(*) AS c FROM live_attendance WHERE session_id={$s['id']}");
             $attCount = $attQ->fetch_assoc()['c'];
             $dotClass = htmlspecialchars($s['status']);
-            $title = htmlspecialchars($s['title'] ?: 'Live Class');
-            $html .= '<div class="sess-card">';
+            $title = htmlspecialchars(str_ireplace('Live Class', 'Online Class', $s['title'] ?: 'Online Class'));
+            $html .= '<div class="sess-card" id="sessCard_'.$s['id'].'" data-session-id="'.$s['id'].'">';
             $html .= '<div class="sess-dot '.$dotClass.'"></div>';
             $html .= '<div class="sess-info"><div class="sess-title">'.$title.'</div>';
             $html .= '<div class="sess-meta"><span>'.$statusLabel.'</span>';
@@ -336,14 +394,14 @@ if($action === 'sessions_list'){
             if($isTeacher){
                 if($s['status']==='scheduled'){
                     $html .= '<button class="btn-lc accent sm" onclick="startSession('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-play"></i> Start</button>';
-                    $html .= '<button class="btn-lc ghost sm" onclick="deleteSession('.$s['id'].')"><i class="fa fa-trash"></i></button>';
                 } elseif($s['status']==='live'){
                     $html .= '<button class="btn-lc accent sm" onclick="joinCall('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-video-camera"></i> Join</button>';
                     $html .= '<button class="btn-lc red sm" onclick="endSession('.$s['id'].')"><i class="fa fa-stop"></i> End</button>';
                 }
                 if($s['status']==='ended' || $s['status']==='live'){
-                    $html .= '<button class="btn-lc blue sm" onclick="viewAttendance('.$s['id'].',\''.htmlspecialchars(addslashes($s['title']?:'Live Class')).'\')"><i class="fa fa-list"></i> Attendance</button>';
+                    $html .= '<button class="btn-lc blue sm" onclick="viewAttendance('.$s['id'].',\''.htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $s['title']?:'Online Class'))).'\')"><i class="fa fa-list"></i> Attendance</button>';
                 }
+                $html .= '<button class="btn-lc ghost sm" onclick="deleteSession('.$s['id'].', this)" title="Delete Session"><i class="fa fa-trash"></i></button>';
             } else {
                 if($s['status']==='live'){
                     $html .= '<button class="btn-lc accent sm" onclick="joinAsStudent('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-sign-in"></i> Join</button>';

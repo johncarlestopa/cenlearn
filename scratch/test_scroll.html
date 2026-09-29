@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="../bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="../dist/css/cenlearn.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { background: #0a0f1e; overflow: hidden; font-family: 'Inter', sans-serif; margin: 0; }
+
+    .lc-topbar {
+      position: fixed; top: 0; left: 260px; right: 0; height: 58px;
+      background: rgba(10,15,30,.97); border-bottom: 1px solid rgba(255,255,255,.07);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; z-index: 100;
+    }
+    .lc-main {
+      position: fixed; top: 58px; left: 260px; right: 0; bottom: 0;
+      background: #0a0f1e;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: left .25s;
+    }
+    #dashPanel {
+      position: absolute; inset: 0;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .lc-card {
+      background: #111827; border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px;
+    }
+    .lc-card-hdr-wrap {
+      flex-shrink: 0;
+    }
+    .lc-card-hdr {
+      padding: 15px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .lc-card-sessions {
+      flex: 1; min-height: 0;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .lc-card-sessions .lc-card-body {
+      flex: 1; min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px 20px;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      scroll-behavior: smooth;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-track {
+      background: rgba(10, 15, 30, 0.7);
+      border-radius: 8px;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      border: 2px solid rgba(10, 15, 30, 0.7);
+      background-clip: padding-box;
+      transition: background 0.2s ease;
+    }
+    .lc-card-sessions .lc-card-body::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+    .lc-card-sessions .lc-card-body {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.25) rgba(10, 15, 30, 0.7);
+    }
+    .sess-card {
+      background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 14px; margin-bottom: 10px;
+      height: 70px;
+      flex-shrink: 0;
+    }
+    .btn-lc {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      border: none; cursor: pointer; font-family: 'Inter', sans-serif;
+    }
+    .btn-lc.accent { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-lc.blue   { background: linear-gradient(135deg, #1792bb, #0f5f80); color: #fff; }
+    .btn-lc.ghost  { background: rgba(255,255,255,.07); color: #94a3b8; border: 1px solid rgba(255,255,255,.1); }
+    .btn-lc.sm     { padding: 5px 11px; font-size: 11px; }
+  </style>
+</head>
+<body>
+<div class="lc-topbar">
+  <span style="color:#fff;font-weight:700;">BUSINESS INTELLIGENCE</span>
+</div>
+<div class="lc-main" id="lcMain">
+  <div id="dashPanel">
+    <!-- Header card (separate) -->
+    <div class="lc-card lc-card-hdr-wrap">
+      <div class="lc-card-hdr">
+        <h3 style="color:#fff;margin:0;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;">
+          <i class="fa fa-video-camera" style="color:#10b981;"></i> Online Classes
+        </h3>
+        <button class="btn-lc accent sm">
+          <i class="fa fa-plus"></i> New Session
+        </button>
+      </div>
+    </div>
+
+    <!-- Sessions list card (scrollable) -->
+    <div class="lc-card lc-card-sessions">
+      <div class="lc-card-body" id="sessListWrap">
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 28, 10:49 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 28, 08:26 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 28, 07:20 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 28, 07:12 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 25, 10:41 AM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 25, 08:41 AM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 24, 05:30 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+        <div class="sess-card" style="color:#fff;justify-content:space-between;">
+          <span>Live Class: Sep 23, 03:15 PM</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-lc blue sm"><i class="fa fa-list"></i> Attendance</button>
+            <button class="btn-lc ghost sm"><i class="fa fa-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+window.addEventListener('load', function(){
+  var sw = document.getElementById('sessListWrap');
+  if (sw) sw.scrollTop = 150;
+});
+
+// Keyboard and wheel scrolling delegation for dashboard
+(function() {
+  window.addEventListener('wheel', function(e) {
+    var dp = document.getElementById('dashPanel');
+    if (!dp || dp.style.display === 'none') return;
+    if (!dp.contains(e.target)) {
+      dp.scrollTop += e.deltaY;
+    }
+  }, { passive: true });
+
+  document.addEventListener('keydown', function(e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+
+    var dp = document.getElementById('dashPanel');
+    if (!dp || dp.style.display === 'none') return;
+
+    if (e.key === 'ArrowDown') {
+      dp.scrollTop += 60;
+    } else if (e.key === 'ArrowUp') {
+      dp.scrollTop -= 60;
+    } else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+      e.preventDefault();
+      dp.scrollTop += (dp.clientHeight * 0.8);
+    } else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
+      e.preventDefault();
+      dp.scrollTop -= (dp.clientHeight * 0.8);
+    } else if (e.key === 'Home') {
+      dp.scrollTop = 0;
+    } else if (e.key === 'End') {
+      dp.scrollTop = dp.scrollHeight;
+    }
+  });
+})();
+</script>
+</body>
+</html>

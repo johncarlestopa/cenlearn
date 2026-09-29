@@ -426,7 +426,7 @@ $backUrl     = $classId
             </div>
           </div>
           <div>
-            <a href="class_modules?class_id=<?php echo $classId; ?>&module_id=<?php echo $cMod['id']; ?>" class="btn-back" style="font-size:11.5px;padding:6px 12px;color:#4f46e5;border-color:#c7d2fe;">
+            <a href="module_view?id=<?php echo $cMod['id']; ?>" target="_blank" class="btn-back" style="font-size:11.5px;padding:6px 12px;color:#4f46e5;border-color:#c7d2fe;">
               <i class="fa fa-external-link"></i> View Uploaded Material
             </a>
           </div>
@@ -450,8 +450,19 @@ $backUrl     = $classId
             </div>
           </div>
           <div style="font-size:12px;color:#334155;line-height:1.5;">
-            <?php echo htmlspecialchars($ws['summary']); ?>
+            <?php echo htmlspecialchars($asp['why_low'] ?? $ws['summary']); ?>
           </div>
+          <?php if(!empty($asp['missed_items'])): ?>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <?php foreach(array_slice($asp['missed_items'], 0, 5) as $missedItem): ?>
+            <div style="font-size:12px;color:#334155;line-height:1.45;">
+              <strong><?php echo htmlspecialchars($missedItem['question_text'] ?? 'Question'); ?></strong><br>
+              You selected <strong><?php echo htmlspecialchars($missedItem['student_choice'] ?? 'no answer'); ?></strong>.
+              Correct answer: <strong><?php echo htmlspecialchars($missedItem['correct_answer_text'] ?? ($missedItem['correct_concept'] ?? '')); ?></strong>
+            </div>
+            <?php endforeach; ?>
+          </div>
+          <?php endif; ?>
           <?php if(!empty($ws['quiz_id'])): ?>
           <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #fed7aa;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <span style="font-size:11px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Connected Assessment: <strong><?php echo htmlspecialchars($ws['quiz_title']); ?></strong></span>
@@ -490,16 +501,13 @@ $backUrl     = $classId
                   </span>
                   <span style="font-size:10.5px;color:#64748b;"><i class="fa fa-clock-o"></i> ~<?php echo $act['estimated_minutes'] ?? 35; ?> mins</span>
                 </div>
-                <div style="font-size:11px;color:#475569;margin-top:2px;">
+                <div style="font-size:11px;color:#475569;margin-top:2px;white-space:pre-wrap;">
                   <?php echo htmlspecialchars($act['description']); ?>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <?php if(!empty($act['module_id'])): ?>
-                <a href="class_modules?class_id=<?php echo $classId; ?>&module_id=<?php echo $act['module_id']; ?>" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>
-                <?php endif; ?>
-                <?php if(!empty($act['quiz_id'])): ?>
-                <a href="quiz_view?id=<?php echo $act['quiz_id']; ?>" style="font-size:10.5px;font-weight:700;color:#059669;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #a7f3d0;border-radius:4px;"><i class="fa fa-pencil"></i> Quiz</a>
+                <?php if(!empty($act['module_id']) && ($act['activity_type'] ?? '') !== 'REASSESSMENT'): ?>
+                <a href="module_view?id=<?php echo (int)$act['module_id']; ?>" target="_blank" style="font-size:10.5px;font-weight:700;color:#4f46e5;text-decoration:none;padding:3px 8px;background:#fff;border:1px solid #c7d2fe;border-radius:4px;"><i class="fa fa-book"></i> Module</a>
                 <?php endif; ?>
                 <?php if($isDone): ?>
                 <span style="color:#16a34a;font-size:15px;" title="Completed"><i class="fa fa-check-circle"></i></span>

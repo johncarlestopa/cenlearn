@@ -402,7 +402,8 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
                   <?php foreach(array_slice($hMissed, 0, 3) as $hm): ?>
                   <div style="font-size:11px;color:#334155;">
                     <strong>Q<?php echo $hm['q_num']; ?>. <?php echo htmlspecialchars($hm['question_text']); ?></strong>
-                    <span style="color:#15803d;margin-left:4px;">&rarr; Concept: <em><?php echo htmlspecialchars($hm['correct_concept']); ?></em></span>
+                    <span style="color:#b45309;margin-left:4px;">You selected <?php echo htmlspecialchars($hm['student_choice'] ?? 'no answer'); ?>.</span>
+                    <span style="color:#15803d;margin-left:4px;">&rarr; Correct: <em><?php echo htmlspecialchars($hm['correct_answer_text'] ?? ($hm['correct_concept'] ?? '')); ?></em></span>
                   </div>
                   <?php endforeach; ?>
                 </div>

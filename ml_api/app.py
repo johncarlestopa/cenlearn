@@ -35,6 +35,7 @@ Endpoint:
 
 import os
 import re
+import json
 import base64
 import numpy as np
 import joblib
@@ -374,7 +375,425 @@ def _resolve_specific_topic(raw_topic, class_id, cur=None):
     return "Core Subject Competencies"
 
 
-def _query_student_lms_metrics(class_id, student_code, target_topic=None):
+def _loads_json_list(raw):
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8", "ignore")
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return []
+        try:
+            parsed = json.loads(text)
+        except Exception:
+            parsed = None
+        if isinstance(parsed, list):
+            return parsed
+        if isinstance(parsed, dict):
+            return [parsed]
+        if "," in text:
+            return [part.strip() for part in text.split(",") if part.strip()]
+        return [text]
+    return [raw]
+
+
+def _option_map(question):
+    mapping = {}
+    for opt in _loads_json_list(question.get("options_data")):
+        if isinstance(opt, dict) and opt.get("id") is not None:
+            mapping[str(opt.get("id"))] = str(opt.get("text") or opt.get("id"))
+    for index, opt in enumerate(_loads_json_list(question.get("options"))):
+        if isinstance(opt, dict):
+            text = str(opt.get("text") or opt.get("label") or "")
+            if opt.get("id") is not None:
+                mapping[str(opt.get("id"))] = text or str(opt.get("id"))
+            if text:
+                mapping[str(index)] = text
+        elif isinstance(opt, str):
+            letter = chr(65 + index)
+            mapping[letter] = opt
+            mapping[letter.lower()] = opt
+            mapping[str(index + 1)] = opt
+            mapping[str(index)] = opt
+    return mapping
+
+
+def _normalize_answer_ids(answer):
+    if answer is None or answer == "":
+        return []
+    if isinstance(answer, list):
+        ids = []
+        for item in answer:
+            if isinstance(item, dict):
+                ids.append(str(item.get("id") or item.get("text") or "").strip())
+            else:
+                ids.append(str(item).strip())
+        return [item for item in ids if item]
+    if isinstance(answer, (bytes, bytearray)):
+        answer = answer.decode("utf-8", "ignore")
+    text = str(answer).strip()
+    if not text:
+        return []
+    if text[0] in "[{":
+        try:
+            parsed = json.loads(text)
+        except Exception:
+            parsed = None
+        if isinstance(parsed, (list, dict)):
+            return _normalize_answer_ids(parsed if isinstance(parsed, list) else [parsed])
+    if "," in text:
+        return [part.strip() for part in text.split(",") if part.strip()]
+    return [text]
+
+
+def _correct_ids(question):
+    ids = [str(item).strip() for item in _loads_json_list(question.get("correct_option_ids")) if str(item).strip()]
+    if ids:
+        return ids
+    return _normalize_answer_ids(question.get("correct_answer"))
+
+
+def _expand_tokens(ids, mapping):
+    tokens = []
+    for raw_id in ids:
+        norm = str(raw_id).strip().lower()
+        if not norm:
+            continue
+        tokens.append(norm)
+        if raw_id in mapping:
+            tokens.append(str(mapping[raw_id]).strip().lower())
+        for key, label in mapping.items():
+            if str(key).strip().lower() == norm or str(label).strip().lower() == norm:
+                tokens.append(str(key).strip().lower())
+                tokens.append(str(label).strip().lower())
+    return [token for token in dict.fromkeys(tokens) if token]
+
+
+def _display_answer(ids, mapping):
+    if not ids:
+        return "no answer"
+    return ", ".join(str(mapping.get(item, item)) for item in ids)
+
+
+def _answers_match(student_ids, correct_ids, mapping):
+    if not student_ids or not correct_ids:
+        return False
+    student_tokens = _expand_tokens(student_ids, mapping)
+    correct_tokens = _expand_tokens(correct_ids, mapping)
+    for correct_id in correct_ids:
+        if not any(token in student_tokens for token in _expand_tokens([correct_id], mapping)):
+            return False
+    for student_id in student_ids:
+        if not any(token in correct_tokens for token in _expand_tokens([student_id], mapping)):
+            return False
+    return True
+
+
+def _is_objective_question(question_type):
+    return str(question_type or "") in {
+        "multiple_choice", "single_choice", "multi_select", "true_false",
+        "modified_true_false", "identification", "enumeration", "matching",
+    }
+
+
+def _grade_question(question, student_answer, earned):
+    points = float(question.get("points") or 1)
+    mapping = _option_map(question)
+    student_ids = _normalize_answer_ids(student_answer)
+    correct_ids = _correct_ids(question)
+    correct_raw = str(question.get("correct_answer") or "").strip()
+    from_ids = _display_answer(correct_ids, mapping)
+    unresolved = ", ".join(str(item) for item in correct_ids)
+    if from_ids != "no answer" and from_ids.lower() != unresolved.lower():
+        correct_text = from_ids
+    elif correct_raw and "opt-" not in correct_raw.lower():
+        correct_text = correct_raw
+    else:
+        correct_text = from_ids if from_ids != "no answer" else (correct_raw or "see the answer key")
+    if earned is not None:
+        missed = float(earned) < points
+    elif _is_objective_question(question.get("question_type")):
+        missed = not _answers_match(student_ids, correct_ids, mapping)
+    else:
+        missed = not student_ids
+    return {
+        "is_missed": missed,
+        "student_choice": _display_answer(student_ids, mapping),
+        "correct_answer_text": correct_text,
+        "module_id": int(question["module_id"]) if question.get("module_id") else None,
+        "points": points,
+        "earned_points": float(earned) if earned is not None else (0.0 if missed else points),
+    }
+
+
+def _focus_label(question_text):
+    text = re.sub(r"\s+", " ", str(question_text or "")).strip()
+    if not text:
+        return "Quiz item"
+    return text[:77] + "..." if len(text) > 80 else text
+
+
+def _meaningful_tokens(text):
+    stop = {
+        "the", "and", "for", "with", "from", "week", "general", "concepts",
+        "which", "following", "what", "this", "that", "your", "quiz",
+    }
+    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", str(text or "").lower())
+    return {word for word in cleaned.split() if len(word) >= 4 and word not in stop}
+
+
+def _match_uploaded_module(modules, quiz_module_id, missed_items):
+    for item in missed_items:
+        module_id = item.get("module_id")
+        if not module_id:
+            continue
+        for module in modules:
+            if int(module.get("id") or 0) == int(module_id):
+                return module
+    if quiz_module_id:
+        for module in modules:
+            if int(module.get("id") or 0) == int(quiz_module_id):
+                return module
+    blob = " ".join(
+        f"{item.get('question_text') or ''} {item.get('topic') or ''} {item.get('correct_answer_text') or ''}"
+        for item in missed_items
+    )
+    wanted = _meaningful_tokens(blob)
+    if not wanted:
+        return None
+    best = None
+    best_score = 0
+    for module in modules:
+        haystack = _meaningful_tokens(f"{module.get('title') or ''} {module.get('topic') or ''} {module.get('filename') or ''}")
+        overlap = len(wanted & haystack)
+        if overlap > best_score:
+            best_score = overlap
+            best = module
+    return best if best_score >= 1 else None
+
+
+def _why_low_text(missed_items, score, quiz_title, module):
+    if score >= 75:
+        return f"Your score on {quiz_title} is {score}%, which is already at the 75% line. No retake plan is required right now."
+    parts = []
+    for item in missed_items[:3]:
+        question = str(item.get("question_text") or "a quiz question").strip()
+        choice = str(item.get("student_choice") or "no answer").strip()
+        correct = str(item.get("correct_answer_text") or "see the answer key").strip()
+        if choice.lower() in ("", "no answer"):
+            parts.append(f'{len(parts) + 1}) {question}\nYou left this blank. This is marked wrong because the correct answer is "{correct}".')
+        else:
+            parts.append(f'{len(parts) + 1}) {question}\nYou answered "{choice}". This is marked wrong because "{choice}" does not match the answer key. The correct answer is "{correct}".')
+    why = "\n\n".join(parts) if parts else f"Your score on {quiz_title} is {score}%."
+    if module:
+        why += f' Review the module "{module.get("title")}" and then retake {quiz_title}.'
+    else:
+        why += " Your teacher has not linked a module for these questions yet."
+    return why
+
+
+def _retake_steps(diag):
+    quiz_title = diag.get("quiz_title") or "the quiz"
+    quiz_id = diag.get("quiz_id")
+    module = diag.get("connected_module")
+    why = diag.get("why_low") or ""
+    steps = []
+    if module:
+        steps.append({
+            "step_badge": "MODULE REVIEW",
+            "activity_type": "MODULE_REVIEW",
+            "title": f"Review {module.get('title')}",
+            "description": f'Study the teacher-uploaded module "{module.get("title")}" before you retake {quiz_title}.',
+            "estimated_minutes": 40,
+            "module_id": int(module.get("id")),
+            "module_title": module.get("title"),
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False,
+        })
+    else:
+        steps.append({
+            "step_badge": "MODULE NEEDED",
+            "activity_type": "MODULE_REVIEW",
+            "title": "Waiting for a teacher module",
+            "description": f"Your teacher has not linked a module for these missed questions yet. Ask your teacher or department head to upload the module for {quiz_title}.",
+            "estimated_minutes": 10,
+            "module_id": None,
+            "module_title": None,
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False,
+        })
+    steps.append({
+        "step_badge": "DIAGNOSTIC ANALYSIS",
+        "activity_type": "CONCEPT_REVIEW",
+        "title": "Why these answers were marked wrong",
+        "description": why or "Review each missed question, the answer you chose, and the correct answer.",
+        "estimated_minutes": 30,
+        "module_id": int(module.get("id")) if module else None,
+        "module_title": module.get("title") if module else None,
+        "quiz_id": None,
+        "quiz_title": None,
+        "completed": False,
+    })
+    steps.append({
+        "step_badge": "TARGETED DRILL",
+        "activity_type": "REASSESSMENT",
+        "title": "Take the study plan practice quiz",
+        "description": f"This practice quiz is generated from the questions you missed on {quiz_title}. Take it after the module review. Aim for at least 75%.",
+        "estimated_minutes": 30,
+        "module_id": None,
+        "module_title": None,
+        "quiz_id": int(quiz_id) if quiz_id else None,
+        "quiz_title": quiz_title,
+        "completed": False,
+    })
+    for index, step in enumerate(steps, start=1):
+        step["step_number"] = index
+        step["day_number"] = index
+        if not str(step["title"]).startswith("Step "):
+            step["title"] = f"Step {index}: {step['title']}"
+    return steps
+
+
+def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_id=None):
+    empty = {
+        "evidence": False,
+        "mastered": False,
+        "quiz_id": None,
+        "quiz_title": None,
+        "score_pct": None,
+        "focus_topic": "",
+        "why_low": "Not enough quiz evidence yet. Take a quiz in this class to receive a study plan based on the questions you miss.",
+        "missed_items": [],
+        "connected_module": None,
+    }
+    row = None
+    if quiz_id:
+        cur.execute("""
+            SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
+                   qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
+            FROM quizzes q
+            JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
+            WHERE q.id = %s AND q.class_id = %s AND qs.total_points > 0
+            LIMIT 1
+        """, (student_code, int(quiz_id), class_id))
+        row = cur.fetchone()
+    if not row and target_topic:
+        cur.execute("""
+            SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
+                   qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
+            FROM quizzes q
+            JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
+            WHERE q.class_id = %s AND qs.total_points > 0
+              AND (q.title = %s OR q.title LIKE %s)
+            ORDER BY score_pct ASC
+            LIMIT 1
+        """, (student_code, class_id, target_topic, f"%{target_topic}%"))
+        row = cur.fetchone()
+    if not row:
+        cur.execute("""
+            SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
+                   qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
+            FROM quizzes q
+            JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
+            WHERE q.class_id = %s AND qs.total_points > 0
+            ORDER BY score_pct ASC
+            LIMIT 1
+        """, (student_code, class_id))
+        row = cur.fetchone()
+    if not row or row.get("score_pct") is None:
+        return empty
+
+    answers = json.loads(row["answers"]) if isinstance(row.get("answers"), str) and row.get("answers") else (row.get("answers") or {})
+    if not isinstance(answers, dict):
+        answers = {}
+    score_maps = []
+    for key in ("teacher_overrides", "ai_suggested_scores", "essay_scores"):
+        raw_scores = row.get(key)
+        parsed = json.loads(raw_scores) if isinstance(raw_scores, str) and raw_scores else (raw_scores or {})
+        if isinstance(parsed, dict) and parsed:
+            score_maps.append(parsed)
+    cur.execute("""
+        SELECT id, question_text, question_type, options, options_data, correct_answer,
+               correct_option_ids, points, topic, module_id
+        FROM quiz_questions
+        WHERE quiz_id = %s
+        ORDER BY id ASC
+    """, (row["id"],))
+    missed = []
+    for number, question in enumerate(cur.fetchall() or [], start=1):
+        qid = str(question["id"])
+        earned = None
+        for score_map in score_maps:
+            if qid in score_map:
+                earned = score_map[qid]
+                break
+            if question["id"] in score_map:
+                earned = score_map[question["id"]]
+                break
+        graded = _grade_question(question, answers.get(qid, answers.get(question["id"])), earned)
+        if not graded["is_missed"]:
+            continue
+        missed.append({
+            "q_num": number,
+            "id": int(question["id"]),
+            "question_text": question.get("question_text") or "",
+            "question_type": str(question.get("question_type") or "").replace("_", " ").title(),
+            "student_choice": graded["student_choice"],
+            "correct_answer_text": graded["correct_answer_text"],
+            "correct_concept": graded["correct_answer_text"],
+            "topic": question.get("topic") or "",
+            "module_id": graded["module_id"],
+            "points": graded["points"],
+            "earned_points": graded["earned_points"],
+        })
+
+    score = round(float(row["score_pct"]), 1)
+    focus = ""
+    generic = {
+        "general", "general subject concepts", "general concepts", "general course concepts",
+        "quiz", "quiz 1", "quiz 2", "exam", "default", "uncategorized", "",
+    }
+    for item in missed:
+        topic = str(item.get("topic") or "").strip()
+        if topic.lower() not in generic:
+            focus = topic
+            break
+    if not focus and missed:
+        focus = _focus_label(missed[0].get("question_text"))
+    if not focus:
+        focus = row.get("title") or "Quiz"
+    cur.execute("""
+        SELECT id, title, topic, filename, description
+        FROM class_modules
+        WHERE class_id = %s
+        ORDER BY id ASC
+    """, (class_id,))
+    modules = cur.fetchall() or []
+    module = _match_uploaded_module(modules, row.get("module_id"), missed)
+    diag = {
+        "evidence": True,
+        "mastered": score >= 75.0,
+        "quiz_id": int(row["id"]),
+        "quiz_title": row.get("title"),
+        "quiz_module_id": int(row["module_id"]) if row.get("module_id") else None,
+        "score_pct": score,
+        "focus_topic": focus,
+        "missed_items": missed,
+        "connected_module": module,
+    }
+    diag["why_low"] = _why_low_text(missed, score, diag["quiz_title"], module)
+    return diag
+
+
+def _query_student_lms_metrics(class_id, student_code, target_topic=None, quiz_id=None):
     """
     Retrieve student's real LMS metrics from MySQL without data leakage.
     Gathers topic performance, chronological quiz takes, class benchmarks,
@@ -452,7 +871,8 @@ def _query_student_lms_metrics(class_id, student_code, target_topic=None):
             topic_chronology[top_key].append(float(qh["score_pct"]))
 
         for r in tp_rows:
-            r_top = _resolve_specific_topic(r.get("topic"), class_id, cur)
+            raw_topic = str(r.get("topic") or "").strip()
+            r_top = raw_topic if raw_topic else "Quiz"
             avail = float(r.get("total_points_available") or 1)
             earned = float(r.get("total_points_earned") or 0)
             score = round((earned / avail) * 100.0, 1) if avail > 0 else float(r.get("score_pct") or 70.0)
@@ -607,6 +1027,15 @@ def _query_student_lms_metrics(class_id, student_code, target_topic=None):
                 ORDER BY id DESC LIMIT 1
             """, (class_id, student_code))
         metrics["teacher_review"] = cur.fetchone()
+        try:
+            metrics["quiz_diagnosis"] = _diagnose_quiz_attempt(cur, class_id, student_code, target_topic, quiz_id)
+        except Exception as diag_error:
+            print(f"Quiz diagnosis exception: {diag_error}")
+            metrics["quiz_diagnosis"] = {
+                "evidence": False,
+                "why_low": "Not enough quiz evidence yet. Take a quiz in this class to receive a study plan based on the questions you miss.",
+                "missed_items": [],
+            }
 
         cur.close()
         conn.close()
@@ -647,40 +1076,114 @@ def study_plan():
         }), 400
 
     # 1. Fetch real student LMS performance metrics (scoped by class_id and student_code)
-    metrics = _query_student_lms_metrics(class_id, student_code, target_topic=target_topic)
+    quiz_id = int(data.get("quiz_id") or 0)
+    metrics = _query_student_lms_metrics(class_id, student_code, target_topic=target_topic, quiz_id=quiz_id)
+    diag = metrics.get("quiz_diagnosis") or {}
 
-    if "student_topics" in data and isinstance(data["student_topics"], list) and data["student_topics"]:
-        metrics["student_topics"] = data["student_topics"]
-    if "quiz_avg_pct" in data:
-        metrics["quiz_avg_pct"] = float(data["quiz_avg_pct"])
-    if "assign_avg_pct" in data:
-        metrics["assign_avg_pct"] = float(data["assign_avg_pct"])
-    if "attendance_rate" in data:
-        metrics["attendance_rate"] = float(data["attendance_rate"])
+    if not diag.get("evidence"):
+        return jsonify({
+            "success": True,
+            "evidence": False,
+            "quiz_diagnosis": True,
+            "mastered": False,
+            "student_class_id": class_id,
+            "student_code": student_code,
+            "focus_topic": "",
+            "why_low": diag.get("why_low") or "Not enough quiz evidence yet. Take a quiz in this class to receive a study plan based on the questions you miss.",
+            "missed_items": [],
+            "connected_module": None,
+            "connected_quiz": None,
+            "day_by_day_plan": [],
+            "study_plan": [],
+            "baseline_score": None,
+            "current_mastery": None,
+            "target_score": 75,
+            "learning_gap": None,
+            "priority": None,
+            "learning_need": None,
+            "recommended_hours": None,
+            "recommended_days": None,
+            "schedule": None,
+            "learning_objective": "",
+            "reason": diag.get("why_low") or "No scored quiz is on record for this class.",
+            "model_version": _study_plan_bundle.get("model_version", "v2.0-adaptive") if _study_plan_bundle else "quiz-diagnosis",
+            "model_confidence": None,
+            "weak_topics": [],
+            "adaptive_recommendation": {
+                "category": "NO_QUIZ_EVIDENCE",
+                "message": "Take a quiz in this class before a study plan is generated.",
+                "action": "TAKE_QUIZ",
+            },
+            "teacher_review": {"status": "PENDING_TEACHER_REVIEW", "teacher_action": None, "teacher_remarks": None},
+        })
 
-    # Fallback topic if no assessments have been recorded yet
+    if diag.get("mastered"):
+        score = float(diag.get("score_pct") or 0)
+        module = diag.get("connected_module")
+        return jsonify({
+            "success": True,
+            "evidence": True,
+            "quiz_diagnosis": True,
+            "mastered": True,
+            "student_class_id": class_id,
+            "student_code": student_code,
+            "focus_topic": diag.get("focus_topic") or "",
+            "why_low": diag.get("why_low"),
+            "missed_items": diag.get("missed_items") or [],
+            "connected_module": {
+                "id": int(module["id"]),
+                "title": module.get("title"),
+                "filename": module.get("filename"),
+                "topic": module.get("topic") or diag.get("focus_topic"),
+                "description": module.get("description") or "",
+            } if module else None,
+            "connected_quiz": {"id": int(diag["quiz_id"]), "title": diag.get("quiz_title")},
+            "day_by_day_plan": [],
+            "study_plan": [],
+            "baseline_score": score,
+            "current_mastery": score,
+            "target_score": 75,
+            "learning_gap": 0,
+            "priority": "LOW",
+            "learning_need": "ENRICHMENT",
+            "recommended_hours": 0,
+            "recommended_days": 0,
+            "schedule": "No retake scheduled",
+            "learning_objective": f"Keep the {score}% score on {diag.get('quiz_title')}.",
+            "reason": diag.get("why_low"),
+            "model_confidence": None,
+            "model_version": "quiz-diagnosis",
+            "weak_topics": [],
+            "weak_spot_analysis": {
+                "topic": diag.get("focus_topic"),
+                "score": score,
+                "target": 75,
+                "gap": 0,
+                "quiz_title": diag.get("quiz_title"),
+                "quiz_id": int(diag["quiz_id"]),
+                "summary": diag.get("why_low"),
+            },
+            "adaptive_recommendation": {
+                "category": "TARGET_ACHIEVED",
+                "message": diag.get("why_low"),
+                "action": "NO_RETAKE_NEEDED",
+            },
+            "teacher_review": {"status": "PENDING_TEACHER_REVIEW", "teacher_action": None, "teacher_remarks": None},
+        })
+
     if not metrics["student_topics"]:
-        spec_fb = "Core Course Concepts"
-        try:
-            conn_fb = mysql.connector.connect(**DB_CONFIG)
-            cur_fb = conn_fb.cursor(dictionary=True)
-            spec_fb = _resolve_specific_topic("", class_id, cur_fb)
-            cur_fb.close()
-            conn_fb.close()
-        except Exception:
-            pass
-
+        score = float(diag.get("score_pct") or 0)
         metrics["student_topics"].append({
-            "topic": spec_fb,
-            "score_pct": 72.0,
-            "recent_score": 72.0,
+            "topic": diag.get("focus_topic") or "Quiz",
+            "score_pct": score,
+            "recent_score": score,
             "previous_score": None,
             "score_trend": "UNAVAILABLE",
             "improvement_rate": 0.0,
             "attempts": 1,
-            "class_topic_avg": 75.0,
-            "class_topic_attempts": 5,
-            "performance_gap": 3.0,
+            "class_topic_avg": score,
+            "class_topic_attempts": 1,
+            "performance_gap": 0.0,
         })
 
     q_avg = float(metrics["quiz_avg_pct"])
@@ -765,18 +1268,9 @@ def study_plan():
     if not focus_obj:
         focus_obj = scored_topics[0]
 
-    focus_topic = focus_obj["topic"]
-    if focus_topic.lower() in ["general", "general subject concepts", "general concepts", ""]:
-        try:
-            conn_ft = mysql.connector.connect(**DB_CONFIG)
-            cur_ft = conn_ft.cursor(dictionary=True)
-            focus_topic = _resolve_specific_topic(focus_topic, class_id, cur_ft)
-            cur_ft.close()
-            conn_ft.close()
-        except Exception:
-            pass
-    current_mastery = focus_obj["topic_mastery"]
-    recent_score = focus_obj["recent_score"]
+    focus_topic = diag.get("focus_topic") or focus_obj["topic"]
+    current_mastery = float(diag.get("score_pct") or focus_obj["topic_mastery"])
+    recent_score = current_mastery
     score_trend = focus_obj["score_trend"]
     perf_gap = focus_obj["performance_gap"]
     imp_rate = focus_obj["improvement_rate"]
@@ -1082,12 +1576,32 @@ def study_plan():
             "action": "INITIAL_STUDY_SEQUENCE"
         }
 
+    focus_topic = diag.get("focus_topic") or focus_topic
+    current_mastery = float(diag.get("score_pct") or current_mastery)
+    target_score = 75.0
+    learning_gap = round(max(0.0, target_score - current_mastery), 1)
+    reason = diag.get("why_low") or reason
+    learning_objective = f"Review the missed questions on {diag.get('quiz_title')} and retake it with a score of at least 75%."
+    matched_module = diag.get("connected_module")
+    matched_quiz = {"id": int(diag["quiz_id"]), "title": diag.get("quiz_title")} if diag.get("quiz_id") else None
+    day_by_day_plan = _retake_steps(diag)
+    adaptive_recommendation = {
+        "category": "QUIZ_RETAKE_PLAN",
+        "message": reason,
+        "action": "REVIEW_MODULE_AND_RETAKE",
+        }
+
     response = {
         "success": True,
+        "evidence": True,
+        "quiz_diagnosis": True,
+        "mastered": False,
         "system_name": "Personalized Adaptive Study Plan and Learning Recommendation System",
         "student_class_id": class_id,
         "student_code": student_code,
         "focus_topic": focus_topic,
+        "why_low": reason,
+        "missed_items": diag.get("missed_items") or [],
         "baseline_score": current_mastery,
         "current_mastery": current_mastery,
         "target_score": target_score,
@@ -1121,7 +1635,7 @@ def study_plan():
             "gap": learning_gap,
             "quiz_title": matched_quiz["title"] if matched_quiz else "Assessment Quiz",
             "quiz_id": int(matched_quiz["id"]) if matched_quiz else None,
-            "summary": f"Diagnostic assessment on '{focus_topic}' identified a performance gap of {learning_gap} points (Current Mastery: {current_mastery}%, Target: {target_score}%). " + (f"Connected to uploaded module '{matched_module['title']}' for concept remediation." if matched_module else "")
+            "summary": reason
         },
         "day_by_day_plan": day_by_day_plan,
         "study_plan": [d["title"] + " - " + d["description"] for d in day_by_day_plan],
