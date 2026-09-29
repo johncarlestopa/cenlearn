@@ -89,4 +89,28 @@ if (empty($user['initials']) || $user['initials'] === 'TC') {
 $_SESSION['user'] = $user;
 $displayName = $user['display_name'];
 $initials    = $user['initials'];
+
+// ── 3. High-Concurrency Performance & Network Adaptation ────────────────────
+// Release session lock for GET requests so concurrent requests & asset loads never serialize/block
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
+// Automatic Adaptive Performance & Network Injection for all authenticated portal views
+if (php_sapi_name() !== 'cli' && !headers_sent()) {
+    ob_start(function($buffer) {
+        // Only inject into full HTML documents (avoid modifying JSON, XML, or file streams)
+        if (stripos($buffer, '</head>') !== false && stripos($buffer, 'cenlearn-responsive.css') === false) {
+            $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.2';
+            $buffer = preg_replace('~</head>~i', '<link rel="stylesheet" href="' . $cssHref . '">' . "\n</head>", $buffer, 1);
+        }
+        if (stripos($buffer, '</body>') !== false && stripos($buffer, 'cenlearn-network.js') === false) {
+            $prefix = cenlearn_base_url() . '/';
+            $injection = "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
+                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.4" defer></script>' . "\n";
+            return str_ireplace('</body>', $injection . '</body>', $buffer);
+        }
+        return $buffer;
+    });
+}
 ?>

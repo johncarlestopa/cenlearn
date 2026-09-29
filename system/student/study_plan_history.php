@@ -22,18 +22,26 @@ $historyCount     = count($studyPlanHistory);
 // Load active AI study plan (scoped by class_id if provided)
 $studentClassId = intval($_GET['class_id'] ?? 0);
 if (!$studentClassId) {
-    $firstClassQ = $conn->query("SELECT class_id FROM class_members WHERE user_code='$uc' LIMIT 1");
-    $studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 1;
+    $firstClassQ = $conn->query("
+        SELECT cm.class_id 
+        FROM class_members cm 
+        JOIN classes c ON cm.class_id = c.id 
+        WHERE cm.user_code='$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL) 
+        LIMIT 1
+    ");
+    $studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 0;
 }
-$activeAiStudyPlan = cenlearn_get_ai_study_plan($conn, $studentClassId, $uc);
+$activeAiStudyPlan = $studentClassId ? cenlearn_get_ai_study_plan($conn, $studentClassId, $uc) : null;
 
-// Also fetch current topic performance for longitudinal comparison
+// Also fetch current topic performance for longitudinal comparison (active classes only)
 $currentTopicsRes = $conn->query("
     SELECT tp.topic,
            ROUND((tp.total_points_earned / NULLIF(tp.total_points_available,0)) * 100, 1) AS current_pct,
            tp.attempts
     FROM topic_performance tp
+    JOIN classes c ON tp.class_id = c.id
     WHERE tp.student_code = '$uc' AND tp.total_points_available > 0
+      AND (c.is_archived = 0 OR c.is_archived IS NULL)
 ");
 $currentScores = [];
 if ($currentTopicsRes) {
@@ -58,6 +66,8 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-student-ui.css?v=1.2">
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: hidden; font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
@@ -126,18 +136,18 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
     }
   </style>
 </head>
-<body>
+<body class="stu-ui">
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="sd-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
     <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
   </div>
-  <nav class="sb-nav">
-    <div class="sb-section">Student Menu</div>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
@@ -146,15 +156,15 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av"><?php echo $initials; ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo $initials; ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($fullName); ?></strong>
         <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 
@@ -482,9 +492,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
     <?php endif; ?>
 
   </div>
-  <footer class="sd-footer" style="text-align:center;padding:16px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;">
-    CenLearn
-  </footer>
+  <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
 </div>
 
 <script src="bower_components/jquery/dist/jquery.min.js"></script>

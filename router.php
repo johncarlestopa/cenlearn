@@ -10,6 +10,14 @@
 // Disable PCRE JIT to prevent Windows security restriction warnings
 ini_set('pcre.jit', '0');
 
+// Enable transparent gzip/deflate output compression for fast transmission over mobile and slow connections
+if (php_sapi_name() !== 'cli' && !headers_sent() && extension_loaded('zlib')) {
+    if (!ini_get('zlib.output_compression')) {
+        @ini_set('zlib.output_compression', '1');
+        @ini_set('zlib.output_compression_level', '5');
+    }
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -49,12 +57,30 @@ if (preg_match('/^(dist|bower_components|plugins|uploads|vendor)\/(.+)$/i', $cle
             'json'  => 'application/json',
             'pdf'   => 'application/pdf',
             'mp4'   => 'video/mp4',
-            'webm'  => 'video/webm'
+            'webm'  => 'video/webm',
+            'ico'   => 'image/x-icon',
+            'webp'  => 'image/webp'
         ];
         $contentType = $mimeTypes[$ext] ?? 'application/octet-stream';
+        $mtime = filemtime($staticFilePath);
+        $size  = filesize($staticFilePath);
+        $etag  = '"' . dechex($mtime) . '-' . dechex($size) . '"';
+
         header('Content-Type: ' . $contentType);
-        header('Content-Length: ' . filesize($staticFilePath));
-        header('Cache-Control: public, max-age=86400');
+        header('Cache-Control: public, max-age=604800, stale-while-revalidate=86400');
+        header('ETag: ' . $etag);
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+
+        // Check 304 Not Modified to eliminate data transfer on slow/mobile connections
+        $ifNoneMatch = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
+        $ifModifiedSince = $_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? '';
+        if (($ifNoneMatch && trim($ifNoneMatch) === $etag) ||
+            ($ifModifiedSince && strtotime($ifModifiedSince) >= $mtime)) {
+            http_response_code(304);
+            exit;
+        }
+
+        header('Content-Length: ' . $size);
         readfile($staticFilePath);
         exit;
     }
@@ -158,6 +184,7 @@ if (isset($superadminRoutes[$cleanPath])) {
 // ── Department Head Exclusive Routes ──
 $deptHeadRoutes = [
     'dept_overview' => 'system/teacher/dept_overview.php',
+    'dept_classes'  => 'system/teacher/dept_classes.php',
     'dept_teachers' => 'system/teacher/dept_teachers.php',
     'dept_students' => 'system/teacher/dept_students.php',
     'dept_reports'  => 'system/teacher/dept_reports.php'

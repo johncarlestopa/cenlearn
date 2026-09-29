@@ -227,6 +227,7 @@ $recentDeptSubs = $conn->query("
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
     <ul>
       <li class="active"><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
       <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
       <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
       <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
@@ -320,6 +321,14 @@ $recentDeptSubs = $conn->query("
 
     <!-- Action Boxes -->
     <div class="action-cards">
+      <a href="dept_classes" class="act-box">
+        <div>
+          <h4><i class="fa fa-folder-open" style="color:#f59e0b;"></i> Records of Classes</h4>
+          <p>Inspect academic class records, student rosters, grading sheets, and schedules for all department courses.</p>
+        </div>
+        <span class="box-link">View Class Records <i class="fa fa-arrow-right"></i></span>
+      </a>
+
       <a href="dept_teachers" class="act-box">
         <div>
           <h4><i class="fa fa-users" style="color:#3b82f6;"></i> Department Teachers</h4>

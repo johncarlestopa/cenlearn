@@ -58,29 +58,14 @@ if(!function_exists('cenlearn_check_identification_match')){
             $accNorm = cenlearn_normalize_id_answer($acc);
             if ($accNorm === '') continue;
 
-            if ($givenNorm === $accNorm) {
-                return true;
-            }
-            if (strcasecmp($givenNorm, $accNorm) === 0) {
+            // Strict case-insensitive exact spelling match
+            if ($givenNorm === $accNorm || strcasecmp($givenNorm, $accNorm) === 0) {
                 return true;
             }
             $givenAlnum = preg_replace('/[^a-z0-9]/i', '', $givenNorm);
             $accAlnum   = preg_replace('/[^a-z0-9]/i', '', $accNorm);
             if ($givenAlnum !== '' && $givenAlnum === $accAlnum) {
                 return true;
-            }
-            $len = max(strlen($givenNorm), strlen($accNorm));
-            if ($len >= 8 && levenshtein($givenNorm, $accNorm) <= 2) {
-                return true;
-            } elseif ($len >= 4 && levenshtein($givenNorm, $accNorm) <= 1) {
-                return true;
-            }
-            $minLen = min(strlen($givenNorm), strlen($accNorm));
-            if ($minLen >= 5 && (strpos($givenNorm, $accNorm) === 0 || strpos($accNorm, $givenNorm) === 0)) {
-                $diff = abs(strlen($givenNorm) - strlen($accNorm));
-                if ($diff <= 3) {
-                    return true;
-                }
             }
         }
         return false;
@@ -443,9 +428,12 @@ if(!function_exists('evaluateQuizQuestionInClasswork')){
             $matched = 0;
             foreach($correctItems as $ci){
                 $ciClean = strtolower(trim($ci));
+                $ciAlnum = preg_replace('/[^a-z0-9]/i', '', $ciClean);
                 foreach($givenItems as $gi){
                     $giClean = strtolower(trim($gi));
-                    if($ciClean === $giClean || strpos($giClean, $ciClean) !== false || levenshtein($giClean, $ciClean) <= 1){
+                    $giAlnum = preg_replace('/[^a-z0-9]/i', '', $giClean);
+                    // Case-insensitive exact spelling match (no misspelled fuzziness)
+                    if($ciClean === $giClean || strcasecmp($ciClean, $giClean) === 0 || ($ciAlnum !== '' && $ciAlnum === $giAlnum)){
                         $matched++;
                         break;
                     }

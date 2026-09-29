@@ -37,6 +37,9 @@ if(!$cq || $cq->num_rows === 0){
 }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+if (!$isTeacher && $tab === 'performance') {
+    $tab = 'materials';
+}
 
 
 // Get performance data if teacher
@@ -228,6 +231,10 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
+  <?php if(!$isTeacher): ?>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-student-ui.css?v=1.2">
+  <?php endif; ?>
   <script src="<?php echo cenlearn_base_url(); ?>/plugins/chart.umd.min.js"></script>
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
@@ -1346,7 +1353,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     }
   </style>
 </head>
-<body>
+<body<?php echo !$isTeacher ? ' class="stu-ui"' : ''; ?>>
 
 <!-- SIDEBAR -->
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
@@ -1392,64 +1399,49 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   </div>
 </aside>
 <?php else: ?>
-<aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
-  <div class="sidebar-brand">
-    <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);"><i class="fa fa-graduation-cap"></i></div>
-    <h2>Cen<span style="color:<?php echo $accent;?>">Learn</span></h2>
-    <p>Learning Management System</p>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <h2>Cen<span>Learn</span></h2>
   </div>
-  <nav class="sidebar-nav">
-    <div class="nav-section">Class Navigation</div>
-    <ul style="list-style:none;margin:0;padding:0;">
-      <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="nav-item"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
-      <li class="nav-item <?php echo $tab==='materials'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
-      <li class="nav-item <?php echo $tab==='classwork'?'active':''; ?>">
-        <a href="class_view?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
-          <span><i class="fa fa-tasks"></i> Classwork</span>
-          <?php if(!$isTeacher && ($classPendingQuizCount + $classPendingAssignCount) > 0): ?>
-            <span style="background:#f59e0b;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo ($classPendingQuizCount + $classPendingAssignCount); ?></span>
-          <?php endif; ?>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
+    <ul>
+      <li><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li>
+        <a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes
+          <?php if($classPendingQuizCount > 0): ?><span class="stu-sb-badge" style="background:#8b5cf6;"><?php echo $classPendingQuizCount; ?></span><?php endif; ?>
         </a>
       </li>
-      <li class="nav-item">
-        <a href="live_class?id=<?php echo $class_id;?>" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
-          <span><i class="fa fa-video-camera"></i> Online Class</span>
-          <?php if($classLiveSession): ?>
-            <span style="background:#ef4444;color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:10px;margin-right:8px;animation:live-pulse 1.5s infinite;">LIVE</span>
-          <?php elseif($classNextSchedSession): ?>
-            <span style="background:#0284c7;color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:10px;margin-right:8px;">Upcoming</span>
-          <?php endif; ?>
-        </a>
-      </li>
-      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Grades</a></li>
-      <li class="nav-item">
-        <a href="quizzes" style="padding-left:28px;display:flex;align-items:center;justify-content:space-between;">
-          <span><i class="fa fa-question-circle"></i> My Quizzes</span>
-          <?php if(!$isTeacher && $classPendingQuizCount > 0): ?>
-            <span style="background:#8b5cf6;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:10px;margin-right:8px;"><?php echo $classPendingQuizCount; ?></span>
-          <?php endif; ?>
-        </a>
-      </li>
-      <li class="nav-item"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);"><?php echo htmlspecialchars($initials); ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo htmlspecialchars($initials); ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span style="color:#6ee7b7;"><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
+        <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 <?php endif; ?>
 
 <!-- MAIN -->
 <div class="cl-main" style="background:#f1f5f9;">
+
+  <?php if(!$isTeacher): ?>
+  <div class="stu-cv-mtop">
+    <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+    <span class="stu-cv-mtop-brand">Cen<span>Learn</span></span>
+    <a href="classes" class="cl-hamburger" aria-label="Back to Classes" style="text-decoration:none;"><i class="fa fa-arrow-left"></i></a>
+  </div>
+  <?php endif; ?>
 
   <!-- Cover Banner -->
   <div class="cv-cover">
@@ -1495,6 +1487,9 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
 
     <div class="cv-cover-inner">
       <div class="cv-cover-left">
+        <?php if(!$isTeacher): ?>
+        <a href="classes" class="stu-cv-back"><i class="fa fa-arrow-left"></i> Back to Classes</a>
+        <?php endif; ?>
         <h1><?php echo htmlspecialchars($class['class_name']); ?></h1>
         <div class="cv-cover-meta">
           <?php 
@@ -1512,13 +1507,13 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
           <div style="margin-top:12px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;padding:8px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(220,38,38,0.4);">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,0.7);animation:live-pulse 1.5s infinite;"></span>
             <strong style="font-size:12.5px;">LIVE Online Class is in progress!</strong>
-            <a href="live_class?id=<?php echo $class_id; ?>" style="background:#fff;color:#dc2626;font-weight:800;border-radius:6px;padding:3px 10px;font-size:11.5px;text-decoration:none;">Join Session &rarr;</a>
+            <a href="live_class?id=<?php echo $class_id; ?>&join=<?php echo intval($classLiveSession['id']); ?>" style="background:#fff;color:#dc2626;font-weight:800;border-radius:6px;padding:3px 10px;font-size:11.5px;text-decoration:none;">Join Session &rarr;</a>
           </div>
           <?php elseif($classNextSchedSession): ?>
           <div style="margin-top:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(8px);color:#fff;padding:6px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:8px;font-size:12px;">
             <i class="fa fa-video-camera" style="color:#38bdf8;"></i>
             <span><strong>Upcoming Online Class:</strong> <?php echo date('M d, Y \a\t g:i A', strtotime($classNextSchedSession['scheduled_at'])); ?></span>
-            <a href="live_class?id=<?php echo $class_id; ?>" style="color:#7dd3fc;font-weight:700;margin-left:4px;text-decoration:none;">View &rarr;</a>
+            <a href="class_view?id=<?php echo $class_id; ?>&tab=online" style="color:#7dd3fc;font-weight:700;margin-left:4px;text-decoration:none;">View &rarr;</a>
           </div>
           <?php endif; ?>
         <?php endif; ?>
@@ -1536,13 +1531,11 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     <a href="class_view?id=<?php echo $class_id;?>&tab=classwork" class="cv-tab-item <?php echo $tab==='classwork'?'active':''; ?>">
       <i class="fa fa-file-text-o"></i> Classwork
     </a>
-    <a href="live_class?id=<?php echo $class_id;?>" class="cv-tab-item">
+    <a href="class_view?id=<?php echo $class_id;?>&tab=online" class="cv-tab-item <?php echo $tab==='online'?'active':''; ?>">
       <i class="fa fa-video-camera"></i> Online Class
+      <?php if($classLiveSession): ?><span class="stu-live-dot" title="Live now"></span><?php endif; ?>
     </a>
-    <a href="<?php echo cenlearn_base_url(); ?>/grades" class="cv-tab-item <?php echo $tab==='performance'?'active':''; ?>">
-      <i class="fa fa-line-chart"></i> Performance &amp; Analytics
-    </a>
-    <a href="<?php echo cenlearn_base_url(); ?>/class_record?id=<?php echo $class_id; ?>" class="cv-tab-item">
+    <a href="class_view?id=<?php echo $class_id;?>&tab=grades" class="cv-tab-item <?php echo $tab==='grades'?'active':''; ?>">
       <i class="fa fa-bar-chart"></i> Grades
     </a>
   </nav>
@@ -1889,6 +1882,81 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
+  <?php elseif($tab === 'online' && !$isTeacher): ?>
+  <!-- ═══════════════ ONLINE CLASS TAB (STUDENT) ═══════════════ -->
+    <?php
+    $stuSessions = [];
+    $stuSessQ = $conn->query("SELECT id, title, scheduled_at, started_at, ended_at, status FROM live_sessions WHERE class_id=$class_id ORDER BY FIELD(status,'live','scheduled','ended'), COALESCE(started_at, scheduled_at, created_at) DESC LIMIT 50");
+    if ($stuSessQ) while ($sr = $stuSessQ->fetch_assoc()) $stuSessions[] = $sr;
+    $stuSessCount = count($stuSessions);
+    ?>
+    <div class="stu-live-hdr">
+      <h2><i class="fa fa-video-camera"></i> Online Class Sessions</h2>
+      <div class="stu-live-actions">
+        <?php if ($classLiveSession): ?>
+        <a href="live_class?id=<?php echo $class_id; ?>&join=<?php echo intval($classLiveSession['id']); ?>" class="stu-live-join is-live">
+          <i class="fa fa-video-camera"></i> Join Live Now
+        </a>
+        <?php endif; ?>
+        <span class="stu-live-count"><?php echo $stuSessCount; ?> session<?php echo $stuSessCount !== 1 ? 's' : ''; ?></span>
+      </div>
+    </div>
+
+    <?php if (empty($stuSessions)): ?>
+    <div class="cv-empty">
+      <div class="stu-live-empty-ic"><i class="fa fa-video-camera"></i></div>
+      <h3>No online classes scheduled</h3>
+      <p>Your instructor has not scheduled any live online classes or video sessions yet.</p>
+    </div>
+    <?php else: ?>
+    <div class="stu-live-list">
+      <?php foreach ($stuSessions as $ss):
+        $ssStatus = in_array($ss['status'], ['live', 'scheduled', 'ended'], true) ? $ss['status'] : 'ended';
+        $ssWhen = $ss['started_at'] ?: ($ss['scheduled_at'] ?: null);
+        $ssDur = '';
+        if ($ssStatus === 'ended' && $ss['started_at'] && $ss['ended_at']) {
+            $mins = max(0, (int) round((strtotime($ss['ended_at']) - strtotime($ss['started_at'])) / 60));
+            $ssDur = $mins >= 60 ? floor($mins / 60) . 'h ' . ($mins % 60) . 'm' : $mins . ' min';
+        }
+      ?>
+      <div class="stu-live-item is-<?php echo $ssStatus; ?>">
+        <div class="stu-live-item-ic"><i class="fa fa-video-camera"></i></div>
+        <div class="stu-live-item-body">
+          <div class="stu-live-item-title"><?php echo htmlspecialchars($ss['title'] ?: 'Online Class Session'); ?></div>
+          <div class="stu-live-item-meta">
+            <?php if ($ssStatus === 'live'): ?>
+              <span class="stu-live-pill live"><span class="stu-live-dot"></span> Live Now</span>
+            <?php elseif ($ssStatus === 'scheduled'): ?>
+              <span class="stu-live-pill scheduled"><i class="fa fa-clock-o"></i> Upcoming</span>
+            <?php else: ?>
+              <span class="stu-live-pill ended"><i class="fa fa-check"></i> Ended</span>
+            <?php endif; ?>
+            <?php if ($ssWhen): ?><span><i class="fa fa-calendar"></i> <?php echo date('M d, Y \a\t g:i A', strtotime($ssWhen)); ?></span><?php endif; ?>
+            <?php if ($ssDur !== ''): ?><span><i class="fa fa-hourglass-half"></i> <?php echo $ssDur; ?></span><?php endif; ?>
+          </div>
+        </div>
+        <?php if ($ssStatus === 'live'): ?>
+        <a href="live_class?id=<?php echo $class_id; ?>&join=<?php echo intval($ss['id']); ?>" class="stu-live-join is-live">
+          <i class="fa fa-sign-in"></i> Join Now
+        </a>
+        <?php endif; ?>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
+  <?php elseif(($tab === 'performance' || $tab === 'grades') && !$isTeacher): ?>
+  <!-- ═══════════════ PERFORMANCE / GRADES TAB (STUDENT, EMBEDDED) ═══════════════ -->
+    <?php
+    $stuEmbedKind = $tab === 'grades' ? 'grades' : 'performance';
+    $stuEmbedSrc  = $stuEmbedKind === 'grades'
+        ? cenlearn_base_url() . '/class_record?id=' . $class_id
+        : cenlearn_base_url() . '/grades';
+    ?>
+    <div class="stu-embed-wrap" id="stuEmbedWrap">
+      <div class="stu-embed-loading"><i class="fa fa-spinner fa-spin"></i> Loading <?php echo $stuEmbedKind === 'grades' ? 'grades' : 'performance'; ?>&hellip;</div>
+      <iframe class="stu-embed-frame" id="stuEmbedFrame" src="<?php echo htmlspecialchars($stuEmbedSrc); ?>" data-kind="<?php echo $stuEmbedKind; ?>" title="<?php echo $stuEmbedKind === 'grades' ? 'Class Grades' : 'Performance & Analytics'; ?>" scrolling="no"></iframe>
+    </div>
   <?php elseif($tab === 'performance' && $isTeacher): ?>
   <!-- ═══════════════ PERFORMANCE TAB (FULL ANALYTICS) ═══════════════ -->
 
@@ -2178,7 +2246,11 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     </div>
   <?php endif; ?>
   </div><!-- /.cv-content -->
+  <?php if(!$isTeacher): ?>
+  <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
+  <?php else: ?>
   <footer class="cl-footer">CenLearn</footer>
+  <?php endif; ?>
 </div><!-- /.cl-main -->
 
 <!-- ═══════════ UPLOAD MODULE MODAL ═══════════ -->
@@ -5994,5 +6066,169 @@ function takeQuiz(quizId) {
   window.location.href = CENLEARN_BASE_URL + '/quizzes?take=' + quizId;
 }
 </script>
+<?php if(!$isTeacher && ($tab === 'performance' || $tab === 'grades')): ?>
+<script>
+(function () {
+  var frame = document.getElementById('stuEmbedFrame');
+  var wrap = document.getElementById('stuEmbedWrap');
+  if (!frame || !wrap) return;
+  var kind = frame.getAttribute('data-kind');
+  var classId = String(CLASS_ID);
+
+  var EMBED_CSS = [
+    'html.cl-embed, html.cl-embed body { background: transparent !important; min-height: 0 !important; height: auto !important; overflow: hidden !important; margin: 0 !important; }',
+    'html.cl-embed body { font-family: "Plus Jakarta Sans", "Inter", sans-serif !important; }',
+    'html.cl-embed #sidebar, html.cl-embed #sidebarOverlay, html.cl-embed .sd-topbar, html.cl-embed .sd-footer, html.cl-embed .cl-hamburger, html.cl-embed .cl-embed-hide { display: none !important; }',
+    'html.cl-embed .sd-main { margin-left: 0 !important; min-height: 0 !important; width: 100% !important; max-width: 100% !important; }',
+    'html.cl-embed .sd-content { padding: 0 !important; }',
+    /* Performance & Analytics (grades page, this class only) */
+    'html.cl-embed-performance .controls-bar { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin-bottom: 12px !important; }',
+    'html.cl-embed-performance .search-box { flex: 1 1 260px; width: auto; }',
+    'html.cl-embed-performance .search-box input { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 14px 9px 36px; font-size: 12.5px; }',
+    'html.cl-embed-performance .term-pill-group { background: #fff; border: 1px solid #e2e8f0; border-radius: 99px; }',
+    'html.cl-embed-performance .term-pill { border-radius: 99px !important; }',
+    'html.cl-embed-performance .term-pill.active { background: #0b7a55 !important; color: #fff !important; }',
+    'html.cl-embed-performance .class-grade-card { border-radius: 14px !important; margin-bottom: 0 !important; }',
+    'html.cl-embed-performance .cl-embed-empty { background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; padding: 36px 20px; text-align: center; color: #64748b; font-size: 13px; }',
+    /* Grades (class record) */
+    'html.cl-embed-grades .record-hero { padding: 10px 14px !important; border-radius: 12px !important; margin-bottom: 14px !important; box-shadow: none !important; }',
+    'html.cl-embed-grades .record-hero::before { display: none !important; }',
+    'html.cl-embed-grades .record-hero-inner { justify-content: flex-end !important; }',
+    'html.cl-embed-grades .record-hero-inner > div:first-child { display: none !important; }',
+    'html.cl-embed-grades .kpi-row { margin-bottom: 14px !important; gap: 12px !important; }',
+    'html.cl-embed-grades .tab-bar { margin-bottom: 14px !important; }',
+    '@media (max-width: 620px) {',
+    '  html.cl-embed-grades .record-hero-inner { justify-content: center !important; }',
+    '  html.cl-embed-grades .record-hero-inner > div { width: 100%; justify-content: space-between; }',
+    '  html.cl-embed-grades .record-hero-inner a.btn { flex: 1; padding: 6px 6px !important; font-size: 10.5px !important; }',
+    '  html.cl-embed-performance .controls-bar { flex-direction: column; align-items: stretch !important; }',
+    '  html.cl-embed-performance .search-box { flex: none; width: 100%; }',
+    '}'
+  ].join('\n');
+
+  var resizeTimer = null;
+
+  function contentHeight(doc) {
+    var main = doc.querySelector('.sd-main') || doc.body;
+    return Math.ceil(Math.max(main.getBoundingClientRect().height, main.scrollHeight || 0));
+  }
+
+  function fitHeight() {
+    var doc;
+    try { doc = frame.contentDocument; } catch (e) { return; }
+    if (!doc || !doc.body) return;
+    var h = contentHeight(doc);
+    if (h > 0 && Math.abs(h - frame.offsetHeight) > 2) frame.style.height = h + 'px';
+  }
+
+  function filterPerformance(doc) {
+    var content = doc.querySelector('.sd-content');
+    var container = doc.getElementById('classCardsContainer');
+    if (!content) return;
+    Array.prototype.forEach.call(content.children, function (el) {
+      var keep = el.classList.contains('controls-bar') || el.id === 'classCardsContainer' || el.classList.contains('cl-embed-empty');
+      if (!container && el.classList.contains('class-grade-card')) keep = true;
+      if (!keep) el.classList.add('cl-embed-hide');
+    });
+    if (!container) return;
+    var shown = 0;
+    Array.prototype.forEach.call(container.querySelectorAll('.item-card'), function (card) {
+      var link = card.querySelector('a[href*="class_record?id="]');
+      var m = link ? (link.getAttribute('href') || '').match(/class_record\?id=(\d+)/) : null;
+      if (m && m[1] === classId) { shown++; } else { card.classList.add('cl-embed-hide'); }
+    });
+    if (!shown && !doc.querySelector('.cl-embed-empty')) {
+      var note = doc.createElement('div');
+      note.className = 'cl-embed-empty';
+      note.innerHTML = '<i class="fa fa-line-chart" style="font-size:22px;color:#0b6fc2;display:block;margin-bottom:8px;"></i>' +
+        '<strong style="display:block;color:#0f172a;font-size:15px;margin-bottom:4px;">No performance record yet</strong>' +
+        'Performance for this class will appear here once your instructor records it.';
+      container.parentNode.insertBefore(note, container.nextSibling);
+    }
+  }
+
+  function bindLinks(doc, win) {
+    if (doc.__clEmbedBound) return;
+    doc.__clEmbedBound = true;
+    doc.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var raw = a.getAttribute('href') || '';
+      if (!raw || raw.charAt(0) === '#' || /^javascript:/i.test(raw) || a.target === '_blank' ||
+          a.hasAttribute('download') || a.hasAttribute('data-toggle')) return;
+      var url;
+      try { url = new URL(a.href, doc.baseURI); } catch (err) { return; }
+      if (url.origin === window.location.origin && url.pathname === win.location.pathname) {
+        wrap.classList.remove('is-ready');
+        return;
+      }
+      e.preventDefault();
+      if (/\/class_record$/.test(url.pathname) && url.searchParams.get('id')) {
+        window.location.href = 'class_view?id=' + encodeURIComponent(url.searchParams.get('id')) + '&tab=grades';
+        return;
+      }
+      window.location.href = url.href;
+    }, true);
+
+    var $f = win.jQuery;
+    if ($f) {
+      $f(doc).on('show.bs.modal shown.bs.modal', '.modal', function () {
+        var r = frame.getBoundingClientRect();
+        var top = Math.max(0, -r.top);
+        this.style.top = top + 'px';
+        this.style.bottom = 'auto';
+        this.style.height = window.innerHeight + 'px';
+      });
+    }
+    win.addEventListener('beforeunload', function () { wrap.classList.remove('is-ready'); });
+  }
+
+  function prepare() {
+    var doc, win;
+    try { doc = frame.contentDocument; win = frame.contentWindow; } catch (e) { wrap.classList.add('is-ready'); return; }
+    if (!doc || !doc.body) return;
+    doc.documentElement.classList.add('cl-embed', 'cl-embed-' + kind);
+    if (!doc.getElementById('clEmbedStyle')) {
+      var st = doc.createElement('style');
+      st.id = 'clEmbedStyle';
+      st.textContent = EMBED_CSS;
+      (doc.head || doc.documentElement).appendChild(st);
+    }
+    if (kind === 'performance') filterPerformance(doc);
+    bindLinks(doc, win);
+    fitHeight();
+    wrap.classList.add('is-ready');
+    if (win.ResizeObserver) {
+      try {
+        new win.ResizeObserver(function () {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(fitHeight, 60);
+        }).observe(doc.querySelector('.sd-main') || doc.body);
+      } catch (e) {}
+    }
+    setTimeout(fitHeight, 400);
+    setTimeout(fitHeight, 1500);
+  }
+
+  frame.addEventListener('load', prepare);
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitHeight, 120);
+  });
+  setInterval(fitHeight, 2000);
+})();
+</script>
+<?php endif; ?>
+<?php if(!$isTeacher): ?>
+<script>
+(function () {
+  var nav = document.querySelector('.cv-nav-tabs');
+  var active = nav ? nav.querySelector('.cv-tab-item.active') : null;
+  if (!active || nav.scrollWidth <= nav.clientWidth) return;
+  var offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+  nav.scrollLeft = Math.max(0, offset - (nav.clientWidth - active.offsetWidth) / 2);
+})();
+</script>
+<?php endif; ?>
 </body>
 </html>

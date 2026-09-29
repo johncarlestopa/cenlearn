@@ -12,6 +12,66 @@ if(!in_array($role, ['ADMIN', 'SUPERADMIN']) || empty($myDept)){
 
 $deptEsc = $conn->real_escape_string($myDept);
 
+// ── AJAX Action: Transfer Department Leadership / Promote Teacher ───────────
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'transfer_dept_head') {
+    header('Content-Type: application/json');
+
+    $targetUc = trim($_POST['target_user_code'] ?? ($_POST['new_head_code'] ?? ''));
+    if (!$targetUc) {
+        echo json_encode(['success' => false, 'message' => 'Please select a valid teacher to promote.']);
+        exit;
+    }
+
+    if ($targetUc === $user['user_code']) {
+        echo json_encode(['success' => false, 'message' => 'You are already the Department Head for this department.']);
+        exit;
+    }
+
+    $targetEsc = $conn->real_escape_string($targetUc);
+    $chkQ = $conn->query("SELECT user_code, first_name, last_name, user_group FROM users WHERE user_code='$targetEsc' AND is_active=1 LIMIT 1");
+    if (!$chkQ || $chkQ->num_rows === 0) {
+        echo json_encode(['success' => false, 'message' => 'Teacher account not found or is currently inactive.']);
+        exit;
+    }
+    $targetRow = $chkQ->fetch_assoc();
+    $targetName = trim(($targetRow['first_name'] ?? '') . ' ' . ($targetRow['last_name'] ?? '')) ?: $targetUc;
+
+    // Execute atomic role transfer: strictly 1 Department Head per department/course
+    $conn->begin_transaction();
+    try {
+        $curUcEsc = $conn->real_escape_string($user['user_code']);
+
+        // 1. Demote any current ADMIN(s) in this department back to TEACHER
+        $conn->query("UPDATE users SET user_group='TEACHER' WHERE department='$deptEsc' AND user_group='ADMIN'");
+
+        // 2. Demote the acting department head to TEACHER (if they were ADMIN)
+        if ($role !== 'SUPERADMIN') {
+            $conn->query("UPDATE users SET user_group='TEACHER' WHERE user_code='$curUcEsc'");
+        }
+
+        // 3. Promote target teacher to ADMIN and assign this department
+        $conn->query("UPDATE users SET user_group='ADMIN', department='$deptEsc' WHERE user_code='$targetEsc'");
+
+        $conn->commit();
+
+        // Update session for the current user
+        if ($role !== 'SUPERADMIN') {
+            $_SESSION['user']['user_group'] = 'TEACHER';
+        }
+
+        echo json_encode([
+            'success'  => true,
+            'redirect' => 'dashboard',
+            'message'  => "Department leadership has been successfully transferred to {$targetName}. You have been transitioned to Faculty Teacher."
+        ]);
+        exit;
+    } catch (\Throwable $e) {
+        $conn->rollback();
+        echo json_encode(['success' => false, 'message' => 'Failed to transfer leadership: ' . $e->getMessage()]);
+        exit;
+    }
+}
+
 include_once '../includes/programs.php';
 
 // Get programs mapped to this department
@@ -221,6 +281,28 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
     .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
     .status-pill.active { background: #dcfce7; color: #15803d; }
     .status-pill.inactive { background: #fee2e2; color: #b91c1c; }
+
+    .btn-transfer-head {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+      white-space: nowrap;
+    }
+    .btn-transfer-head:hover {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      transform: translateY(-1px);
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -248,6 +330,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
     <ul>
       <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
       <li class="active"><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
       <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
       <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
@@ -344,11 +427,12 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
               <th style="text-align:center;">Enrolled Students</th>
               <th style="text-align:center;">Assessments</th>
               <th style="text-align:center;">Status</th>
+              <th style="text-align:center;">Leadership</th>
             </tr>
           </thead>
           <tbody>
             <?php if(empty($facultyRows)): ?>
-              <tr><td colspan="8" style="text-align:center;padding:28px;color:#94a3b8;">No faculty members found teaching classes in this department.</td></tr>
+              <tr><td colspan="9" style="text-align:center;padding:28px;color:#94a3b8;">No faculty members found teaching classes in this department.</td></tr>
             <?php else: ?>
               <?php
               foreach($facultyRows as $f):
@@ -405,11 +489,71 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
                     <?php echo $f['is_active']==1 ? 'Active' : 'Inactive'; ?>
                   </span>
                 </td>
+                <td style="text-align:center;white-space:nowrap;">
+                  <?php if ($isHead): ?>
+                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#0d9488;font-weight:700;background:#f0fdfa;border:1px solid #ccfbf1;padding:5px 10px;border-radius:20px;">
+                      <i class="fa fa-check-circle"></i> Current Head
+                    </span>
+                  <?php else: ?>
+                    <button type="button" class="btn-transfer-head" onclick="openTransferHeadModal('<?php echo htmlspecialchars($f['user_code'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars(addslashes($fullName ?: 'Faculty Member'), ENT_QUOTES); ?>')">
+                      <i class="fa fa-exchange"></i> Transfer Leadership
+                    </button>
+                  <?php endif; ?>
+                </td>
               </tr>
               <?php endforeach; ?>
             <?php endif; ?>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Transfer Leadership Modal -->
+    <div class="modal fade" id="transferHeadModal" tabindex="-1" role="dialog" aria-labelledby="transferHeadModalLabel" aria-hidden="true">
+      <div class="modal-dialog" role="document" style="max-width:520px;margin-top:70px;">
+        <div class="modal-content" style="border-radius:16px;border:none;box-shadow:0 20px 40px rgba(0,0,0,0.18);overflow:hidden;">
+          <div class="modal-header" style="background:linear-gradient(135deg, #0d9488 0%, #0f766e 100%);color:#fff;padding:20px 24px;border:none;">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff;opacity:0.8;font-size:24px;margin-top:-6px;"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="transferHeadModalLabel" style="font-weight:700;display:flex;align-items:center;gap:10px;font-size:18px;margin:0;">
+              <i class="fa fa-exchange"></i> Transfer Department Leadership
+            </h4>
+          </div>
+          <div class="modal-body" style="padding:24px;background:#f8fafc;">
+            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:18px;">
+              <p style="font-size:13.5px;color:#334155;margin-bottom:8px;line-height:1.5;">
+                You are about to transfer the <strong>Department Head</strong> leadership for <strong><?php echo htmlspecialchars($myDept); ?></strong> to:
+              </p>
+              <div style="font-size:16px;font-weight:700;color:#0f766e;padding:10px 14px;background:#f0fdfa;border-radius:8px;border:1px solid #ccfbf1;" id="modalTargetTeacherName">
+                Teacher Name
+              </div>
+            </div>
+
+            <div style="background:#fffbeb;border:1px solid #fef3c7;border-left:4px solid #f59e0b;padding:14px;border-radius:8px;margin-bottom:18px;font-size:12.5px;color:#92400e;line-height:1.5;">
+              <strong><i class="fa fa-exclamation-triangle"></i> Important Department Head Rule:</strong><br>
+              Only <strong>1 Department Head</strong> is permitted per course/department.
+              When this transfer is completed:
+              <ul style="margin:6px 0 0 18px;padding:0;">
+                <li>The selected faculty member will be promoted to <strong>Department Head</strong>.</li>
+                <li>Your account will revert to <strong>Faculty Teacher</strong> status.</li>
+                <li>You will be redirected to the faculty dashboard.</li>
+              </ul>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:500;font-size:13px;color:#475569;">
+                <input type="checkbox" id="confirmTransferCheck" style="margin-top:3px;transform:scale(1.15);">
+                <span>I confirm that I want to transfer Department Head leadership to this faculty member and relinquish my Department Head role.</span>
+              </label>
+            </div>
+            <div id="transferErrorMsg" style="display:none;margin-top:12px;padding:10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:12.5px;border:1px solid #fecaca;"></div>
+          </div>
+          <div class="modal-footer" style="background:#fff;border-top:1px solid #e2e8f0;padding:16px 24px;display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-weight:600;padding:8px 16px;">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btnConfirmTransfer" disabled style="background:#0d9488;border-color:#0d9488;border-radius:8px;font-weight:600;padding:8px 18px;">
+              <i class="fa fa-check"></i> Transfer Leadership Now
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -434,6 +578,54 @@ $(document).ready(function(){
     }
   });
 });
+
+var selectedTransferTeacherCode = '';
+
+function openTransferHeadModal(userCode, teacherName) {
+  selectedTransferTeacherCode = userCode;
+  $('#modalTargetTeacherName').text(teacherName);
+  $('#confirmTransferCheck').prop('checked', false);
+  $('#btnConfirmTransfer').prop('disabled', true).html('<i class="fa fa-check"></i> Transfer Leadership Now');
+  $('#transferErrorMsg').hide().text('');
+  $('#transferHeadModal').modal('show');
+}
+
+$('#confirmTransferCheck').on('change', function() {
+  $('#btnConfirmTransfer').prop('disabled', !this.checked);
+});
+
+$('#btnConfirmTransfer').on('click', function() {
+  if (!selectedTransferTeacherCode) return;
+  var $btn = $(this);
+  $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
+  $('#transferErrorMsg').hide();
+
+  $.ajax({
+    url: 'dept_teachers',
+    type: 'POST',
+    dataType: 'json',
+    data: {
+      action: 'transfer_dept_head',
+      target_user_code: selectedTransferTeacherCode,
+      new_head_code: selectedTransferTeacherCode
+    },
+    success: function(resp) {
+      if (resp && (resp.success === true || resp.status === 'success')) {
+        $btn.html('<i class="fa fa-check-circle"></i> Transferred!');
+        alert(resp.message || 'Department Head leadership successfully transferred. You are now a faculty teacher.');
+        window.location.href = resp.redirect || 'dashboard';
+      } else {
+        $btn.prop('disabled', false).html('<i class="fa fa-check"></i> Transfer Leadership Now');
+        $('#transferErrorMsg').text(resp.message || 'Failed to transfer leadership. Please try again.').show();
+      }
+    },
+    error: function(xhr, status, error) {
+      $btn.prop('disabled', false).html('<i class="fa fa-check"></i> Transfer Leadership Now');
+      $('#transferErrorMsg').text('Network or server error while transferring leadership.').show();
+    }
+  });
+});
+
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 </script>

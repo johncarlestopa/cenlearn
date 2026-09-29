@@ -241,6 +241,8 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-student-ui.css?v=1.2">
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -500,18 +502,18 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
 </head>
-<body>
+<body class="stu-ui">
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="sd-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
     <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
   </div>
-  <nav class="sb-nav">
-    <div class="sb-section">Student Menu</div>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
     <ul>
       <li class="active"><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
@@ -520,15 +522,15 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av"><?php echo $initials; ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo $initials; ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span style="color:#6ee7b7;">Student</span>
+        <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 
@@ -1056,7 +1058,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
       </div>
 
     </div>
-    <footer class="sd-footer" style="margin-top:28px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">CenLearn</footer>
+    <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
   </div>
 </div>
 
@@ -1391,6 +1393,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+<script src="dist/js/cenlearn-network.js?v=3.4"></script>
 <script>
 var TOPIC_ANALYTICS_HANDLER_URL = ('<?php echo cenlearn_base_url(); ?>' || '') + '/system/shared/topic_analytics_handler.php';
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
@@ -1867,8 +1870,8 @@ function toggleModalStudyPlanActivity(actId, isChecked, classId, topicTitle) {
   }, 'json');
 }
 
-// Real-time Live Class Banner Check
-setInterval(function(){
+// Real-time Live Class Banner Check (Connection-Adaptive Polling)
+function checkLiveSessions() {
   $.getJSON('dashboard.php', {action: 'get_live_sessions'}, function(sessions){
     var html = '';
     if(sessions && sessions.length > 0){
@@ -1886,8 +1889,17 @@ setInterval(function(){
       });
     }
     $('#liveBannerContainer').html(html);
+  }).always(function() {
+    var delay = 10000;
+    if (window.CenNetwork && window.CenNetwork.tier === 'slow') {
+      delay = 28000;
+    } else if (window.CenNetwork && window.CenNetwork.tier === 'moderate') {
+      delay = 18000;
+    }
+    setTimeout(checkLiveSessions, delay);
   });
-}, 10000);
+}
+setTimeout(checkLiveSessions, 5000);
 
 // Forward mouse wheel from pinned Profile Hero to scrollable dashboard content
 (function(){

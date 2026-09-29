@@ -254,8 +254,19 @@ if ($isDeptHead) {
         GROUP BY c.id 
         ORDER BY CAST(NULLIF(c.year_level, '') AS UNSIGNED) DESC, c.year_level DESC, c.section ASC, c.class_name ASC
     ");
+    $deptArchivedTeachers = [];
     if ($deptArchivedQ) {
-        while ($r = $deptArchivedQ->fetch_assoc()) $deptArchivedRows[] = $r;
+        while ($r = $deptArchivedQ->fetch_assoc()) {
+            $deptArchivedRows[] = $r;
+            $tCode = $r['teacher_code'] ?? '';
+            $tName = trim(($r['teacher_first'] ?? '') . ' ' . ($r['teacher_last'] ?? '')) ?: $tCode;
+            if ($tCode) {
+                if (!isset($deptArchivedTeachers[$tCode])) {
+                    $deptArchivedTeachers[$tCode] = ['name' => $tName, 'count' => 0];
+                }
+                $deptArchivedTeachers[$tCode]['count']++;
+            }
+        }
     }
 }
 $totalDeptClasses = count($deptClassRows);
@@ -924,6 +935,7 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
       <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
       <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
       <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+      <li><a href="class_record?tab=dept-archived"><i class="fa fa-history"></i> Dept Records History</a></li>
     </ul>
     <?php endif; ?>
   </nav>
@@ -1021,19 +1033,25 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
 
       <div class="tabs-wrapper">
         <button class="tab-btn-modern active" onclick="switchTab('tab-my', this)">
-          <?php echo $isDeptHead ? 'My Classes' : 'Active Classes'; ?>
+          <i class="fa fa-table"></i> <?php echo $isDeptHead ? 'My Classes' : 'Active Classes'; ?>
           <span class="badge-num"><?php echo $totalMyClasses; ?></span>
         </button>
         <?php if($isDeptHead): ?>
         <button class="tab-btn-modern" onclick="switchTab('tab-dept', this)">
-          Department Classes
+          <i class="fa fa-cubes"></i> Department Classes
           <span class="badge-num"><?php echo $totalDeptClasses; ?></span>
         </button>
         <?php endif; ?>
         <button class="tab-btn-modern" onclick="switchTab('tab-archived', this)">
-          Archived
+          <i class="fa fa-history"></i> <?php echo $isDeptHead ? 'My Past Records' : 'Past Records History'; ?>
           <span class="badge-num"><?php echo count($myArchivedRows); ?></span>
         </button>
+        <?php if($isDeptHead): ?>
+        <button class="tab-btn-modern" onclick="switchTab('tab-dept-archived', this)">
+          <i class="fa fa-history"></i> Dept Past Records History
+          <span class="badge-num"><?php echo count($deptArchivedRows); ?></span>
+        </button>
+        <?php endif; ?>
       </div>
     </div>
 
@@ -1339,9 +1357,9 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
 
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
           <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
-            <i class="fa fa-archive" style="color:#f59e0b;"></i> Archived Class Records
+            <i class="fa fa-history" style="color:#f59e0b;"></i> <?php echo $isDeptHead ? 'My Past Class Records (History)' : 'Past Class Records History'; ?>
           </h4>
-          <span style="font-size:13px; color:#64748b; font-weight:500;" class="visible-count"><?php echo count($myArchivedRows); ?> archived</span>
+          <span style="font-size:13px; color:#64748b; font-weight:500;" class="visible-count"><?php echo count($myArchivedRows); ?> past record<?php echo count($myArchivedRows)!==1?'s':''; ?></span>
         </div>
 
         <div class="classes-container">
@@ -1436,12 +1454,164 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
         </div>
       <?php else: ?>
         <div class="empty-state">
-          <div class="empty-icon" style="background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.3);"><i class="fa fa-archive" style="color:#f59e0b;"></i></div>
-          <h5>No archived records</h5>
-          <p>Archived class records from previous semesters and terms will appear here.</p>
+          <div class="empty-icon" style="background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.3);"><i class="fa fa-history" style="color:#f59e0b;"></i></div>
+          <h5>No past class records</h5>
+          <p>Past class records from previous semesters and terms will appear here.</p>
         </div>
       <?php endif; ?>
     </div>
+
+    <!-- ── TAB: DEPARTMENT PAST CLASS RECORDS HISTORY ── -->
+    <?php if($isDeptHead): ?>
+    <div class="tab-panel" id="tab-dept-archived">
+      <?php if(!empty($deptArchivedRows)): ?>
+        <!-- Faculty Filter Bar -->
+        <div class="dept-faculty-bar">
+          <i class="fa fa-history" style="color:#d97706; font-size:15px;"></i>
+          <span style="font-size:13px; font-weight:700; color:#1e293b;">Department Faculty Filter:</span>
+          <select id="deptArchivedFacultyFilter" onchange="filterCards()" style="padding:6px 14px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:12.5px; font-family:'Inter',sans-serif; color:#0f172a; background:#f8fafc; outline:none; cursor:pointer;">
+            <option value="all">All Department Faculty (<?php echo count($deptArchivedRows); ?> past classes)</option>
+            <?php foreach($deptArchivedTeachers as $tCode => $tData): ?>
+              <option value="<?php echo htmlspecialchars($tCode); ?>">
+                <?php echo htmlspecialchars($tData['name']); ?> (<?php echo $tData['count']; ?> past classes)
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <!-- Year Level Quick Filter Pills -->
+        <div class="year-filter-bar">
+          <button type="button" class="year-pill-btn active" data-year="all" onclick="selectYearFilter('all', this)">
+            <i class="fa fa-th-large"></i> All Year Levels
+            <span class="count-badge"><?php echo count($deptArchivedRows); ?></span>
+          </button>
+          <?php foreach($deptArchivedByYear as $yKey => $yClasses): 
+            $yLabel = is_numeric($yKey) ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year') : $yKey;
+          ?>
+          <button type="button" class="year-pill-btn" data-year="<?php echo htmlspecialchars($yKey); ?>" onclick="selectYearFilter('<?php echo htmlspecialchars($yKey); ?>', this)">
+            <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($yLabel); ?>
+            <span class="count-badge"><?php echo count($yClasses); ?></span>
+          </button>
+          <?php endforeach; ?>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <h4 style="font-size:15px; font-weight:700; color:#0f172a; margin:0; display:flex; align-items:center; gap:8px;">
+            <i class="fa fa-history" style="color:#d97706;"></i> Department Past Class Records History (<?php echo htmlspecialchars($myDept); ?> Department)
+          </h4>
+          <span style="font-size:13px; color:#64748b; font-weight:500;" class="visible-count"><?php echo count($deptArchivedRows); ?> past record<?php echo count($deptArchivedRows)!==1?'s':''; ?></span>
+        </div>
+
+        <div class="classes-container">
+          <?php foreach($deptArchivedByYear as $yKey => $yClasses): 
+            $isNum = is_numeric($yKey);
+            $yNum = $isNum ? (int)$yKey : 0;
+            $yBadgeClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-badge-' . $yNum) : 'yl-badge-other';
+            $yHdrClass = $isNum && in_array($yNum, [1,2,3,4]) ? ('yl-' . $yNum) : 'yl-other';
+            $yShortTitle = $isNum ? ($yKey . ($yKey == 1 ? 'st' : ($yKey == 2 ? 'nd' : ($yKey == 3 ? 'rd' : 'th'))) . ' Year') : $yKey;
+            $ySubTitle = $yNum === 4 ? 'Senior Year Past Class Records' : ($yNum === 3 ? 'Junior Year Past Class Records' : ($yNum === 2 ? 'Sophomore Year Past Class Records' : ($yNum === 1 ? 'Freshman Year Past Class Records' : 'General Past Class Records')));
+          ?>
+          <div class="year-level-block" data-year-block="<?php echo htmlspecialchars($yKey); ?>">
+            <div class="year-level-hdr <?php echo $yHdrClass; ?>">
+              <div class="ylh-left">
+                <span class="ylh-badge <?php echo $yBadgeClass; ?>">
+                  <i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($yShortTitle); ?>
+                </span>
+                <span class="ylh-title"><?php echo htmlspecialchars($ySubTitle); ?></span>
+              </div>
+              <div class="ylh-right">
+                <span class="ylh-count"><i class="fa fa-history"></i> <?php echo count($yClasses); ?> past record<?php echo count($yClasses)!==1?'s':''; ?></span>
+              </div>
+            </div>
+
+            <div class="classes-year-cards">
+              <?php foreach($yClasses as $c): 
+                $sc = max(0, (int)$c['student_count']);
+                $cid = (int)$c['id'];
+                $exactSubjCode = cenlearn_get_exact_subject_code($c);
+                $colCount = (int)($classSummary[$cid]['columns'] ?? 0);
+                $teacherName = trim(($c['teacher_first'] ?? '') . ' ' . ($c['teacher_last'] ?? '')) ?: ($c['teacher_code'] ?? 'Faculty');
+              ?>
+              <div class="class-row-card" style="opacity:0.92;" data-year="<?php echo htmlspecialchars($yKey); ?>" data-teacher="<?php echo htmlspecialchars($c['teacher_code'] ?? ''); ?>" data-name="<?php echo strtolower(htmlspecialchars($c['class_name'].' '.$exactSubjCode.' '.$c['class_code'].' '.($c['program_code']??'').' '.($c['section']??'').' '.$teacherName.' year '.($c['year_level']??''))); ?>">
+                <div class="crc-left">
+                  <div class="crc-icon" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);">
+                    <i class="fa fa-history"></i>
+                  </div>
+                  <div class="crc-info">
+                    <h5 class="crc-title"><?php echo htmlspecialchars($c['class_name']); ?> <span style="font-size:10px; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fde68a; padding:2px 8px; border-radius:99px; vertical-align:middle; text-transform:uppercase;">Past Record</span></h5>
+                    <div class="crc-meta-row">
+                      <div class="meta-item-box">
+                        <i class="fa fa-graduation-cap" style="color:#2563eb;"></i>
+                        <div class="meta-text-stack">
+                          <span class="meta-val"><?php echo htmlspecialchars($c['program_code'] ?: 'N/A'); ?></span>
+                          <span class="meta-sub">Course</span>
+                        </div>
+                      </div>
+
+                      <span class="meta-v-divider"></span>
+
+                      <div class="meta-item-box">
+                        <i class="fa fa-calendar-o" style="color:#475569;"></i>
+                        <div class="meta-text-stack">
+                          <span class="meta-val">Year <?php echo $c['year_level'] ?: '1'; ?> - Sec <?php echo htmlspecialchars($c['section'] ?: 'A'); ?></span>
+                          <span class="meta-sub">Year &amp; Section</span>
+                        </div>
+                      </div>
+
+                      <span class="meta-v-divider"></span>
+                      <div class="meta-item-box">
+                        <i class="fa fa-user-circle-o" style="color:#059669;"></i>
+                        <div class="meta-text-stack">
+                          <span class="meta-val"><?php echo htmlspecialchars($teacherName); ?></span>
+                          <span class="meta-sub">Instructor</span>
+                        </div>
+                      </div>
+
+                      <?php if(!empty($exactSubjCode)): ?>
+                      <span class="meta-v-divider"></span>
+                      <span class="code-badge-green" onclick="navigator.clipboard.writeText('<?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>'); alert('Subject code copied: <?php echo htmlspecialchars(addslashes($exactSubjCode)); ?>');" title="Click to copy exact subject code">
+                        <i class="fa fa-book"></i> Subject Code: <?php echo htmlspecialchars($exactSubjCode); ?>
+                      </span>
+                      <?php endif; ?>
+
+                      <span class="meta-v-divider"></span>
+                      <span class="student-badge-blue">
+                        <i class="fa fa-users"></i> <?php echo $sc; ?> student<?php echo $sc!==1?'s':''; ?>
+                      </span>
+
+                      <?php if($colCount > 0): ?>
+                      <span class="meta-v-divider"></span>
+                      <span class="score-badge-purple">
+                        <i class="fa fa-check-circle"></i> <?php echo $colCount; ?> graded column<?php echo $colCount!==1?'s':''; ?>
+                      </span>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="crc-actions">
+                  <a href="class_record_detail?id=<?php echo $cid; ?>" class="crc-btn record-btn" style="background:#475569;">
+                    <i class="fa fa-table"></i> Open Record <i class="fa fa-chevron-right" style="font-size:10px;margin-left:2px;"></i>
+                  </a>
+                  <a href="class_view?id=<?php echo $cid; ?>" class="crc-btn view-btn">
+                    <i class="fa fa-folder-open"></i> Class
+                  </a>
+                </div>
+              </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      <?php else: ?>
+        <div class="empty-state">
+          <div class="empty-icon" style="background:rgba(217,119,6,.1); border-color:rgba(217,119,6,.3);"><i class="fa fa-history" style="color:#d97706;"></i></div>
+          <h5>No past department class records</h5>
+          <p>Past class records from previous semesters and terms for the <?php echo htmlspecialchars($myDept); ?> Department will appear here.</p>
+        </div>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
 
   </div>
   <footer class="t-footer">CenLearn LMS</footer>
@@ -1489,9 +1659,12 @@ function selectYearFilter(year, btn) {
 function filterCards() {
   var q = (document.getElementById('crSearch').value || '').toLowerCase().trim();
   var faculty = 'all';
-  var facultyEl = document.getElementById('facultyFilter');
-  if (facultyEl && currentTab === 'tab-dept') {
-    faculty = facultyEl.value;
+  if (currentTab === 'tab-dept') {
+    var facultyEl = document.getElementById('facultyFilter');
+    if (facultyEl) faculty = facultyEl.value;
+  } else if (currentTab === 'tab-dept-archived') {
+    var archFacultyEl = document.getElementById('deptArchivedFacultyFilter');
+    if (archFacultyEl) faculty = archFacultyEl.value;
   }
 
   var activePanel = document.querySelector('.tab-panel.active');
@@ -1527,7 +1700,10 @@ function filterCards() {
   });
 
   var el = activePanel.querySelector('.visible-count');
-  if (el) el.textContent = totalVisible + ' record' + (totalVisible !== 1 ? 's' : '');
+  if (el) {
+    var isArchivedTab = (currentTab === 'tab-archived' || currentTab === 'tab-dept-archived');
+    el.textContent = totalVisible + (isArchivedTab ? ' past record' : ' record') + (totalVisible !== 1 ? 's' : '');
+  }
 }
 
 function openSidebar() {
@@ -1538,6 +1714,20 @@ function closeSidebar() {
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebarOverlay').classList.remove('active');
 }
+
+// Support opening history or specific tab via URL parameter (?tab=dept-archived, ?tab=archived, or ?history=1)
+$(document).ready(function(){
+  var urlParams = new URLSearchParams(window.location.search);
+  var tabParam = urlParams.get('tab') || (urlParams.get('history') === '1' ? 'tab-archived' : '');
+  if (tabParam) {
+    if (tabParam === 'history' || tabParam === 'archived') tabParam = 'tab-archived';
+    if (tabParam === 'dept_history' || tabParam === 'dept-archived') tabParam = 'tab-dept-archived';
+    var targetBtn = document.querySelector('button[onclick*="' + tabParam + '"]');
+    if (targetBtn) {
+      switchTab(tabParam, targetBtn);
+    }
+  }
+});
 </script>
 </body>
 </html>

@@ -28,9 +28,15 @@ $stuName = trim(
 );
 $stuInit = strtoupper(substr($student['first_name'], 0, 1) . substr($student['last_name'], 0, 1));
 
-// Resolve class_id â€” fallback to first enrolled class
+// Resolve class_id â€” fallback to first enrolled active class
 if (!$classId) {
-    $fcQ     = $conn->query("SELECT class_id FROM class_members WHERE user_code = '$studentCode' LIMIT 1");
+    $fcQ     = $conn->query("
+        SELECT cm.class_id 
+        FROM class_members cm 
+        JOIN classes c ON cm.class_id = c.id 
+        WHERE cm.user_code = '$studentCode' AND (c.is_archived = 0 OR c.is_archived IS NULL) 
+        LIMIT 1
+    ");
     $classId = ($fcQ && $fcQ->num_rows > 0) ? intval($fcQ->fetch_assoc()['class_id']) : 0;
 }
 
@@ -77,6 +83,7 @@ $liveQ = $conn->query("
           AND tsr.student_code = spr.student_code
           AND LOWER(TRIM(tsr.topic)) = LOWER(TRIM(spr.topic_name))
     WHERE spr.student_code = '$studentCode'
+      AND (c.is_archived = 0 OR c.is_archived IS NULL)
     " . ($classId ? "AND spr.class_id = $classId" : "") . "
     ORDER BY spr.created_at DESC
 ");
@@ -107,7 +114,9 @@ $tpQ = $conn->query("
            ROUND((tp.total_points_earned / NULLIF(tp.total_points_available,0)) * 100, 1) AS current_pct,
            tp.attempts
     FROM topic_performance tp
+    JOIN classes c ON tp.class_id = c.id
     WHERE tp.student_code = '$studentCode' AND tp.total_points_available > 0
+      AND (c.is_archived = 0 OR c.is_archived IS NULL)
     $tpWhereClass
 ");
 if ($tpQ) {

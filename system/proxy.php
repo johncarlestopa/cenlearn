@@ -82,8 +82,8 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_TIMEOUT        => 12,
-        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 3,
+        CURLOPT_CONNECTTIMEOUT => 2,
         CURLOPT_USERAGENT      => 'CenLearn/2.0',
     ]);
     $rawResponse = curl_exec($ch);
@@ -257,11 +257,9 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
                 $st_ln_esc = $conn->real_escape_string(trim($st['last_name'] ?? ''));
                 $st_code_esc = $conn->real_escape_string($st_code);
                 $st_yl = intval($st['group_year_level'] ?? $primary_year_lvl);
-                if ($st_yl <= 0) $st_yl = $primary_year_lvl;
-                $defaultPw = $conn->real_escape_string(password_hash($st_code, PASSWORD_DEFAULT));
-
                 $checkUser = $conn->query("SELECT id FROM users WHERE user_code = '$st_code_esc' LIMIT 1");
                 if (!$checkUser || $checkUser->num_rows === 0) {
+                    $defaultPw = $conn->real_escape_string(password_hash($st_code, PASSWORD_DEFAULT));
                     $conn->query("
                         INSERT INTO users 
                         (user_code, password_hash, first_name, middle_name, last_name, year_level, section, program_code, department, user_group, is_active, last_login, api_cached_at)
@@ -461,15 +459,15 @@ if($cache_q && $cache_q->num_rows > 0){
     $cached_row = $cache_q->fetch_assoc();
     $hasHash = !empty($cached_row['password_hash']);
     $isVerified = $hasHash && password_verify($password, $cached_row['password_hash']);
-    
-    // Check if user entered default / initial credentials
-    $typedDefault = ($password === 'password' || $password === $cached_row['user_code']);
-    $hasDefaultHash = (
-        ($hasHash && password_verify('password', $cached_row['password_hash'])) ||
-        ($hasHash && password_verify($cached_row['user_code'], $cached_row['password_hash'])) ||
-        $cached_row['password_hash'] === '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
-    );
-    $isDefaultPw = ($typedDefault && $hasDefaultHash);
+    $isDefaultPw = false;
+
+    // Check if user entered default / initial credentials only if not already verified
+    if(!$isVerified && ($password === 'password' || $password === $cached_row['user_code'])){
+        $defaultHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+        $isDefaultPw = ($cached_row['password_hash'] === $defaultHash) ||
+            ($hasHash && password_verify('password', $cached_row['password_hash'])) ||
+            ($hasHash && password_verify($cached_row['user_code'], $cached_row['password_hash']));
+    }
 
     if($isVerified || $isDefaultPw){
         if(!$cached_row['is_active']){
@@ -484,10 +482,13 @@ if($cache_q && $cache_q->num_rows > 0){
         if($session['user_group'] === 'STUDENT' && empty($session['graduated_at'])){
             autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
         } elseif(in_array($session['user_group'], ['TEACHER', 'ADMIN'])){
-            // Ensure teacher/admin has their classes synced
-            $chkClass = $conn->query("SELECT id FROM classes WHERE teacher_code='$u_esc' LIMIT 1");
-            if(!$chkClass || $chkClass->num_rows === 0){
-                autoSyncTeacherClasses($conn, $cached_row['user_code']);
+            // Only attempt sync if teacher/admin has no classes and was never synced before
+            if(empty($cached_row['api_cached_at'])){
+                $chkClass = $conn->query("SELECT id FROM classes WHERE teacher_code='$u_esc' LIMIT 1");
+                if(!$chkClass || $chkClass->num_rows === 0){
+                    autoSyncTeacherClasses($conn, $cached_row['user_code']);
+                    $conn->query("UPDATE users SET api_cached_at=NOW() WHERE user_code='$u_esc'");
+                }
             }
         }
 
@@ -553,7 +554,11 @@ if($api_ok){
     if($session['user_group'] === 'STUDENT' && empty($session['graduated_at'])){
         autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
     } elseif(in_array($session['user_group'], ['TEACHER', 'ADMIN'])){
-        autoSyncTeacherClasses($conn, $session['user_code']);
+        // Only run sync on login if teacher/admin has no classes at all (classes can be synced anytime via portal sync)
+        $chkClass = $conn->query("SELECT id FROM classes WHERE teacher_code='$uc' LIMIT 1");
+        if(!$chkClass || $chkClass->num_rows === 0){
+            autoSyncTeacherClasses($conn, $session['user_code']);
+        }
     }
 
     $_SESSION['user'] = $session;

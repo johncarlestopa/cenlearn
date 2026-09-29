@@ -28,6 +28,23 @@ $sessQ = $conn->query("SELECT * FROM live_sessions WHERE class_id=$class_id ORDE
 $sessions = [];
 while($s = $sessQ->fetch_assoc()) $sessions[] = $s;
 
+$stuJoinSession = null;
+if (!$isTeacher) {
+    $joinSessId = intval($_GET['join'] ?? 0);
+    if ($joinSessId) {
+        foreach ($sessions as $s) {
+            if (intval($s['id']) === $joinSessId && ($s['status'] ?? '') === 'live' && !empty($s['room_id'])) {
+                $stuJoinSession = $s;
+                break;
+            }
+        }
+    }
+    if (!$stuJoinSession) {
+        header('Location: ' . cenlearn_base_url() . '/class_view?id=' . $class_id . '&tab=online');
+        exit;
+    }
+}
+
 // Fetch class modules for PowerPoint / presentation share
 $pptModules = [];
 $pmQ = $conn->query("SELECT id, title, filename, filename AS file_name, original_name, file_size FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
@@ -52,6 +69,10 @@ $iceServersJson = json_encode($iceServers);
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
+  <?php if(!$isTeacher): ?>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-student-ui.css?v=1.6">
+  <?php endif; ?>
   <style>
     /* ── Base ── */
     *, *::before, *::after { box-sizing: border-box; }
@@ -665,6 +686,54 @@ $iceServersJson = json_encode($iceServers);
       background: rgba(127,29,29,.55); padding: 3px 10px; border-radius: 99px;
     }
     .video-tile.cam-off-state .av-camoff { display: block !important; }
+
+    /* ── Google Meet Style Active Speaker Indicator ── */
+    .video-tile.speaking {
+      box-shadow: 0 0 0 2.5px #06b6d4, 0 0 22px rgba(6, 182, 212, 0.45) !important;
+      border-color: #06b6d4 !important;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .video-tile.speaking .tile-avatar .av-ring {
+      position: relative;
+      box-shadow: 0 0 0 3px #06b6d4, 0 0 22px rgba(6, 182, 212, 0.65) !important;
+      animation: speakPulseRing 1.2s infinite ease-out;
+    }
+    @keyframes speakPulseRing {
+      0% {
+        box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 10px rgba(6, 182, 212, 0.5);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(6, 182, 212, 0.35), 0 0 20px rgba(6, 182, 212, 0.6);
+      }
+      100% {
+        box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 10px rgba(6, 182, 212, 0.5);
+      }
+    }
+    .tile-speaking-wave {
+      display: none;
+      align-items: center;
+      gap: 2px;
+      height: 12px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .video-tile.speaking .tile-speaking-wave {
+      display: inline-flex;
+    }
+    .tile-speaking-wave span {
+      display: inline-block;
+      width: 2.5px;
+      background: #22d3ee;
+      border-radius: 2px;
+      animation: speakBarAnim 0.65s ease-in-out infinite alternate;
+    }
+    .tile-speaking-wave span:nth-child(1) { height: 5px; animation-delay: 0.1s; }
+    .tile-speaking-wave span:nth-child(2) { height: 11px; animation-delay: 0.25s; }
+    .tile-speaking-wave span:nth-child(3) { height: 7px; animation-delay: 0.4s; }
+    @keyframes speakBarAnim {
+      0% { height: 3px; opacity: 0.5; }
+      100% { height: 12px; opacity: 1; }
+    }
     .tile-label {
       position: absolute; bottom: 9px; left: 10px; z-index: 6;
       background: rgba(0,0,0,.65); color: #fff; padding: 3px 10px;
@@ -925,19 +994,24 @@ $iceServersJson = json_encode($iceServers);
     }
     .floating-reaction {
       position: absolute; bottom: 68px; display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255, 255, 255, 0.16);
-      backdrop-filter: blur(12px); padding: 4px 10px; border-radius: 99px; color: #fff;
-      font-size: 11px; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 4px 10px; border-radius: 99px; color: #fff;
+      font-size: 11px; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.40);
+      --dx: 0px; --rot: 0deg;
+      will-change: transform, opacity; backface-visibility: hidden; contain: layout paint;
       animation: floatUpSmooth 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; pointer-events: none;
     }
     .floating-reaction .reaction-emoji { font-size: 20px; line-height: 1; }
     @keyframes floatUpSmooth {
-      0% { opacity: 0; transform: translateY(20px) scale(0.5) rotate(0deg); }
-      10% { opacity: 1; transform: translateY(-16px) scale(1.15) rotate(-3deg); }
-      22% { transform: translateY(-60px) scale(1) rotate(3deg); }
-      55% { transform: translateY(-160px) scale(0.98) rotate(-2deg); }
-      80% { opacity: 0.9; }
-      100% { opacity: 0; transform: translateY(-280px) scale(0.8) rotate(2deg); }
+      0%   { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.5) rotate(0deg); }
+      10%  { opacity: 1; transform: translate3d(calc(var(--dx) * 0.15), -16px, 0) scale(1.12) rotate(calc(var(--rot) * -1)); }
+      30%  { transform: translate3d(calc(var(--dx) * 0.45), -80px, 0) scale(1) rotate(var(--rot)); }
+      60%  { transform: translate3d(calc(var(--dx) * 0.80), -170px, 0) scale(0.98) rotate(calc(var(--rot) * -0.6)); }
+      80%  { opacity: 0.9; }
+      100% { opacity: 0; transform: translate3d(var(--dx), -280px, 0) scale(0.85) rotate(calc(var(--rot) * 0.5)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .floating-reaction { animation-duration: 2s; --dx: 0px; --rot: 0deg; }
     }
 
     /* ── Quick Reactions Popover Bar ── */
@@ -1702,7 +1776,7 @@ $iceServersJson = json_encode($iceServers);
     }
   </style>
 </head>
-<body>
+<body<?php echo !$isTeacher ? ' class="stu-ui stu-live"' : ''; ?>>
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div id="lcToast"></div>
@@ -1769,35 +1843,31 @@ $iceServersJson = json_encode($iceServers);
   </div>
 </aside>
 <?php else: ?>
-<aside class="cl-sidebar <?php echo $theme; ?>" id="sidebar">
-  <div class="sidebar-brand">
-    <div class="logo-icon" style="background:linear-gradient(135deg,<?php echo $accent;?>,<?php echo $accentDk;?>);box-shadow:0 4px 12px rgba(<?php echo $accentRgb;?>,.4);"><i class="fa fa-graduation-cap"></i></div>
-    <h2>Cen<span style="color:<?php echo $accent;?>">Learn</span></h2>
-    <p>Learning Management System</p>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <h2>Cen<span>Learn</span></h2>
   </div>
-  <nav class="sidebar-nav">
-    <div class="nav-section">Class Navigation</div>
-    <ul style="list-style:none;margin:0;padding:0;">
-      <li class="nav-item"><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="nav-item"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
-      <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" style="padding-left:28px;"><i class="fa fa-folder-open"></i> Materials</a></li>
-      <li class="nav-item"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" style="padding-left:28px;"><i class="fa fa-tasks"></i> Classwork</a></li>
-      <li class="nav-item active"><a href="live_class?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-video-camera"></i> Online Class</a></li>
-      <li class="nav-item"><a href="class_record?id=<?php echo $class_id;?>" style="padding-left:28px;"><i class="fa fa-bar-chart"></i> Class Record</a></li>
-      <li class="nav-item"><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
-      <li class="nav-item"><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
-      <li class="nav-item"><a href="grades"><i class="fa fa-graduation-cap"></i> Overall Grades</a></li>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
+    <ul>
+      <li><a href="<?php echo $dashLink;?>"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av"><?php echo strtoupper(substr($user['first_name'] ?? '',0,1).substr($user['last_name'] ?? '',0,1)); ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo strtoupper(substr($user['first_name'] ?? '',0,1).substr($user['last_name'] ?? '',0,1)); ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span><?php echo $isTeacher ? 'Teacher' : 'Student'; ?></span>
+        <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 <?php endif; ?>
@@ -1815,8 +1885,7 @@ $iceServersJson = json_encode($iceServers);
     <div class="part-count" id="partWrap" style="display:none;">
       <i class="fa fa-users"></i> <span id="partCount">1</span>
     </div>
-    <?php if(!$isTeacher): ?>
-    <div id="connIndicator">
+    <div id="connIndicator" title="Your internet connectivity">
       <div class="conn-bars">
         <div class="conn-bar" id="cb1" style="height:4px;"></div>
         <div class="conn-bar" id="cb2" style="height:7px;"></div>
@@ -1825,7 +1894,6 @@ $iceServersJson = json_encode($iceServers);
       </div>
       <span id="connLabel">--</span>
     </div>
-    <?php endif; ?>
     <?php if($isTeacher): ?>
     <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
       <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
@@ -1843,12 +1911,15 @@ $iceServersJson = json_encode($iceServers);
 <div class="lc-main" id="lcMain">
 
   <!-- Dashboard panel -->
-  <div id="dashPanel" tabindex="0" style="outline:none;">
+  <div id="dashPanel" tabindex="0" style="outline:none;<?php echo !$isTeacher ? 'display:none;' : ''; ?>">
 
     <!-- Top Action / Header Bar (Separated from scroll) -->
     <div class="lc-card lc-card-hdr-wrap">
       <div class="lc-card-hdr">
         <h3><i class="fa fa-video-camera"></i> Online Classes</h3>
+        <?php if(!$isTeacher): ?>
+        <a href="class_view?id=<?php echo $class_id; ?>&tab=online" class="stu-live-back"><i class="fa fa-arrow-left"></i> Back to Class</a>
+        <?php endif; ?>
         <?php if($isTeacher): ?>
         <button class="btn-lc accent sm" onclick="openScheduleModal()">
           <i class="fa fa-plus"></i> New Session
@@ -2396,13 +2467,14 @@ $iceServersJson = json_encode($iceServers);
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/peerjs/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js" crossorigin="anonymous"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/plugins/pdf.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 /* ── Config ── */
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
 var CLASS_ID   = <?php echo $class_id; ?>;
+var STU_AUTO_JOIN = <?php echo (!$isTeacher && !empty($stuJoinSession)) ? json_encode(['id' => (int)$stuJoinSession['id'], 'room' => (string)$stuJoinSession['room_id']]) : 'null'; ?>;
 var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
@@ -2491,7 +2563,7 @@ var BITRATE_TABLE = {
 // Screen sharing bitrate table per tier and peer count (avoids upload bufferbloat during slide transitions)
 var SCREEN_BITRATE_TABLE = {
   // Screen/video playback needs substantially more bitrate than slides.
-  0: { few: 1800000, some: 1200000, many: 900000, classroom: 650000 },
+  0: { few: 900000, some: 700000, many: 550000, classroom: 450000 },
   1: { few: 3000000, some: 2200000, many: 1500000, classroom: 1000000 },
   2: { few: 5000000, some: 3500000, many: 2200000, classroom: 1400000 },
 };
@@ -2504,66 +2576,156 @@ function _getPeerBucket(){
   return 'classroom'; // 15 to 30+ participants
 }
 
-// Apply bitrate + resolution scaling to ALL active peer connections
-async function _applyQualityToPeers(tier){
+// Per-peer link quality: each connection gets its own tier so one weak link never degrades the others
+var _peerQualityTier  = {};
+var _peerQualityVotes = {};
+var _peerQualitySig   = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+
+function _tierFromLevel(level){
+  if(typeof level === 'number' && isFinite(level)) return Math.max(0, Math.min(2, Math.round(level)));
+  if(level === 'good') return 2;
+  if(level === 'fair') return 1;
+  return 0;
+}
+
+function _peerIdForPc(pc){
+  for(var pid in peers){
+    if(peers[pid] && peers[pid].peerConnection === pc) return pid;
+  }
+  return null;
+}
+
+function _effectivePeerTier(pc){
+  var pid = _peerIdForPc(pc);
+  var own = (pid && typeof _peerQualityTier[pid] === 'number') ? _peerQualityTier[pid] : _qualityTier;
+  return Math.min(own, _qualityTier);
+}
+
+// Downgrade after 2 bad samples, upgrade one tier after 3 good samples (≈4s sampling)
+function _votePeerTier(pid, level){
+  var target = _tierFromLevel(level);
+  var cur = (typeof _peerQualityTier[pid] === 'number') ? _peerQualityTier[pid] : 1;
+  var v = _peerQualityVotes[pid] || (_peerQualityVotes[pid] = { down: 0, up: 0 });
+  if(target < cur){
+    v.down++; v.up = 0;
+    if(v.down >= 2 || level === 'offline'){ cur = target; v.down = 0; }
+  } else if(target > cur){
+    v.up++; v.down = 0;
+    if(v.up >= 3){ cur = cur + 1; v.up = 0; }
+  } else {
+    v.up = 0; v.down = 0;
+  }
+  _peerQualityTier[pid] = cur;
+  return cur;
+}
+
+function _forgetPeerQuality(pid){
+  delete _peerQualityTier[pid];
+  delete _peerQualityVotes[pid];
+  delete _peerCritical[pid];
+  delete _peerCriticalVotes[pid];
+}
+
+/* Very weak link protection: enter after 2 critical samples, leave after 3 healthy ones.
+   While critical, camera video to that peer drops to a minimal stream so voice stays clear. */
+var _peerCritical      = {};
+var _peerCriticalVotes = {};
+function _votePeerCritical(pid, isCritical){
+  var v = _peerCriticalVotes[pid] || (_peerCriticalVotes[pid] = { on: 0, off: 0 });
+  if(isCritical){ v.on++; v.off = 0; if(v.on >= 2) _peerCritical[pid] = true; }
+  else { v.off++; v.on = 0; if(v.off >= 3) _peerCritical[pid] = false; }
+  return !!_peerCritical[pid];
+}
+
+/* Receive-side smoothing: bigger jitter buffer on unstable links (no choppy audio / stutter),
+   minimal buffer on good links (lowest delay). Values in ms. */
+var RECV_BUFFER_MS = {
+  good: { audio: 40,  video: 50  },
+  fair: { audio: 80,  video: 120 },
+  poor: { audio: 150, video: 250 }
+};
+
+// Apply bitrate + resolution scaling to a SINGLE active peer connection (individual optimization)
+async function _applyQualityToPeer(pc, tier, force){
+  if(!pc || pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed' || pc.connectionState === 'closed') return;
+  tier = (tier === undefined || tier === null) ? _effectivePeerTier(pc) : _tierFromLevel(tier);
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
   var sbr = SCREEN_BITRATE_TABLE[tier][bucket];
   var abr = (bucket === 'classroom') ? 40000 : 64000; // 40kbps-64kbps HD Opus voice for crystal-clear speaking
   var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
-  var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms
-  var maxFps    = (bucket === 'classroom') ? 15 : (tier === 0 ? 18 : (tier === 1 ? 24 : 30));
+  var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms or poor connections
+  var maxFps    = (bucket === 'classroom') ? 15 : (tier === 0 ? 15 : (tier === 1 ? 24 : 30));
+  var screenFps = (bucket === 'many' || bucket === 'classroom' || tier === 0) ? 15 : (tier === 1 ? 24 : 30);
+  var critPid = _peerIdForPc(pc);
+  var critical = !!(critPid && _peerCritical[critPid]);
+  if(critical){
+    vbr = Math.min(vbr, 70000);
+    sbr = Math.min(sbr, 300000);
+    scaleDown = 4;
+    maxFps = 10;
+    screenFps = 8;
+  }
 
-  var pcList = Object.values(peers).map(function(c){ return c.peerConnection; }).filter(Boolean);
+  var senders;
+  try { senders = pc.getSenders(); } catch(e){ return; }
+  if(_peerQualitySig){
+    var sig = tier + '|' + bucket + '|' + (isSharingActive ? 1 : 0) + '|' + (critical ? 1 : 0) + '|' +
+              senders.map(function(s){ return s.track ? s.track.id : '-'; }).join(',');
+    if(!force && _peerQualitySig.get(pc) === sig) return;
+    _peerQualitySig.set(pc, sig);
+  }
 
-  for(var i = 0; i < pcList.length; i++){
-    var pc = pcList[i];
-    if(!pc || pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') continue;
-    try {
-      var senders = pc.getSenders();
-      for(var j = 0; j < senders.length; j++){
-        var sender = senders[j];
-        if(!sender.track) continue;
-        var params = sender.getParameters();
-        if(!params.encodings || !params.encodings.length) params.encodings = [{}];
-        var enc = params.encodings[0];
-        if(sender.track.kind === 'video'){
-          var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track)) ||
-                         (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
-          if(isScreen){
-            // Screen sharing optimization: adaptive bitrate to prevent network bufferbloat on slide transitions
-            enc.maxBitrate            = sbr;
-            enc.maxFramerate          = 24;
-            enc.scaleResolutionDownBy = 1;
+  try {
+    for(var j = 0; j < senders.length; j++){
+      var sender = senders[j];
+      if(!sender.track) continue;
+      var params = sender.getParameters();
+      if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+      var enc = params.encodings[0];
+      if(sender.track.kind === 'video'){
+        var isPptTrack = !!(pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
+        var isScreen = isPptTrack || !!(screenStream && screenStream.getVideoTracks().includes(sender.track));
+        if(isScreen){
+          // Slides keep text sharp; live screen keeps motion smooth
+          enc.maxBitrate            = sbr;
+          enc.maxFramerate          = isPptTrack ? (critical ? 8 : 24) : screenFps;
+          enc.scaleResolutionDownBy = 1;
+          enc.degradationPreference = isPptTrack ? 'maintain-resolution' : 'balanced';
+          try { enc.priority = 'high'; } catch(e) {}
+          try { enc.networkPriority = 'high'; } catch(e) {}
+          try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
+        } else {
+          // Camera optimization: preserve facial resolution so faces remain clear and identifiable
+          if(isSharingActive){
+            enc.maxBitrate            = Math.min(vbr, 80000);
+            enc.maxFramerate          = 15;
+            enc.scaleResolutionDownBy = 2;
             enc.degradationPreference = 'balanced';
-            try { enc.priority = 'high'; } catch(e) {}
-            try { enc.networkPriority = 'high'; } catch(e) {}
-            // Keep a single stream for predictable performance in full-mesh classrooms.
-            try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
           } else {
-            // Camera optimization: preserve facial resolution so faces remain clear and identifiable
-            if(isSharingActive){
-              enc.maxBitrate            = Math.min(vbr, 80000);
-              enc.maxFramerate          = 15;
-              enc.scaleResolutionDownBy = 2;
-              enc.degradationPreference = 'balanced';
-            } else {
-              enc.maxBitrate            = vbr;
-              enc.maxFramerate          = maxFps;
-              enc.scaleResolutionDownBy = scaleDown;
-              enc.degradationPreference = 'balanced'; // Balanced ensures faces stay sharp across different ISPs
-            }
+            enc.maxBitrate            = vbr;
+            enc.maxFramerate          = maxFps;
+            enc.scaleResolutionDownBy = scaleDown;
+            enc.degradationPreference = (tier === 0) ? 'maintain-framerate' : 'balanced';
           }
-        } else if(sender.track.kind === 'audio'){
-          try {
-            enc.priority = 'high';
-            enc.networkPriority = 'high';
-            enc.maxBitrate = Math.max(abr, 48000);
-          } catch(e){}
         }
-        try { await sender.setParameters(params); } catch(e){}
+      } else if(sender.track.kind === 'audio'){
+        try {
+          enc.priority = 'high';
+          enc.networkPriority = 'high';
+          enc.maxBitrate = Math.max(abr, (tier === 0 ? 32000 : 48000));
+        } catch(e){}
       }
-    } catch(e){ console.warn('[applyQuality]', e); }
+      try { await sender.setParameters(params); } catch(e){}
+    }
+  } catch(e){ console.warn('[applyQualityToPeer]', e); }
+}
+
+// Re-apply each peer's own tier to ALL active peer connections
+async function _applyQualityToPeers(){
+  var pcList = Object.values(peers).map(function(c){ return c && c.peerConnection; }).filter(Boolean);
+  for(var i = 0; i < pcList.length; i++){
+    await _applyQualityToPeer(pcList[i]);
   }
 }
 
@@ -2577,7 +2739,7 @@ function adaptQualityToSignal(level){
   if(newTier === _qualityTier) return; // no change
   _qualityTier = newTier;
   console.log('[adaptive] quality tier ->', newTier, '(' + level + ')');
-  _applyQualityToPeers(newTier);
+  _applyQualityToPeers();
 }
 
 // Start periodic adaptive quality check (runs every 20s while in call)
@@ -2585,19 +2747,24 @@ function _startAdaptiveQuality(){
   if(_adaptiveInterval) return;
   _adaptiveInterval = setInterval(function(){
     if(!inCall){ clearInterval(_adaptiveInterval); _adaptiveInterval = null; return; }
-    // Re-apply current tier to handle any newly joined peers
-    _applyQualityToPeers(_qualityTier);
+    // Re-apply per-peer tiers to handle any newly joined peers
+    _applyQualityToPeers();
   }, 20000);
 }
 function _stopAdaptiveQuality(){
   if(_adaptiveInterval){ clearInterval(_adaptiveInterval); _adaptiveInterval = null; }
   _qualityTier = 1; // reset to medium for next call
+  _peerQualityTier = {};
+  _peerQualityVotes = {};
+  _peerCritical = {};
+  _peerCriticalVotes = {};
 }
 
 /* ── State ── */
 var peer, myStream, screenStream, pptCanvasStream = null;
 var peers = {}, dataChannels = {};
 var _prevStats = {};
+var _peerMediaStates = {}; // Authoritative peer media state cache: peerId -> { cam: boolean, mic: boolean, lastUpdate: number }
 var micOn = true, camOn = true, screenOn = false;
 var currentSessionId = null, currentRoomId = null, inCall = false;
 var _leavingByUnload = false;
@@ -3027,14 +3194,27 @@ function showCallUI(){
   updateGrid();
   // Pre-prime audio pipeline using the user's Join/Start button click gesture
   _unblockAudioOnGesture();
+  // Start active speaker detection & black-frame camera monitor
+  if(typeof _initLocalAudioAnalysis === 'function') _initLocalAudioAnalysis(myStream);
+  if(typeof _startSpeechDetector === 'function') _startSpeechDetector();
+  if(typeof _startBlackFrameMonitor === 'function') _startBlackFrameMonitor();
 }
 function stopCall(){
   inCall = false;
+
+  // 0. Stop speech detector and black-frame monitor
+  if(typeof _stopSpeechDetector === 'function') _stopSpeechDetector();
+  if(typeof _blackFrameCheckInterval !== 'undefined' && _blackFrameCheckInterval){ clearInterval(_blackFrameCheckInterval); _blackFrameCheckInterval = null; }
 
   // 1. Stop all media streams cleanly
   if(myStream){ myStream.getTracks().forEach(function(t){ t.stop(); }); myStream = null; }
   if(screenStream){ screenStream.getTracks().forEach(function(t){ t.stop(); }); screenStream = null; }
   if(pptCanvasStream){ pptCanvasStream.getTracks().forEach(function(t){ t.stop(); }); pptCanvasStream = null; }
+  if(typeof _pptTeardownStream === 'function') _pptTeardownStream();
+  _peerQualityTier = {};
+  _peerQualityVotes = {};
+  _peerCritical = {};
+  _peerCriticalVotes = {};
 
   // 2. Close and clean up all DataChannels & WebRTC peer calls
   Object.values(dataChannels).forEach(function(dc){ try{ dc.close(); }catch(e){} });
@@ -3043,6 +3223,7 @@ function stopCall(){
   peers = {};
   _prevStats = {};
   _peerCallAttempts = {};
+  _peerMediaStates = {};
 
   // 3. Destroy PeerJS instance
   if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
@@ -3083,13 +3264,17 @@ function stopCall(){
   if(!IS_TEACHER){
     try { stopFaceDetection(); } catch(e){}
     try { stopActivityDetection(); } catch(e){}
-    try { stopConnMonitor(); } catch(e){}
     if(currentSessionId && typeof _leavingByUnload !== 'undefined' && _leavingByUnload){
       try {
         navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
       } catch(e){}
     }
   }
+
+  // Stop real-time connection monitor and hide indicator for all roles
+  try { stopConnMonitor(); } catch(e){}
+  var connInd = document.getElementById('connIndicator');
+  if(connInd) connInd.style.display = 'none';
 
   // 7. Stop adaptive quality loop
   _stopAdaptiveQuality();
@@ -3123,6 +3308,10 @@ function stopCall(){
 
   /* Restore dashboard */
   document.body.classList.remove('in-call');
+  if(!IS_TEACHER){
+    window.location.replace('class_view?id=' + CLASS_ID + '&tab=online');
+    return;
+  }
   document.getElementById('dashPanel').style.display = '';
   document.getElementById('liveBadge').style.display = 'none';
   document.getElementById('partWrap').style.display  = 'none';
@@ -3198,21 +3387,16 @@ function cleanupDuplicateTiles(peerId, studentCode, name){
 /* ── Low-latency receiver tuning with adaptive jitter buffering for variable networks ── */
 function tuneLowLatencyReceiver(pc){
   if(!pc || !pc.getReceivers) return;
+  var buf = (typeof RECV_BUFFER_MS !== 'undefined' && RECV_BUFFER_MS[pc._lcRecvLevel]) ? RECV_BUFFER_MS[pc._lcRecvLevel] : { audio: 40, video: 50 };
   try {
     pc.getReceivers().forEach(function(receiver){
       if(!receiver || !receiver.track) return;
-      /* Adaptive jitter buffer target (40ms audio / 50ms video) for zero-latency speech without dropping frames on variable internet */
+      /* Adaptive jitter buffer target per link: low delay on good links, smoother playback on unstable links */
+      var ms = (receiver.track.kind === 'audio') ? buf.audio : buf.video;
       if('jitterBufferTarget' in receiver){
-        try {
-          if(receiver.track.kind === 'audio'){
-            receiver.jitterBufferTarget = 40;
-          } else if(receiver.track.kind === 'video'){
-            receiver.jitterBufferTarget = 50;
-          }
-        } catch(e) {}
-      }
-      if('playoutDelayHint' in receiver){
-        try { receiver.playoutDelayHint = 0.03; } catch(e) {}
+        try { receiver.jitterBufferTarget = ms; } catch(e) {}
+      } else if('playoutDelayHint' in receiver){
+        try { receiver.playoutDelayHint = ms / 1000; } catch(e) {}
       }
     });
   } catch(e) {}
@@ -3265,6 +3449,8 @@ function _attachRemoteAudio(stream, peerId){
       console.warn('[remote audio queued for ' + peerId + ']', e);
     });
   }
+  // Initialize speech detection for remote stream
+  if(typeof _initRemoteAudioAnalysis === 'function') _initRemoteAudioAnalysis(stream, peerId);
 }
 function _removeRemoteAudio(peerId){
   if(!peerId) return;
@@ -3274,6 +3460,291 @@ function _removeRemoteAudio(peerId){
     audio.srcObject = null;
     audio.remove();
   }
+  if(typeof _remoteAnalysers !== 'undefined' && _remoteAnalysers[peerId]){
+    try { _remoteAnalysers[peerId].src.disconnect(); } catch(e){}
+    delete _remoteAnalysers[peerId];
+  }
+}
+
+/* ── Automatic Black Frame & Inactive Camera Monitor ── */
+var _blackCanvas = null;
+var _blackCtx = null;
+var _blackFrameCheckInterval = null;
+var _consecutiveBlackChecks = {};
+var _consecutiveLiveChecks = {};
+
+function _isFrameBlack(vid){
+  if(!vid || vid.videoWidth === 0 || vid.videoHeight === 0 || vid.paused || vid.ended) return true;
+  try {
+    if(!_blackCanvas){
+      _blackCanvas = document.createElement('canvas');
+      _blackCanvas.width = 16;
+      _blackCanvas.height = 16;
+      _blackCtx = _blackCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    _blackCtx.drawImage(vid, 0, 0, 16, 16);
+    var d = _blackCtx.getImageData(0, 0, 16, 16).data;
+    var totalLuma = 0;
+    for(var i = 0; i < d.length; i += 4){
+      totalLuma += (d[i] + d[i+1] + d[i+2]);
+    }
+    // Average pixel brightness across 256 pixels < 2.5
+    return (totalLuma / (16 * 16 * 3)) < 2.5;
+  } catch(e){
+    return false;
+  }
+}
+
+function _startBlackFrameMonitor(){
+  if(_blackFrameCheckInterval) clearInterval(_blackFrameCheckInterval);
+  _blackFrameCheckInterval = setInterval(function(){
+    if(!inCall) return;
+    var tiles = document.querySelectorAll('.video-tile:not(.screen-tile)');
+    tiles.forEach(function(tile){
+      var tileId = tile.id.replace('tile_', '');
+      var isLocalTile = (tileId === 'local');
+      var vid = tile.querySelector('video');
+
+      if((isLocalTile && !camOn) || (!isLocalTile && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false)){
+        if(!tile.classList.contains('cam-off-state')){
+          setPeerCamState(tileId, false);
+        }
+        return;
+      }
+
+      if(!vid || !vid.srcObject){
+        if(!tile.classList.contains('cam-off-state')){
+          setPeerCamState(tileId, false);
+        }
+        return;
+      }
+
+      var stream = vid.srcObject;
+      var vTracks = (stream && typeof stream.getVideoTracks === 'function') ? stream.getVideoTracks() : [];
+      if(vTracks.length === 0 || !vTracks[0].enabled || vTracks[0].muted || vTracks[0].readyState !== 'live'){
+        _consecutiveLiveChecks[tileId] = 0;
+        // Short network stalls mute the track; the debounced mute handler owns that case when cam is known on
+        var onlyMuted = vTracks.length > 0 && vTracks[0].enabled && vTracks[0].readyState === 'live' && vTracks[0].muted;
+        if(onlyMuted && !isLocalTile && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true) return;
+        if(!tile.classList.contains('cam-off-state')){
+          setPeerCamState(tileId, false);
+        }
+        return;
+      }
+
+      if(vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0){
+        var isBlack = _isFrameBlack(vid);
+        if(isBlack){
+          _consecutiveBlackChecks[tileId] = (_consecutiveBlackChecks[tileId] || 0) + 1;
+          if(_consecutiveBlackChecks[tileId] >= 2){
+            if(!tile.classList.contains('cam-off-state')){
+              setPeerCamState(tileId, false);
+            }
+          }
+        } else {
+          _consecutiveBlackChecks[tileId] = 0;
+          if(tile.classList.contains('cam-off-state')){
+            // Require two consecutive real frames before revealing video (no on/off blinking)
+            _consecutiveLiveChecks[tileId] = (_consecutiveLiveChecks[tileId] || 0) + 1;
+            var isRemoteCamAllowed = !isLocalTile && (!_peerMediaStates[tileId] || _peerMediaStates[tileId].cam !== false);
+            if(_consecutiveLiveChecks[tileId] >= 2 && ((isLocalTile && camOn) || isRemoteCamAllowed)){
+              _consecutiveLiveChecks[tileId] = 0;
+              setPeerCamState(tileId, true);
+            }
+          } else {
+            _consecutiveLiveChecks[tileId] = 0;
+          }
+        }
+      }
+    });
+  }, 1000);
+}
+
+/* ── Google Meet Style Active Speaker Detection Engine ── */
+var _speakingAudioCtx = null;
+var _localAnalyser = null;
+var _localAudioSrc = null;
+var _remoteAnalysers = {};
+var _speakingCheckTimer = null;
+var _isLocalSpeaking = false;
+var _silenceStartTime = 0;
+
+function _getSpeakingAudioCtx(){
+  if(!_speakingAudioCtx || _speakingAudioCtx.state === 'closed'){
+    _speakingAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(_speakingAudioCtx && _speakingAudioCtx.state === 'suspended'){
+    _speakingAudioCtx.resume().catch(function(){});
+  }
+  return _speakingAudioCtx;
+}
+
+function setPeerSpeakingState(tileId, isSpeaking){
+  var tile = document.getElementById('tile_' + tileId);
+  if(!tile) return;
+  var micBadge = document.getElementById('micoff_' + tileId);
+  var isMuted = micBadge && micBadge.classList.contains('show');
+  if(tileId === 'local' && !micOn) isMuted = true;
+
+  if(isSpeaking && !isMuted){
+    tile.classList.add('speaking');
+  } else {
+    tile.classList.remove('speaking');
+  }
+}
+
+function _initLocalAudioAnalysis(stream){
+  if(!stream) return;
+  var aTracks = stream.getAudioTracks();
+  if(aTracks.length === 0) return;
+  try {
+    var ctx = _getSpeakingAudioCtx();
+    if(!ctx) return;
+    if(_localAudioSrc){
+      try { _localAudioSrc.disconnect(); } catch(e){}
+    }
+    _localAudioSrc = ctx.createMediaStreamSource(stream);
+    _localAnalyser = ctx.createAnalyser();
+    _localAnalyser.fftSize = 256;
+    _localAnalyser.smoothingTimeConstant = 0.2;
+    _localAudioSrc.connect(_localAnalyser);
+  } catch(e){
+    console.warn('[speechDetector local init]', e);
+  }
+}
+
+function _initRemoteAudioAnalysis(stream, peerId){
+  if(!stream || !peerId || peerId === 'local' || peerId === 'screen') return;
+  var aTracks = (typeof stream.getAudioTracks === 'function') ? stream.getAudioTracks() : [];
+  if(aTracks.length === 0) return;
+  try {
+    var ctx = _getSpeakingAudioCtx();
+    if(!ctx) return;
+    if(_remoteAnalysers[peerId]){
+      try { _remoteAnalysers[peerId].src.disconnect(); } catch(e){}
+    }
+    var src = ctx.createMediaStreamSource(stream);
+    var analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.2;
+    src.connect(analyser);
+    _remoteAnalysers[peerId] = { src: src, analyser: analyser, silenceStart: 0, isSpeaking: false };
+  } catch(e){
+    console.warn('[speechDetector remote init]', e);
+  }
+}
+
+function _broadcastSpeakingState(isSpeaking){
+  Object.values(dataChannels).forEach(function(dc){
+    if(dc && dc.readyState === 'open'){
+      try {
+        dc.send(JSON.stringify({
+          type: 'speaking',
+          speaking: isSpeaking,
+          name: MY_NAME
+        }));
+      } catch(e){}
+    }
+  });
+}
+
+function _startSpeechDetector(){
+  if(_speakingCheckTimer) clearInterval(_speakingCheckTimer);
+  var buf = new Uint8Array(128);
+  var SPEAK_THRESHOLD = 18; // Voice detection threshold
+  var HYSTERESIS_MS = 350;  // 350ms speech hold to avoid rapid flickering between syllables
+
+  _speakingCheckTimer = setInterval(function(){
+    if(!inCall) return;
+    var now = Date.now();
+
+    // 1. Analyze local microphone
+    if(_localAnalyser && micOn && myStream && myStream.getAudioTracks().some(function(t){ return t.enabled; })){
+      _localAnalyser.getByteFrequencyData(buf);
+      var sum = 0;
+      for(var i = 0; i < buf.length; i++) sum += buf[i];
+      var avgVolume = sum / buf.length;
+
+      if(avgVolume > SPEAK_THRESHOLD){
+        _silenceStartTime = 0;
+        if(!_isLocalSpeaking){
+          _isLocalSpeaking = true;
+          setPeerSpeakingState('local', true);
+          _broadcastSpeakingState(true);
+        }
+      } else {
+        if(_isLocalSpeaking){
+          if(!_silenceStartTime) _silenceStartTime = now;
+          if(now - _silenceStartTime > HYSTERESIS_MS){
+            _isLocalSpeaking = false;
+            _silenceStartTime = 0;
+            setPeerSpeakingState('local', false);
+            _broadcastSpeakingState(false);
+          }
+        }
+      }
+    } else {
+      if(_isLocalSpeaking){
+        _isLocalSpeaking = false;
+        _silenceStartTime = 0;
+        setPeerSpeakingState('local', false);
+        _broadcastSpeakingState(false);
+      }
+    }
+
+    // 2. Analyze remote peers via direct AudioContext stream inspection
+    Object.keys(_remoteAnalysers).forEach(function(pid){
+      var rData = _remoteAnalysers[pid];
+      if(!rData || !rData.analyser) return;
+
+      var micBadge = document.getElementById('micoff_' + pid);
+      var isMuted = (micBadge && micBadge.classList.contains('show')) || (_peerMediaStates[pid] && _peerMediaStates[pid].mic === false);
+      if(isMuted){
+        if(rData.isSpeaking){
+          rData.isSpeaking = false;
+          setPeerSpeakingState(pid, false);
+        }
+        return;
+      }
+
+      rData.analyser.getByteFrequencyData(buf);
+      var sum = 0;
+      for(var i = 0; i < buf.length; i++) sum += buf[i];
+      var rVolume = sum / buf.length;
+
+      if(rVolume > SPEAK_THRESHOLD){
+        rData.silenceStart = 0;
+        if(!rData.isSpeaking){
+          rData.isSpeaking = true;
+          setPeerSpeakingState(pid, true);
+        }
+      } else {
+        if(rData.isSpeaking){
+          if(!rData.silenceStart) rData.silenceStart = now;
+          if(now - rData.silenceStart > HYSTERESIS_MS){
+            rData.isSpeaking = false;
+            rData.silenceStart = 0;
+            setPeerSpeakingState(pid, false);
+          }
+        }
+      }
+    });
+  }, 100);
+}
+
+function _stopSpeechDetector(){
+  if(_speakingCheckTimer){ clearInterval(_speakingCheckTimer); _speakingCheckTimer = null; }
+  _isLocalSpeaking = false;
+  setPeerSpeakingState('local', false);
+  if(_localAudioSrc){
+    try { _localAudioSrc.disconnect(); } catch(e){}
+    _localAudioSrc = null;
+  }
+  _localAnalyser = null;
+  Object.keys(_remoteAnalysers || {}).forEach(function(pid){
+    try { _remoteAnalysers[pid].src.disconnect(); } catch(e){}
+  });
+  _remoteAnalysers = {};
 }
 
 /* ── Robust Camera State Toggle for Video Tiles ── */
@@ -3344,7 +3815,18 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   var avatar = document.createElement('div');
   avatar.className = 'tile-avatar';
   avatar.id = 'avatar_' + tileId;
-  avatar.style.display = (isLocal && !camOn) ? 'flex' : 'none';
+  var knownMedia = _peerMediaStates[tileId];
+  var isCamExplicitlyOff = false;
+  if(isLocal){
+    isCamExplicitlyOff = !camOn;
+  } else if(knownMedia && typeof knownMedia.cam !== 'undefined'){
+    isCamExplicitlyOff = !knownMedia.cam;
+  }
+  var shouldStartCamOff = !stream || isCamExplicitlyOff;
+  avatar.style.display = shouldStartCamOff ? 'flex' : 'none';
+  if(shouldStartCamOff){
+    tile.classList.add('cam-off-state');
+  }
   var cleanName = (name || 'Student').replace(/\s*\([^)]*\)/g, '').trim();
   var nameParts = cleanName.split(/\s+/).filter(Boolean);
   var init = '';
@@ -3379,14 +3861,22 @@ function addTile(stream, name, isLocal, tileId, studentCode){
       video.classList.remove('portrait');
     }
     // If cam is explicitly turned off or local cam is off, DO NOT touch avatar or force video display
-    if(tile.classList.contains('cam-off-state') || (isLocal && !camOn)) return;
+    if(tile.classList.contains('cam-off-state') || (isLocal && !camOn) || (!isLocal && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false)) return;
 
-    // If video has valid decodable frames, reveal video immediately
+    // If video has valid decodable frames, reveal video immediately only if not pure black
     if(video.videoWidth > 0 && video.videoHeight > 0){
-      avatar.style.display = 'none';
-      video.style.display  = 'block';
-      video.style.visibility = 'visible';
-      video.style.opacity  = '1';
+      if(!_isFrameBlack(video)){
+        avatar.style.display = 'none';
+        video.style.display  = 'block';
+        video.style.visibility = 'visible';
+        video.style.opacity  = '1';
+        tile.classList.remove('cam-off-state');
+      } else if(!isLocal && !(_peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true)){
+        // A single dark frame from a camera that is known ON is left to the frame monitor (2 checks) to avoid blinking
+        avatar.style.display = 'flex';
+        video.style.display  = 'none';
+        tile.classList.add('cam-off-state');
+      }
     }
   };
 
@@ -3400,10 +3890,10 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   video.addEventListener('timeupdate', checkOrientation);
   video.addEventListener('resize', checkOrientation);
 
-  /* Name label */
+  /* Name label with speaking wave indicator */
   var label = document.createElement('div');
   label.className = 'tile-label';
-  label.innerHTML = '<span class="role-dot"></span>' + escHtml(name || 'Student');
+  label.innerHTML = '<span class="role-dot"></span><span class="tile-user-name">' + escHtml(name || 'Student') + '</span><span class="tile-speaking-wave"><span></span><span></span><span></span></span>';
   tile.appendChild(label);
 
   /* Mic-off badge */
@@ -3411,6 +3901,11 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   micBadge.className = 'tile-mic-off';
   micBadge.id = 'micoff_' + tileId;
   micBadge.innerHTML = '<i class="fa fa-microphone-slash"></i> <span class="mic-lbl-text">Muted</span>';
+  if(isLocal){
+    if(!micOn) micBadge.classList.add('show');
+  } else if(knownMedia && knownMedia.mic === false){
+    micBadge.classList.add('show');
+  }
   tile.appendChild(micBadge);
 
   /* Away badge */
@@ -3419,8 +3914,8 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   awayBadge.id = 'away_' + tileId;
   tile.appendChild(awayBadge);
 
-  /* Connectivity badge (teacher only, remote tiles) */
-  if(!isLocal && IS_TEACHER){
+  /* Connectivity badge (all remote tiles: teacher, department head, and students) */
+  if(!isLocal){
     var connBadge = document.createElement('div');
     connBadge.className = 'tile-conn-badge';
     connBadge.id = 'conn_' + tileId;
@@ -3457,12 +3952,28 @@ function addTile(stream, name, isLocal, tileId, studentCode){
       if(!st) return;
       var vTracks = st.getVideoTracks();
       vTracks.forEach(function(vt){
+        if(vt._lcBoundTile === tileId) return;
+        vt._lcBoundTile = tileId;
+        var muteTimer = null;
         vt.addEventListener('mute', function(){
+          if(muteTimer){ clearTimeout(muteTimer); muteTimer = null; }
+          // Brief network stalls also fire 'mute'; only show Cam Off if it persists while the peer says cam is on
+          if(!isLocal && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true){
+            muteTimer = setTimeout(function(){
+              muteTimer = null;
+              if(vt.muted) setPeerCamState(tileId, false);
+            }, 1500);
+            return;
+          }
           setPeerCamState(tileId, false);
         });
         vt.addEventListener('unmute', function(){
+          if(muteTimer){ clearTimeout(muteTimer); muteTimer = null; }
           // Prevent local unmute events or initial track buffering from overriding user's Cam Off setting
           if(isLocal && !camOn) return;
+          // A disabled remote camera still sends sparse black frames that toggle mute/unmute;
+          // only an explicit "cam on" may reveal the video here (otherwise the frame monitor decides)
+          if(!isLocal && !(_peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true)) return;
           setPeerCamState(tileId, true);
           video.play().catch(function(){});
           checkOrientation();
@@ -3477,11 +3988,6 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     stream.addEventListener('addtrack', function(e){
       if(e.track.kind === 'video'){
         video.srcObject = stream;
-        tile.classList.remove('cam-off-state');
-        avatar.style.display = 'none';
-        video.style.display  = 'block';
-        video.style.visibility = 'visible';
-        video.style.opacity  = '1';
         video.play().catch(function(){});
         _bindTracks(stream);
         checkOrientation();
@@ -3505,7 +4011,8 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     }
     setPeerCamState('local', camOn && hasActiveVideo);
   } else {
-    setPeerCamState(tileId, hasActiveVideo);
+    var remoteCamOn = (knownMedia && typeof knownMedia.cam !== 'undefined') ? knownMedia.cam : hasActiveVideo;
+    setPeerCamState(tileId, remoteCamOn);
   }
 
   updateGrid();
@@ -3522,9 +4029,12 @@ function addTile(stream, name, isLocal, tileId, studentCode){
 function removeTile(peerId, studentCode, name){
   if(peerId){
     delete peers[peerId];
+    delete dataChannels[peerId];
+    delete _peerMediaStates[peerId];
+    delete _prevStats[peerId];
+    _forgetPeerQuality(peerId);
     _removeRemoteAudio(peerId);
   }
-  if(peerId) delete dataChannels[peerId];
   if(IS_TEACHER && peerId) {
     removeFromConnPanel(peerId);
     delete _studentInteractions[peerId];
@@ -3963,6 +4473,7 @@ function joinCall(sessionId, roomId){
   startUserMedia(videoConstraints).then(function(stream){
     myStream = stream;
     _watchMicrophoneTrack(myStream);
+    _watchCameraTrack(myStream);
     showCallUI();
     showConnecting(true);
 
@@ -3979,6 +4490,7 @@ function joinCall(sessionId, roomId){
         $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'TEACHER', is_video_on: camOn ? 1 : 0, is_audio_on: micOn ? 1 : 0});
         _startPeerHeartbeat(sessionId);
         _startAdaptiveQuality();
+        startConnMonitor(); // Enable real-time connectivity monitoring & stats for Teacher / Dept Head
         _startPresenterPoll(sessionId);
 
         // Immediately discover and reconnect to all active students in room
@@ -4000,6 +4512,11 @@ function joinCall(sessionId, roomId){
       peer.on('call', function(call){
         var name = (call.metadata && call.metadata.name) ? call.metadata.name : 'Student';
         var studentCode = (call.metadata && call.metadata.code) ? call.metadata.code : null;
+        if(call.metadata){
+          _peerMediaStates[call.peer] = _peerMediaStates[call.peer] || {};
+          if(typeof call.metadata.camOn !== 'undefined') _peerMediaStates[call.peer].cam = !!call.metadata.camOn;
+          if(typeof call.metadata.micOn !== 'undefined') _peerMediaStates[call.peer].mic = !!call.metadata.micOn;
+        }
         call.answer(myStream);
 
         var callSuperseded = false;
@@ -4015,7 +4532,8 @@ function joinCall(sessionId, roomId){
           cleanupDuplicateTiles(call.peer, studentCode, name);
           peers[call.peer] = call;
           addTile(rs, name, false, call.peer, studentCode);
-          var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+          var knownM = _peerMediaStates[call.peer];
+          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
           setPeerCamState(call.peer, hasVid);
           setupDataChannel(call, call.peer);
           capBitrate(call.peerConnection);
@@ -4110,7 +4628,11 @@ function _teacherCallExistingStudents(sessionId){
       r.peers.forEach(function(p){
         if(p.role === 'STUDENT' && p.peer_id && p.peer_id !== MY_PEER_ID && !peers[p.peer_id] && !document.getElementById('tile_' + p.peer_id)){
           console.log('[teacher] Connecting to student in session:', p.name, p.peer_id);
-          var call = peer.call(p.peer_id, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'TEACHER'}});
+          _peerMediaStates[p.peer_id] = _peerMediaStates[p.peer_id] || {
+            cam: (typeof p.is_video_on !== 'undefined' ? parseInt(p.is_video_on) === 1 : true),
+            mic: (typeof p.is_audio_on !== 'undefined' ? parseInt(p.is_audio_on) === 1 : true)
+          };
+          var call = peer.call(p.peer_id, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'TEACHER', camOn:camOn, micOn:micOn}});
           if(call){
             peers[p.peer_id] = call;
             call.on('stream', function(rs){
@@ -4121,7 +4643,8 @@ function _teacherCallExistingStudents(sessionId){
               }
               cleanupDuplicateTiles(call.peer, p.user_code, p.name);
               addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
-              var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+              var knownM = _peerMediaStates[call.peer];
+              var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
               setPeerCamState(call.peer, hasVid);
               setupDataChannel(call, call.peer);
               capBitrate(call.peerConnection);
@@ -4266,6 +4789,7 @@ function joinAsStudent(sessionId, roomId){
   startStudentMedia(videoConstraints).then(function(stream){
     myStream = stream;
     _watchMicrophoneTrack(myStream);
+    _watchCameraTrack(myStream);
     showCallUI();
     showConnecting(true);
 
@@ -4275,6 +4799,7 @@ function joinAsStudent(sessionId, roomId){
     var bMic = document.getElementById('btnMic'); if(bMic) bMic.className = 'ctrl-btn';
     var mIco = document.getElementById('micIcon'); if(mIco) mIco.className = 'fa fa-microphone-slash';
     var badge = document.getElementById('micoff_local'); if(badge) badge.classList.add('show');
+    _peerMediaStates['local'] = { cam: camOn, mic: false };
     showToast('Microphone muted by default. Click the mic button to speak.', 'blue');
 
     $.post('live_handler.php', {action:'record_attendance', session_id:sessionId});
@@ -4293,7 +4818,7 @@ function joinAsStudent(sessionId, roomId){
 
       // ── Helper to Call the teacher ──────────────────────────────────────
       function connectToTeacher(targetTeacherPeerId){
-        var teacherCall = peer.call(targetTeacherPeerId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT'}});
+        var teacherCall = peer.call(targetTeacherPeerId, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'STUDENT', camOn:camOn, micOn:micOn}});
         if(!teacherCall){
           showConnecting(false);
           showToast('Connecting to teacher...', 'blue');
@@ -4311,7 +4836,8 @@ function joinAsStudent(sessionId, roomId){
               existingVid.srcObject = rs;
               existingVid.play().catch(function(){});
               _attachRemoteAudio(rs, teacherCall.peer);
-              var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+              var knownMExisting = _peerMediaStates[teacherCall.peer];
+              var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
               setPeerCamState(teacherCall.peer, hasVidExisting);
               setupDataChannel(teacherCall, teacherCall.peer);
               capBitrate(teacherCall.peerConnection);
@@ -4323,7 +4849,8 @@ function joinAsStudent(sessionId, roomId){
           peers[teacherCall.peer] = teacherCall;
           var tDisplayName = (typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor';
           addTile(rs, tDisplayName, false, teacherCall.peer);
-          var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+          var knownM = _peerMediaStates[teacherCall.peer];
+          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
           setPeerCamState(teacherCall.peer, hasVid);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
@@ -4389,6 +4916,12 @@ function joinAsStudent(sessionId, roomId){
       var isTeacherCall = (incomingCall.metadata && incomingCall.metadata.role === 'TEACHER') || (incomingCall.peer === currentRoomId);
       var resolvedTileName = isTeacherCall ? ((typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor') : name;
       
+      if(incomingCall.metadata){
+        _peerMediaStates[incomingCall.peer] = _peerMediaStates[incomingCall.peer] || {};
+        if(typeof incomingCall.metadata.camOn !== 'undefined') _peerMediaStates[incomingCall.peer].cam = !!incomingCall.metadata.camOn;
+        if(typeof incomingCall.metadata.micOn !== 'undefined') _peerMediaStates[incomingCall.peer].mic = !!incomingCall.metadata.micOn;
+      }
+
       incomingCall.answer(myStream);
       _applyScreenTrackToPeer(incomingCall);
       incomingCall.on('stream', function(rs){
@@ -4399,7 +4932,8 @@ function joinAsStudent(sessionId, roomId){
             existingVid.srcObject = rs;
             existingVid.play().catch(function(){});
             _attachRemoteAudio(rs, incomingCall.peer);
-            var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+            var knownMExisting = _peerMediaStates[incomingCall.peer];
+            var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
             setPeerCamState(incomingCall.peer, hasVidExisting);
             setupDataChannel(incomingCall, incomingCall.peer);
             capBitrate(incomingCall.peerConnection);
@@ -4410,7 +4944,8 @@ function joinAsStudent(sessionId, roomId){
         }
         peers[incomingCall.peer] = incomingCall;
         addTile(rs, resolvedTileName, false, incomingCall.peer, code);
-        var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+        var knownM = _peerMediaStates[incomingCall.peer];
+        var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
         setPeerCamState(incomingCall.peer, hasVid);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
@@ -4473,83 +5008,62 @@ function setupDataChannel(call, peerId){
   var myPeerId = peer ? peer.id : '';
   var iCreated = (myPeerId < peerId); // consistent rule: lower ID creates
 
+  var bindDcEvents = function(channel){
+    if(!channel) return;
+    dataChannels[peerId] = channel;
+    channel.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+
+    var sendInitialSync = function(){
+      if(channel.readyState === 'open'){
+        try {
+          channel.send(JSON.stringify({type:'sync_media', cam:camOn, mic:micOn, name:MY_NAME}));
+          channel.send(JSON.stringify({type:'mic', muted:!micOn, name:MY_NAME}));
+          channel.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
+          if(screenOn){
+            channel.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
+          }
+          if(pptState.active && pptState.isPresenter){
+            channel.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:pptState.currentSlide, total:pptState.totalSlides, title:pptState.title, name:MY_NAME}));
+          }
+          if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
+            channel.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
+          }
+          // Sync chat history to newly joined participant
+          if(typeof _chatMessages !== 'undefined' && _chatMessages.length > 0){
+            try {
+              channel.send(JSON.stringify({
+                type: 'chat_history',
+                messages: _chatMessages.map(function(m){
+                  return {
+                    id: m.id,
+                    sender: m.sender,
+                    senderCode: m.senderCode,
+                    isTeacher: m.isTeacher,
+                    text: m.text,
+                    time: m.time
+                  };
+                })
+              }));
+            } catch(ce){}
+          }
+        } catch(se){}
+      }
+    };
+
+    channel.onopen = sendInitialSync;
+    if(channel.readyState === 'open'){
+      sendInitialSync();
+    }
+  };
+
   if(iCreated){
     try {
       var dc = call.peerConnection.createDataChannel('state-' + peerId);
-      dc.onopen = function(){
-        dataChannels[peerId] = dc;
-        if(dc.readyState === 'open'){
-          dc.send(JSON.stringify({type:'mic', muted:!micOn}));
-          dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
-          if(screenOn){
-            dc.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
-          }
-          if(pptState.active && pptState.isPresenter){
-            dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:pptState.currentSlide, total:pptState.totalSlides, title:pptState.title, name:MY_NAME}));
-          }
-          if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
-            dc.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
-          }
-          // Sync chat history to newly joined participant
-          if(typeof _chatMessages !== 'undefined' && _chatMessages.length > 0){
-            try {
-              dc.send(JSON.stringify({
-                type: 'chat_history',
-                messages: _chatMessages.map(function(m){
-                  return {
-                    id: m.id,
-                    sender: m.sender,
-                    senderCode: m.senderCode,
-                    isTeacher: m.isTeacher,
-                    text: m.text,
-                    time: m.time
-                  };
-                })
-              }));
-            } catch(ce){}
-          }
-        }
-      };
-      dc.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+      bindDcEvents(dc);
     } catch(e){ console.warn('[setupDataChannel create]', e); }
   } else {
     call.peerConnection.ondatachannel = function(e){
-      var ch = e.channel;
-      dataChannels[peerId] = ch;
-      ch.onopen = function(){
-        if(ch.readyState === 'open'){
-          ch.send(JSON.stringify({type:'mic', muted:!micOn}));
-          ch.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
-          if(screenOn){
-            ch.send(JSON.stringify({type:'screen', sharing:true, name:MY_NAME}));
-          }
-          if(pptState.active && pptState.isPresenter){
-            ch.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:pptState.currentSlide, total:pptState.totalSlides, title:pptState.title, name:MY_NAME}));
-          }
-          if(currentPresenter && currentPresenter.peerId === MY_PEER_ID){
-            ch.send(JSON.stringify({type:'presenter_lock', active:true, peerId:MY_PEER_ID, name:MY_NAME, isTeacher:IS_TEACHER, title:currentPresenter.title}));
-          }
-          // Sync chat history to newly joined participant
-          if(typeof _chatMessages !== 'undefined' && _chatMessages.length > 0){
-            try {
-              ch.send(JSON.stringify({
-                type: 'chat_history',
-                messages: _chatMessages.map(function(m){
-                  return {
-                    id: m.id,
-                    sender: m.sender,
-                    senderCode: m.senderCode,
-                    isTeacher: m.isTeacher,
-                    text: m.text,
-                    time: m.time
-                  };
-                })
-              }));
-            } catch(ce){}
-          }
-        }
-      };
-      ch.onmessage = function(msg){ handleDataMsg(msg.data, peerId); };
+      bindDcEvents(e.channel);
     };
   }
 }
@@ -4684,14 +5198,39 @@ function handleDataMsg(raw, peerId){
       showToast('❓ Question: ' + (data.text || ''), 'green');
     }
 
+    if(data.type === 'sync_media'){
+      _peerMediaStates[peerId] = _peerMediaStates[peerId] || {};
+      _peerMediaStates[peerId].ts = Date.now();
+      if(typeof data.cam !== 'undefined'){
+        _peerMediaStates[peerId].cam = !!data.cam;
+        setPeerCamState(peerId, !!data.cam);
+      }
+      if(typeof data.mic !== 'undefined'){
+        _peerMediaStates[peerId].mic = !!data.mic;
+        var badge = document.getElementById('micoff_' + peerId);
+        if(badge) badge.classList.toggle('show', !data.mic);
+        if(!data.mic && typeof setPeerSpeakingState === 'function') setPeerSpeakingState(peerId, false);
+      }
+    }
+
     if(data.type === 'mic'){
+      _peerMediaStates[peerId] = _peerMediaStates[peerId] || {};
+      _peerMediaStates[peerId].ts = Date.now();
+      _peerMediaStates[peerId].mic = !data.muted;
       var badge = document.getElementById('micoff_' + peerId);
       if(badge) badge.classList.toggle('show', data.muted);
+      if(data.muted && typeof setPeerSpeakingState === 'function') setPeerSpeakingState(peerId, false);
     }
 
     if(data.type === 'cam'){
-      // Show/hide the actual video and avatar on the remote tile when camera toggles
+      _peerMediaStates[peerId] = _peerMediaStates[peerId] || {};
+      _peerMediaStates[peerId].ts = Date.now();
+      _peerMediaStates[peerId].cam = !!data.on;
       setPeerCamState(peerId, !!data.on);
+    }
+
+    if(data.type === 'speaking'){
+      if(typeof setPeerSpeakingState === 'function') setPeerSpeakingState(peerId, !!data.speaking);
     }
 
     if(data.type === 'attention'){
@@ -4754,7 +5293,11 @@ function handleDataMsg(raw, peerId){
 
       // Also sync video/avatar visibility when camOff state arrives
       if(typeof data.camOff !== 'undefined'){
-        setPeerCamState(peerId, !data.camOff);
+        _peerMediaStates[peerId] = _peerMediaStates[peerId] || {};
+        var prevCamKnown = _peerMediaStates[peerId].cam;
+        _peerMediaStates[peerId].cam = !data.camOff;
+        _peerMediaStates[peerId].ts = Date.now();
+        if(data.camOff || prevCamKnown !== true) setPeerCamState(peerId, !data.camOff);
       }
     }
 
@@ -4854,9 +5397,16 @@ function handleDataMsg(raw, peerId){
 }
 
 function broadcastMicState(isMicOn){
+  var micMsg = JSON.stringify({type:'mic', muted:!isMicOn, name:MY_NAME});
+  var syncMsg = JSON.stringify({type:'sync_media', mic:isMicOn, cam:camOn, name:MY_NAME});
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
-    if(dc && dc.readyState === 'open') dc.send(JSON.stringify({type:'mic', muted:!isMicOn}));
+    if(dc && dc.readyState === 'open'){
+      try {
+        dc.send(micMsg);
+        dc.send(syncMsg);
+      } catch(e){}
+    }
   });
 }
 
@@ -4881,18 +5431,11 @@ function toggleMoreOptionsPopover(e){
   var recSub = document.getElementById('moreRecordSub');
   if (recBtn && !_recState.isRecording) {
     var isSharingNow = !!(screenOn || (typeof pptState !== 'undefined' && pptState && pptState.active));
-    if (isSharingNow) {
-      recBtn.style.opacity = '0.45';
-      recBtn.style.cursor  = 'not-allowed';
-      recBtn.title = 'Stop screen sharing before starting a recording';
-      if (recSub) recSub.textContent = 'Unavailable during screen share';
-    } else {
-      recBtn.style.opacity = '';
-      recBtn.style.cursor  = '';
-      recBtn.title = '';
-      if (recSub && recSub.textContent === 'Unavailable during screen share') {
-        recSub.textContent = 'Record class screen, mic & audio';
-      }
+    recBtn.style.opacity = '';
+    recBtn.style.cursor  = '';
+    recBtn.title = isSharingNow ? 'Records what you are currently sharing' : '';
+    if (recSub) {
+      recSub.textContent = isSharingNow ? 'Record the shared screen, mic & audio' : 'Record class screen, mic & audio';
     }
   }
 }
@@ -4935,7 +5478,13 @@ document.addEventListener('click', function(e){
   }
 });
 
+var _lastReactionSentAt = 0;
+var REACTION_MAX_ON_SCREEN = 18;
+
 function sendReaction(emoji){
+  var nowTs = Date.now();
+  if(nowTs - _lastReactionSentAt < 250) return;
+  _lastReactionSentAt = nowTs;
   var reactId = 'react_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
   _seenReactionIds[reactId] = true;
   _spawnFloatingReaction(emoji, MY_NAME);
@@ -4956,17 +5505,30 @@ function _spawnFloatingReaction(emoji, senderName){
   var stage = document.getElementById('reactionsStage');
   if(!stage) return;
 
+  // Cap concurrent bubbles so reaction bursts never drop frames
+  var live = stage.querySelectorAll('.floating-reaction');
+  for(var i = 0; i <= live.length - REACTION_MAX_ON_SCREEN; i++){
+    if(live[i] && live[i].parentElement) live[i].remove();
+  }
+
   var el = document.createElement('div');
   el.className = 'floating-reaction';
-  // Natural horizontal distribution around center (35% to 65%)
+  // Natural horizontal distribution around center (35% to 65%) with a gentle random drift
   var rndLeft = 35 + (Math.random() * 30);
   el.style.left = rndLeft + '%';
-  el.innerHTML = '<span class="reaction-emoji">' + emoji + '</span><span>' + escHtml(senderName || '') + '</span>';
+  el.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 60) + 'px');
+  el.style.setProperty('--rot', (2 + Math.random() * 3).toFixed(1) + 'deg');
+  el.style.animationDuration = (2.9 + Math.random() * 0.6).toFixed(2) + 's';
+  el.innerHTML = '<span class="reaction-emoji">' + escHtml(String(emoji || '')) + '</span><span>' + escHtml(senderName || '') + '</span>';
+  var done = false;
+  var cleanup = function(){
+    if(done) return;
+    done = true;
+    if(el.parentElement) el.remove();
+  };
+  el.addEventListener('animationend', cleanup);
   stage.appendChild(el);
-
-  setTimeout(function(){
-    if(el && el.parentElement) el.remove();
-  }, 3300);
+  setTimeout(cleanup, 4000);
 }
 
 function toggleRaiseHand(){
@@ -5527,20 +6089,107 @@ function _watchMicrophoneTrack(stream){
       if(icon) icon.className = 'fa fa-microphone-slash';
       if(btn) btn.className = 'ctrl-btn';
       if(badge) badge.classList.add('show');
+      _peerMediaStates['local'] = _peerMediaStates['local'] || {};
+      _peerMediaStates['local'].mic = false;
       broadcastMicState(false);
+      _isLocalSpeaking = false;
+      if(typeof setPeerSpeakingState === 'function') setPeerSpeakingState('local', false);
+      if(typeof _broadcastSpeakingState === 'function') _broadcastSpeakingState(false);
       showToast('Microphone disconnected.', 'red');
+    });
+  });
+}
+
+/* ── Camera health monitor: detect webcam disconnection or track ended ── */
+function _watchCameraTrack(stream){
+  if(!stream) return;
+  var tracks = stream.getVideoTracks();
+  tracks.forEach(function(track){
+    track.addEventListener('ended', function(){
+      camOn = false;
+      var icon = document.getElementById('camIcon');
+      var btn = document.getElementById('btnCam');
+      if(icon) icon.className = 'fa fa-ban';
+      if(btn) btn.className = 'ctrl-btn';
+      setPeerCamState('local', false);
+      _peerMediaStates['local'] = _peerMediaStates['local'] || {};
+      _peerMediaStates['local'].cam = false;
+      stopFaceDetection();
+      _lastFaceDetected = false;
+      _faceReason = 'Cam Off';
+      var camMsg = JSON.stringify({type:'cam', on:false, name:MY_NAME});
+      var syncMsg = JSON.stringify({type:'sync_media', cam:false, mic:micOn, name:MY_NAME});
+      Object.keys(dataChannels).forEach(function(pid){
+        var dc = dataChannels[pid];
+        if(dc && dc.readyState === 'open'){
+          try { dc.send(camMsg); dc.send(syncMsg); } catch(e){}
+        }
+      });
+      showToast('Camera disconnected.', 'red');
     });
   });
 }
 
 function toggleMic(){
   if(!myStream) return;
+  var aTracks = myStream.getAudioTracks();
+
+  if(!micOn && aTracks.length === 0){
+    // Dynamic mic request if stream had no audio track
+    var aConstraints = (typeof AUDIO_CONSTRAINTS !== 'undefined') ? AUDIO_CONSTRAINTS : true;
+    navigator.mediaDevices.getUserMedia({ audio: aConstraints }).then(function(newStream){
+      var newTrack = newStream.getAudioTracks()[0];
+      if(newTrack){
+        myStream.addTrack(newTrack);
+        _watchMicrophoneTrack(myStream);
+        if(typeof _initLocalAudioAnalysis === 'function') _initLocalAudioAnalysis(myStream);
+        Object.values(peers).forEach(function(call){
+          if(call && call.peerConnection){
+            try {
+              var senders = call.peerConnection.getSenders();
+              var as = senders.find(function(s){ return s.track && s.track.kind === 'audio'; });
+              if(as){
+                as.replaceTrack(newTrack).catch(function(){});
+              } else if(call.peerConnection.addTrack){
+                call.peerConnection.addTrack(newTrack, myStream);
+              }
+            } catch(e){}
+          }
+        });
+        micOn = true;
+        _updateLocalMicUI();
+      }
+    }).catch(function(err){
+      console.warn('[dynamic mic request failed]', err);
+      showToast('Microphone access denied or unavailable', 'red');
+      micOn = false;
+      _updateLocalMicUI();
+    });
+    return;
+  }
+
   micOn = !micOn;
-  myStream.getAudioTracks().forEach(function(t){ t.enabled = micOn; });
-  document.getElementById('micIcon').className = micOn ? 'fa fa-microphone' : 'fa fa-microphone-slash';
-  document.getElementById('btnMic').className  = micOn ? 'ctrl-btn on' : 'ctrl-btn';
+  aTracks.forEach(function(t){ t.enabled = micOn; });
+  _updateLocalMicUI();
+}
+
+function _updateLocalMicUI(){
+  var icon = document.getElementById('micIcon');
+  if(icon) icon.className = micOn ? 'fa fa-microphone' : 'fa fa-microphone-slash';
+  var btn = document.getElementById('btnMic');
+  if(btn) btn.className = micOn ? 'ctrl-btn on' : 'ctrl-btn';
   var badge = document.getElementById('micoff_local');
   if(badge) badge.classList.toggle('show', !micOn);
+
+  if(!micOn){
+    _isLocalSpeaking = false;
+    if(typeof setPeerSpeakingState === 'function') setPeerSpeakingState('local', false);
+    if(typeof _broadcastSpeakingState === 'function') _broadcastSpeakingState(false);
+  }
+
+  _peerMediaStates['local'] = _peerMediaStates['local'] || {};
+  _peerMediaStates['local'].mic = micOn;
+
   broadcastMicState(micOn);
 
   // Fast database fallback sync
@@ -5567,6 +6216,7 @@ function toggleCam(){
       var newTrack = newStream.getVideoTracks()[0];
       if(newTrack){
         myStream.addTrack(newTrack);
+        _watchCameraTrack(myStream);
         var localVid = document.querySelector('#tile_local video');
         if(localVid){
           localVid.srcObject = myStream;
@@ -5585,14 +6235,12 @@ function toggleCam(){
             } catch(e){}
           }
         });
-        setPeerCamState('local', true);
+        _updateLocalCamUI();
       }
     }).catch(function(err){
       console.warn('[dynamic cam request failed]', err);
       camOn = false;
-      document.getElementById('camIcon').className = 'fa fa-ban';
-      document.getElementById('btnCam').className  = 'ctrl-btn';
-      setPeerCamState('local', false);
+      _updateLocalCamUI();
     });
   } else {
     vTracks.forEach(function(t){ t.enabled = camOn; });
@@ -5611,10 +6259,15 @@ function toggleCam(){
         }
       });
     }
+    _updateLocalCamUI();
   }
+}
 
-  document.getElementById('camIcon').className = camOn ? 'fa fa-video-camera' : 'fa fa-ban';
-  document.getElementById('btnCam').className  = camOn ? 'ctrl-btn on' : 'ctrl-btn';
+function _updateLocalCamUI(){
+  var icon = document.getElementById('camIcon');
+  if(icon) icon.className = camOn ? 'fa fa-video-camera' : 'fa fa-ban';
+  var btn = document.getElementById('btnCam');
+  if(btn) btn.className = camOn ? 'ctrl-btn on' : 'ctrl-btn';
 
   if (camOn) {
     startFaceDetection();
@@ -5627,15 +6280,20 @@ function toggleCam(){
   // Update own local tile avatar/video visibility
   setPeerCamState('local', camOn);
 
+  _peerMediaStates['local'] = _peerMediaStates['local'] || {};
+  _peerMediaStates['local'].cam = camOn;
+
   // Broadcast cam state to ALL peers via DataChannel
+  var camMsg = JSON.stringify({type:'cam', on:camOn, name:MY_NAME});
+  var syncMsg = JSON.stringify({type:'sync_media', cam:camOn, mic:micOn, name:MY_NAME});
+  var attMsg = JSON.stringify({type:'attention', focused:camOn, camOff:!camOn, name:MY_NAME});
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
     if(dc && dc.readyState === 'open'){
       try {
-        // 'cam' message: drives the remote tile video/avatar switch
-        dc.send(JSON.stringify({type:'cam', on:camOn, name:MY_NAME}));
-        // 'attention' message: drives the away badge (students only, but harmless for teacher)
-        dc.send(JSON.stringify({type:'attention', focused:camOn, camOff:!camOn, name:MY_NAME}));
+        dc.send(camMsg);
+        dc.send(syncMsg);
+        dc.send(attMsg);
       } catch(e){}
     }
   });
@@ -5650,6 +6308,21 @@ function toggleCam(){
     });
   }
 }
+
+// Global keyboard shortcuts for M (toggle mic) and C (toggle cam) during active online class
+window.addEventListener('keydown', function(e){
+  if(!inCall) return;
+  var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+  if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === 'm' || e.key === 'M'){
+    e.preventDefault();
+    toggleMic();
+  } else if(e.key === 'c' || e.key === 'C'){
+    e.preventDefault();
+    toggleCam();
+  }
+});
 
 /* ── Floating Screen Share Badge Helper ── */
 function showSharingBadge(title) {
@@ -5680,7 +6353,7 @@ function toggleScreen(){
         displaySurface: { ideal: 'monitor' },
         width: { ideal: 1280, max: 1920 },
         height: { ideal: 720, max: 1080 },
-        frameRate: { ideal: 15, max: 24 },
+        frameRate: { ideal: 24, max: 30 },
         cursor: 'motion'
       },
       audio: true
@@ -5728,29 +6401,13 @@ function toggleScreen(){
       var screenTrack = stream.getVideoTracks()[0];
       if(screenTrack){
         try{ screenTrack.contentHint = 'detail'; }catch(e){}
-        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:15,max:24}}); }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:24,max:30}}); }catch(e){}
       }
       var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender){
-          sender.replaceTrack(screenTrack).then(function(){
-            try {
-              var params = sender.getParameters();
-              if(!params.encodings || !params.encodings.length) params.encodings = [{}];
-              var enc = params.encodings[0];
-              var bucket = _getPeerBucket();
-              var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
-              enc.maxBitrate = sbr;
-              enc.maxFramerate = 24;
-              enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'balanced';
-              try { enc.priority = 'high'; } catch(e) {}
-              try { enc.networkPriority = 'high'; } catch(e) {}
-              try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
-              return sender.setParameters(params);
-            } catch(e) { return null; }
-          }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
+          sender.replaceTrack(screenTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
         }
         if(screenAudioTrack && call.peerConnection && call.peerConnection.addTrack){
           try {
@@ -5783,6 +6440,7 @@ function toggleScreen(){
 
 function stopScreen(){
   removeSharingBadge();
+  if(screenStream) _recOnBorrowedSourceEnding(screenStream);
 
   if(screenStream){
     screenStream.getTracks().forEach(function(t){ t.stop(); });
@@ -5798,8 +6456,18 @@ function stopScreen(){
 
   var pptTile = document.getElementById('tile_ppt');
   if(pptTile) pptTile.remove();
+  var wasPpt = !!(pptState.active || pptCanvasStream);
   pptState.active = false;
   pptState.pdfDoc = null;
+  _pptTeardownStream();
+  if(window._pptKeyHandler){
+    document.removeEventListener('keydown', window._pptKeyHandler);
+    window._pptKeyHandler = null;
+  }
+  if(window._pptResizeObs){
+    window._pptResizeObs.disconnect();
+    window._pptResizeObs = null;
+  }
 
   var grid = document.getElementById('videoGrid');
   if(grid) grid.classList.remove('screen-mode');
@@ -5808,12 +6476,13 @@ function stopScreen(){
     var camTrack = myStream.getVideoTracks()[0];
     if(camTrack){
       Object.values(peers).forEach(function(call){
+        if(!call || !call.peerConnection) return;
         var sender = call.peerConnection.getSenders().find(function(s){
           return s.track && s.track.kind === 'video';
         });
         if(!sender) return;
         if(sender.track !== camTrack){
-          sender.replaceTrack(camTrack).catch(function(e){ console.warn('[stopScreen replaceTrack]', e); });
+          sender.replaceTrack(camTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[stopScreen replaceTrack]', e); });
         }
       });
     }
@@ -5821,12 +6490,13 @@ function stopScreen(){
 
   /* Broadcast screen sharing stop state */
   _broadcastPresenterLock(false);
-  _applyQualityToPeers(_qualityTier);
+  _applyQualityToPeers();
 
   Object.keys(dataChannels).forEach(function(peerId){
     var dc = dataChannels[peerId];
     if(dc && dc.readyState === 'open'){
       try { dc.send(JSON.stringify({type:'screen', sharing:false})); } catch(e){}
+      if(wasPpt){ try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){} }
     }
   });
 
@@ -5849,23 +6519,7 @@ function _applyScreenTrackToPeer(call){
     return s.track && s.track.kind === 'video';
   });
   if(sender && sender.track !== trackToSend){
-    sender.replaceTrack(trackToSend).then(function(){
-      try {
-        var params = sender.getParameters();
-        if(!params.encodings || !params.encodings.length) params.encodings = [{}];
-        var enc = params.encodings[0];
-        var bucket = _getPeerBucket();
-        var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
-        enc.maxBitrate = sbr;
-        enc.maxFramerate = 24;
-        enc.scaleResolutionDownBy = 1;
-        enc.degradationPreference = 'balanced';
-        try { enc.priority = 'high'; } catch(e) {}
-        try { enc.networkPriority = 'high'; } catch(e) {}
-        try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
-        return sender.setParameters(params);
-      } catch(e) { return null; }
-    }).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
+    sender.replaceTrack(trackToSend).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
   }
 }
 
@@ -5994,7 +6648,7 @@ function launchPowerPointScreenShare() {
         displaySurface: { ideal: 'monitor' },
         width: { ideal: 1280, max: 1920 },
         height: { ideal: 720, max: 1080 },
-        frameRate: { ideal: 15, max: 24 },
+        frameRate: { ideal: 24, max: 30 },
         cursor: 'motion'
       },
       audio: true
@@ -6081,29 +6735,13 @@ function launchPowerPointScreenShare() {
       var screenTrack = stream.getVideoTracks()[0];
       if(screenTrack){
         try{ screenTrack.contentHint = 'detail'; }catch(e){}
-        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:15,max:24}}); }catch(e){}
+        try{ screenTrack.applyConstraints({width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:24,max:30}}); }catch(e){}
       }
       var screenAudioTrack = stream.getAudioTracks()[0];
       Object.values(peers).forEach(function(call){
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
         if(sender){
-          sender.replaceTrack(screenTrack).then(function(){
-            try {
-              var params = sender.getParameters();
-              if(!params.encodings || !params.encodings.length) params.encodings = [{}];
-              var enc = params.encodings[0];
-              var bucket = _getPeerBucket();
-              var sbr = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
-              enc.maxBitrate = sbr;
-              enc.maxFramerate = 24;
-              enc.scaleResolutionDownBy = 1;
-              enc.degradationPreference = 'balanced';
-              try { enc.priority = 'high'; } catch(e) {}
-              try { enc.networkPriority = 'high'; } catch(e) {}
-              try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
-              return sender.setParameters(params);
-            } catch(e) { return null; }
-          }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
+          sender.replaceTrack(screenTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[screen replaceTrack]', e); });
         }
         if(screenAudioTrack && call.peerConnection && call.peerConnection.addTrack){
           try {
@@ -6299,6 +6937,166 @@ function calculateSlideFit() {
   canvas.style.height = cssH + 'px';
 }
 
+var PPT_STREAM_W = 1280, PPT_STREAM_H = 720, PPT_CACHE_MAX = 8, PPT_FADE_MS = 220;
+
+function _pptDisplayBox(){
+  var canvasWrap = document.querySelector('.ppt-canvas-wrap');
+  var rect = canvasWrap ? canvasWrap.getBoundingClientRect() : null;
+  var tileEl = document.getElementById('tile_ppt');
+  var containerW = (rect && rect.width) ? rect.width : (tileEl ? tileEl.clientWidth : 800);
+  var containerH = (rect && rect.height) ? rect.height : (tileEl ? tileEl.clientHeight : 500);
+  return { w: Math.max(containerW - 24, 200), h: Math.max(containerH - 24, 150) };
+}
+
+/* Render a slide once into an off-screen buffer big enough for both the local view and the 1280x720 stream */
+function _pptRenderBuffer(num){
+  if(!pptState.pdfDoc) return Promise.reject(new Error('no pdf'));
+  var cache = pptState._slideCache || (pptState._slideCache = {});
+  var doc = pptState.pdfDoc;
+  return doc.getPage(num).then(function(page){
+    var vp1 = page.getViewport({ scale: 1.0 });
+    var box = _pptDisplayBox();
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var displayScale = Math.max(0.4, Math.min(Math.min(box.w / vp1.width, box.h / vp1.height), 4.0)) * dpr;
+    var streamScale  = Math.min(PPT_STREAM_W / vp1.width, PPT_STREAM_H / vp1.height);
+    var needScale = Math.min(Math.max(displayScale, streamScale), 4.0);
+    var hit = cache[num];
+    if(hit && hit.doc === doc && hit.scale >= needScale * 0.98) return { page: page, entry: hit };
+    if(hit && hit.pending && hit.doc === doc && hit.pendingScale >= needScale * 0.98) return hit.pending.then(function(e){ return { page: page, entry: e }; });
+
+    var buf = document.createElement('canvas');
+    var vp = page.getViewport({ scale: needScale });
+    buf.width  = Math.max(1, Math.floor(vp.width));
+    buf.height = Math.max(1, Math.floor(vp.height));
+    var bctx = buf.getContext('2d');
+    bctx.fillStyle = '#ffffff';
+    bctx.fillRect(0, 0, buf.width, buf.height);
+    var pending = page.render({ canvasContext: bctx, viewport: vp }).promise.then(function(){
+      var entry = { canvas: buf, scale: needScale, doc: doc };
+      if(pptState.pdfDoc === doc){
+        cache[num] = entry;
+        _pptTrimCache();
+      }
+      return entry;
+    });
+    cache[num] = { pending: pending, pendingScale: needScale, doc: doc, scale: 0 };
+    return pending.then(function(entry){ return { page: page, entry: entry }; }, function(err){
+      if(cache[num] && cache[num].pending === pending) delete cache[num];
+      throw err;
+    });
+  });
+}
+
+function _pptTrimCache(){
+  var cache = pptState._slideCache;
+  if(!cache) return;
+  var keys = Object.keys(cache).filter(function(k){ return cache[k] && cache[k].canvas; });
+  if(keys.length <= PPT_CACHE_MAX) return;
+  var cur = pptState.currentSlide || 1;
+  keys.sort(function(a, b){ return Math.abs(b - cur) - Math.abs(a - cur); });
+  for(var i = 0; i < keys.length - PPT_CACHE_MAX; i++) delete cache[keys[i]];
+}
+
+function _pptPrefetch(num){
+  if(!pptState.pdfDoc || num < 1 || num > pptState.totalSlides) return;
+  var hit = pptState._slideCache && pptState._slideCache[num];
+  if(hit) return;
+  var run = function(){ _pptRenderBuffer(num).catch(function(){}); };
+  if(window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 800 }); else setTimeout(run, 120);
+}
+
+function _pptStreamCanvas(){
+  if(!pptState._streamCanvas){
+    var c = document.createElement('canvas');
+    c.width = PPT_STREAM_W; c.height = PPT_STREAM_H;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#050811';
+    ctx.fillRect(0, 0, c.width, c.height);
+    pptState._streamCanvas = c;
+  }
+  return pptState._streamCanvas;
+}
+
+function _pptDrawFit(ctx, src, alpha){
+  if(!src) return;
+  var cw = ctx.canvas.width, ch = ctx.canvas.height;
+  var s = Math.min(cw / src.width, ch / src.height);
+  var w = Math.round(src.width * s), h = Math.round(src.height * s);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(src, Math.round((cw - w) / 2), Math.round((ch - h) / 2), w, h);
+  ctx.globalAlpha = 1;
+}
+
+function _pptPaintStream(prev, next, t){
+  var sc = _pptStreamCanvas();
+  var ctx = sc.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  try { ctx.imageSmoothingQuality = 'high'; } catch(e){}
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#050811';
+  ctx.fillRect(0, 0, sc.width, sc.height);
+  if(prev && t < 1) _pptDrawFit(ctx, prev, 1);
+  _pptDrawFit(ctx, next, t);
+}
+
+/* Crossfade the streamed frame to the new slide (direct draw when the tab is hidden) */
+function _pptPushStreamFrame(src){
+  var prev = pptState._streamSrc;
+  pptState._streamSrc = src;
+  if(pptState._fadeRaf){ cancelAnimationFrame(pptState._fadeRaf); pptState._fadeRaf = null; }
+  if(!prev || prev === src || document.hidden || !window.requestAnimationFrame){
+    _pptPaintStream(null, src, 1);
+    return;
+  }
+  var start = performance.now();
+  var step = function(now){
+    var t = Math.min(1, (now - start) / PPT_FADE_MS);
+    _pptPaintStream(prev, src, t);
+    pptState._fadeRaf = (t < 1) ? requestAnimationFrame(step) : null;
+  };
+  pptState._fadeRaf = requestAnimationFrame(step);
+}
+
+function _pptEnsureStream(){
+  var sc = _pptStreamCanvas();
+  if(!sc.captureStream) return;
+  var live = pptCanvasStream && pptCanvasStream.getVideoTracks().some(function(t){ return t.readyState === 'live'; });
+  if(!live){
+    pptCanvasStream = sc.captureStream(30);
+    var pptTrack = pptCanvasStream.getVideoTracks()[0];
+    if(pptTrack){
+      try { pptTrack.contentHint = 'detail'; } catch(e){}
+      Object.values(peers).forEach(function(call){
+        if(!call || !call.peerConnection) return;
+        var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+        if(sender && sender.track !== pptTrack){
+          sender.replaceTrack(pptTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[ppt replaceTrack]', e); });
+        }
+      });
+    }
+  }
+  /* Static canvases emit no frames; a 1s repaint keeps late joiners and the encoder refreshed */
+  if(!pptState._keepAlive){
+    pptState._keepAlive = setInterval(function(){
+      if(!pptState.active || !pptState._streamSrc){ return; }
+      if(!pptState._fadeRaf) _pptPaintStream(null, pptState._streamSrc, 1);
+    }, 1000);
+  }
+}
+
+function _pptTeardownStream(){
+  if(pptCanvasStream) _recOnBorrowedSourceEnding(pptCanvasStream);
+  if(pptState._fadeRaf){ try { cancelAnimationFrame(pptState._fadeRaf); } catch(e){} pptState._fadeRaf = null; }
+  if(pptState._keepAlive){ clearInterval(pptState._keepAlive); pptState._keepAlive = null; }
+  if(pptCanvasStream){
+    pptCanvasStream.getTracks().forEach(function(t){ t.stop(); });
+    pptCanvasStream = null;
+  }
+  pptState._streamSrc = null;
+  pptState._streamCanvas = null;
+  pptState._slideCache = {};
+}
+
 function renderPptSlide(num) {
   if(!pptState.pdfDoc) return;
   pptState._renderToken = (pptState._renderToken || 0) + 1;
@@ -6323,66 +7121,55 @@ function renderPptSlide(num) {
   if(!canvas) return;
   var overlay = document.getElementById('pptSlideOverlay');
 
-  if(overlay) overlay.style.opacity = '1';
+  var cached = pptState._slideCache && pptState._slideCache[num];
+  var overlayTimer = null;
+  if(overlay && !(cached && cached.canvas)){
+    overlayTimer = setTimeout(function(){ if(renderToken === pptState._renderToken) overlay.style.opacity = '1'; }, 120);
+  }
 
-  pptState.pdfDoc.getPage(num).then(function(page) {
-    pptState._currentRenderPage = page;
-    var canvasWrap = document.querySelector('.ppt-canvas-wrap');
+  _pptRenderBuffer(num).then(function(res) {
+    if(overlayTimer) clearTimeout(overlayTimer);
+    if(renderToken !== pptState._renderToken || !pptState.active) return;
+    pptState._currentRenderPage = res.page;
+    var buf = res.entry.canvas;
+
+    var box = _pptDisplayBox();
     var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var vp1 = res.page.getViewport({ scale: 1.0 });
+    var fitScale = Math.max(0.4, Math.min(Math.min(box.w / vp1.width, box.h / vp1.height), 4.0));
+    var cssW = Math.floor(vp1.width * fitScale), cssH = Math.floor(vp1.height * fitScale);
+    var devW = Math.max(1, Math.floor(cssW * dpr)), devH = Math.max(1, Math.floor(cssH * dpr));
 
-    var rect = canvasWrap ? canvasWrap.getBoundingClientRect() : null;
-    var tileEl = document.getElementById('tile_ppt');
-    var containerW = rect ? rect.width : (tileEl ? tileEl.clientWidth : 800);
-    var containerH = rect ? rect.height : (tileEl ? tileEl.clientHeight : 500);
-
-    var availW = Math.max(containerW - 24, 200);
-    var availH = Math.max(containerH - 24, 150);
-
-    var viewport1 = page.getViewport({ scale: 1.0 });
-    var scaleW = availW / viewport1.width;
-    var scaleH = availH / viewport1.height;
-    var fitScale = Math.min(scaleW, scaleH);
-    fitScale = Math.max(0.4, Math.min(fitScale, 4.0));
-
-    // High-DPI canvas resolution
-    var renderViewport = page.getViewport({ scale: fitScale * dpr });
-    canvas.width  = Math.floor(renderViewport.width);
-    canvas.height = Math.floor(renderViewport.height);
-
-    // Display CSS size (device pixels / dpr)
-    canvas.style.width  = Math.floor(renderViewport.width / dpr) + 'px';
-    canvas.style.height = Math.floor(renderViewport.height / dpr) + 'px';
-
+    // Swap in the finished slide in a single paint (no blank frame between slides)
+    if(canvas.width !== devW) canvas.width = devW;
+    if(canvas.height !== devH) canvas.height = devH;
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
     var ctx = canvas.getContext('2d');
-    page.render({ canvasContext: ctx, viewport: renderViewport }).promise.then(function() {
-      if(renderToken !== pptState._renderToken) return;
-      canvas.style.opacity = '0.35';
-      requestAnimationFrame(function(){ canvas.style.opacity = '1'; });
-      if(overlay) overlay.style.opacity = '0';
+    ctx.imageSmoothingEnabled = true;
+    try { ctx.imageSmoothingQuality = 'high'; } catch(e){}
+    ctx.drawImage(buf, 0, 0, devW, devH);
+    canvas.style.opacity = '1';
+    if(overlay) overlay.style.opacity = '0';
 
-      // Stream canvas to WebRTC peers
-      if(pptState.isPresenter && canvas.captureStream) {
-        if(!pptCanvasStream || !pptCanvasStream.active){
-          pptCanvasStream = canvas.captureStream(30);
-          var pptTrack = pptCanvasStream.getVideoTracks()[0];
-          if(pptTrack) {
-            Object.values(peers).forEach(function(call) {
-              var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-              if(sender) sender.replaceTrack(pptTrack);
-            });
-          }
-        }
+    // Stream a fixed-size canvas to WebRTC peers so the encoder never reconfigures
+    if(pptState.isPresenter) {
+      _pptEnsureStream();
+      _pptPushStreamFrame(buf);
+    }
+
+    _pptPrefetch(num + 1);
+    _pptPrefetch(num - 1);
+
+    // Broadcast slide info to all participants via DataChannel
+    Object.keys(dataChannels).forEach(function(peerId){
+      var dc = dataChannels[peerId];
+      if(dc && dc.readyState === 'open'){
+        try { dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:num, total:pptState.totalSlides, title:pptState.title, name:MY_NAME})); } catch(e){}
       }
-
-      // Broadcast slide info to all participants via DataChannel
-      Object.keys(dataChannels).forEach(function(peerId){
-        var dc = dataChannels[peerId];
-        if(dc && dc.readyState === 'open'){
-          try { dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:num, total:pptState.totalSlides, title:pptState.title, name:MY_NAME})); } catch(e){}
-        }
-      });
     });
   }).catch(function(e) {
+    if(overlayTimer) clearTimeout(overlayTimer);
     console.warn('[PDF.js render error]', e);
     if(overlay) overlay.style.opacity = '0';
   });
@@ -6404,11 +7191,7 @@ function stopPptPresentation() {
   removeSharingBadge();
   pptState.active = false;
   pptState.pdfDoc = null;
-
-  if(pptCanvasStream){
-    pptCanvasStream.getTracks().forEach(function(t){ t.stop(); });
-    pptCanvasStream = null;
-  }
+  _pptTeardownStream();
 
   // Remove keyboard handler
   if(window._pptKeyHandler) {
@@ -6439,8 +7222,9 @@ function stopPptPresentation() {
     var camTrack = myStream.getVideoTracks()[0];
     if(camTrack) {
       Object.values(peers).forEach(function(call){
+        if(!call || !call.peerConnection) return;
         var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-        if(sender) sender.replaceTrack(camTrack).catch(function(){});
+        if(sender) sender.replaceTrack(camTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(){});
       });
     }
   }
@@ -6453,6 +7237,14 @@ function stopPptPresentation() {
       try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){}
     }
   });
+}
+
+if (STU_AUTO_JOIN && STU_AUTO_JOIN.id && STU_AUTO_JOIN.room) {
+  setTimeout(function () {
+    if (!inCall && typeof joinAsStudent === 'function') {
+      joinAsStudent(STU_AUTO_JOIN.id, STU_AUTO_JOIN.room);
+    }
+  }, 250);
 }
 
 function leaveCall(){
@@ -6539,7 +7331,7 @@ function leaveCall(){
 
         // 4. Smoothly navigate the student back to class overview
         setTimeout(function(){
-          window.location.href = 'class_view?id=' + CLASS_ID;
+          window.location.href = 'class_view?id=' + CLASS_ID + '&tab=online';
         }, 150);
       }
     });
@@ -6665,13 +7457,11 @@ function _computeEngagement(){
 
   // Strict Tab Tracking: if student navigated away from online class tab, engagement is strictly 0%
   if(!_tabVisible) {
-    _faceReason = 'Switched Tab';
     return 0;
   }
 
   // Window blurred / out-of-focus (student clicked outside or has secondary window over class)
   if(!_windowFocused) {
-    _faceReason = 'Window Inactive';
     return 15;
   }
 
@@ -6692,6 +7482,8 @@ function _computeEngagement(){
   } else if(_lastFaceDetected && _faceReason === 'Looking Down') {
     // Note-taking leniency: recent interaction (typing notes) gives higher score
     score += (secs < 10) ? 35 : 18;
+  } else if(_lastFaceDetected && _faceReason === 'Eyes Closed') {
+    score += 10; // face present but eyes closed for a sustained period
   } else {
     score += 0; // NO_FACE / covered camera / dark feed
   }
@@ -6708,6 +7500,7 @@ function _computeEngagement(){
 
 /* ── Broadcast engagement payload — optimized to ~1–2 updates/s with meaningful delta detection ── */
 var _lastBroadcastTime = 0;
+var _trailingBroadcastTimer = null;
 var _lastBroadcastState = {
   level: null,
   score: null,
@@ -6749,7 +7542,6 @@ function _broadcastEngagement(immediate){
     level = 'away';
   }
 
-  var currentFaceReason = cameraOff ? 'Camera Off' : _faceReason;
   var now = Date.now();
 
   // Check if meaningful state change occurred (level shift, reason shift, score delta >= 5)
@@ -6766,8 +7558,16 @@ function _broadcastEngagement(immediate){
   // Routine steady-state heartbeats send once per ~1s (min 900ms gap).
   var minInterval = (immediate || isMeaningfulChange) ? 450 : 900;
   if((now - _lastBroadcastTime) < minInterval){
+    // Never drop a real change: send it as soon as the rate window reopens
+    if(isMeaningfulChange && !_trailingBroadcastTimer){
+      _trailingBroadcastTimer = setTimeout(function(){
+        _trailingBroadcastTimer = null;
+        _broadcastEngagement(true);
+      }, Math.max(30, minInterval - (now - _lastBroadcastTime)));
+    }
     return;
   }
+  if(_trailingBroadcastTimer){ clearTimeout(_trailingBroadcastTimer); _trailingBroadcastTimer = null; }
 
   _lastBroadcastTime = now;
   _lastBroadcastState = {
@@ -6899,35 +7699,43 @@ function broadcastAttention(isFocused){
   _broadcastEngagement();
 }
 
-/* ── Connectivity monitor (students) ── */
+/* ── Connectivity monitor & Individual Link Optimizer (All Roles: Teacher, Dept Head, Student) ── */
 var _connInterval = null, _lastConnLevel = null;
-// BUG 7 FIX: store named handler references so they can be removed on stopCall
 var _offlineHandler = null;
 var _onlineHandler  = null;
 var _connChangeHandler = null;
 var _connChangeTarget  = null;
 
 function startConnMonitor(){
-  if(IS_TEACHER) return;
-  _offlineHandler = function(){ updateConnUI('offline', null); broadcastConn('offline', null); };
-  _onlineHandler  = function(){ checkConn(); };
+  // Universal: runs for Teacher, Department Head, and Student alike
+  _offlineHandler = function(){
+    updateConnUI('offline', null);
+    broadcastConn('offline', null);
+  };
+  _onlineHandler  = function(){
+    checkConn();
+  };
   window.addEventListener('offline', _offlineHandler);
   window.addEventListener('online',  _onlineHandler);
+
   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if(conn){
     _connChangeHandler = function(){ checkConn(); };
     _connChangeTarget  = conn;
     conn.addEventListener('change', _connChangeHandler);
   }
-  // Initial check after 2s, then every 8s (more responsive checkConn loop)
+
+  // Initial check after 1.5s, then responsive loop every 4s for real-time responsiveness
   setTimeout(function(){
     checkConn();
-    _connInterval = setInterval(checkConn, 8000);
-  }, 2000);
+    if(!_connInterval){
+      _connInterval = setInterval(checkConn, 4000);
+    }
+  }, 1500);
 }
+
 function stopConnMonitor(){
   if(_connInterval){ clearInterval(_connInterval); _connInterval = null; }
-  // BUG 7 FIX: remove all registered listeners to prevent accumulation on rejoin
   if(_offlineHandler){ window.removeEventListener('offline', _offlineHandler); _offlineHandler = null; }
   if(_onlineHandler) { window.removeEventListener('online',  _onlineHandler);  _onlineHandler  = null; }
   if(_connChangeHandler && _connChangeTarget){
@@ -6937,59 +7745,169 @@ function stopConnMonitor(){
   }
 }
 
-/* ── WebRTC stats helper for packet loss and media latency ── */
+/* ── Update individual peer tile connection badge ── */
+function updatePeerConnBadge(peerId, level, pingMs){
+  var cb = document.getElementById('conn_' + peerId);
+  if(!cb) return;
+  cb.classList.remove('show', 'good', 'fair', 'poor', 'offline');
+  var barCounts = {good:4, fair:3, poor:2, offline:1};
+  var labels    = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
+  var heights   = ['3px','5px','7px','9px'];
+  var bars = '';
+  for(var b = 0; b < 4; b++){
+    var isLit = b < (barCounts[level] || 1);
+    bars += '<div class="conn-mini-bar' + (isLit ? ' lit' : '') + '" style="height:' + heights[b] + ';"></div>';
+  }
+  var pingText = pingMs ? '<span style="opacity:.85;font-size:7.5px;margin-left:2px;">' + pingMs + 'ms</span>' : '';
+  cb.innerHTML = '<div class="conn-mini-bars">' + bars + '</div><span class="conn-lbl-text">' + (labels[level] || level) + '</span>' + pingText;
+  cb.classList.add('show', level);
+}
+
+/* ── Real-time WebRTC stats & Individual Peer Connection Optimizer ── */
 async function getWebRTCStats(){
-  var pcList = Object.values(peers).map(function(c){ return c.peerConnection; }).filter(Boolean);
-  if(!pcList.length) return null;
-  
+  var peerKeys = Object.keys(peers);
+  if(!peerKeys.length) return null;
+
   var totalLossDelta = 0;
   var totalPacketsDelta = 0;
   var totalRtt = 0;
   var rttCount = 0;
-  
-  for(var i = 0; i < pcList.length; i++){
-    var pc = pcList[i];
-    var peerId = Object.keys(peers).find(function(key){ return peers[key].peerConnection === pc; });
-    if(!peerId) continue;
-    
+  var peerLevels = [];
+
+  for(var i = 0; i < peerKeys.length; i++){
+    var pid = peerKeys[i];
+    var callObj = peers[pid];
+    if(!callObj || !callObj.peerConnection) continue;
+    var pc = callObj.peerConnection;
+
+    var peerRtt = null;
+    var peerLossDelta = 0;
+    var peerPacketsDelta = 0;
+    var peerOutLoss = 0;
+    var remoteRtt = null;
+    var peerBwe = null;
+    var peerJitterMs = 0;
+    var peerCpuLimited = false;
+
     try {
       var stats = await pc.getStats();
       stats.forEach(function(report){
-        if(report.type === 'candidate-pair' && report.state === 'succeeded'){
-          if(typeof report.currentRoundTripTime === 'number'){
-            totalRtt += report.currentRoundTripTime * 1000;
-            rttCount++;
+        // Measure active pair RTT (Round Trip Time in ms)
+        if(report.type === 'candidate-pair' && report.state === 'succeeded' && (report.nominated !== false)){
+          if(typeof report.currentRoundTripTime === 'number' && peerRtt === null){
+            peerRtt = Math.round(report.currentRoundTripTime * 1000);
+          }
+          // Browser congestion-control estimate of usable upload toward this peer (reacts before loss appears)
+          if(typeof report.availableOutgoingBitrate === 'number' && peerBwe === null){
+            peerBwe = report.availableOutgoingBitrate;
           }
         }
-        if(report.type === 'inbound-rtp' && report.kind === 'video'){
+        // Encoder held back by a slow device (common on old laptops / phones)
+        if(report.type === 'outbound-rtp' && report.kind === 'video' && report.qualityLimitationReason === 'cpu'){
+          peerCpuLimited = true;
+        }
+        // Audio arrival jitter from this peer (seconds) — drives the receive buffer size
+        if(report.type === 'inbound-rtp' && report.kind === 'audio' && typeof report.jitter === 'number'){
+          peerJitterMs = Math.max(peerJitterMs, Math.round(report.jitter * 1000));
+        }
+        // Loss the remote side reports on what we send to it (uplink quality toward this peer)
+        if(report.type === 'remote-inbound-rtp'){
+          if(typeof report.fractionLost === 'number') peerOutLoss = Math.max(peerOutLoss, report.fractionLost);
+          if(typeof report.roundTripTime === 'number' && remoteRtt === null) remoteRtt = Math.round(report.roundTripTime * 1000);
+        }
+        // Inbound packet loss for video/audio streams from this peer
+        if(report.type === 'inbound-rtp' && (report.kind === 'video' || report.kind === 'audio')){
           if(typeof report.packetsLost === 'number' && typeof report.packetsReceived === 'number'){
-            var key = peerId + '_' + report.ssrc;
+            var key = pid + '_' + (report.kind || 'media') + '_' + (report.ssrc || 0);
             var prev = _prevStats[key] || { lost: 0, received: 0 };
-            
+
             var lostDelta = Math.max(0, report.packetsLost - prev.lost);
             var recDelta = Math.max(0, report.packetsReceived - prev.received);
-            
+
+            peerLossDelta += lostDelta;
+            peerPacketsDelta += (recDelta + lostDelta);
             totalLossDelta += lostDelta;
             totalPacketsDelta += (recDelta + lostDelta);
-            
-            // Cache current values for delta calculation on the next interval check
+
             _prevStats[key] = { lost: report.packetsLost, received: report.packetsReceived };
           }
         }
       });
+
+      if(peerRtt === null && remoteRtt !== null) peerRtt = remoteRtt;
+      if(peerRtt !== null){ totalRtt += peerRtt; rttCount++; }
+
+      // Compute link quality tier specifically for THIS individual peer
+      var peerLossRate = Math.max(peerPacketsDelta > 0 ? (peerLossDelta / peerPacketsDelta) : 0, peerOutLoss);
+      var peerLevel = 'good';
+      if(peerRtt === null && pc.connectionState === 'disconnected'){
+        peerLevel = 'offline';
+      } else if((peerRtt !== null && peerRtt > 650) || peerLossRate > 0.15){
+        peerLevel = 'poor';
+      } else if((peerRtt !== null && peerRtt > 320) || peerLossRate > 0.05){
+        peerLevel = 'fair';
+      } else {
+        peerLevel = 'good';
+      }
+
+      // Send direction (what this peer receives from us): their loss reports, round trip, and our bandwidth estimate
+      // The estimate settles just above what we send, so judge it against this peer's current cap
+      var capTier = _effectivePeerTier(pc), capBucket = _getPeerBucket();
+      var sharingNow = !!(screenOn || screenStream || (pptState && pptState.active));
+      // Screen content is bursty (estimate is unreliable), so only camera sends use it
+      var needBps = (sharingNow || !camOn) ? null : (BITRATE_TABLE[capTier][capBucket] + 64000);
+      var bweLow  = (peerBwe !== null && needBps !== null);
+      var sendLevel = 'good';
+      if(peerLevel === 'offline'){
+        sendLevel = 'offline';
+      } else if((peerRtt !== null && peerRtt > 650) || peerOutLoss > 0.15 || (bweLow && peerBwe < needBps * 0.5)){
+        sendLevel = 'poor';
+      } else if((peerRtt !== null && peerRtt > 320) || peerOutLoss > 0.05 || (bweLow && peerBwe < needBps * 0.7)){
+        sendLevel = 'fair';
+      }
+      if(peerCpuLimited && sendLevel === 'good') sendLevel = 'fair';
+      // Teacher / Dept Head: own level follows sending quality, not each student's uplink.
+      // Student: single link to the class, so both directions count.
+      var lvRank = { good: 0, fair: 1, poor: 2, offline: 3 };
+      peerLevels.push(IS_TEACHER ? sendLevel : ((lvRank[peerLevel] || 0) > (lvRank[sendLevel] || 0) ? peerLevel : sendLevel));
+      var isCritical = (peerLevel !== 'offline') && (peerOutLoss > 0.25 || (bweLow && peerBwe < 120000) || (peerRtt !== null && peerRtt > 1200));
+
+      // Receive direction (what we get from this peer): inbound loss and jitter size the jitter buffer
+      var inLoss = peerPacketsDelta > 0 ? (peerLossDelta / peerPacketsDelta) : 0;
+      var recvLevel = (inLoss > 0.08 || peerJitterMs > 60) ? 'poor' : ((inLoss > 0.02 || peerJitterMs > 30) ? 'fair' : 'good');
+      if(pc._lcRecvLevel !== recvLevel){
+        pc._lcRecvLevel = recvLevel;
+        tuneLowLatencyReceiver(pc);
+      }
+
+      // Optimize individual peer link dynamically (scale video bitrate/res down without degrading other peers)
+      _votePeerTier(pid, sendLevel);
+      _votePeerCritical(pid, isCritical);
+      _applyQualityToPeer(pc);
+
+      // Update individual peer UI badge
+      updatePeerConnBadge(pid, peerLevel, peerRtt);
+
+      // If teacher/dept head, update aggregate conn panel
+      if(IS_TEACHER && typeof updateConnPanel === 'function'){
+        var peerTile = document.getElementById('tile_' + pid);
+        var pName = peerTile ? (peerTile.querySelector('.tile-label') ? peerTile.querySelector('.tile-label').textContent.trim() : pid) : pid;
+        updateConnPanel(pid, pName, peerLevel, peerRtt);
+      }
     } catch(e){}
   }
-  
+
   return {
     rtt: rttCount > 0 ? Math.round(totalRtt / rttCount) : null,
-    lossRate: totalPacketsDelta > 0 ? (totalLossDelta / totalPacketsDelta) : 0
+    lossRate: totalPacketsDelta > 0 ? (totalLossDelta / totalPacketsDelta) : 0,
+    levels: peerLevels
   };
 }
 
-/* ── Ping server — averaged over N samples to reduce noise spikes ── */
+/* ── Fallback ping server (averaged over 2 fast samples) ── */
 async function pingServer(){
-  var SAMPLES = 3;   // average 3 pings to smooth out transient spikes
-  var TIMEOUT = 5000; // 5s hard timeout per request
+  var SAMPLES = 2;
+  var TIMEOUT = 2500;
   var total = 0;
   var count = 0;
   for(var i = 0; i < SAMPLES; i++){
@@ -7000,45 +7918,51 @@ async function pingServer(){
       await fetch('live_handler.php?action=ping&_=' + start, {
         method: 'GET', cache: 'no-store', signal: controller.signal
       });
-      total += Date.now() - start;
+      total += (Date.now() - start);
       count++;
     } catch(e){
-      // aborted or network error — count as a miss
     } finally {
       clearTimeout(tid);
     }
-    // Small gap between samples so they don’t fire as one burst
-    if(i < SAMPLES - 1) await new Promise(function(r){ setTimeout(r, 200); });
+    if(i < SAMPLES - 1) await new Promise(function(r){ setTimeout(r, 150); });
   }
-  if(count === 0) return null;  // all samples failed — offline
-  return Math.round(total / count); // return average ms
+  if(count === 0) return null;
+  return Math.round(total / count);
 }
 
+/* ── Real-time connection analysis & adaptive quality optimizer ── */
 async function checkConn(){
   if(!inCall) return;
-  
+
   var rtcStats = await getWebRTCStats();
   var pingMs = null;
-  
-  // Prefer WebRTC round-trip time since it is computed locally.
-  // This bypasses the heavy HTTP ping requests during active calls.
+
   if(rtcStats && rtcStats.rtt !== null){
     pingMs = rtcStats.rtt;
   } else {
-    // Only fall back to PHP server ping if WebRTC connections are not yet active
     pingMs = await pingServer();
   }
-  
+
   var level = 'good';
   var displayPing = pingMs;
   var effectivePing = pingMs;
   var lossRate = rtcStats ? rtcStats.lossRate : 0;
-  
-  if(effectivePing === null || !navigator.onLine){
+
+  var levelRank = { good: 0, fair: 1, poor: 2, offline: 3 };
+  var medianLevel = null;
+  if(rtcStats && rtcStats.levels && rtcStats.levels.length){
+    // Our own link is only judged weak when ~70% of connections struggle (then the problem is on our side)
+    var sortedLv = rtcStats.levels.slice().sort(function(a, b){ return (levelRank[a] || 0) - (levelRank[b] || 0); });
+    medianLevel = sortedLv[Math.floor((sortedLv.length - 1) * 0.3)];
+  }
+
+  if(!navigator.onLine || (effectivePing === null && (!rtcStats || rtcStats.rtt === null))){
     level = 'offline';
-  } else if(effectivePing > 700 || lossRate > 0.15){
+  } else if(medianLevel){
+    level = medianLevel;
+  } else if((effectivePing !== null && effectivePing > 600) || lossRate > 0.15){
     level = 'poor';
-  } else if(effectivePing > 350 || lossRate > 0.05){
+  } else if((effectivePing !== null && effectivePing > 300) || lossRate > 0.05){
     level = 'fair';
   } else {
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -7051,18 +7975,21 @@ async function checkConn(){
       level = 'good';
     }
   }
-  
+
+  // Update topbar UI indicator for current user (Teacher, Dept Head, or Student)
   updateConnUI(level, displayPing);
-  // Send status update directly to the teacher via data channel on every interval
+
+  // Broadcast real-time connection status across all peers via data channels
   broadcastConn(level, displayPing);
-  
+
+  // Adapt global local tracks when overall local uplink condition shifts
   if(level !== _lastConnLevel){
     _lastConnLevel = level;
-    // Adaptive quality: reduce/increase video bitrate+resolution based on signal change
-    adaptQualityToSignal(level);
-    // If we just recovered from offline/poor, check again quickly
+    if(typeof adaptQualityToSignal === 'function'){
+      adaptQualityToSignal(level);
+    }
     if(level === 'good' || level === 'fair'){
-      setTimeout(checkConn, 3000);
+      setTimeout(checkConn, 2500);
     }
   }
 }
@@ -7080,23 +8007,26 @@ function updateConnUI(level, pingMs){
   var litCount = {good:4, fair:3, poor:2, offline:1}[level] || 1;
   for(var i = 0; i < litCount; i++){ if(bars[i]) bars[i].classList.add('lit'); }
   var labels = {good:'Good', fair:'Fair', poor:'Poor', offline:'Offline'};
-  lb.textContent = (labels[level] || level) + (pingMs ? ' (' + pingMs + 'ms)' : '');
+  if(lb){
+    lb.textContent = (labels[level] || level) + (pingMs ? ' (' + pingMs + 'ms)' : '');
+  }
 }
 
 function broadcastConn(level, pingMs){
-  var targetTeacher = teacherPeerId || currentRoomId;
-  var dc = dataChannels[targetTeacher];
-  if(!dc || dc.readyState !== 'open'){
-    for(var k in dataChannels){
-      if(dataChannels[k] && dataChannels[k].readyState === 'open'){
-        dc = dataChannels[k];
-        break;
-      }
+  var payload = JSON.stringify({
+    type: 'conn',
+    level: level,
+    name: MY_NAME,
+    ping: pingMs || null,
+    peerId: MY_PEER_ID
+  });
+  // Broadcast to all active peers on open DataChannels so every participant has real-time visibility
+  Object.keys(dataChannels).forEach(function(k){
+    var dc = dataChannels[k];
+    if(dc && dc.readyState === 'open'){
+      try { dc.send(payload); } catch(e){}
     }
-  }
-  if(dc && dc.readyState === 'open'){
-    try { dc.send(JSON.stringify({type:'conn', level:level, name:MY_NAME, ping:pingMs||null})); } catch(e){}
-  }
+  });
 }
 
 /* ── Teacher: connectivity panel ── */
@@ -7202,16 +8132,25 @@ function _syncPeersMediaState(peersList){
     if(!p.peer_id || p.peer_id === MY_PEER_ID) return;
     var tile = document.getElementById('tile_' + p.peer_id);
     if(tile){
+      // Live DataChannel updates are authoritative; the polled DB row lags by several seconds
+      var dcLive = dataChannels[p.peer_id] && dataChannels[p.peer_id].readyState === 'open';
+      var known = _peerMediaStates[p.peer_id];
+      if(dcLive || (known && known.ts && (Date.now() - known.ts) < 12000)) return;
+      _peerMediaStates[p.peer_id] = known = (known || {});
       // Sync camera open/close state even if WebRTC DataChannel is blocked
-      if(typeof p.is_video_on !== 'undefined'){
+      if(typeof p.is_video_on !== 'undefined' && p.is_video_on !== null){
         var isVidOn = (parseInt(p.is_video_on) === 1);
-        setPeerCamState(p.peer_id, isVidOn);
+        var prevVidKnown = known.cam;
+        known.cam = isVidOn;
+        if(!isVidOn || prevVidKnown !== true) setPeerCamState(p.peer_id, isVidOn);
       }
       // Sync microphone muted badge
-      if(typeof p.is_audio_on !== 'undefined'){
+      if(typeof p.is_audio_on !== 'undefined' && p.is_audio_on !== null){
         var isAudMuted = (parseInt(p.is_audio_on) === 0);
+        known.mic = !isAudMuted;
         var badge = document.getElementById('micoff_' + p.peer_id);
         if(badge) badge.classList.toggle('show', isAudMuted);
+        if(isAudMuted && typeof setPeerSpeakingState === 'function') setPeerSpeakingState(p.peer_id, false);
       }
     }
   });
@@ -7305,7 +8244,7 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
   _peerCallAttempts[targetPeerId] = now;
 
   var outCall = peer.call(targetPeerId, myStream, {
-    metadata: { name: MY_NAME, code: MY_CODE, role: 'STUDENT' }
+    metadata: { name: MY_NAME, code: MY_CODE, role: 'STUDENT', camOn: camOn, micOn: micOn }
   });
   if(!outCall) return;
 
@@ -7314,14 +8253,21 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
 
   outCall.on('stream', function(rs){
     var existingTile = document.getElementById('tile_' + outCall.peer);
+    var knownM = _peerMediaStates[outCall.peer];
     if(existingTile){
       var existingVid = existingTile.querySelector('video');
       if(existingVid){
         existingVid.srcObject = rs;
         existingVid.play().catch(function(){});
         _attachRemoteAudio(rs, outCall.peer);
-        var hasVidExisting = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+        var hasVidExisting = (knownM && typeof knownM.cam !== 'undefined')
+          ? knownM.cam
+          : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
         setPeerCamState(outCall.peer, hasVidExisting);
+        if(knownM && typeof knownM.mic !== 'undefined'){
+          var mBadge = document.getElementById('micoff_' + outCall.peer);
+          if(mBadge) mBadge.classList.toggle('show', !knownM.mic);
+        }
         setupDataChannel(outCall, outCall.peer);
         capBitrate(outCall.peerConnection);
         watchLowLatencyReceiver(outCall.peerConnection);
@@ -7330,8 +8276,14 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
       }
     }
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
-    var hasVid = rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; });
+    var hasVid = (knownM && typeof knownM.cam !== 'undefined')
+      ? knownM.cam
+      : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
     setPeerCamState(outCall.peer, hasVid);
+    if(knownM && typeof knownM.mic !== 'undefined'){
+      var mBadge = document.getElementById('micoff_' + outCall.peer);
+      if(mBadge) mBadge.classList.toggle('show', !knownM.mic);
+    }
     setupDataChannel(outCall, outCall.peer);
     capBitrate(outCall.peerConnection);
     watchLowLatencyReceiver(outCall.peerConnection);
@@ -7404,58 +8356,7 @@ async function capBitrate(pc){
     });
   }
   if(pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') return;
-  try {
-    // Use current adaptive quality tier instead of fixed values
-    var bucket = _getPeerBucket();
-    var vbr    = BITRATE_TABLE[_qualityTier][bucket];
-    var sbr    = SCREEN_BITRATE_TABLE[_qualityTier][bucket];
-    var abr    = (bucket === 'classroom') ? 32000 : 48000;
-    var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
-    var scaleDown = (_qualityTier === 0 || bucket === 'classroom') ? 2 : 1;
-    var maxFps    = (bucket === 'classroom') ? 15 : (_qualityTier === 0 ? 18 : (_qualityTier === 1 ? 24 : 30));
-
-    var senders = pc.getSenders();
-    for(var i = 0; i < senders.length; i++){
-      var sender = senders[i];
-      if(!sender.track) continue;
-      var params = sender.getParameters();
-      if(!params.encodings || !params.encodings.length) params.encodings = [{}];
-      var enc = params.encodings[0];
-      if(sender.track.kind === 'video'){
-        var isScreen = (screenStream && screenStream.getVideoTracks().includes(sender.track)) ||
-                       (pptCanvasStream && pptCanvasStream.getVideoTracks().includes(sender.track));
-        if(isScreen){
-          enc.maxBitrate            = sbr;
-          enc.maxFramerate          = 24;
-          enc.scaleResolutionDownBy = 1;
-          enc.degradationPreference = 'maintain-framerate';
-          try { enc.priority = 'high'; } catch(e) {}
-          try { enc.networkPriority = 'high'; } catch(e) {}
-          try { enc.scalabilityMode = 'L1T1'; } catch(e) {}
-        } else {
-          // Camera optimization: preserve facial resolution so faces remain clear and identifiable across different internet speeds
-          if(isSharingActive){
-            enc.maxBitrate            = Math.min(vbr, 80000);
-            enc.maxFramerate          = 15;
-            enc.scaleResolutionDownBy = 2;
-            enc.degradationPreference = 'balanced';
-          } else {
-            enc.maxBitrate            = vbr;
-            enc.maxFramerate          = maxFps;
-            enc.scaleResolutionDownBy = scaleDown;
-            enc.degradationPreference = 'balanced';
-          }
-        }
-      } else if(sender.track.kind === 'audio'){
-        try {
-          enc.priority = 'high';
-          enc.networkPriority = 'high';
-          enc.maxBitrate = Math.max(abr, 48000);
-        } catch(e){}
-      }
-      try { await sender.setParameters(params); } catch(e){}
-    }
-  } catch(e){ console.warn('[capBitrate]', e); }
+  try { await _applyQualityToPeer(pc, null, true); } catch(e){ console.warn('[capBitrate]', e); }
   tuneLowLatencyReceiver(pc);
 }
 
@@ -7470,14 +8371,22 @@ async function capBitrate(pc){
      pose and activity; not a definitive measurement of actual student attention.
    ══════════════════════════════════════════════════════════════════════════ */
 var FACE_SETTINGS = {
-  minInterval: 50,          // 20 FPS cap (~50ms) — achievable with offscreen pipeline
-  maxInterval: 200,         // 5 FPS floor (~200ms)
-  smoothingFrames: 8,       // Temporal smoothing sliding window length
-  yawThreshold: 0.16,       // Horizontal head turn threshold
-  pitchUpThreshold: 0.18,   // Upward head tilt threshold
-  pitchDownThreshold: 0.22, // Downward head tilt threshold (relaxed for laptop angles)
-  noFaceGracePeriodMs: 1800 // 1.8s grace period before classifying as NO_FACE
+  minInterval: 80,           // ~12 FPS cap — stable on low-end student laptops
+  maxInterval: 250,          // 4 FPS floor
+  smoothingFrames: 7,        // Temporal smoothing sliding window length
+  yawThreshold: 0.13,        // Nose offset vs personal baseline (fraction of face width, roll-compensated)
+  pitchUpThreshold: 0.11,    // Upward head tilt vs baseline (fraction of face height)
+  pitchDownThreshold: 0.14,  // Downward head tilt vs baseline (relaxed for laptop angles)
+  gazeXThreshold: 0.15,      // Iris offset vs baseline (fraction of eye width)
+  gazeDownThreshold: 0.12,   // Iris drop vs baseline (fraction of eye width)
+  eyesClosedRatio: 0.55,     // EAR below 55% of personal open-eye EAR = closed
+  eyesClosedMs: 1500,        // Closed longer than a blink
+  calibFrames: 12,           // Neutral frames needed for the personal baseline
+  calibTimeoutMs: 10000,     // Fall back to defaults if the student never sits neutral
+  noFaceGracePeriodMs: 1800  // 1.8s grace period before classifying as NO_FACE
 };
+
+var FACE_DEFAULT_BASE = { x: 0.50, y: 0.52, gx: 0.50, gy: 0.0, ear: 0.28 };
 
 var faceMeshInstance       = null;
 var faceMeshReady          = false;
@@ -7486,12 +8395,24 @@ var _nativeFaceDetector    = null;
 var _faceHistory           = [];
 var _currentAttentionState = 'NO_FACE'; // NO_FACE until AI actively verifies a face
 var _pendingState          = 'NO_FACE';
+var _hysteresisCounter     = 0;
+var _noFaceStartTime       = null;
+var _faceScheduleTimer     = null;
+var _faceAdaptiveInterval  = 110;
+var _isFaceInferencing     = false;
+var _faceAspect            = 4 / 3;
+var _noFaceReasonHint      = null;
+var _eyesClosedSince       = null;
 
-/* Per-student auto-calibration (collects 15 neutral frames ≈ 2–3s on join) */
+/* Per-student auto-calibration (neutral frames collected on join) */
 var _faceCalibFrames       = [];
 var _faceCalibrated        = false;
-var _baseNoseXRatio        = 0.50;
-var _baseNoseYRatio        = 0.45;
+var _faceCalibStart        = 0;
+var _baseNoseXRatio        = FACE_DEFAULT_BASE.x;
+var _baseNoseYRatio        = FACE_DEFAULT_BASE.y;
+var _baseGazeX             = FACE_DEFAULT_BASE.gx;
+var _baseGazeY             = FACE_DEFAULT_BASE.gy;
+var _baseEAR               = FACE_DEFAULT_BASE.ear;
 
 /* Development-only Performance Diagnostics State */
 var _aiDiagnostics = {
@@ -7524,15 +8445,15 @@ function initializeFaceMesh() {
 
       faceMeshInstance = new FaceMesh({
         locateFile: function(file) {
-          return 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/' + file;
+          return 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/' + file;
         }
       });
 
       faceMeshInstance.setOptions({
         maxNumFaces: 1,
         refineLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6
       });
 
       faceMeshInstance.onResults(processFaceResults);
@@ -7548,108 +8469,167 @@ function initializeFaceMesh() {
   });
 }
 
+/* Landmarks are normalised to the frame; scale x by the aspect ratio so angles and distances are isotropic,
+   then rotate around the eye midpoint to cancel head roll (tilting the head sideways). */
+function _faceGeometry(landmarks, aspect) {
+  var need = [1, 10, 152, 234, 454, 33, 133, 362, 263];
+  for (var n = 0; n < need.length; n++) { if (!landmarks[need[n]]) return null; }
+  var a = aspect || 1;
+  var eL = landmarks[33], eR = landmarks[263];
+  var roll = Math.atan2((eR.y - eL.y), (eR.x - eL.x) * a);
+  var cx = ((eL.x + eR.x) / 2) * a, cy = (eL.y + eR.y) / 2;
+  var cos = Math.cos(-roll), sin = Math.sin(-roll);
+  var P = function(i) {
+    var p = landmarks[i];
+    if (!p) return null;
+    var x = p.x * a - cx, y = p.y - cy;
+    return { x: x * cos - y * sin, y: x * sin + y * cos };
+  };
+  return { P: P, roll: roll };
+}
+
+function _eyeOpenness(g) {
+  var d = function(i, j) { var p = g.P(i), q = g.P(j); return (p && q) ? Math.hypot(p.x - q.x, p.y - q.y) : 0; };
+  var lW = d(33, 133), rW = d(362, 263);
+  if (lW < 1e-4 || rW < 1e-4) return null;
+  var lE = (d(159, 145) + d(158, 153)) / (2 * lW);
+  var rE = (d(386, 374) + d(385, 380)) / (2 * rW);
+  return (lE + rE) / 2;
+}
+
+function _faceMetrics(landmarks, aspect) {
+  if (!landmarks || landmarks.length < 468) return null;
+  var g = _faceGeometry(landmarks, aspect);
+  if (!g) return null;
+  var nose = g.P(1), fh = g.P(10), chin = g.P(152), cL = g.P(234), cR = g.P(454);
+  var faceW = cR.x - cL.x, faceH = chin.y - fh.y;
+  if (Math.abs(faceW) < 0.02 || faceH < 0.02) return null;
+  var m = {
+    faceW: Math.abs(faceW),
+    yaw: (nose.x - cL.x) / faceW,
+    pitch: (nose.y - fh.y) / faceH,
+    ear: _eyeOpenness(g),
+    gx: null,
+    gy: null
+  };
+  if (landmarks.length >= 478) {
+    var e1a = g.P(33), e1b = g.P(133), e2a = g.P(362), e2b = g.P(263);
+    var i1 = g.P(468), i2 = g.P(473);
+    var w1 = e1b.x - e1a.x, w2 = e2b.x - e2a.x;
+    if (i1 && i2 && Math.abs(w1) > 1e-4 && Math.abs(w2) > 1e-4) {
+      m.gx = (((i1.x - e1a.x) / w1) + ((i2.x - e2a.x) / w2)) / 2;
+      m.gy = (((i1.y - (e1a.y + e1b.y) / 2) / Math.abs(w1)) + ((i2.y - (e2a.y + e2b.y) / 2) / Math.abs(w2))) / 2;
+    }
+  }
+  return m;
+}
+
+function _median(arr) {
+  var s = arr.slice().sort(function(a, b){ return a - b; });
+  return s.length ? s[Math.floor(s.length / 2)] : null;
+}
+
+function _finishFaceCalibration() {
+  var f = _faceCalibFrames;
+  if (f.length >= 5) {
+    _baseNoseXRatio = _median(f.map(function(v){ return v.yaw; }));
+    _baseNoseYRatio = _median(f.map(function(v){ return v.pitch; }));
+    var gxs = f.filter(function(v){ return v.gx !== null; });
+    if (gxs.length >= 3) {
+      _baseGazeX = _median(gxs.map(function(v){ return v.gx; }));
+      _baseGazeY = _median(gxs.map(function(v){ return v.gy; }));
+    }
+    var ears = f.filter(function(v){ return v.ear !== null; });
+    if (ears.length >= 3) _baseEAR = Math.max(0.12, _median(ears.map(function(v){ return v.ear; })));
+  }
+  _faceCalibrated = true;
+  console.log('[FaceMesh] Calibrated — yaw:', _baseNoseXRatio.toFixed(3), 'pitch:', _baseNoseYRatio.toFixed(3),
+              'gaze:', _baseGazeX.toFixed(3) + '/' + _baseGazeY.toFixed(3), 'EAR:', _baseEAR.toFixed(3), '(' + f.length + ' frames)');
+}
+
 function calculateHeadPose(landmarks) {
   if (!landmarks || landmarks.length === 0) return 'NO_FACE';
+  var m = _faceMetrics(landmarks, _faceAspect);
+  if (!m) return 'NO_FACE';
+  var now = Date.now();
 
-  var nose       = landmarks[1];
-  var leftCheek  = landmarks[234];
-  var rightCheek = landmarks[454];
-  var forehead   = landmarks[10];
-  var chin       = landmarks[152];
-
-  if (!nose || !leftCheek || !rightCheek || !forehead || !chin) return 'NO_FACE';
-
-  var faceWidth  = Math.abs(rightCheek.x - leftCheek.x);
-  var faceHeight = Math.abs(chin.y - forehead.y);
-
-  // ── Phase 1: Auto-calibration (first 15 frames) ──────────────────────────
+  // ── Phase 1: Auto-calibration — classify against defaults (looser) until the personal baseline is ready ──
+  var loose = 1;
   if (!_faceCalibrated) {
-    if (faceWidth > 0.001 && faceHeight > 0.001) {
-      var rx = (nose.x - leftCheek.x) / faceWidth;
-      var ry = (nose.y - forehead.y) / faceHeight;
-      // Filter out extreme non-neutral poses during initial calibration
-      if (rx >= 0.35 && rx <= 0.65 && ry >= 0.28 && ry <= 0.62) {
-        _faceCalibFrames.push({ rx: rx, ry: ry });
-      }
+    if (!_faceCalibStart) _faceCalibStart = now;
+    var eyesOpen = (m.ear === null) || m.ear > 0.16;
+    if (eyesOpen && Math.abs(m.yaw - FACE_DEFAULT_BASE.x) < 0.14 && Math.abs(m.pitch - FACE_DEFAULT_BASE.y) < 0.16 &&
+        (m.gx === null || Math.abs(m.gx - FACE_DEFAULT_BASE.gx) < 0.2)) {
+      _faceCalibFrames.push({ yaw: m.yaw, pitch: m.pitch, gx: m.gx, gy: m.gy, ear: m.ear });
     }
-    if (_faceCalibFrames.length >= 15) {
-      var sortedX = _faceCalibFrames.map(function(f){ return f.rx; }).sort(function(a,b){ return a-b; });
-      var sortedY = _faceCalibFrames.map(function(f){ return f.ry; }).sort(function(a,b){ return a-b; });
-      _baseNoseXRatio = sortedX[Math.floor(sortedX.length / 2)];
-      _baseNoseYRatio = sortedY[Math.floor(sortedY.length / 2)];
-      _faceCalibrated = true;
-      console.log('[FaceMesh] Calibrated — baseX:', _baseNoseXRatio.toFixed(3), 'baseY:', _baseNoseYRatio.toFixed(3));
-    }
-    return 'ATTENTIVE';
-  }
-
-  // ── Phase 2: Horizontal yaw (head turn) vs personal baseline ─────────────
-  if (faceWidth > 0.001) {
-    var noseXRatio = (nose.x - leftCheek.x) / faceWidth;
-    var yawOffset  = Math.abs(noseXRatio - _baseNoseXRatio);
-    if (yawOffset > FACE_SETTINGS.yawThreshold) {
-      return 'LOOKING_SIDEWAYS';
+    if (_faceCalibFrames.length >= FACE_SETTINGS.calibFrames || (now - _faceCalibStart) > FACE_SETTINGS.calibTimeoutMs) {
+      _finishFaceCalibration();
+    } else {
+      loose = 1.5;
     }
   }
 
-  // ── Phase 3: Vertical pitch (head tilt) vs personal baseline ─────────────
-  if (faceHeight > 0.001) {
-    var noseYRatio  = (nose.y - forehead.y) / faceHeight;
-    var pitchOffset = noseYRatio - _baseNoseYRatio;
-    if (pitchOffset < -FACE_SETTINGS.pitchUpThreshold) {
-      return 'LOOKING_UP';
-    }
-    if (pitchOffset > FACE_SETTINGS.pitchDownThreshold) {
-      return 'LOOKING_DOWN';
-    }
+  // ── Phase 2: Eyes closed (sustained, longer than a blink) ──
+  var eyesClosedNow = (m.ear !== null) && m.ear < _baseEAR * FACE_SETTINGS.eyesClosedRatio;
+  if (eyesClosedNow) {
+    if (!_eyesClosedSince) _eyesClosedSince = now;
+  } else {
+    _eyesClosedSince = null;
   }
 
-  // ── Phase 4: Iris gaze tracking — catches side-screen/phone distraction ───
-  if (landmarks.length >= 478) {
-    var lInner = landmarks[33],  lOuter = landmarks[133];
-    var rInner = landmarks[362], rOuter = landmarks[263];
-    var lIris  = landmarks[468], rIris  = landmarks[473];
-    var lTop   = landmarks[159], lBot   = landmarks[145];
-    var rTop   = landmarks[386], rBot   = landmarks[374];
-    if (lInner && lOuter && rInner && rOuter && lIris && rIris) {
-      var leftEyeW  = Math.abs(lOuter.x - lInner.x);
-      var rightEyeW = Math.abs(rOuter.x - rInner.x);
-      if (leftEyeW > 0.001 && rightEyeW > 0.001) {
-        var leftGazeX  = (lIris.x - lInner.x) / leftEyeW;
-        var rightGazeX = (rIris.x - rInner.x) / rightEyeW;
-        var avgGazeX   = (leftGazeX + rightGazeX) / 2;
-        var gazeOffset = Math.abs(avgGazeX - 0.50);
-        if (gazeOffset > 0.18) {
-          return 'LOOKING_SIDEWAYS';
-        }
-      }
-      // Vertical iris glance (catches looking down at phone without tilting head)
-      if (lTop && lBot && rTop && rBot) {
-        var leftEyeH  = Math.abs(lBot.y - lTop.y);
-        var rightEyeH = Math.abs(rBot.y - rTop.y);
-        if (leftEyeH > 0.001 && rightEyeH > 0.001) {
-          var leftGazeY  = (lIris.y - lTop.y) / leftEyeH;
-          var rightGazeY = (rIris.y - rTop.y) / rightEyeH;
-          var avgGazeY   = (leftGazeY + rightGazeY) / 2;
-          if (avgGazeY > 0.74) {
-            return 'LOOKING_DOWN';
-          }
-        }
-      }
-    }
+  // ── Phase 3: Head yaw / pitch vs personal baseline ──
+  var yawOff = m.yaw - _baseNoseXRatio;
+  var pitchOff = m.pitch - _baseNoseYRatio;
+  var state = 'ATTENTIVE';
+  if (Math.abs(yawOff) > FACE_SETTINGS.yawThreshold * loose) state = 'LOOKING_SIDEWAYS';
+  else if (pitchOff < -FACE_SETTINGS.pitchUpThreshold * loose) state = 'LOOKING_UP';
+  else if (pitchOff > FACE_SETTINGS.pitchDownThreshold * loose) state = 'LOOKING_DOWN';
+
+  if (state === 'ATTENTIVE' && _eyesClosedSince && (now - _eyesClosedSince) >= FACE_SETTINGS.eyesClosedMs) {
+    return 'EYES_CLOSED';
   }
 
-  return 'ATTENTIVE';
+  // ── Phase 4: Iris gaze — only while the eyes are clearly open (iris landmarks drift when lids drop) ──
+  var eyesClearlyOpen = (m.ear === null) || m.ear > _baseEAR * 0.7;
+  if (state === 'ATTENTIVE' && m.gx !== null && eyesClearlyOpen) {
+    if (Math.abs(m.gx - _baseGazeX) > FACE_SETTINGS.gazeXThreshold * loose) state = 'LOOKING_SIDEWAYS';
+    else if ((m.gy - _baseGazeY) > FACE_SETTINGS.gazeDownThreshold * loose) state = 'LOOKING_DOWN';
+  }
+
+  // ── Phase 5: Slow baseline drift so posture changes over a long class don't cause false flags ──
+  if (_faceCalibrated && state === 'ATTENTIVE' && !eyesClosedNow) {
+    var k = 0.004;
+    _baseNoseXRatio += (m.yaw - _baseNoseXRatio) * k;
+    _baseNoseYRatio += (m.pitch - _baseNoseYRatio) * k;
+    if (m.gx !== null && eyesClearlyOpen) {
+      _baseGazeX += (m.gx - _baseGazeX) * k;
+      _baseGazeY += (m.gy - _baseGazeY) * k;
+    }
+    if (m.ear !== null && m.ear > _baseEAR * 0.8) _baseEAR += (m.ear - _baseEAR) * k;
+  }
+
+  return state;
+}
+
+function _resetFaceBaseline() {
+  _faceCalibFrames = [];
+  _faceCalibrated  = false;
+  _faceCalibStart  = 0;
+  _baseNoseXRatio  = FACE_DEFAULT_BASE.x;
+  _baseNoseYRatio  = FACE_DEFAULT_BASE.y;
+  _baseGazeX       = FACE_DEFAULT_BASE.gx;
+  _baseGazeY       = FACE_DEFAULT_BASE.gy;
+  _baseEAR         = FACE_DEFAULT_BASE.ear;
+  _eyesClosedSince = null;
 }
 
 function recalibrateFaceAI() {
-  _faceCalibFrames = [];
-  _faceCalibrated  = false;
-  _baseNoseXRatio  = 0.50;
-  _baseNoseYRatio  = 0.45;
+  _resetFaceBaseline();
+  _faceHistory = [];
+  _hysteresisCounter = 0;
   console.log('[FaceMesh] Recalibration requested.');
   if (typeof showToast === 'function') {
-    showToast('Face AI recalibrated to current neutral position.', 'blue');
+    showToast('Face AI recalibrated — look at the screen normally for 2 seconds.', 'blue');
   }
 }
 window.recalibrateFaceAI = recalibrateFaceAI;
@@ -7675,7 +8655,7 @@ function smoothAttentionState(newState) {
   return dominantState;
 }
 
-function updateAttentionUI(state) {
+function updateAttentionUI(state, reason) {
   var prevDetected = _lastFaceDetected;
   var prevReason   = _faceReason;
 
@@ -7687,17 +8667,20 @@ function updateAttentionUI(state) {
     _lastFaceDetected = false;
     _faceReason = 'Static Photo Detected';
   } else if (state === 'LOOKING_SIDEWAYS') {
-    _lastFaceDetected = false;
+    _lastFaceDetected = true;
     _faceReason = 'Looking Sideways';
   } else if (state === 'LOOKING_UP') {
-    _lastFaceDetected = false;
+    _lastFaceDetected = true;
     _faceReason = 'Looking Up';
   } else if (state === 'LOOKING_DOWN') {
-    _lastFaceDetected = false;
+    _lastFaceDetected = true;
     _faceReason = 'Looking Down';
+  } else if (state === 'EYES_CLOSED') {
+    _lastFaceDetected = true;
+    _faceReason = 'Eyes Closed';
   } else {
     _lastFaceDetected = false;
-    _faceReason = 'No Face Detected';
+    _faceReason = reason || _noFaceReasonHint || 'No Face Detected';
   }
 
   // Only broadcast if detected state or reason changed to prevent DataChannel flooding
@@ -7712,6 +8695,7 @@ function processFaceResults(results) {
 
   if (hasLandmarks) {
     var lm = results.multiFaceLandmarks[0];
+    _noFaceReasonHint = null;
 
     // ── Liveness / Static Photo Detection (runs every frame with landmarks) ──
     _updateLivenessDetection(lm);
@@ -7726,7 +8710,7 @@ function processFaceResults(results) {
   } else {
     // No face detected — reset liveness baseline
     _prevLandmarkSample = null;
-    _staticPhotoDetected = false;
+    _eyesClosedSince = null;
 
     // Apply grace period (1.8s) only if a face was previously actively detected
     var now = Date.now();
@@ -7738,6 +8722,7 @@ function processFaceResults(results) {
       rawState = _currentAttentionState;
     } else {
       rawState = 'NO_FACE';
+      _staticPhotoDetected = false;
     }
   }
 
@@ -7746,14 +8731,14 @@ function processFaceResults(results) {
   // Short state hysteresis:
   // Returning to ATTENTIVE requires 2 consecutive smoothed frames.
   // Transitioning to inattentive requires 3 consecutive smoothed frames.
-  // STATIC_PHOTO transitions immediately (no hysteresis) to signal spoofing instantly.
+  // STATIC_PHOTO transitions immediately; EYES_CLOSED is already time-gated so it needs 2.
   if (smoothedState === _currentAttentionState) {
     _hysteresisCounter = 0;
     _pendingState = smoothedState;
   } else {
     if (smoothedState === _pendingState) {
       _hysteresisCounter++;
-      var threshold = (smoothedState === 'ATTENTIVE') ? 2 : (smoothedState === 'STATIC_PHOTO' ? 1 : 3);
+      var threshold = (smoothedState === 'ATTENTIVE' || smoothedState === 'EYES_CLOSED') ? 2 : (smoothedState === 'STATIC_PHOTO' ? 1 : 3);
       if (_hysteresisCounter >= threshold) {
         _currentAttentionState = smoothedState;
         _hysteresisCounter = 0;
@@ -7766,79 +8751,97 @@ function processFaceResults(results) {
   }
 }
 
-/* ── Offscreen 320×240 canvas for fast FaceMesh inference ─────────────────
+/* ── Offscreen canvas for fast FaceMesh inference ─────────────────────────
    Sending full 720p/1080p video directly to FaceMesh takes 100–180ms per frame.
-   Downscaling to 320×240 drops inference latency to 18–28ms → 15–20 FPS real-time. */
+   Downscaling to ~480px (keeping the camera's aspect ratio so landmarks are not distorted)
+   keeps inference around 20–35ms while preserving iris detail. */
 var _faceOffscreenCanvas = null;
 var _faceOffscreenCtx    = null;
-var FACE_OFFSCREEN_W     = 320;
-var FACE_OFFSCREEN_H     = 240;
+var FACE_OFFSCREEN_MAX   = 480;
+var FACE_OFFSCREEN_W     = 480;
+var FACE_OFFSCREEN_H     = 360;
+var _faceLumCanvas       = null;
+var _faceLumCtx          = null;
 
-function _getFaceOffscreen() {
+function _getFaceOffscreen(videoEl) {
   if (!_faceOffscreenCanvas) {
     _faceOffscreenCanvas = document.createElement('canvas');
-    _faceOffscreenCanvas.width  = FACE_OFFSCREEN_W;
-    _faceOffscreenCanvas.height = FACE_OFFSCREEN_H;
     _faceOffscreenCtx = _faceOffscreenCanvas.getContext('2d', { alpha: false, willReadFrequently: false });
   }
+  var vw = (videoEl && videoEl.videoWidth) || 640, vh = (videoEl && videoEl.videoHeight) || 480;
+  var s = Math.min(1, FACE_OFFSCREEN_MAX / Math.max(vw, vh));
+  var w = Math.max(2, Math.round(vw * s)), h = Math.max(2, Math.round(vh * s));
+  if (_faceOffscreenCanvas.width !== w || _faceOffscreenCanvas.height !== h) {
+    _faceOffscreenCanvas.width = w;
+    _faceOffscreenCanvas.height = h;
+  }
+  FACE_OFFSCREEN_W = w;
+  FACE_OFFSCREEN_H = h;
+  _faceAspect = w / h;
   return { canvas: _faceOffscreenCanvas, ctx: _faceOffscreenCtx };
 }
 
+/* Average brightness from a tiny 32×24 copy — cheap enough to run every frame */
+function _faceFrameLuminance(src) {
+  if (!_faceLumCanvas) {
+    _faceLumCanvas = document.createElement('canvas');
+    _faceLumCanvas.width = 32;
+    _faceLumCanvas.height = 24;
+    _faceLumCtx = _faceLumCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  }
+  _faceLumCtx.drawImage(src, 0, 0, 32, 24);
+  var d = _faceLumCtx.getImageData(0, 0, 32, 24).data;
+  var total = 0;
+  for (var p = 0; p < d.length; p += 4) total += d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+  return total / (d.length / 4);
+}
+
 /* ── EAR Blink & Landmark Variance for Liveness / Static Photo Detection ────
-   Real faces blink every 3–6s (EAR < 0.2 for ~150ms) and have micro-tremors.
-   A static photograph has zero landmark variance and zero blinks over 8+ seconds. */
+   Real faces blink every 3–6s and show micro-movements (head and iris).
+   A static photograph shows neither over a 20s window. All conditions must hold before flagging. */
 var _earHistory           = [];
-var _landmarkVarHistory   = []; // stores landmark variance samples over time
+var _landmarkVarHistory   = []; // stores face-normalised landmark variance samples over time
 var _lastBlinkTime        = Date.now();
 var _blinkCount           = 0;
 var _staticPhotoDetected  = false;
-var LIVENESS_WINDOW_MS    = 12000; // 12s window to observe blinks and micro-movements
-var EAR_BLINK_THRESHOLD   = 0.20;  // EAR below this = blink
-var VAR_STATIC_THRESHOLD  = 0.000035; // landmark variance below this = static image
+var LIVENESS_WINDOW_MS    = 20000; // 20s window to observe blinks and micro-movements
+var EAR_BLINK_THRESHOLD   = 0.20;  // absolute fallback; personal threshold = 60% of open-eye EAR
+var VAR_STATIC_THRESHOLD  = 0.00025; // variance / faceWidth² below this = static image
 var _prevLandmarkSample   = null;
 var _livenessCheckTimer   = null;
+var _blinkArmed           = true;
+var LIVENESS_KEY_IDX      = [1, 10, 152, 234, 454, 33, 263, 61, 291, 468, 473];
 
 function _computeEAR(landmarks) {
-  // Eye Aspect Ratio for left eye: landmarks 159(top), 145(bot), 33(inner), 133(outer)
-  // and right eye: 386(top), 374(bot), 362(inner), 263(outer)
-  // Landmark indices used for EAR are all < 400 (available in all FaceMesh model tiers)
   if (!landmarks || landmarks.length < 400) return 1.0;
-  try {
-    var p2 = landmarks[159], p6 = landmarks[145], p3 = landmarks[158], p5 = landmarks[153];
-    var p1 = landmarks[33],  p4 = landmarks[133];
-    var vA = Math.hypot(p2.x-p6.x, p2.y-p6.y);
-    var vB = Math.hypot(p3.x-p5.x, p3.y-p5.y);
-    var vC = Math.hypot(p1.x-p4.x, p1.y-p4.y);
-    var leftEAR  = (vC > 0.001) ? ((vA + vB) / (2 * vC)) : 1.0;
+  var g = _faceGeometry(landmarks, _faceAspect);
+  var e = g ? _eyeOpenness(g) : null;
+  return (e === null) ? 1.0 : e;
+}
 
-    var q2 = landmarks[386], q6 = landmarks[374], q3 = landmarks[385], q5 = landmarks[380];
-    var q1 = landmarks[362], q4 = landmarks[263];
-    var wA = Math.hypot(q2.x-q6.x, q2.y-q6.y);
-    var wB = Math.hypot(q3.x-q5.x, q3.y-q5.y);
-    var wC = Math.hypot(q1.x-q4.x, q1.y-q4.y);
-    var rightEAR = (wC > 0.001) ? ((wA + wB) / (2 * wC)) : 1.0;
-
-    return (leftEAR + rightEAR) / 2;
-  } catch(e) { return 1.0; }
+function _landmarkSample(landmarks) {
+  var a = _faceAspect || 1;
+  return LIVENESS_KEY_IDX.map(function(idx){ return landmarks[idx] ? { x: landmarks[idx].x * a, y: landmarks[idx].y } : null; });
 }
 
 function _computeLandmarkVariance(landmarks) {
-  // Compute average position variance of a subset of key landmarks vs previous frame
   if (!landmarks || landmarks.length < 20 || !_prevLandmarkSample) return 1.0;
-  var KEY_IDX = [1, 10, 152, 234, 454, 33, 263, 61, 291];
+  var cur = _landmarkSample(landmarks);
+  var a = _faceAspect || 1;
+  var faceW = (landmarks[234] && landmarks[454]) ? Math.abs(landmarks[454].x - landmarks[234].x) * a : 0;
   var totalVar = 0;
   var count = 0;
-  for (var i = 0; i < KEY_IDX.length; i++) {
-    var idx = KEY_IDX[i];
-    if (!landmarks[idx] || !_prevLandmarkSample[i]) continue;
-    var dx = landmarks[idx].x - _prevLandmarkSample[i].x;
-    var dy = landmarks[idx].y - _prevLandmarkSample[i].y;
+  for (var i = 0; i < cur.length; i++) {
+    if (!cur[i] || !_prevLandmarkSample[i]) continue;
+    var dx = cur[i].x - _prevLandmarkSample[i].x;
+    var dy = cur[i].y - _prevLandmarkSample[i].y;
     totalVar += dx*dx + dy*dy;
     count++;
   }
-  // Store current sample for next frame
-  _prevLandmarkSample = KEY_IDX.map(function(idx){ return landmarks[idx] ? {x:landmarks[idx].x,y:landmarks[idx].y} : null; });
-  return count > 0 ? totalVar / count : 1.0;
+  _prevLandmarkSample = cur;
+  if (count === 0) return 1.0;
+  var v = totalVar / count;
+  return (faceW > 0.02) ? v / (faceW * faceW) : v;
 }
 
 function _updateLivenessDetection(landmarks) {
@@ -7846,36 +8849,43 @@ function _updateLivenessDetection(landmarks) {
 
   var now = Date.now();
 
-  // --- EAR Blink Detection ---
+  // --- EAR Blink Detection (personal threshold with re-arm to avoid double counting) ---
   var ear = _computeEAR(landmarks);
+  var closeT = Math.max(0.08, Math.min(EAR_BLINK_THRESHOLD, _baseEAR * 0.6));
+  var openT  = Math.max(closeT + 0.02, _baseEAR * 0.8);
   _earHistory.push({ ear: ear, t: now });
-  // Trim to liveness window
   _earHistory = _earHistory.filter(function(e){ return (now - e.t) < LIVENESS_WINDOW_MS; });
-  // Count blinks: EAR dip below threshold
-  if (_earHistory.length >= 2) {
-    var prev = _earHistory[_earHistory.length - 2];
-    var curr = _earHistory[_earHistory.length - 1];
-    if (prev.ear >= EAR_BLINK_THRESHOLD && curr.ear < EAR_BLINK_THRESHOLD) {
-      _blinkCount++;
-      _lastBlinkTime = now;
-      _staticPhotoDetected = false; // Real blink detected — immediately unflag static photo
-    }
+  if (_blinkArmed && ear < closeT) {
+    _blinkArmed = false;
+    _blinkCount++;
+    _lastBlinkTime = now;
+    _staticPhotoDetected = false; // Real blink detected — immediately unflag static photo
+  } else if (!_blinkArmed && ear > openT) {
+    _blinkArmed = true;
   }
 
   // --- Landmark Variance ---
-  var variance = _computeLandmarkVariance(landmarks);
   if (_prevLandmarkSample === null) {
-    // Initialize sample baseline on first frame
-    var KEY_IDX2 = [1, 10, 152, 234, 454, 33, 263, 61, 291];
-    _prevLandmarkSample = KEY_IDX2.map(function(idx){ return landmarks[idx] ? {x:landmarks[idx].x,y:landmarks[idx].y} : null; });
+    _prevLandmarkSample = _landmarkSample(landmarks);
     return;
   }
+  var variance = _computeLandmarkVariance(landmarks);
   _landmarkVarHistory.push({ v: variance, t: now });
   _landmarkVarHistory = _landmarkVarHistory.filter(function(e){ return (now - e.t) < LIVENESS_WINDOW_MS; });
 
-  // --- Static Photo Decision ---
-  // Requires LIVENESS_WINDOW_MS data to have accumulated before judging
-  if (_landmarkVarHistory.length >= 35) {
+  // Clear an existing flag as soon as clear movement returns (last ~2s)
+  if (_staticPhotoDetected) {
+    var recent = _landmarkVarHistory.filter(function(e){ return (now - e.t) < 2000; });
+    if (recent.length >= 5) {
+      var rv = 0;
+      for (var r = 0; r < recent.length; r++) rv += recent[r].v;
+      if ((rv / recent.length) > VAR_STATIC_THRESHOLD * 4) _staticPhotoDetected = false;
+    }
+  }
+
+  // --- Static Photo Decision: needs a full window of evidence ---
+  var span = _landmarkVarHistory.length ? (now - _landmarkVarHistory[0].t) : 0;
+  if (_landmarkVarHistory.length >= 40 && span >= LIVENESS_WINDOW_MS * 0.8) {
     var avgVar = 0;
     for (var j = 0; j < _landmarkVarHistory.length; j++) avgVar += _landmarkVarHistory[j].v;
     avgVar /= _landmarkVarHistory.length;
@@ -7883,8 +8893,7 @@ function _updateLivenessDetection(landmarks) {
     var noRecentBlink = (now - _lastBlinkTime) > LIVENESS_WINDOW_MS;
     var tooStatic     = avgVar < VAR_STATIC_THRESHOLD;
 
-    // Flag as static photo only if BOTH conditions are true
-    _staticPhotoDetected = noRecentBlink && tooStatic;
+    if (noRecentBlink && tooStatic) _staticPhotoDetected = true;
   }
 }
 
@@ -7913,7 +8922,7 @@ async function _runFaceInferenceTick() {
   }
 
   var activeVid = document.querySelector('#tile_local video');
-  if (!activeVid || activeVid.paused || activeVid.ended || activeVid.readyState < 2) {
+  if (!activeVid || activeVid.paused || activeVid.ended || activeVid.readyState < 2 || !activeVid.videoWidth) {
     _scheduleNextFaceInference(200);
     return;
   }
@@ -7922,25 +8931,20 @@ async function _runFaceInferenceTick() {
   var startTime = performance.now();
 
   try {
-    var offscreen = _getFaceOffscreen();
+    var offscreen = _getFaceOffscreen(activeVid);
     offscreen.ctx.drawImage(activeVid, 0, 0, FACE_OFFSCREEN_W, FACE_OFFSCREEN_H);
 
     // ── Real-time Dark Screen / Covered Lens Guard ──────────────────────
-    var imgData = offscreen.ctx.getImageData(0, 0, FACE_OFFSCREEN_W, FACE_OFFSCREEN_H).data;
-    var totalLum = 0;
-    var sampleCount = 64;
-    var step = Math.max(4, Math.floor(imgData.length / sampleCount));
-    for (var p = 0; p < imgData.length; p += step) {
-      totalLum += (imgData[p] * 0.299 + imgData[p+1] * 0.587 + imgData[p+2] * 0.114);
-    }
-    var avgLum = totalLum / sampleCount;
+    var avgLum = 255;
+    try { avgLum = _faceFrameLuminance(offscreen.canvas); } catch(eLum) {}
 
     if (avgLum < 12) {
-      // Camera is completely dark or covered -> Immediately declare NO_FACE
+      // Camera is dark or covered -> NO_FACE with the specific reason (grace + hysteresis still apply)
+      _noFaceReasonHint = 'No Face (Dark / Covered)';
       processFaceResults({ multiFaceLandmarks: [] });
-      _lastFaceDetected = false;
-      _faceReason = 'No Face (Dark / Covered)';
-      updateAttentionUI('NO_FACE');
+      if (_currentAttentionState === 'NO_FACE' && _faceReason !== _noFaceReasonHint) {
+        updateAttentionUI('NO_FACE', _noFaceReasonHint);
+      }
       return;
     }
 
@@ -7959,24 +8963,16 @@ async function _runFaceInferenceTick() {
           var faceAreaRatio = (box.width * box.height) / (FACE_OFFSCREEN_W * FACE_OFFSCREEN_H);
           var centerX = (box.x + box.width / 2) / FACE_OFFSCREEN_W;
           if (faceAreaRatio >= 0.03 && centerX >= 0.20 && centerX <= 0.80) {
-            _lastFaceDetected = true;
-            _faceReason = '';
             _currentAttentionState = 'ATTENTIVE';
             updateAttentionUI('ATTENTIVE');
           } else if (faceAreaRatio >= 0.03) {
-            _lastFaceDetected = false;
-            _faceReason = 'Looking Sideways';
             _currentAttentionState = 'LOOKING_SIDEWAYS';
             updateAttentionUI('LOOKING_SIDEWAYS');
           } else {
-            _lastFaceDetected = false;
-            _faceReason = 'No Face Detected';
             _currentAttentionState = 'NO_FACE';
             updateAttentionUI('NO_FACE');
           }
         } else {
-          _lastFaceDetected = false;
-          _faceReason = 'No Face Detected';
           _currentAttentionState = 'NO_FACE';
           updateAttentionUI('NO_FACE');
         }
@@ -8000,11 +8996,11 @@ async function _runFaceInferenceTick() {
       _aiDiagnostics.avgInferenceMs = Math.round((sum / _aiDiagnostics.inferenceTimes.length) * 10) / 10;
     }
 
-    // Adaptive Frame Pacing (5–20 FPS)
-    if (duration > 50) {
-      _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 12);
-    } else if (duration < 28) {
-      _faceAdaptiveInterval = Math.max(FACE_SETTINGS.minInterval, _faceAdaptiveInterval - 12);
+    // Adaptive Frame Pacing (4–12 FPS)
+    if (duration > 60) {
+      _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 15);
+    } else if (duration < 35) {
+      _faceAdaptiveInterval = Math.max(FACE_SETTINGS.minInterval, _faceAdaptiveInterval - 10);
     }
 
     var remainingDelay = Math.max(15, Math.round(_faceAdaptiveInterval - duration));
@@ -8036,7 +9032,7 @@ async function startFaceDetection(videoEl) {
     return;
   }
 
-  _faceAdaptiveInterval = 125; // Start at ~8 FPS
+  _faceAdaptiveInterval = 110; // Start at ~9 FPS
   _scheduleNextFaceInference(60);
 }
 
@@ -8047,11 +9043,9 @@ function stopFaceDetection() {
   }
   _isFaceInferencing     = false;
   _faceHistory           = [];
-  _faceCalibFrames       = [];
-  _faceCalibrated        = false;
-  _baseNoseXRatio        = 0.50;
-  _baseNoseYRatio        = 0.45;
+  _resetFaceBaseline();
   _noFaceStartTime       = null;
+  _noFaceReasonHint      = null;
   _hysteresisCounter     = 0;
   _currentAttentionState = 'NO_FACE';
   _pendingState          = 'NO_FACE';
@@ -8062,6 +9056,7 @@ function stopFaceDetection() {
   _landmarkVarHistory   = [];
   _lastBlinkTime        = Date.now();
   _blinkCount           = 0;
+  _blinkArmed           = true;
   _staticPhotoDetected  = false;
   _prevLandmarkSample   = null;
 }
@@ -8154,7 +9149,7 @@ function _updateDevDiagnostics() {
 
   var calibStatus = _faceCalibrated
     ? '<span class="diag-val good">Yes (' + _baseNoseXRatio.toFixed(2) + ', ' + _baseNoseYRatio.toFixed(2) + ')</span>'
-    : '<span class="diag-val warn">Calibrating (' + _faceCalibFrames.length + '/15)</span>';
+    : '<span class="diag-val warn">Calibrating (' + _faceCalibFrames.length + '/' + FACE_SETTINGS.calibFrames + ')</span>';
 
   var graceActive = (_noFaceStartTime && (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs));
 
@@ -8245,6 +9240,18 @@ function _getSupportedRecMimeType() {
   return '';
 }
 
+var _recMixRescan = null;
+var _recBorrowedTrack = null;
+
+/* A borrowed screen/slide track is about to end: finish and save the recording instead of leaving it frozen */
+function _recOnBorrowedSourceEnding(endingStream) {
+  if (!_recState || !_recState.isRecording || !_recBorrowedTrack) return;
+  if (endingStream && endingStream.getVideoTracks && endingStream.getVideoTracks().indexOf(_recBorrowedTrack) === -1) return;
+  _recBorrowedTrack = null;
+  stopScreenRecording();
+  showToast('Recording saved because the shared screen ended. Start a new recording to capture the next part.', 'blue');
+}
+
 function _createMixedRecAudioStream(dispStream) {
   try {
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -8279,26 +9286,41 @@ function _createMixedRecAudioStream(dispStream) {
       }
     }
 
-    // 3. Remote student audio tracks
-    document.querySelectorAll('audio.remote-audio').forEach(function(aEl) {
-      try {
-        if (aEl.srcObject && aEl.srcObject.getAudioTracks().length > 0) {
-          var remTrack = aEl.srcObject.getAudioTracks()[0];
-          if (remTrack.readyState === 'live') {
-            var remSource = ctx.createMediaStreamSource(new MediaStream([remTrack]));
-            var remGain = ctx.createGain();
-            remGain.gain.value = 1.0;
-            remSource.connect(remGain);
-            remGain.connect(dest);
-            hasAudio = true;
+    // 3. Remote student audio tracks (re-scanned while recording so late joiners are captured)
+    var mixedIds = {};
+    var addRemoteAudio = function() {
+      var added = false;
+      document.querySelectorAll('audio.remote-audio').forEach(function(aEl) {
+        try {
+          if (aEl.srcObject && aEl.srcObject.getAudioTracks().length > 0) {
+            var remTrack = aEl.srcObject.getAudioTracks()[0];
+            if (remTrack.readyState === 'live' && !mixedIds[remTrack.id]) {
+              var remSource = ctx.createMediaStreamSource(new MediaStream([remTrack]));
+              var remGain = ctx.createGain();
+              remGain.gain.value = 1.0;
+              remSource.connect(remGain);
+              remGain.connect(dest);
+              mixedIds[remTrack.id] = true;
+              added = true;
+            }
           }
-        }
-      } catch(e) {}
-    });
+        } catch(e) {}
+      });
+      return added;
+    };
+    if (addRemoteAudio()) hasAudio = true;
 
     if (hasAudio) {
+      if (ctx.state === 'suspended' && ctx.resume) { try { ctx.resume().catch(function(){}); } catch(e){} }
+      if (_recMixRescan) clearInterval(_recMixRescan);
+      _recMixRescan = setInterval(function() {
+        if (ctx.state === 'closed') { clearInterval(_recMixRescan); _recMixRescan = null; return; }
+        if (ctx.state === 'suspended' && ctx.resume) { try { ctx.resume().catch(function(){}); } catch(e){} }
+        addRemoteAudio();
+      }, 3000);
       return { audioContext: ctx, stream: dest.stream };
     }
+    try { ctx.close(); } catch(e){}
   } catch (err) {
     console.warn('[Audio Mixing warning]', err);
   }
@@ -8339,9 +9361,12 @@ function startScreenRecording() {
   if (borrowed) {
     _recOwnsDisplay = false;
     _recDisplayStream = null;
+    _recBorrowedTrack = borrowed.getVideoTracks()[0];
+    try { _recBorrowedTrack.addEventListener('ended', _recOnBorrowedSourceEnding); } catch(e){}
     _openRecorderOnStream(borrowed);
     return;
   }
+  _recBorrowedTrack = null;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
     showToast('Screen recording is not supported in this browser.', 'red');
     return;
@@ -8355,7 +9380,7 @@ function _requestRecordDisplay(withAudio) {
       displaySurface: { ideal: 'monitor' },
       width: { ideal: 1280, max: 1920 },
       height: { ideal: 720, max: 1080 },
-      frameRate: { ideal: 15, max: 24 },
+      frameRate: { ideal: 24, max: 30 },
       cursor: 'motion'
     },
     audio: !!withAudio
@@ -8406,10 +9431,9 @@ function _openRecorderOnStream(dispStream) {
     _recordedMimeType = _getSupportedRecMimeType();
     _recChunks = [];
 
-    var options = {};
+    var options = { videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 };
     if (_recordedMimeType) {
       options.mimeType = _recordedMimeType;
-      options.videoBitsPerSecond = 2500000;
     }
 
     try {
@@ -8499,10 +9523,17 @@ function stopScreenRecording() {
     _recDisplayStream = null;
   }
 
-  if (_recAudioMixerContext && _recAudioMixerContext.state !== 'closed') {
-    try { _recAudioMixerContext.close(); } catch(e){}
-    _recAudioMixerContext = null;
+  if (_recMixRescan) { clearInterval(_recMixRescan); _recMixRescan = null; }
+  if (_recBorrowedTrack) {
+    try { _recBorrowedTrack.removeEventListener('ended', _recOnBorrowedSourceEnding); } catch(e){}
+    _recBorrowedTrack = null;
   }
+
+  if (_recAudioMixerContext && _recAudioMixerContext.state !== 'closed') {
+    var _mixCtx = _recAudioMixerContext;
+    setTimeout(function(){ try { _mixCtx.close(); } catch(e){} }, 400);
+  }
+  _recAudioMixerContext = null;
 
   _updateRecUIState(false);
 }

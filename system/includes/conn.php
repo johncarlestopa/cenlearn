@@ -5,6 +5,14 @@ ini_set('pcre.jit', '0');
 // Set system timezone to ensure strict date & time synchronization across servers
 date_default_timezone_set('Asia/Manila');
 
+// Enable transparent gzip/deflate compression for dynamic HTML & JSON payloads (70-85% bandwidth reduction on slow/mobile connections)
+if (php_sapi_name() !== 'cli' && !headers_sent() && extension_loaded('zlib')) {
+    if (!ini_get('zlib.output_compression')) {
+        @ini_set('zlib.output_compression', '1');
+        @ini_set('zlib.output_compression_level', '5');
+    }
+}
+
 // Ensure all required upload directories exist with writable permissions
 $baseUploadDir = dirname(__DIR__) . '/uploads';
 foreach (['modules', 'submissions', 'materials', 'avatars', 'temp', 'quizzes'] as $subDir) {
@@ -198,30 +206,37 @@ if (!function_exists('safeAddColumns')) {
 // Replaces 20+ per-request DDL checks with a smart version-cached manager.
 // This makes page reloads and API responses execute with 0ms schema overhead.
 if (isset($conn) && $conn) {
-    // Critical self-heal: guarantee essential columns exist on any database state
-    safeAddColumns($conn, 'classes', [
-        'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0',
-        'is_archived'     => 'tinyint(1) NOT NULL DEFAULT 0',
-        'school_year'     => 'varchar(20) DEFAULT NULL',
-        'schedule_json'   => 'text DEFAULT NULL'
-    ]);
-    safeAddColumns($conn, 'users', [
-        'is_department_head'  => 'tinyint(1) NOT NULL DEFAULT 0',
-        'dept_head_course'    => 'varchar(50) DEFAULT NULL',
-        'program_description' => 'varchar(200) DEFAULT NULL',
-        'department'          => 'varchar(20) DEFAULT NULL'
-    ]);
-    safeAddColumns($conn, 'quizzes', [
-        'scores_released' => 'tinyint(1) NOT NULL DEFAULT 0'
-    ]);
-    safeAddColumns($conn, 'quiz_submissions', [
-        'is_released' => 'tinyint(1) NOT NULL DEFAULT 0',
-        'released_at' => 'datetime DEFAULT NULL'
-    ]);
-
-    include_once __DIR__ . '/schema_sync.php';
     $forceSync = isset($_GET['migrate']) && ($_GET['migrate'] === '1' || $_GET['migrate'] === 'force');
-    cenlearn_sync_schema($conn, $forceSync);
+    $needsSync = $forceSync || empty($_SESSION['cenlearn_schema_synced_v']) || $_SESSION['cenlearn_schema_synced_v'] < 21;
+
+    if ($needsSync) {
+        // Critical self-heal: guarantee essential columns exist on any database state
+        safeAddColumns($conn, 'classes', [
+            'is_subject_only' => 'tinyint(1) NOT NULL DEFAULT 0',
+            'is_archived'     => 'tinyint(1) NOT NULL DEFAULT 0',
+            'school_year'     => 'varchar(20) DEFAULT NULL',
+            'schedule_json'   => 'text DEFAULT NULL'
+        ]);
+        safeAddColumns($conn, 'users', [
+            'is_department_head'  => 'tinyint(1) NOT NULL DEFAULT 0',
+            'dept_head_course'    => 'varchar(50) DEFAULT NULL',
+            'program_description' => 'varchar(200) DEFAULT NULL',
+            'department'          => 'varchar(20) DEFAULT NULL'
+        ]);
+        safeAddColumns($conn, 'quizzes', [
+            'scores_released' => 'tinyint(1) NOT NULL DEFAULT 0'
+        ]);
+        safeAddColumns($conn, 'quiz_submissions', [
+            'is_released' => 'tinyint(1) NOT NULL DEFAULT 0',
+            'released_at' => 'datetime DEFAULT NULL'
+        ]);
+
+        include_once __DIR__ . '/schema_sync.php';
+        cenlearn_sync_schema($conn, $forceSync);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['cenlearn_schema_synced_v'] = 21;
+        }
+    }
 }
 
 // ── TechnoPal Integration API Configuration ────────────────────────────────

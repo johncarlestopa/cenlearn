@@ -99,6 +99,8 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-student-ui.css?v=1.6">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -633,18 +635,18 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     footer.t-footer{text-align:center;padding:14px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;}
   </style>
 </head>
-<body>
+<body class="stu-ui">
 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="sd-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
     <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
   </div>
-  <nav class="sb-nav">
-    <div class="sb-section">Student Menu</div>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
@@ -653,15 +655,15 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av"><?php echo $initials; ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo $initials; ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 
@@ -669,14 +671,14 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
   <header class="sd-topbar">
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <div>
-        <h3 style="display:flex;align-items:center;gap:7px;"><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> My Quizzes</h3>
+      <div class="sd-topbar-title">
+        <h3>My Quizzes</h3>
         <p>View and take quizzes across all your enrolled classes</p>
       </div>
     </div>
-    <a href="classes" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:#f0f9ff;color:#0369a1;border:1.5px solid #bae6fd;border-radius:9px;font-size:12px;font-weight:600;text-decoration:none;transition:all .18s;">
-      <i class="fa fa-book"></i> My Classes
-    </a>
+    <div>
+      <a href="classes" class="stu-join-btn"><i class="fa fa-book"></i> My Classes</a>
+    </div>
   </header>
 
   <div class="sd-content">
@@ -818,7 +820,7 @@ $avgPct = $totalScorePossible > 0 ? round(($totalScoreEarned / $totalScorePossib
     <?php endif; ?>
 
   </div>
-  <footer class="t-footer">CenLearn</footer>
+  <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
 </div>
 
 <!-- ═══════════ TAKE QUIZ MODAL (FULLSCREEN) ═══════════ -->

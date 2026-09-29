@@ -193,6 +193,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=3.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-student-ui.css?v=1.2">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -641,17 +643,17 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     @media(max-width:600px){.hide-mobile{display:none !important;}}
   </style>
 </head>
-<body>
+<body class="stu-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="s-sidebar" id="sidebar">
-  <div class="s-brand">
-    <div class="s-logo"><i class="fa fa-graduation-cap"></i></div>
+<aside class="stu-sb" id="sidebar">
+  <div class="stu-sb-brand">
+    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
     <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
   </div>
-  <nav class="s-nav">
-    <div class="s-nav-sec">Student Menu</div>
+  <p class="stu-sb-tag">Learning Management System</p>
+  <nav class="stu-sb-nav">
+    <div class="stu-sb-sec">Student Menu</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
@@ -660,15 +662,15 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
     </ul>
   </nav>
-  <div class="sb-footer">
-    <div class="sb-user">
-      <div class="sb-av"><?php echo $initials; ?></div>
-      <div class="sb-meta">
+  <div class="stu-sb-foot">
+    <div class="stu-sb-user">
+      <div class="stu-sb-av"><?php echo $initials; ?></div>
+      <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span>Student</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="logout" class="stu-sb-out"><i class="fa fa-sign-out"></i> Sign Out</a>
   </div>
 </aside>
 
@@ -682,7 +684,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <button type="button" class="btn btn-sm" onclick="$('#joinClassModal').modal('show')" style="border-radius:8px;font-weight:700;font-size:12px;padding:7px 14px;background:#10b981;color:#fff;border:none;box-shadow:0 2px 8px rgba(16,185,129,0.3);display:inline-flex;align-items:center;gap:6px;">
+      <button type="button" class="stu-join-btn" onclick="$('#joinClassModal').modal('show')">
         <i class="fa fa-plus-circle"></i> Join Class
       </button>
     </div>
@@ -937,7 +939,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     </div><!-- /tab-history -->
 
   </div>
-  <footer class="mc-footer">CenLearn</footer>
+  <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
 </div>
 
 <!-- ── Join Class Modal ── -->

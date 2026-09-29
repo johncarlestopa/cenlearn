@@ -1,4 +1,10 @@
 <?php
+if (php_sapi_name() !== 'cli' && !headers_sent() && extension_loaded('zlib')) {
+    if (!ini_get('zlib.output_compression')) {
+        @ini_set('zlib.output_compression', '1');
+        @ini_set('zlib.output_compression_level', '5');
+    }
+}
 $reqUri = $_SERVER['REQUEST_URI'] ?? '';
 $parsedReq = parse_url($reqUri, PHP_URL_PATH);
 if (preg_match('#/(?:system/index\.php)$#i', $parsedReq)) {
@@ -12,8 +18,7 @@ if (preg_match('#/(?:system/index\.php)$#i', $parsedReq)) {
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-session_unset();
-session_destroy();
+unset($_SESSION['user']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,7 +30,7 @@ session_destroy();
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=2.6">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="bower_components/jquery/dist/jquery.min.js"></script>
-  <script src="dist/js/cenlearn-network.js?v=2.6"></script>
+  <script src="dist/js/cenlearn-network.js?v=3.4"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { font-family: 'Inter', sans-serif; overflow-x: hidden; }
@@ -499,8 +504,9 @@ function scrollToSection(e, id) {
   }
 }
 
-// Create Floating Particles
+// Create Floating Particles (adaptively skipped on low-bandwidth / slow connections)
 function createParticles() {
+  if (window.CenNetwork && (window.CenNetwork.tier === 'slow' || (window.CenNetwork.connectionInfo && window.CenNetwork.connectionInfo.saveData))) return;
   const container = document.getElementById('particles');
   if (!container) return;
   const particleCount = 40;
@@ -728,9 +734,11 @@ document.addEventListener('DOMContentLoaded', function(){
 <?php endif; ?>
 
 // Standalone fallback functions for instant loading execution
+var cenLoaderTimer = null;
 window.showCenLoader = function(msg) {
   var el = document.getElementById('cenlearn-universal-overlay');
   if(el) {
+    clearTimeout(cenLoaderTimer);
     var label = document.getElementById('cl-overlay-label');
     if(label) label.textContent = msg || 'Loading';
     var dots = document.getElementById('cl-overlay-dots');
@@ -741,10 +749,13 @@ window.showCenLoader = function(msg) {
     if(retry) retry.style.display = 'none';
     el.style.display = 'flex';
     setTimeout(function(){ el.classList.add('active'); }, 10);
+    // Safety timeout: auto-hide after 10s if network hangs
+    cenLoaderTimer = setTimeout(function(){ hideCenLoader(); }, 10000);
   }
 };
 
 window.hideCenLoader = function() {
+  clearTimeout(cenLoaderTimer);
   var el = document.getElementById('cenlearn-universal-overlay');
   if(el) {
     el.classList.remove('active');

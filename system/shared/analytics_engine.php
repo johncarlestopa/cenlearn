@@ -132,8 +132,34 @@ function cenlearn_resolve_specific_topic($rawTopic, $classId = 0, $conn = null):
 
 if (!function_exists('cenlearn_risk_score')):
 
+// ── Helper: fast non-blocking check if ML API daemon is online ────────────
+function _is_ml_service_online(): bool {
+    static $online = null;
+    if ($online !== null) {
+        return $online;
+    }
+    $host = '127.0.0.1';
+    $port = 5001;
+    if (defined('ML_API_URL')) {
+        $pHost = parse_url(ML_API_URL, PHP_URL_HOST);
+        $pPort = parse_url(ML_API_URL, PHP_URL_PORT);
+        if ($pHost) $host = $pHost;
+        if ($pPort) $port = (int)$pPort;
+    }
+    $fp = @fsockopen($host, $port, $errno, $errstr, 0.05);
+    if (!$fp) {
+        $online = false;
+        return false;
+    }
+    fclose($fp);
+    $online = true;
+    return true;
+}
+
 // ── Internal: call the Python ML API in batch ───────────────────────────
 function _ml_predict_batch(array $batch): ?array {
+    if (!_is_ml_service_online()) return null;
+
     $payload = json_encode($batch);
     $ctx = stream_context_create([
         'http' => [
@@ -153,6 +179,8 @@ function _ml_predict_batch(array $batch): ?array {
 
 // ── Internal: call the Python ML API ─────────────────────────────────────
 function _ml_predict(array $features): ?array {
+    if (!_is_ml_service_online()) return null;
+
     $payload = json_encode($features);
     $ctx = stream_context_create([
         'http' => [
@@ -1634,6 +1662,7 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         JOIN classes c ON tp.class_id = c.id
         WHERE tp.student_code = '$uc'
           AND tp.total_points_available > 0
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
           $cidFilter
         ORDER BY score_pct ASC
     ");
@@ -1648,6 +1677,7 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
         FROM class_modules cm
         JOIN classes c ON cm.class_id = c.id
         JOIN class_members mem ON mem.class_id = c.id AND mem.user_code = '$uc'
+        WHERE (c.is_archived = 0 OR c.is_archived IS NULL)
         ORDER BY cm.uploaded_at DESC
     ");
     $modulesById = [];
@@ -1732,6 +1762,7 @@ function cenlearn_topic_recommendations($conn, $student_code, $class_id = null):
             WHERE topic IS NOT NULL AND topic != ''
         ) qq ON qq.quiz_id = q.id
         WHERE qs.student_code = '$uc'
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
         ORDER BY qs.submitted_at DESC
     ");
     $quizCtxByTopic = [];
@@ -2834,6 +2865,29 @@ function cenlearn_assemble_quiz_study_plan($conn, $class_id, $student_code, $tar
 function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_topic = null, $quiz_id = null): array {
     $cid = intval($class_id);
     $uc  = $conn->real_escape_string(trim($student_code));
+
+    // Past classes (is_archived = 1) do not show in active study plan and learning recommendations
+    if ($cid > 0) {
+        $arcCheck = $conn->query("SELECT is_archived FROM classes WHERE id = $cid LIMIT 1");
+        if ($arcCheck && ($arcRow = $arcCheck->fetch_assoc())) {
+            if (!empty($arcRow['is_archived'])) {
+                return [
+                    'success'          => false,
+                    'is_archived'      => true,
+                    'message'          => 'Class is archived. Active study plans and recommendations are only available for current classes.',
+                    'focus_topic'      => '',
+                    'why_low'          => '',
+                    'study_plan'       => [],
+                    'recommendations'  => [],
+                    'day_by_day_plan'  => [],
+                    'weak_topics'      => [],
+                    'evidence'         => false,
+                    'mastered'         => false
+                ];
+            }
+        }
+    }
+
     if ($target_topic !== null && trim((string)$target_topic) !== '') {
         $target_topic = cenlearn_resolve_specific_topic($target_topic, $cid, $conn);
     } else {

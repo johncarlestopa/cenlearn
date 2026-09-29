@@ -635,8 +635,12 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
             if (in_array($givenTruth, ['false', 'f', '0'], true)) {
                 $earnedPts += $halfPts;
                 if (!empty($expectedCorr)) {
-                    $expLower = strtolower($expectedCorr);
-                    if ($givenCorr && (strpos($givenCorr, $expLower) !== false || strpos($expLower, $givenCorr) !== false || levenshtein($givenCorr, $expLower) <= 2)) {
+                    $expLower = strtolower(trim($expectedCorr));
+                    $givLower = strtolower(trim($givenCorr));
+                    $expAlnum = preg_replace('/[^a-z0-9]/i', '', $expLower);
+                    $givAlnum = preg_replace('/[^a-z0-9]/i', '', $givLower);
+                    // Case-insensitive exact spelling match (no fuzzy tolerance for misspelled words)
+                    if ($givLower !== '' && ($givLower === $expLower || strcasecmp($givLower, $expLower) === 0 || ($givAlnum !== '' && $givAlnum === $expAlnum))) {
                         $earnedPts += ($pts - $halfPts);
                         $isCorrect = true;
                     }
@@ -663,7 +667,12 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
         $accList = array_unique(array_filter($accList));
 
         foreach ($accList as $acc) {
-            if ($acc !== '' && ($givenText === $acc || levenshtein($givenText, $acc) <= 1)) {
+            $accClean = strtolower(trim($acc));
+            $givClean = strtolower(trim($givenText));
+            $accAlnum = preg_replace('/[^a-z0-9]/i', '', $accClean);
+            $givAlnum = preg_replace('/[^a-z0-9]/i', '', $givClean);
+            // Strict case-insensitive exact spelling match (no levenshtein fuzzy acceptance of wrong spelling)
+            if ($accClean !== '' && ($givClean === $accClean || strcasecmp($givClean, $accClean) === 0 || ($givAlnum !== '' && $givAlnum === $accAlnum))) {
                 $isCorrect = true; $earnedPts = $pts;
                 break;
             }
@@ -679,8 +688,13 @@ function evaluateQuestionAuthoritative($q, $rawGiven, $modText = '', $aiSuggeste
 
         $matchedCount = 0;
         foreach ($cleanGiven as $cg) {
+            $cgClean = strtolower(trim($cg));
+            $cgAlnum = preg_replace('/[^a-z0-9]/i', '', $cgClean);
             foreach ($cleanExp as $ce) {
-                if ($cg === $ce || strpos($cg, $ce) !== false || strpos($ce, $cg) !== false || levenshtein($cg, $ce) <= 1) {
+                $ceClean = strtolower(trim($ce));
+                $ceAlnum = preg_replace('/[^a-z0-9]/i', '', $ceClean);
+                // Strict case-insensitive exact spelling match (no levenshtein or partial matching)
+                if ($cgClean === $ceClean || strcasecmp($cgClean, $ceClean) === 0 || ($cgAlnum !== '' && $cgAlnum === $ceAlnum)) {
                     $matchedCount++;
                     break;
                 }
