@@ -52,7 +52,8 @@ safeAddColumns($conn, 'users', [
 /**
  * Core function to synchronize a single teacher's schedule and students with TechnoPal API
  */
-function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveOld = 1) {
+function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveOld = 1, $asHistory = false) {
+    if ($asHistory) $archiveOld = 0;
     $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
         'action'    => 'teacher_schedule_students',
         'token'     => TECHNOPAL_API_TOKEN,
@@ -252,22 +253,19 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
         $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
 
-        // Resolve true section info from schedule_code (fixes irregular student groups distorting section or year level)
+        // The schedule code names the teacher's real class: term + section code + subject.
+        // A small group can be labeled with the wrong year or section, which hides that class.
         $resolvedSecCode = $sec_code;
         $resolvedSecName = $sec_name;
         $resolvedYear    = $year_lvl;
         $resolvedCourse  = $course_code;
-
         foreach ($sched_codes as $sc) {
-            if (preg_match('/^\d{3}(\d{3})(.*)$/', trim($sc), $m)) {
-                $extracted = $m[1];
-                if (isset($sectionDict[$extracted])) {
-                    $resolvedSecCode = $extracted;
-                    $resolvedSecName = $sectionDict[$extracted]['section_name'];
-                    $resolvedYear    = (int)$sectionDict[$extracted]['year_level'];
-                    $resolvedCourse  = $sectionDict[$extracted]['course_code'];
-                    break;
-                }
+            if (preg_match('/^\d{3}(\d{3})(.*)$/', trim($sc), $m) && isset($sectionDict[$m[1]])) {
+                $resolvedSecCode = $m[1];
+                $resolvedSecName = $sectionDict[$m[1]]['section_name'];
+                $resolvedYear    = (int)$sectionDict[$m[1]]['year_level'];
+                $resolvedCourse  = $sectionDict[$m[1]]['course_code'];
+                break;
             }
         }
 
@@ -367,18 +365,20 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         // #endregion
 
         // 2. Match this TechnoPal offering. Do not reuse a class that belongs to a different section_code.
+        $historyMatch = $asHistory
+            ? "AND school_year = '$ay_esc'"
+            : "AND (is_archived = 0 OR is_archived IS NULL) AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')";
         $classQuery = $conn->query("
             SELECT id, class_code, year_level, schedule_json FROM classes 
             WHERE teacher_code = '$tc_esc'
               AND (is_subject_only = 0 OR is_subject_only IS NULL)
-              AND (is_archived = 0 OR is_archived IS NULL)
               AND (
                   UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc'))
                   OR UPPER(TRIM(subject)) = UPPER(TRIM('$subj_code_esc'))
               )
               AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
               AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
-              AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
+              $historyMatch
         ");
 
         $class_id = 0;
@@ -449,6 +449,9 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $updatedClassesCount++;
             $codeTaken = $conn->query("SELECT id FROM classes WHERE class_code = '$trackEsc' AND id != $class_id LIMIT 1");
             $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$trackEsc'" : '';
+            $archiveSql = $asHistory
+                ? ", is_archived = 1, archived_at = IF(archived_at IS NULL, NOW(), archived_at)"
+                : "";
             $conn->query("
                 UPDATE classes SET 
                     subject       = '$subj_code_esc',
@@ -459,6 +462,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                     school_year   = '$ay_esc',
                     schedule_json = '$schedJson'
                     $codeSql
+                    $archiveSql
                 WHERE id = $class_id
             ");
         } else {
@@ -471,11 +475,13 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             }
 
             $codeEsc = $conn->real_escape_string($newCode);
+            $archivedFlag = $asHistory ? 1 : 0;
+            $archivedAtSql = $asHistory ? 'NOW()' : 'NULL';
             $insClass = $conn->query("
                 INSERT INTO classes 
-                (class_code, class_name, subject, section, year_level, program_code, teacher_code, schedule_json, school_year, is_subject_only, is_archived, created_at)
+                (class_code, class_name, subject, section, year_level, program_code, teacher_code, schedule_json, school_year, is_subject_only, is_archived, archived_at, created_at)
                 VALUES 
-                ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $primary_year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, 0, NOW())
+                ('$codeEsc', '$subj_name_esc', '$subj_code_esc', '$sec_esc', $primary_year_lvl, '$course_esc', '$tc_esc', '$schedJson', '$ay_esc', 0, $archivedFlag, $archivedAtSql, NOW())
             ");
 
             if ($insClass) {
@@ -517,6 +523,16 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                     VALUES 
                     ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', '$st_dept_esc', 'STUDENT', 1, NULL, NOW())
                 ");
+            } elseif ($asHistory) {
+                // Past-year import must not move a current student back to an old year or section.
+                $conn->query("
+                    UPDATE users SET
+                        first_name   = IF((first_name IS NULL OR first_name = '') AND '$st_fn_esc' != '', '$st_fn_esc', first_name),
+                        middle_name  = IF((middle_name IS NULL OR middle_name = '') AND '$st_mn_esc' != '', '$st_mn_esc', middle_name),
+                        last_name    = IF((last_name IS NULL OR last_name = '') AND '$st_ln_esc' != '', '$st_ln_esc', last_name),
+                        api_cached_at= NOW()
+                    WHERE user_code = '$st_code_esc'
+                ");
             } else {
                 // Update detailed fields from TechnoPal (names, section, year level, program, department)
                 $conn->query("
@@ -538,30 +554,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             if ($insMember && $conn->affected_rows > 0) {
                 $groupEnrolled++;
                 $totalEnrolledCount++;
-            }
-        }
-
-        // Also ensure all students belonging to this section are enrolled
-        // (TechnoPal API sometimes only returns a partial list for block-scheduled subjects like DM 107)
-        if ($course_code !== '' && $primary_year_lvl > 0 && $sec_name !== '') {
-            $secStudentQ = $conn->query("
-                SELECT user_code FROM users 
-                WHERE user_group = 'STUDENT'
-                  AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
-                  AND year_level = $primary_year_lvl
-                  AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
-                  AND UPPER(TRIM(user_code)) != UPPER(TRIM('$tc_esc'))
-            ");
-            if ($secStudentQ && $secStudentQ->num_rows > 0) {
-                while ($stRow = $secStudentQ->fetch_assoc()) {
-                    $st_code_esc = $conn->real_escape_string($stRow['user_code']);
-                    $students[] = ['user_code' => $stRow['user_code']];
-                    $insMember = $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$st_code_esc')");
-                    if ($insMember && $conn->affected_rows > 0) {
-                        $groupEnrolled++;
-                        $totalEnrolledCount++;
-                    }
-                }
             }
         }
 
@@ -621,9 +613,9 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
     $staleArchived = 0;
     if (!empty($claimedClassIds)) {
         $keepIds = implode(',', array_map('intval', array_keys($claimedClassIds)));
-        $conn->query("
-            UPDATE classes
-            SET is_archived = 1, archived_at = NOW()
+        $staleIds = [];
+        $staleQ = $conn->query("
+            SELECT id FROM classes
             WHERE teacher_code = '$tc_esc'
               AND (is_subject_only = 0 OR is_subject_only IS NULL)
               AND (is_archived = 0 OR is_archived IS NULL)
@@ -631,8 +623,24 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
               AND schedule_json LIKE '%technopal_schedule_codes%'
               AND id NOT IN ($keepIds)
         ");
-        $staleArchived = (int)$conn->affected_rows;
-        $archivedOldCount += $staleArchived;
+        if ($staleQ) {
+            while ($staleRow = $staleQ->fetch_assoc()) $staleIds[] = (int)$staleRow['id'];
+        }
+        if (!empty($staleIds)) {
+            $staleList = implode(',', $staleIds);
+            $conn->query("
+                UPDATE classes
+                SET is_archived = 1, archived_at = NOW()
+                WHERE id IN ($staleList)
+            ");
+            $conn->query("
+                DELETE cm FROM class_members cm
+                JOIN users u ON u.user_code = cm.user_code
+                WHERE cm.class_id IN ($staleList) AND u.user_group = 'STUDENT'
+            ");
+            $staleArchived = count($staleIds);
+            $archivedOldCount += $staleArchived;
+        }
     }
 
     // #region agent log
@@ -654,6 +662,42 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         'archived_old_classes' => $archivedOldCount,
         'total_enrolled'       => $totalEnrolledCount,
         'details'              => $syncedDetails,
+    ];
+}
+
+/**
+ * Pull the previous two academic years into History for this teacher.
+ * Current-year classes are left active. Existing student year and section are not changed.
+ */
+function cenlearn_import_past_subject_history($conn, $teacher_code) {
+    $teacher_code = trim((string)$teacher_code);
+    if ($teacher_code === '') {
+        return ['success' => false, 'created_classes' => 0, 'total_enrolled' => 0, 'errors' => ['Missing teacher']];
+    }
+    $curYear = (int)date('Y');
+    $curMonth = (int)date('n');
+    $baseStart = ($curMonth >= 7) ? $curYear : ($curYear - 1);
+    $created = 0;
+    $enrolled = 0;
+    $errors = [];
+    for ($back = 1; $back <= 2; $back++) {
+        $start = $baseStart - $back;
+        $ay = $start . '-' . ($start + 1);
+        foreach (['1', '2'] as $sem) {
+            $res = cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, 0, true);
+            if (empty($res['success'])) {
+                $errors[] = $ay . ' semester ' . $sem . ': ' . ($res['msg'] ?? 'failed');
+                continue;
+            }
+            $created += (int)($res['created_classes'] ?? 0);
+            $enrolled += (int)($res['total_enrolled'] ?? 0);
+        }
+    }
+    return [
+        'success' => empty($errors),
+        'created_classes' => $created,
+        'total_enrolled' => $enrolled,
+        'errors' => $errors,
     ];
 }
 

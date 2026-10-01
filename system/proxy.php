@@ -489,7 +489,7 @@ function callTechnoPal($username, $password, $callback, $requestId){
     // Verify that the identity returned by the API matches the requested username
     $matchedCode = $decoded['user_code'] ?? ($decoded['student']['user_code'] ?? ($decoded['student']['username'] ?? ''));
     if (!empty($matchedCode) && strcasecmp($matchedCode, $username) !== 0) {
-        return null;
+        return ['is_valid' => false, 'err_msg' => 'INVALID_CREDENTIALS'];
     }
 
     return $decoded;
@@ -505,11 +505,13 @@ function isApiSuccess($data){
 
 // ── Step 1: Fast-Path Local Verification (Instant Login < 10ms) ───────────
 $u_esc      = $conn->real_escape_string($username);
-$cache_q    = $conn->query("SELECT * FROM users WHERE user_code='$u_esc' AND is_active=1 LIMIT 1");
+$cache_q    = $conn->query("SELECT * FROM users WHERE UPPER(user_code)=UPPER('$u_esc') AND is_active=1 LIMIT 1");
 $cached_row = null;
 
 if($cache_q && $cache_q->num_rows > 0){
     $cached_row = $cache_q->fetch_assoc();
+    $username = $cached_row['user_code'];
+    $u_esc = $conn->real_escape_string($username);
     $hasHash = !empty($cached_row['password_hash']);
     $isVerified = $hasHash && password_verify($password, $cached_row['password_hash']);
     $isDefaultPw = false;

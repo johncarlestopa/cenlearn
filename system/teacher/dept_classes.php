@@ -414,13 +414,13 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
             <span class="count-badge"><?php echo count($yClasses); ?></span>
           </button>
           <?php endforeach; ?>
-        </div>
+            </div>
         <div class="sec-hdr">
           <h4 style="font-size:15px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
             <i class="fa fa-book" style="color:#10b981;"></i> Department Classes
           </h4>
           <span style="font-size:13px;color:#64748b;font-weight:500;"><?php echo count($activeClasses); ?> class<?php echo count($activeClasses)!==1?'es':''; ?></span>
-        </div>
+          </div>
         <div id="classesGrid">
           <?php foreach ($activeByYear as $yKey => $yClasses): ?>
           <div class="year-level-block" data-year-block="<?php echo htmlspecialchars($yKey); ?>">
@@ -488,7 +488,7 @@ function filterCards(){
       if (yearMatch && nameMatch && progMatch && teachMatch) {
         c.style.display = 'flex';
         blockVisible++;
-      } else {
+    } else {
         c.style.display = 'none';
       }
     });

@@ -99,9 +99,6 @@ if (!function_exists('cenlearn_get_exact_subject_code')) {
 }
 
 $studentYear = intval($user['year_level'] ?? 0);
-$historyYearCond = ($studentYear > 0)
-    ? "OR (c.year_level IS NOT NULL AND c.year_level != '' AND CAST(c.year_level AS UNSIGNED) > 0 AND CAST(c.year_level AS UNSIGNED) < $studentYear)"
-    : "";
 $availYearCond = ($studentYear > 0)
     ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) = $studentYear)"
     : "";
@@ -146,7 +143,7 @@ $archived_classes = $conn->query("
                          )
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-      AND (c.is_archived=1 $historyYearCond)
+      AND c.is_archived=1
     GROUP BY c.id
     ORDER BY c.year_level DESC, c.archived_at DESC, c.id DESC
 ");

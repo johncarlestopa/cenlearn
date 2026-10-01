@@ -5,6 +5,25 @@ include __DIR__ . '/../includes/conn.php';
 
 $tc = $conn->real_escape_string($user['user_code']);
 
+$curYear = (int)date('Y');
+$curMonth = (int)date('n');
+$baseStart = ($curMonth >= 7) ? $curYear : ($curYear - 1);
+$currentAy = $conn->real_escape_string($baseStart . '-' . ($baseStart + 1));
+$hasPast = $conn->query("SELECT id FROM classes WHERE teacher_code='$tc' AND is_archived=1 AND school_year IS NOT NULL AND school_year != '' AND school_year != '$currentAy' AND (is_subject_only=0 OR is_subject_only IS NULL) LIMIT 1");
+$hasTechnoPal = $conn->query("SELECT id FROM classes WHERE teacher_code='$tc' AND schedule_json LIKE '%technopal_schedule_codes%' LIMIT 1");
+$historyKey = strtoupper($user['user_code'] ?? '');
+if ((!$hasPast || $hasPast->num_rows === 0)
+    && $hasTechnoPal && $hasTechnoPal->num_rows > 0
+    && empty($_SESSION['cenlearn_history_imported'][$historyKey])
+    && in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'], true)) {
+    if (!defined('CENLEARN_SYNC_LIB_ONLY')) define('CENLEARN_SYNC_LIB_ONLY', true);
+    include_once __DIR__ . '/sync_subjects.php';
+    if (function_exists('cenlearn_import_past_subject_history')) {
+        cenlearn_import_past_subject_history($conn, $user['user_code']);
+        $_SESSION['cenlearn_history_imported'][$historyKey] = 1;
+    }
+}
+
 if (!function_exists('cenlearn_get_exact_subject_code')) {
     function cenlearn_get_exact_subject_code($c) {
         $rawSubj   = trim(preg_replace('/\s+/', ' ', (string)($c['subject'] ?? '')));
@@ -1170,7 +1189,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       <div class="empty-state">
         <div class="empty-icon" style="border-color:rgba(245,158,11,.22);background:linear-gradient(135deg,rgba(245,158,11,.08),rgba(245,158,11,.03));"><i class="fa fa-history" style="color:rgba(245,158,11,.5);"></i></div>
         <h5>No archived classes</h5>
-        <p>Classes you archive will appear here. Use the archive button on any active class to move it to history.</p>
+        <p>Past academic-year subjects move here automatically. You can also archive a current class to keep it in history.</p>
       </div>
       <?php endif; ?>
     </div>
