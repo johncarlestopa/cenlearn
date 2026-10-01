@@ -425,6 +425,8 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
     .ca-modal-footer { padding: 12px 20px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
 
     footer.td-footer { text-align: center; padding: 14px; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; background: #fff; margin-top: 30px; }
+    body.tch-ui #createAssignmentModal.modal { z-index: 100010 !important; }
+    body.tch-ui #createAssignmentModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
   </style>
 </head>
 <body class="tch-ui">

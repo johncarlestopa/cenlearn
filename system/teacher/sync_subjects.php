@@ -61,60 +61,21 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         'sem'       => $sem,
     ]);
 
-    $rawResponse = false;
-    $curlError   = '';
-    $httpCode    = 0;
+    $ch = curl_init($apiUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_TIMEOUT        => 45,
+        CURLOPT_CONNECTTIMEOUT => 12,
+        CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+        CURLOPT_USERAGENT      => 'CenLearn/2.0 (TechnoPal Sync)',
+    ]);
 
-    if (function_exists('curl_init')) {
-        $ch = curl_init($apiUrl);
-        $curlOpts = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS      => 5,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
-            CURLOPT_TIMEOUT        => 30,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 CenLearn/2.0',
-            CURLOPT_HTTPHEADER     => [
-                'Accept: application/json, text/plain, */*',
-                'Cache-Control: no-cache',
-            ],
-        ];
-        if (defined('CURL_IPRESOLVE_V4')) {
-            $curlOpts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
-        }
-        curl_setopt_array($ch, $curlOpts);
-
-        $rawResponse = curl_exec($ch);
-        $curlError   = curl_error($ch);
-        $httpCode    = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-    }
-
-    // Resilient fallback for cloud hosts blocking cURL or experiencing IPv6/DNS issues
-    if ((!$rawResponse || $httpCode !== 200) && ini_get('allow_url_fopen')) {
-        $ctx = stream_context_create([
-            'http' => [
-                'method'          => 'GET',
-                'timeout'         => 30,
-                'follow_location' => 1,
-                'max_redirects'   => 5,
-                'header'          => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0\r\nAccept: application/json\r\n",
-                'ignore_errors'   => true,
-            ],
-            'ssl' => [
-                'verify_peer'      => false,
-                'verify_peer_name' => false,
-            ]
-        ]);
-        $streamRes = @file_get_contents($apiUrl, false, $ctx);
-        if ($streamRes !== false && strlen($streamRes) > 0) {
-            $rawResponse = $streamRes;
-            $httpCode    = 200;
-            $curlError   = '';
-        }
-    }
+    $rawResponse = curl_exec($ch);
+    $curlError   = curl_error($ch);
+    $httpCode    = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
 
     if ($curlError || $httpCode !== 200 || empty($rawResponse)) {
         return [
@@ -193,7 +154,9 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             WHERE teacher_code = '$tc_esc'
               AND (is_archived = 0 OR is_archived IS NULL)
               AND (is_subject_only = 0 OR is_subject_only IS NULL)
-              AND (school_year != '$ay_esc' OR school_year IS NULL OR school_year = '')
+              AND school_year IS NOT NULL
+              AND school_year != ''
+              AND school_year != '$ay_esc'
         ");
         if ($findOld && $findOld->num_rows > 0) {
             $oldIds = [];
@@ -519,7 +482,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                 $class_id = (int)$conn->insert_id;
                 $claimedClassIds[$class_id] = true;
                 $createdClassesCount++;
-                $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$tc_esc')");
             }
         }
 
@@ -529,7 +491,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $groupEnrolled = 0;
         foreach ($students as $st) {
             $st_code = trim($st['user_code'] ?? '');
-            if (empty($st_code)) continue;
+            if (empty($st_code) || strcasecmp($st_code, $teacher_code) === 0) continue;
 
             $st_fn = trim($st['first_name'] ?? '');
             $st_mn = trim($st['middle_name'] ?? '');
@@ -571,7 +533,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                 ");
             }
 
-            // Enroll in class_members
+            // Enroll in class_members (students only)
             $insMember = $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$st_code_esc')");
             if ($insMember && $conn->affected_rows > 0) {
                 $groupEnrolled++;
@@ -588,6 +550,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                   AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
                   AND year_level = $primary_year_lvl
                   AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
+                  AND UPPER(TRIM(user_code)) != UPPER(TRIM('$tc_esc'))
             ");
             if ($secStudentQ && $secStudentQ->num_rows > 0) {
                 while ($stRow = $secStudentQ->fetch_assoc()) {
@@ -605,7 +568,9 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $keepCodes = [];
         foreach ($students as $stKeep) {
             $keepCode = trim($stKeep['user_code'] ?? '');
-            if ($keepCode !== '') $keepCodes[] = "'" . $conn->real_escape_string($keepCode) . "'";
+            if ($keepCode !== '' && strcasecmp($keepCode, $teacher_code) !== 0) {
+                $keepCodes[] = "'" . $conn->real_escape_string($keepCode) . "'";
+            }
         }
         $keepSql = !empty($keepCodes) ? (' AND cm.user_code NOT IN (' . implode(',', array_unique($keepCodes)) . ')') : '';
         $conn->query("
@@ -614,6 +579,13 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             WHERE cm.class_id = $class_id AND u.user_group = 'STUDENT' $keepSql
         ");
         $removedStudents = (int)$conn->affected_rows;
+
+        // Ensure teacher or non-student accounts are never in class_members
+        $conn->query("
+            DELETE cm FROM class_members cm
+            JOIN users u ON u.user_code = cm.user_code
+            WHERE cm.class_id = $class_id AND u.user_group != 'STUDENT'
+        ");
 
         // #region agent log
         @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([

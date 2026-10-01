@@ -2,8 +2,8 @@
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json');
 
-$username  = trim($_POST['txtUserName']  ?? '');
-$password  = trim($_POST['txtPassword']  ?? '');
+$username  = trim($_POST['txtUserName']  ?? $_POST['username'] ?? '');
+$password  = trim($_POST['txtPassword']  ?? $_POST['password'] ?? '');
 $callback  = trim($_POST['txtCallback']  ?? '');
 $requestId = trim($_POST['txtRequestId'] ?? '');
 
@@ -69,18 +69,6 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
     $ay = ($currentMonth >= 8) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
     $sem = '1';
 
-    if (!defined('CENLEARN_SYNC_LIB_ONLY')) {
-        define('CENLEARN_SYNC_LIB_ONLY', true);
-    }
-    $syncLib = __DIR__ . '/teacher/sync_subjects.php';
-    if (file_exists($syncLib)) {
-        require_once $syncLib;
-        if (function_exists('cenlearn_sync_single_teacher')) {
-            $syncRes = cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, 0);
-            return !empty($syncRes['success']) ? ((int)($syncRes['created_classes'] ?? 0) + (int)($syncRes['updated_classes'] ?? 0)) : 0;
-        }
-    }
-
     $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
         'action'    => 'teacher_schedule_students',
         'token'     => TECHNOPAL_API_TOKEN,
@@ -89,36 +77,19 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         'sem'       => $sem,
     ]);
 
-    $rawResponse = false;
-    if (function_exists('curl_init')) {
-        $ch = curl_init($apiUrl);
-        $curlOpts = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS      => 5,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
-            CURLOPT_TIMEOUT        => 25,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0',
-        ];
-        if (defined('CURL_IPRESOLVE_V4')) {
-            $curlOpts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
-        }
-        curl_setopt_array($ch, $curlOpts);
-        $rawResponse = curl_exec($ch);
-        curl_close($ch);
-    }
+    $ch = curl_init($apiUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_TIMEOUT        => 3,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_USERAGENT      => 'CenLearn/2.0',
+    ]);
+    $rawResponse = curl_exec($ch);
+    curl_close($ch);
 
-    if (!$rawResponse && ini_get('allow_url_fopen')) {
-        $ctx = stream_context_create([
-            'http' => ['method' => 'GET', 'timeout' => 25, 'follow_location' => 1, 'max_redirects' => 5],
-            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false]
-        ]);
-        $rawResponse = @file_get_contents($apiUrl, false, $ctx);
-    }
-
-    $data = json_decode(trim((string)$rawResponse), true);
+    $data = json_decode(trim($rawResponse), true);
     if (!is_array($data) || empty($data['ok']) || empty($data['groups'])) return 0;
 
     $tc_esc = $conn->real_escape_string($teacher_code);
@@ -470,11 +441,24 @@ function buildSession($conn, $user_code, $user_group, $data){
 }
 
 function callTechnoPal($username, $password, $callback, $requestId){
-    $loginUrl = defined('TECHNOPAL_LOGIN_URL') ? TECHNOPAL_LOGIN_URL : 'https://web.bagocitycollege.com/BCCWeb/TPLoginAPI';
-    $ch = curl_init($loginUrl);
+    if (!defined('TECHNOPAL_API_URL')) return null;
+
+    $token = defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '';
+    $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
+        'action'    => 'login',
+        'token'     => $token,
+        'user_code' => $username,
+        'username'  => $username,
+        'password'  => $password,
+    ]);
+
+    $ch = curl_init($apiUrl);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => http_build_query([
+            'user_code'    => $username,
+            'username'     => $username,
+            'password'     => $password,
             'txtUserName'  => $username,
             'txtPassword'  => $password,
             'txtCallback'  => $callback,
@@ -487,7 +471,6 @@ function callTechnoPal($username, $password, $callback, $requestId){
         CURLOPT_CONNECTTIMEOUT => 4,
         CURLOPT_TIMEOUT        => 6,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0',
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
     ]);
     $raw      = curl_exec($ch);
     $curl_err = curl_error($ch);
@@ -501,14 +484,23 @@ function callTechnoPal($username, $password, $callback, $requestId){
     if(!$trimmed || ($trimmed[0] !== '{' && $trimmed[0] !== '[')) return null;
 
     $decoded = json_decode($trimmed, true);
-    return is_array($decoded) ? $decoded : null;
+    if (!is_array($decoded)) return null;
+
+    // Verify that the identity returned by the API matches the requested username
+    $matchedCode = $decoded['user_code'] ?? ($decoded['student']['user_code'] ?? ($decoded['student']['username'] ?? ''));
+    if (!empty($matchedCode) && strcasecmp($matchedCode, $username) !== 0) {
+        return null;
+    }
+
+    return $decoded;
 }
 
 function isApiSuccess($data){
     if(!is_array($data)) return false;
     return !empty($data['is_valid'])
         || (isset($data['err_msg']) && strtoupper(trim($data['err_msg'])) === 'TYPE_SUCCESS')
-        || !empty($data['login']);
+        || !empty($data['login'])
+        || !empty($data['ok']);
 }
 
 // ── Step 1: Fast-Path Local Verification (Instant Login < 10ms) ───────────
@@ -565,6 +557,9 @@ $api_ok   = isApiSuccess($api_data);
 
 // ── Step 3: API success — update DB and log in ───────────────────────────
 if($api_ok){
+    if(!empty($api_data['student']) && is_array($api_data['student'])){
+        $api_data = array_merge($api_data['student'], $api_data);
+    }
     if(empty($api_data['user_code'])) $api_data['user_code'] = $username;
 
     $uc  = $conn->real_escape_string($api_data['user_code']);
@@ -581,6 +576,9 @@ if($api_ok){
     $pd  = $conn->real_escape_string($api_data['program_description'] ?? '');
     $rf  = $conn->real_escape_string($api_data['rfid']                ?? '');
     $ug  = normalizeRole($api_data['user_group'] ?? '');
+    if(($ug === 'STUDENT' || empty($api_data['user_group'])) && checkTechnoPalFaculty($api_data['user_code'])){
+        $ug = 'TEACHER';
+    }
     $uge = $conn->real_escape_string($ug);
     $pw  = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
     $now = date('Y-m-d H:i:s');
@@ -629,6 +627,10 @@ if($api_ok){
 
 // ── Step 4: Fallback for Unreachable API ─────────────────────────────────
 if($api_data === null){
+    if($cached_row !== null){
+        echo json_encode(['is_valid'=>false,'err_msg'=>'INVALID_CREDENTIALS']);
+        exit;
+    }
     echo json_encode(['is_valid'=>false,'err_msg'=>'API_DOWN_NO_CACHE']);
     exit;
 }

@@ -45,6 +45,52 @@ if (!$isTeacher) {
     }
 }
 
+$teacherAutoSession = null;
+$teacherAutoAction  = null;
+if ($isTeacher) {
+    $reqStartId = intval($_GET['start'] ?? 0);
+    $reqJoinId  = intval($_GET['join'] ?? 0);
+    if ($reqStartId) {
+        foreach ($sessions as $s) {
+            if (intval($s['id']) === $reqStartId) {
+                $teacherAutoSession = $s;
+                $teacherAutoAction  = 'start';
+                break;
+            }
+        }
+    } elseif ($reqJoinId) {
+        foreach ($sessions as $s) {
+            if (intval($s['id']) === $reqJoinId) {
+                $teacherAutoSession = $s;
+                $teacherAutoAction  = 'join';
+                break;
+            }
+        }
+    } else {
+        foreach ($sessions as $s) {
+            if (($s['status'] ?? '') === 'live') {
+                $teacherAutoSession = $s;
+                $teacherAutoAction  = 'join';
+                break;
+            }
+        }
+        if (!$teacherAutoSession) {
+            foreach ($sessions as $s) {
+                if (($s['status'] ?? '') === 'scheduled') {
+                    $teacherAutoSession = $s;
+                    $teacherAutoAction  = 'start';
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!$teacherAutoSession) {
+        header('Location: ' . cenlearn_base_url() . '/class_view?id=' . $class_id . '&tab=online');
+        exit;
+    }
+}
+
 // Fetch class modules for PowerPoint / presentation share
 $pptModules = [];
 $pmQ = $conn->query("SELECT id, title, filename, filename AS file_name, original_name, file_size FROM class_modules WHERE class_id=$class_id ORDER BY uploaded_at DESC");
@@ -80,7 +126,7 @@ $iceServersJson = json_encode($iceServers);
 
     /* ── Layout shell ── */
     .lc-topbar {
-      position: fixed; top: 0; left: 260px; right: 0; height: 58px;
+      position: fixed; top: 0; left: 0; right: 0; height: 58px;
       background: rgba(10,15,30,.97); border-bottom: 1px solid rgba(255,255,255,.07);
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 18px; z-index: 100; backdrop-filter: blur(12px); gap: 12px;
@@ -102,33 +148,26 @@ $iceServersJson = json_encode($iceServers);
 
     /* ── Main content area ── */
     .lc-main {
-      position: fixed; top: 58px; left: 260px; right: 0; bottom: 0;
+      position: fixed; top: 58px; left: 0; right: 0; bottom: 0;
       background: #0a0f1e; overflow: hidden;
       display: flex; flex-direction: column;
       transition: left .25s;
     }
-    /* Fullscreen call mode: hide sidebar completely when call starts */
-    body.in-call .cl-sidebar,
-    body.in-call .t-sidebar,
-    body.in-call #sidebar {
-      transform: translateX(-100%) !important;
+    /* Old sidebar sits outside the call. Keep the online class full width. */
+    .t-sidebar,
+    .stu-sb,
+    #sidebar,
+    .cl-hamburger {
       display: none !important;
       pointer-events: none !important;
-    }
-    body.in-call .cl-hamburger {
-      display: none !important;
     }
     body.in-call .lc-topbar { left: 0 !important; }
     body.in-call .lc-main   { left: 0 !important; }
     body.in-call #lcControls::before { width: 0 !important; }
 
-    /* ── Dashboard panel ── */
+    /* ── Dashboard panel (erased in favor of class_view online tab) ── */
     #dashPanel {
-      position: absolute; inset: 0;
-      overflow: hidden;
-      box-sizing: border-box;
-      padding: 24px;
-      display: flex; flex-direction: column; gap: 16px;
+      display: none !important;
     }
     .lc-card {
       background: #111827; border: 1px solid rgba(255,255,255,.07);
@@ -229,7 +268,7 @@ $iceServersJson = json_encode($iceServers);
     /* ── Video grid ── */
     #videoGrid {
       display: none; position: fixed;
-      top: 58px; left: 260px; right: 0; bottom: 72px;
+      top: 58px; left: 0; right: 0; bottom: 72px;
       gap: 12px; padding: 16px; overflow: hidden;
       align-content: center;
       justify-content: center;
@@ -598,7 +637,7 @@ $iceServersJson = json_encode($iceServers);
     .video-tile video {
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover;
-      object-position: center 25%; /* Face-optimized framing so heads are never cut off */
+      object-position: center top; /* Keep the face in frame when the camera sits above it */
       display: block;
       transform: translateZ(0);
       -webkit-transform: translateZ(0);
@@ -625,7 +664,7 @@ $iceServersJson = json_encode($iceServers);
       -webkit-transform: none !important;
     }
     /* Vertical/portrait camera streams should use contain to avoid clipping */
-    .video-tile video.portrait { object-fit: contain !important; background: #080d1a !important; }
+    .video-tile video.portrait { object-fit: cover !important; object-position: center top !important; background: #080d1a !important; }
     /* Dynamic Auto Resizing & Responsive Grid Tiles for multi-participant calls */
     .video-tile.tile-lg { border-radius: 14px; }
     .video-tile.tile-md { border-radius: 10px; }
@@ -861,8 +900,9 @@ $iceServersJson = json_encode($iceServers);
       position: absolute; inset: 0; background: rgba(10,15,30,.92);
       display: none; flex-direction: column; align-items: center; justify-content: center;
       gap: 16px; z-index: 50; backdrop-filter: blur(6px);
+      pointer-events: none;
     }
-    #connectingOverlay.show { display: flex; }
+    #connectingOverlay.show { display: flex; pointer-events: auto; }
     .conn-spinner {
       width: 48px; height: 48px; border-radius: 50%;
       border: 3px solid rgba(255,255,255,.1);
@@ -882,7 +922,7 @@ $iceServersJson = json_encode($iceServers);
     #lcControls.show { display: flex; align-items: center; justify-content: center; }
     /* Offset center to account for sidebar width */
     #lcControls::before {
-      content: ''; display: block; width: 260px; flex-shrink: 0;
+      content: ''; display: block; width: 0; flex-shrink: 0;
       transition: width .25s;
     }
     body.in-call #lcControls::before { width: 0; }
@@ -1889,6 +1929,9 @@ $iceServersJson = json_encode($iceServers);
       <span id="connLabel">--</span>
     </div>
     <?php if($isTeacher): ?>
+    <button type="button" class="btn-lc blue sm" onclick="openAttendanceModal()" title="View Online Class Attendance" style="margin:0;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;font-size:11.5px;border-radius:8px;font-weight:600;">
+      <i class="fa fa-list-alt"></i> Attendance
+    </button>
     <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
       <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
       <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Est. Engagement: --%</span>
@@ -1904,8 +1947,8 @@ $iceServersJson = json_encode($iceServers);
 <!-- Main area -->
 <div class="lc-main" id="lcMain">
 
-  <!-- Dashboard panel -->
-  <div id="dashPanel" tabindex="0" style="outline:none;<?php echo !$isTeacher ? 'display:none;' : ''; ?>">
+  <!-- Dashboard panel (erased in favor of class_view online tab) -->
+  <div id="dashPanel" tabindex="0" style="display:none !important;outline:none;">
 
     <!-- Top Action / Header Bar (Separated from scroll) -->
     <div class="lc-card lc-card-hdr-wrap">
@@ -2080,6 +2123,17 @@ $iceServersJson = json_encode($iceServers);
 
           <?php if($isTeacher): ?>
           <div class="lc-more-divider"></div>
+
+          <!-- Class Attendance (Teacher Only) -->
+          <button type="button" class="lc-more-item" onclick="closeMoreOptionsPopover(); openAttendanceModal();">
+            <span class="lc-more-icon-wrap" style="background:rgba(14,165,233,.16);color:#38bdf8;">
+              <i class="fa fa-list-alt"></i>
+            </span>
+            <div class="lc-more-text">
+              <span class="lc-more-title">Class Attendance</span>
+              <span class="lc-more-sub">View joined students &amp; participation</span>
+            </div>
+          </button>
 
           <!-- Screen Recording Option (Teacher Only) -->
           <button type="button" class="lc-more-item" id="btnMoreRecord" onclick="closeMoreOptionsPopover(); toggleScreenRecording();">
@@ -2288,7 +2342,7 @@ $iceServersJson = json_encode($iceServers);
       </div>
 
       <!-- Attendance Join & Participation Percentage Thresholds -->
-      <div style="background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:14px;">
+      <div style="background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:14px;max-width:100%;box-sizing:border-box;overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:#f1f5f9;font-weight:700;">
             <i class="fa fa-percent" style="color:<?php echo $accent;?>;font-size:11px;"></i>
@@ -2297,7 +2351,7 @@ $iceServersJson = json_encode($iceServers);
           <span style="font-size:10px;color:#94a3b8;">Based on % time in class</span>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin-bottom:8px;">
           <div>
             <label style="font-size:11px;color:#86efac;font-weight:600;display:flex;align-items:center;gap:4px;margin-bottom:4px;">
               <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>
@@ -2466,9 +2520,58 @@ $iceServersJson = json_encode($iceServers);
 <script src="<?php echo cenlearn_base_url(); ?>/dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 /* ── Config ── */
+var LIVE_HANDLER_ENDPOINT = '<?php echo cenlearn_base_url(); ?>/system/shared/live_handler.php';
+if (typeof $ !== 'undefined' && $.ajaxPrefilter) {
+  $.ajaxPrefilter(function(options, originalOptions, jqXHR) {
+    if (options.url === 'live_handler.php' || (typeof options.url === 'string' && options.url.indexOf('live_handler.php') !== -1 && !options.url.startsWith('http') && !options.url.startsWith('/'))) {
+      var query = options.url.indexOf('?') !== -1 ? options.url.substring(options.url.indexOf('?')) : '';
+      options.url = LIVE_HANDLER_ENDPOINT + query;
+    }
+  });
+}
+
+function _createFallbackStream() {
+  try {
+    var canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    var ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 640, 480);
+    }
+    var stream = canvas.captureStream ? canvas.captureStream(5) : new MediaStream();
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        var ac = new AC();
+        var osc = ac.createOscillator();
+        var dst = ac.createMediaStreamDestination();
+        var gain = ac.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(dst);
+        osc.start();
+        dst.stream.getAudioTracks().forEach(function(t) {
+          t.enabled = false;
+          stream.addTrack(t);
+        });
+      }
+    } catch(e) {}
+    return stream;
+  } catch(e) {
+    return new MediaStream();
+  }
+}
+
 var IS_TEACHER = <?php echo $isTeacher ? 'true' : 'false'; ?>;
 var CLASS_ID   = <?php echo $class_id; ?>;
 var STU_AUTO_JOIN = <?php echo (!$isTeacher && !empty($stuJoinSession)) ? json_encode(['id' => (int)$stuJoinSession['id'], 'room' => (string)$stuJoinSession['room_id']]) : 'null'; ?>;
+var TEACHER_AUTO_SESSION = <?php echo ($isTeacher && !empty($teacherAutoSession)) ? json_encode([
+    'id'     => (int)$teacherAutoSession['id'],
+    'room'   => (string)$teacherAutoSession['room_id'],
+    'action' => $teacherAutoAction
+]) : 'null'; ?>;
 var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name'])); ?>';
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
@@ -2496,6 +2599,49 @@ var PEER_CONFIG = {
 
 // ── Adaptive quality helpers ─────────────────────────────────────────────────
 // High quality, smooth & responsive video constraints with robust hardware/network compatibility
+function _trackIsRealCamera(track){
+  if(!track || track.kind !== 'video' || track.readyState === 'ended') return false;
+  var settings = {};
+  try { settings = track.getSettings ? (track.getSettings() || {}) : {}; } catch(e){}
+  if(settings.deviceId) return true;
+  var label = (track.label || '').toLowerCase();
+  if(!label || label.indexOf('canvas') !== -1) return false;
+  return label.length > 0;
+}
+
+/* If join fell back to a blank canvas, open the real camera before anyone is shown that blank tile. */
+function _ensureRealCamera(stream){
+  var tracks = (stream && stream.getVideoTracks) ? stream.getVideoTracks() : [];
+  if(tracks.some(_trackIsRealCamera)){
+    camOn = true;
+    return Promise.resolve(stream);
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camOn = false;
+    return Promise.resolve(stream);
+  }
+  return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }).catch(function(){
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }).then(function(camStream){
+    var real = camStream.getVideoTracks()[0];
+    if(!real){ camOn = false; return stream; }
+    if(stream){
+      stream.getVideoTracks().forEach(function(old){
+        try { stream.removeTrack(old); } catch(e){}
+        try { old.stop(); } catch(e){}
+      });
+      stream.addTrack(real);
+      camOn = true;
+      return stream;
+    }
+    camOn = true;
+    return camStream;
+  }).catch(function(){
+    camOn = false;
+    return stream;
+  });
+}
+
 function _getInitialVideoConstraints(){
   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   var effectiveType = conn ? (conn.effectiveType || '4g') : '4g';
@@ -3057,7 +3203,7 @@ function endSession(sessionId){
         formData.append('action', 'end');
         formData.append('session_id', sessionId);
         if(navigator.sendBeacon){
-          navigator.sendBeacon('live_handler.php', formData);
+          navigator.sendBeacon(LIVE_HANDLER_ENDPOINT, formData);
         }
       } catch(e){}
       done();
@@ -3184,6 +3330,12 @@ function showCallUI(){
   document.getElementById('liveBadge').style.display   = 'flex';
   document.getElementById('partWrap').style.display    = 'flex';
   document.getElementById('lcControls').classList.add('show');
+  if(!camOn){
+    var bCam0 = document.getElementById('btnCam');
+    var cIco0 = document.getElementById('camIcon');
+    if(bCam0) bCam0.className = 'ctrl-btn';
+    if(cIco0) cIco0.className = 'fa fa-ban';
+  }
   addTile(myStream, MY_NAME + ' (You)', true, 'local');
   updateGrid();
   // Pre-prime audio pipeline using the user's Join/Start button click gesture
@@ -3260,7 +3412,7 @@ function stopCall(){
     try { stopActivityDetection(); } catch(e){}
     if(currentSessionId && typeof _leavingByUnload !== 'undefined' && _leavingByUnload){
       try {
-        navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:currentSessionId}));
+        navigator.sendBeacon(LIVE_HANDLER_ENDPOINT, new URLSearchParams({action:'leave', session_id:currentSessionId}));
       } catch(e){}
     }
   }
@@ -3300,13 +3452,10 @@ function stopCall(){
   updateChatUnreadBadge();
   hideChatToast();
 
-  /* Restore dashboard */
+  /* Restore to modern online class tab in class view */
   document.body.classList.remove('in-call');
-  if(!IS_TEACHER){
-    window.location.replace('class_view?id=' + CLASS_ID + '&tab=online');
-    return;
-  }
-  document.getElementById('dashPanel').style.display = '';
+  window.location.replace('class_view?id=' + CLASS_ID + '&tab=online');
+  return;
   document.getElementById('liveBadge').style.display = 'none';
   document.getElementById('partWrap').style.display  = 'none';
   document.getElementById('lcControls').classList.remove('show');
@@ -3497,58 +3646,16 @@ function _startBlackFrameMonitor(){
     tiles.forEach(function(tile){
       var tileId = tile.id.replace('tile_', '');
       var isLocalTile = (tileId === 'local');
-      var vid = tile.querySelector('video');
+      var explicitOff = isLocalTile ? !camOn : (_peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false);
+      var explicitOn = isLocalTile ? camOn : (_peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true);
 
-      if((isLocalTile && !camOn) || (!isLocalTile && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false)){
-        if(!tile.classList.contains('cam-off-state')){
-          setPeerCamState(tileId, false);
-        }
+      // Dark frames and brief track mute are normal. Only an explicit camera-off hides the video.
+      if(explicitOff){
+        if(!tile.classList.contains('cam-off-state')) setPeerCamState(tileId, false);
         return;
       }
-
-      if(!vid || !vid.srcObject){
-        if(!tile.classList.contains('cam-off-state')){
-          setPeerCamState(tileId, false);
-        }
-        return;
-      }
-
-      var stream = vid.srcObject;
-      var vTracks = (stream && typeof stream.getVideoTracks === 'function') ? stream.getVideoTracks() : [];
-      if(vTracks.length === 0 || !vTracks[0].enabled || vTracks[0].muted || vTracks[0].readyState !== 'live'){
-        _consecutiveLiveChecks[tileId] = 0;
-        // Short network stalls mute the track; the debounced mute handler owns that case when cam is known on
-        var onlyMuted = vTracks.length > 0 && vTracks[0].enabled && vTracks[0].readyState === 'live' && vTracks[0].muted;
-        if(onlyMuted && !isLocalTile && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true) return;
-        if(!tile.classList.contains('cam-off-state')){
-          setPeerCamState(tileId, false);
-        }
-        return;
-      }
-
-      if(vid.readyState >= 2 && vid.videoWidth > 0 && vid.videoHeight > 0){
-        var isBlack = _isFrameBlack(vid);
-        if(isBlack){
-          _consecutiveBlackChecks[tileId] = (_consecutiveBlackChecks[tileId] || 0) + 1;
-          if(_consecutiveBlackChecks[tileId] >= 2){
-            if(!tile.classList.contains('cam-off-state')){
-              setPeerCamState(tileId, false);
-            }
-          }
-        } else {
-          _consecutiveBlackChecks[tileId] = 0;
-          if(tile.classList.contains('cam-off-state')){
-            // Require two consecutive real frames before revealing video (no on/off blinking)
-            _consecutiveLiveChecks[tileId] = (_consecutiveLiveChecks[tileId] || 0) + 1;
-            var isRemoteCamAllowed = !isLocalTile && (!_peerMediaStates[tileId] || _peerMediaStates[tileId].cam !== false);
-            if(_consecutiveLiveChecks[tileId] >= 2 && ((isLocalTile && camOn) || isRemoteCamAllowed)){
-              _consecutiveLiveChecks[tileId] = 0;
-              setPeerCamState(tileId, true);
-            }
-          } else {
-            _consecutiveLiveChecks[tileId] = 0;
-          }
-        }
+      if(explicitOn && tile.classList.contains('cam-off-state')){
+        setPeerCamState(tileId, true);
       }
     });
   }, 1000);
@@ -3857,20 +3964,13 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     // If cam is explicitly turned off or local cam is off, DO NOT touch avatar or force video display
     if(tile.classList.contains('cam-off-state') || (isLocal && !camOn) || (!isLocal && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false)) return;
 
-    // If video has valid decodable frames, reveal video immediately only if not pure black
+    // A dark or not-yet-started frame is not a turned-off camera. Keep the video visible.
     if(video.videoWidth > 0 && video.videoHeight > 0){
-      if(!_isFrameBlack(video)){
-        avatar.style.display = 'none';
-        video.style.display  = 'block';
-        video.style.visibility = 'visible';
-        video.style.opacity  = '1';
-        tile.classList.remove('cam-off-state');
-      } else if(!isLocal && !(_peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true)){
-        // A single dark frame from a camera that is known ON is left to the frame monitor (2 checks) to avoid blinking
-        avatar.style.display = 'flex';
-        video.style.display  = 'none';
-        tile.classList.add('cam-off-state');
-      }
+      avatar.style.display = 'none';
+      video.style.display  = 'block';
+      video.style.visibility = 'visible';
+      video.style.opacity  = '1';
+      tile.classList.remove('cam-off-state');
     }
   };
 
@@ -3951,15 +4051,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
         var muteTimer = null;
         vt.addEventListener('mute', function(){
           if(muteTimer){ clearTimeout(muteTimer); muteTimer = null; }
-          // Brief network stalls also fire 'mute'; only show Cam Off if it persists while the peer says cam is on
-          if(!isLocal && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === true){
-            muteTimer = setTimeout(function(){
-              muteTimer = null;
-              if(vt.muted) setPeerCamState(tileId, false);
-            }, 1500);
-            return;
-          }
-          setPeerCamState(tileId, false);
+          // Startup and network stalls fire mute while the camera is still on.
         });
         vt.addEventListener('unmute', function(){
           if(muteTimer){ clearTimeout(muteTimer); muteTimer = null; }
@@ -3972,7 +4064,7 @@ function addTile(stream, name, isLocal, tileId, studentCode){
           video.play().catch(function(){});
           checkOrientation();
         });
-        if(vt.muted || vt.enabled === false){
+        if(vt.enabled === false && ((isLocal && !camOn) || (!isLocal && _peerMediaStates[tileId] && _peerMediaStates[tileId].cam === false))){
           setPeerCamState(tileId, false);
         }
       });
@@ -3994,18 +4086,11 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     }
   }
 
-  // Accurately initialize video/avatar state
-  var vTracks = stream ? stream.getVideoTracks() : [];
-  var hasActiveVideo = vTracks.length > 0 && vTracks.some(function(t){ return t.enabled && !t.muted; });
+  // Keep the camera on unless this person explicitly turned it off
   if(isLocal){
-    if(vTracks.length === 0 || !vTracks[0].enabled){
-      camOn = false;
-      var bCam = document.getElementById('btnCam'); if(bCam) bCam.className = 'ctrl-btn';
-      var cIco = document.getElementById('camIcon'); if(cIco) cIco.className = 'fa fa-ban';
-    }
-    setPeerCamState('local', camOn && hasActiveVideo);
+    setPeerCamState('local', camOn);
   } else {
-    var remoteCamOn = (knownMedia && typeof knownMedia.cam !== 'undefined') ? knownMedia.cam : hasActiveVideo;
+    var remoteCamOn = (knownMedia && typeof knownMedia.cam !== 'undefined') ? knownMedia.cam : true;
     setPeerCamState(tileId, remoteCamOn);
   }
 
@@ -4451,6 +4536,10 @@ function joinCall(sessionId, roomId){
   var videoConstraints = _getInitialVideoConstraints();
 
   function startUserMedia(constraints){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camOn = false; micOn = false;
+      return Promise.resolve(_createFallbackStream());
+    }
     return navigator.mediaDevices.getUserMedia({
       video: constraints,
       audio: AUDIO_CONSTRAINTS
@@ -4461,10 +4550,28 @@ function joinCall(sessionId, roomId){
         video: { facingMode: 'user' },
         audio: true
       });
+    }).catch(function(err2){
+      console.warn('[getUserMedia video fallback failed, trying simple video]', err2);
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    }).catch(function(err2b){
+      console.warn('[getUserMedia video fallback failed, trying audio-only]', err2b);
+      camOn = false;
+      return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(audioStream){
+        var fallback = _createFallbackStream();
+        fallback.getVideoTracks().forEach(function(vt){ audioStream.addTrack(vt); });
+        return audioStream;
+      });
+    }).catch(function(err3){
+      console.warn('[getUserMedia all failed, using fallback stream]', err3);
+      camOn = false; micOn = false;
+      showToast('Camera and microphone unavailable. Joined in presentation mode.', 'yellow');
+      return _createFallbackStream();
     });
   }
 
   startUserMedia(videoConstraints).then(function(stream){
+    return _ensureRealCamera(stream);
+  }).then(function(stream){
     myStream = stream;
     _watchMicrophoneTrack(myStream);
     _watchCameraTrack(myStream);
@@ -4527,7 +4634,7 @@ function joinCall(sessionId, roomId){
           peers[call.peer] = call;
           addTile(rs, name, false, call.peer, studentCode);
           var knownM = _peerMediaStates[call.peer];
-          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
           setPeerCamState(call.peer, hasVid);
           setupDataChannel(call, call.peer);
           capBitrate(call.peerConnection);
@@ -4638,7 +4745,7 @@ function _teacherCallExistingStudents(sessionId){
               cleanupDuplicateTiles(call.peer, p.user_code, p.name);
               addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
               var knownM = _peerMediaStates[call.peer];
-              var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+              var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
               setPeerCamState(call.peer, hasVid);
               setupDataChannel(call, call.peer);
               capBitrate(call.peerConnection);
@@ -4768,6 +4875,10 @@ function joinAsStudent(sessionId, roomId){
   var videoConstraints = _getInitialVideoConstraints();
 
   function startStudentMedia(constraints){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camOn = false; micOn = false;
+      return Promise.resolve(_createFallbackStream());
+    }
     return navigator.mediaDevices.getUserMedia({
       video: constraints,
       audio: AUDIO_CONSTRAINTS
@@ -4777,10 +4888,28 @@ function joinAsStudent(sessionId, roomId){
         video: { facingMode: 'user' },
         audio: true
       });
+    }).catch(function(err2){
+      console.warn('[student getUserMedia video fallback failed, trying simple video]', err2);
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    }).catch(function(err2b){
+      console.warn('[student getUserMedia video fallback failed, trying audio-only]', err2b);
+      camOn = false;
+      return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(audioStream){
+        var fallback = _createFallbackStream();
+        fallback.getVideoTracks().forEach(function(vt){ audioStream.addTrack(vt); });
+        return audioStream;
+      });
+    }).catch(function(err3){
+      console.warn('[student getUserMedia all failed, using fallback stream]', err3);
+      camOn = false; micOn = false;
+      showToast('Camera and microphone unavailable. Joined in listen-only mode.', 'yellow');
+      return _createFallbackStream();
     });
   }
 
   startStudentMedia(videoConstraints).then(function(stream){
+    return _ensureRealCamera(stream);
+  }).then(function(stream){
     myStream = stream;
     _watchMicrophoneTrack(myStream);
     _watchCameraTrack(myStream);
@@ -4831,7 +4960,7 @@ function joinAsStudent(sessionId, roomId){
               existingVid.play().catch(function(){});
               _attachRemoteAudio(rs, teacherCall.peer);
               var knownMExisting = _peerMediaStates[teacherCall.peer];
-              var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+              var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : true;
               setPeerCamState(teacherCall.peer, hasVidExisting);
               setupDataChannel(teacherCall, teacherCall.peer);
               capBitrate(teacherCall.peerConnection);
@@ -4844,7 +4973,7 @@ function joinAsStudent(sessionId, roomId){
           var tDisplayName = (typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor';
           addTile(rs, tDisplayName, false, teacherCall.peer);
           var knownM = _peerMediaStates[teacherCall.peer];
-          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+          var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
           setPeerCamState(teacherCall.peer, hasVid);
           setupDataChannel(teacherCall, teacherCall.peer);
           capBitrate(teacherCall.peerConnection);
@@ -4927,7 +5056,7 @@ function joinAsStudent(sessionId, roomId){
             existingVid.play().catch(function(){});
             _attachRemoteAudio(rs, incomingCall.peer);
             var knownMExisting = _peerMediaStates[incomingCall.peer];
-            var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+            var hasVidExisting = (knownMExisting && typeof knownMExisting.cam !== 'undefined') ? knownMExisting.cam : true;
             setPeerCamState(incomingCall.peer, hasVidExisting);
             setupDataChannel(incomingCall, incomingCall.peer);
             capBitrate(incomingCall.peerConnection);
@@ -4939,7 +5068,7 @@ function joinAsStudent(sessionId, roomId){
         peers[incomingCall.peer] = incomingCall;
         addTile(rs, resolvedTileName, false, incomingCall.peer, code);
         var knownM = _peerMediaStates[incomingCall.peer];
-        var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+        var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
         setPeerCamState(incomingCall.peer, hasVid);
         setupDataChannel(incomingCall, incomingCall.peer);
         capBitrate(incomingCall.peerConnection);
@@ -6100,26 +6229,48 @@ function _watchCameraTrack(stream){
   var tracks = stream.getVideoTracks();
   tracks.forEach(function(track){
     track.addEventListener('ended', function(){
-      camOn = false;
-      var icon = document.getElementById('camIcon');
-      var btn = document.getElementById('btnCam');
-      if(icon) icon.className = 'fa fa-ban';
-      if(btn) btn.className = 'ctrl-btn';
-      setPeerCamState('local', false);
-      _peerMediaStates['local'] = _peerMediaStates['local'] || {};
-      _peerMediaStates['local'].cam = false;
-      stopFaceDetection();
-      _lastFaceDetected = false;
-      _faceReason = 'Cam Off';
-      var camMsg = JSON.stringify({type:'cam', on:false, name:MY_NAME});
-      var syncMsg = JSON.stringify({type:'sync_media', cam:false, mic:micOn, name:MY_NAME});
-      Object.keys(dataChannels).forEach(function(pid){
-        var dc = dataChannels[pid];
-        if(dc && dc.readyState === 'open'){
-          try { dc.send(camMsg); dc.send(syncMsg); } catch(e){}
+      if(!inCall || !camOn) return;
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }).then(function(fresh){
+        var newTrack = fresh.getVideoTracks()[0];
+        if(!newTrack || !myStream || !camOn){
+          fresh.getTracks().forEach(function(t){ t.stop(); });
+          return;
         }
+        myStream.getVideoTracks().forEach(function(old){ try { myStream.removeTrack(old); } catch(e){} });
+        myStream.addTrack(newTrack);
+        _watchCameraTrack(myStream);
+        var localVid = document.querySelector('#tile_local video');
+        if(localVid){ localVid.srcObject = myStream; localVid.play().catch(function(){}); }
+        setPeerCamState('local', true);
+        Object.values(peers).forEach(function(call){
+          if(!call || !call.peerConnection) return;
+          try {
+            var vs = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+            if(vs) vs.replaceTrack(newTrack).catch(function(){});
+          } catch(e){}
+        });
+      }).catch(function(){
+        camOn = false;
+        var icon = document.getElementById('camIcon');
+        var btn = document.getElementById('btnCam');
+        if(icon) icon.className = 'fa fa-ban';
+        if(btn) btn.className = 'ctrl-btn';
+        setPeerCamState('local', false);
+        _peerMediaStates['local'] = _peerMediaStates['local'] || {};
+        _peerMediaStates['local'].cam = false;
+        stopFaceDetection();
+        _lastFaceDetected = false;
+        _faceReason = 'Cam Off';
+        var camMsg = JSON.stringify({type:'cam', on:false, name:MY_NAME});
+        var syncMsg = JSON.stringify({type:'sync_media', cam:false, mic:micOn, name:MY_NAME});
+        Object.keys(dataChannels).forEach(function(pid){
+          var dc = dataChannels[pid];
+          if(dc && dc.readyState === 'open'){
+            try { dc.send(camMsg); dc.send(syncMsg); } catch(e){}
+          }
+        });
+        showToast('Camera disconnected.', 'red');
       });
-      showToast('Camera disconnected.', 'red');
     });
   });
 }
@@ -7241,6 +7392,18 @@ if (STU_AUTO_JOIN && STU_AUTO_JOIN.id && STU_AUTO_JOIN.room) {
   }, 250);
 }
 
+if (typeof TEACHER_AUTO_SESSION !== 'undefined' && TEACHER_AUTO_SESSION && TEACHER_AUTO_SESSION.id) {
+  setTimeout(function () {
+    if (!inCall) {
+      if (TEACHER_AUTO_SESSION.action === 'start' && typeof startSession === 'function') {
+        startSession(TEACHER_AUTO_SESSION.id, TEACHER_AUTO_SESSION.room);
+      } else if (typeof joinCall === 'function') {
+        joinCall(TEACHER_AUTO_SESSION.id, TEACHER_AUTO_SESSION.room);
+      }
+    }
+  }, 250);
+}
+
 function leaveCall(){
   if(IS_TEACHER){
     showLiveConfirm({
@@ -7271,7 +7434,7 @@ function leaveCall(){
             formData.append('action', 'end');
             formData.append('session_id', sessId);
             if(navigator.sendBeacon){
-              navigator.sendBeacon('live_handler.php', formData);
+              navigator.sendBeacon(LIVE_HANDLER_ENDPOINT, formData);
             }
           } catch(e){}
           $.post('live_handler.php', {action:'end', session_id:sessId});
@@ -7280,7 +7443,7 @@ function leaveCall(){
         stopCall();
         showToast('Live session ended.', 'blue');
         setTimeout(function(){
-          location.reload();
+          window.location.href = 'class_view?id=' + CLASS_ID + '&tab=online';
         }, 150);
       }
     });
@@ -7311,7 +7474,7 @@ function leaveCall(){
         if(sid){
           try {
             if(navigator.sendBeacon){
-              navigator.sendBeacon('live_handler.php', new URLSearchParams({action:'leave', session_id:sid}));
+              navigator.sendBeacon(LIVE_HANDLER_ENDPOINT, new URLSearchParams({action:'leave', session_id:sid}));
             }
           } catch(e){}
           try {
@@ -7909,7 +8072,7 @@ async function pingServer(){
     var tid = setTimeout(function(){ controller.abort(); }, TIMEOUT);
     try {
       var start = Date.now();
-      await fetch('live_handler.php?action=ping&_=' + start, {
+      await fetch(LIVE_HANDLER_ENDPOINT + '?action=ping&_=' + start, {
         method: 'GET', cache: 'no-store', signal: controller.signal
       });
       total += (Date.now() - start);
@@ -8256,7 +8419,7 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
         _attachRemoteAudio(rs, outCall.peer);
         var hasVidExisting = (knownM && typeof knownM.cam !== 'undefined')
           ? knownM.cam
-          : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+          : true;
         setPeerCamState(outCall.peer, hasVidExisting);
         if(knownM && typeof knownM.mic !== 'undefined'){
           var mBadge = document.getElementById('micoff_' + outCall.peer);
@@ -8272,7 +8435,7 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
     addTile(rs, targetName || 'Student', false, outCall.peer, targetCode || null);
     var hasVid = (knownM && typeof knownM.cam !== 'undefined')
       ? knownM.cam
-      : (rs && rs.getVideoTracks().length > 0 && rs.getVideoTracks().some(function(t){ return t.enabled && !t.muted; }));
+      : true;
     setPeerCamState(outCall.peer, hasVid);
     if(knownM && typeof knownM.mic !== 'undefined'){
       var mBadge = document.getElementById('micoff_' + outCall.peer);
@@ -8368,14 +8531,14 @@ var FACE_SETTINGS = {
   minInterval: 80,           // ~12 FPS cap — stable on low-end student laptops
   maxInterval: 250,          // 4 FPS floor
   smoothingFrames: 7,        // Temporal smoothing sliding window length
-  yawThreshold: 0.13,        // Nose offset vs personal baseline (fraction of face width, roll-compensated)
-  pitchUpThreshold: 0.11,    // Upward head tilt vs baseline (fraction of face height)
-  pitchDownThreshold: 0.14,  // Downward head tilt vs baseline (relaxed for laptop angles)
-  gazeXThreshold: 0.15,      // Iris offset vs baseline (fraction of eye width)
-  gazeDownThreshold: 0.12,   // Iris drop vs baseline (fraction of eye width)
-  eyesClosedRatio: 0.55,     // EAR below 55% of personal open-eye EAR = closed
+  yawThreshold: 0.18,        // Nose offset vs personal baseline (fraction of face width, roll-compensated)
+  pitchUpThreshold: 0.16,    // Upward head tilt vs baseline (fraction of face height)
+  pitchDownThreshold: 0.20,  // Downward head tilt vs baseline (laptop cameras sit above the face)
+  gazeXThreshold: 0.22,      // Iris offset vs baseline (fraction of eye width)
+  gazeDownThreshold: 0.18,   // Iris drop vs baseline (fraction of eye width)
+  eyesClosedRatio: 0.45,     // EAR below 45% of personal open-eye EAR = closed
   eyesClosedMs: 1500,        // Closed longer than a blink
-  calibFrames: 12,           // Neutral frames needed for the personal baseline
+  calibFrames: 15,           // Frames of the student looking at the class, used as their baseline
   calibTimeoutMs: 10000,     // Fall back to defaults if the student never sits neutral
   noFaceGracePeriodMs: 1800  // 1.8s grace period before classifying as NO_FACE
 };
@@ -8446,8 +8609,8 @@ function initializeFaceMesh() {
       faceMeshInstance.setOptions({
         maxNumFaces: 1,
         refineLandmarks: true,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.6
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
       });
 
       faceMeshInstance.onResults(processFaceResults);
@@ -8551,9 +8714,8 @@ function calculateHeadPose(landmarks) {
   var loose = 1;
   if (!_faceCalibrated) {
     if (!_faceCalibStart) _faceCalibStart = now;
-    var eyesOpen = (m.ear === null) || m.ear > 0.16;
-    if (eyesOpen && Math.abs(m.yaw - FACE_DEFAULT_BASE.x) < 0.14 && Math.abs(m.pitch - FACE_DEFAULT_BASE.y) < 0.16 &&
-        (m.gx === null || Math.abs(m.gx - FACE_DEFAULT_BASE.gx) < 0.2)) {
+    var eyesOpen = (m.ear === null) || m.ear > 0.12;
+    if (eyesOpen) {
       _faceCalibFrames.push({ yaw: m.yaw, pitch: m.pitch, gx: m.gx, gy: m.gy, ear: m.ear });
     }
     if (_faceCalibFrames.length >= FACE_SETTINGS.calibFrames || (now - _faceCalibStart) > FACE_SETTINGS.calibTimeoutMs) {
@@ -8657,8 +8819,8 @@ function updateAttentionUI(state, reason) {
     _lastFaceDetected = true;
     _faceReason = '';
   } else if (state === 'STATIC_PHOTO') {
-    // Static photo / spoofing detected — face landmarks found but no liveness
-    _lastFaceDetected = false;
+    // Landmarks are still a face. Keep tracking; only the reason changes.
+    _lastFaceDetected = true;
     _faceReason = 'Static Photo Detected';
   } else if (state === 'LOOKING_SIDEWAYS') {
     _lastFaceDetected = true;
@@ -8932,7 +9094,7 @@ async function _runFaceInferenceTick() {
     var avgLum = 255;
     try { avgLum = _faceFrameLuminance(offscreen.canvas); } catch(eLum) {}
 
-    if (avgLum < 12) {
+    if (avgLum < 4) {
       // Camera is dark or covered -> NO_FACE with the specific reason (grace + hysteresis still apply)
       _noFaceReasonHint = 'No Face (Dark / Covered)';
       processFaceResults({ multiFaceLandmarks: [] });

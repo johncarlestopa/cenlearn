@@ -83,14 +83,30 @@ if($selected_class_id){
     while($s = $stQ->fetch_assoc()) $studentRows[] = $s;
 }
 
-// Auto-sync any ended unlinked live sessions for this class
+// Auto-sync any live sessions for this class (ended or having recorded live attendance)
 if($selected_class_id){
     require_once __DIR__ . '/../shared/live_attendance_bridge.php';
     $unlinkedLiveQ = $conn->query("
-        SELECT ls.id 
+        SELECT DISTINCT ls.id 
         FROM live_sessions ls
         LEFT JOIN class_attendance_sessions cas ON cas.live_session_id = ls.id
-        WHERE ls.class_id = $selected_class_id AND ls.status = 'ended' AND cas.id IS NULL
+        WHERE ls.class_id = $selected_class_id 
+          AND (
+              ls.status = 'ended' 
+              OR EXISTS (SELECT 1 FROM live_attendance la WHERE la.session_id = ls.id)
+          )
+          AND (
+              cas.id IS NULL 
+              OR NOT EXISTS (SELECT 1 FROM class_attendance_records car WHERE car.session_id = cas.id)
+              OR EXISTS (
+                  SELECT 1 FROM live_attendance la 
+                  WHERE la.session_id = ls.id 
+                    AND NOT EXISTS (
+                        SELECT 1 FROM class_attendance_records car 
+                        WHERE car.session_id = cas.id AND car.student_code = la.student_code
+                    )
+              )
+          )
     ");
     if($unlinkedLiveQ){
         while($uls = $unlinkedLiveQ->fetch_assoc()){

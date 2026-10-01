@@ -848,6 +848,10 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     }
   </style>
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.2">
+  <style>
+    body.tch-ui #syncTechnoPalModal.modal { z-index: 100010 !important; }
+    body.tch-ui #syncTechnoPalModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
+  </style>
 </head>
 <body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
@@ -1943,7 +1947,7 @@ function toggleSidebarClass(classId, btn) {
   // Update submenu URLs dynamically
   $('#subMaterials').attr('href', 'class_view?id=' + classId + '&tab=materials');
   $('#subClasswork').attr('href', 'class_view?id=' + classId + '&tab=classwork');
-  $('#subLiveClass').attr('href', 'live_class?id=' + classId);
+  $('#subLiveClass').attr('href', 'class_view?id=' + classId + '&tab=online');
   $('#subPerformance').attr('href', 'class_view?id=' + classId + '&tab=performance');
   $('#subRecord').attr('href', 'class_record_detail?id=' + classId);
 
@@ -1990,12 +1994,14 @@ function performTechnoPalSync(){
   btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Syncing with TechnoPal...');
   alertBox.removeClass('danger success').addClass('m-alert').css('background', '#eff6ff').css('color', '#1e40af').css('borderColor', '#bfdbfe').html('<i class="fa fa-spinner fa-spin"></i> Connecting to TechnoPal API and syncing subjects & students for ' + ay + '...').show();
 
+  var syncUrl = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL) ? (CENLEARN_BASE_URL + '/sync_subjects') : 'sync_subjects.php';
+
   $.ajax({
-    url: (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL ? CENLEARN_BASE_URL + '/sync_subjects' : 'sync_subjects.php'),
+    url: syncUrl,
     type: 'POST',
     data: { ay: ay, sem: sem, archive_old: archiveOld },
     dataType: 'json',
-    timeout: 60000,
+    timeout: 120000,
     success: function(res){
       if(res.success){
         alertBox.removeClass('danger').addClass('m-alert success').css('background', '#f0fdf4').css('color', '#166534').css('borderColor', '#bbf7d0').html('<i class="fa fa-check-circle"></i> ' + res.msg).show();
@@ -2006,12 +2012,18 @@ function performTechnoPalSync(){
         }, 1400);
       } else {
         btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Sync');
-        alertBox.removeClass('success').addClass('m-alert danger').css('background', '#fef2f2').css('color', '#991b1b').css('borderColor', '#fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + res.msg).show();
+        alertBox.removeClass('success').addClass('m-alert danger').css('background', '#fef2f2').css('color', '#991b1b').css('borderColor', '#fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + (res.msg || 'Sync failed.')).show();
       }
     },
     error: function(xhr, status, err){
       btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Sync');
-      alertBox.removeClass('success').addClass('m-alert danger').css('background', '#fef2f2').css('color', '#991b1b').css('borderColor', '#fecaca').html('<i class="fa fa-exclamation-circle"></i> Sync failed. Please verify network connection or TechnoPal server status.').show();
+      var errMsg = 'Sync failed. Please verify network connection or TechnoPal server status.';
+      if (status === 'timeout') {
+        errMsg = 'Sync timed out. TechnoPal is taking longer than expected to respond. Please try again.';
+      } else if (xhr && xhr.responseJSON && xhr.responseJSON.msg) {
+        errMsg = xhr.responseJSON.msg;
+      }
+      alertBox.removeClass('success').addClass('m-alert danger').css('background', '#fef2f2').css('color', '#991b1b').css('borderColor', '#fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + errMsg).show();
     }
   });
 }

@@ -600,7 +600,6 @@ if($studentsQ){
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
 <script>
-const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 $(document).ready(function(){
   $('#studentsTable').DataTable({ autoWidth:false, scrollX:true, pageLength:25 });
 });
@@ -618,14 +617,14 @@ function performDeptSync(){
   var alertBox = $('#deptSyncAlert');
 
   btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Syncing with TechnoPal...');
-  alertBox.css('background', '#eff6ff').css('color', '#1e40af').css('border', '1px solid #bfdbfe').html('<i class="fa fa-spinner fa-spin"></i> Synchronizing department faculty & student rosters for ' + ay + '...').show();
+  var syncUrl = '<?php echo cenlearn_base_url(); ?>/sync_subjects';
 
   $.ajax({
-    url: (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL ? CENLEARN_BASE_URL + '/sync_subjects' : 'sync_subjects.php'),
+    url: syncUrl,
     type: 'POST',
     data: { ay: ay, sem: sem, sync_dept: 1, archive_old: 1 },
     dataType: 'json',
-    timeout: 60000,
+    timeout: 120000,
     success: function(res){
       if(res.success){
         alertBox.css('background', '#f0fdf4').css('color', '#166534').css('border', '1px solid #bbf7d0').html('<i class="fa fa-check-circle"></i> ' + res.msg).show();
@@ -636,12 +635,18 @@ function performDeptSync(){
         }, 1500);
       } else {
         btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Department Sync');
-        alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + res.msg).show();
+        alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + (res.msg || 'Sync failed.')).show();
       }
     },
-    error: function(){
+    error: function(xhr, status, err){
       btn.prop('disabled', false).html('<i class="fa fa-cloud-download"></i> Start Department Sync');
-      alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> Synchronization failed. Please check network connection.').show();
+      var errMsg = 'Synchronization failed. Please check network connection.';
+      if (status === 'timeout') {
+        errMsg = 'Sync timed out. TechnoPal is taking longer than expected to respond. Please try again.';
+      } else if (xhr && xhr.responseJSON && xhr.responseJSON.msg) {
+        errMsg = xhr.responseJSON.msg;
+      }
+      alertBox.css('background', '#fef2f2').css('color', '#991b1b').css('border', '1px solid #fecaca').html('<i class="fa fa-exclamation-circle"></i> ' + errMsg).show();
     }
   });
 }

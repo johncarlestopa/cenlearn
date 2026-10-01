@@ -722,6 +722,8 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       font-weight: 600;
       color: #64748b;
     }
+    body.tch-ui #createQuizModal.modal { z-index: 100010 !important; }
+    body.tch-ui #createQuizModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
   </style>
 </head>
 <body class="tch-ui">
@@ -936,9 +938,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               </label>
 
               <div class="qz-actions">
-                <button class="qz-act-btn" title="AI Relevance & Quality Analytics" onclick="analyzeQuizRelevance(<?php echo $q['id']; ?>)">
-                  <i class="fa fa-magic" style="color:#0284c7;"></i>
-                </button>
                 <button class="qz-act-btn" title="View Questions & Answer Key" onclick="viewSubmissions('<?php echo $allIds; ?>')">
                   <i class="fa fa-eye"></i>
                 </button>
@@ -1229,12 +1228,11 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
       <!-- Compact Responsive Config Strip -->
       <div style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 18px 8px;">
-        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px 14px; align-items: end;">
+        <div style="display: grid; grid-template-columns: 1.6fr 0.7fr 0.8fr; gap: 10px 14px; align-items: end;">
           <div>
             <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;">Quiz Title <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;" required>
           </div>
-          <input type="hidden" id="cqQuizClass" value="<?php echo intval($classFilter ?: 0); ?>">
           <div>
             <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#64748b;"></i> Time Limit (min)</label>
             <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;">
@@ -1250,6 +1248,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             </select>
           </div>
         </div>
+        <input type="hidden" id="cqQuizClass" value="0">
         <input type="hidden" id="cqQuizModule" value="0">
 
         <!-- Shuffle Controls Row (Clean & Responsive) -->

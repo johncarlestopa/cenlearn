@@ -8,7 +8,7 @@
  */
 
 if (!defined('CENLEARN_SCHEMA_VERSION')) {
-    define('CENLEARN_SCHEMA_VERSION', 21);
+    define('CENLEARN_SCHEMA_VERSION', 22);
 }
 
 if (!function_exists('cenlearn_sync_schema')) {
@@ -936,6 +936,28 @@ if (!function_exists('cenlearn_sync_schema')) {
                 $conn->query("INSERT INTO `users` (user_code, password_hash, first_name, last_name, user_group, is_active)
                     VALUES ('admin', '$adminPw', 'System', 'Administrator', 'SUPERADMIN', 1)");
             }
+
+            // 5.5 Auto-repair quiz_retake_permissions if PRIMARY KEY, AUTO_INCREMENT, or UNIQUE KEY is missing
+            try {
+                $tCheck = $conn->query("SHOW TABLES LIKE 'quiz_retake_permissions'");
+                if ($tCheck && $tCheck->num_rows > 0) {
+                    $colQ = $conn->query("SHOW COLUMNS FROM `quiz_retake_permissions` LIKE 'id'");
+                    if ($colQ && ($colR = $colQ->fetch_assoc())) {
+                        $isAi = (strpos(strtolower($colR['Extra'] ?? ''), 'auto_increment') !== false);
+                        $isPri = (strtoupper($colR['Key'] ?? '') === 'PRI');
+                        if (!$isPri || !$isAi) {
+                            @$conn->query("SET @row_id = 0");
+                            @$conn->query("UPDATE `quiz_retake_permissions` SET `id` = (@row_id := @row_id + 1) ORDER BY `granted_at` ASC");
+                            @$conn->query("ALTER TABLE `quiz_retake_permissions` MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (`id`)");
+                        }
+                    }
+                    $idxCheck = $conn->query("SHOW INDEX FROM `quiz_retake_permissions` WHERE Key_name = 'idx_quiz_student_retake'");
+                    if ($idxCheck && $idxCheck->num_rows === 0) {
+                        @$conn->query("DELETE q1 FROM `quiz_retake_permissions` q1 INNER JOIN `quiz_retake_permissions` q2 WHERE q1.id < q2.id AND q1.quiz_id = q2.quiz_id AND q1.student_code = q2.student_code");
+                        @$conn->query("ALTER TABLE `quiz_retake_permissions` ADD UNIQUE KEY `idx_quiz_student_retake` (`quiz_id`, `student_code`)");
+                    }
+                }
+            } catch (\Throwable $e) {}
 
             // 6. Update Schema Version in Database and Session
             $v = CENLEARN_SCHEMA_VERSION;

@@ -88,37 +88,47 @@ if($uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
 if (($_GET['action'] ?? '') === 'sync_profile') {
     header('Content-Type: application/json');
     $synced = false;
-    $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query(['txtUserName' => $uc, 'txtPassword' => '']),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT        => 3,
-        CURLOPT_USERAGENT      => 'Mozilla/5.0',
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
-    ]);
-    $raw = @curl_exec($ch);
-    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    if (defined('TECHNOPAL_API_URL')) {
+        $token = defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '';
+        $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
+            'action'    => 'student_schedule',
+            'token'     => $token,
+            'user_code' => $uc,
+        ]);
+        $ch = curl_init($apiUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT        => 3,
+            CURLOPT_USERAGENT      => 'Mozilla/5.0',
+        ]);
+        $raw = @curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
 
-    if ($http_code == 200 && $raw) {
-        $cleaned = iconv('UTF-8', 'UTF-8//IGNORE', mb_convert_encoding($raw, 'UTF-8', 'UTF-8'));
-        $api_data = json_decode(trim($cleaned), true);
-        if (is_array($api_data) && !empty($api_data['program_code'])) {
-            $pc = $conn->real_escape_string($api_data['program_code'] ?? '');
-            $pd = $conn->real_escape_string($api_data['program_description'] ?? '');
-            $yl = intval($api_data['year_level'] ?? 0);
-            $sec = $conn->real_escape_string($api_data['section'] ?? '');
-            $fn = $conn->real_escape_string($api_data['first_name'] ?? '');
-            $mn = $conn->real_escape_string($api_data['middle_name'] ?? '');
-            $ln = $conn->real_escape_string($api_data['last_name'] ?? '');
-            $now = date('Y-m-d H:i:s');
-            $conn->query("UPDATE users SET program_code='$pc', program_description='$pd', year_level=$yl, section='$sec', first_name='$fn', middle_name='$mn', last_name='$ln', api_cached_at='$now' WHERE user_code='$uc'");
-            $synced = true;
+        if ($http_code == 200 && $raw) {
+            $cleaned = iconv('UTF-8', 'UTF-8//IGNORE', mb_convert_encoding($raw, 'UTF-8', 'UTF-8'));
+            $api_data = json_decode(trim($cleaned), true);
+            if (is_array($api_data)) {
+                if (!empty($api_data['student']) && is_array($api_data['student'])) {
+                    $api_data = array_merge($api_data['student'], $api_data);
+                }
+                if (!empty($api_data['program_code'])) {
+                    $pc = $conn->real_escape_string($api_data['program_code'] ?? '');
+                    $pd = $conn->real_escape_string($api_data['program_description'] ?? '');
+                    $yl = intval($api_data['year_level'] ?? 0);
+                    $sec = $conn->real_escape_string($api_data['section'] ?? '');
+                    $fn = $conn->real_escape_string($api_data['first_name'] ?? '');
+                    $mn = $conn->real_escape_string($api_data['middle_name'] ?? '');
+                    $ln = $conn->real_escape_string($api_data['last_name'] ?? '');
+                    $now = date('Y-m-d H:i:s');
+                    $conn->query("UPDATE users SET program_code='$pc', program_description='$pd', year_level=$yl, section='$sec', first_name='$fn', middle_name='$mn', last_name='$ln', api_cached_at='$now' WHERE user_code='$uc'");
+                    $synced = true;
+                }
+            }
         }
     }
     echo json_encode(['success' => $synced]);

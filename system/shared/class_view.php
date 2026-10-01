@@ -1747,7 +1747,12 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     <!-- ASSIGNMENTS SECTION -->
     <div class="cv-section-hdr" style="margin-bottom:12px;">
       <h2><i class="fa fa-pencil-square-o" style="color:#f59e0b;"></i> Assignments</h2>
-      <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($assignments); ?> total</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($assignments); ?> total</span>
+        <?php if($isTeacher): ?>
+        <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="openModal('assignModal')"><i class="fa fa-plus"></i> Create Assignment</button>
+        <?php endif; ?>
+      </div>
     </div>
 
     <?php if(empty($assignments)): ?>
@@ -1755,6 +1760,9 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-empty-ring" style="background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(245,158,11,.04));border-color:rgba(245,158,11,.25);"><i class="fa fa-pencil-square-o" style="color:rgba(245,158,11,.5);"></i></div>
       <h3>No assignments yet</h3>
       <p><?php echo $isTeacher ? 'Create your first assignment.' : 'No assignments have been posted yet.'; ?></p>
+      <?php if($isTeacher): ?>
+      <button type="button" class="btn-accent btn-accent-sm" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="openModal('assignModal')"><i class="fa fa-plus"></i> Create Assignment</button>
+      <?php endif; ?>
     </div>
     <?php else: ?>
     <div class="cw-grid" style="margin-bottom:28px;">
@@ -1821,7 +1829,12 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     <!-- QUIZZES SECTION -->
     <div class="cv-section-hdr" style="margin-bottom:12px;">
       <h2><i class="fa fa-question-circle" style="color:#8b5cf6;"></i> Quizzes</h2>
-      <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($quizzes); ?> total</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($quizzes); ?> total</span>
+        <?php if($isTeacher): ?>
+        <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="openNewQuizModal()"><i class="fa fa-plus"></i> Create Quiz</button>
+        <?php endif; ?>
+      </div>
     </div>
 
     <?php if(empty($quizzes)): ?>
@@ -1829,6 +1842,9 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-empty-ring" style="background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(139,92,246,.04));border-color:rgba(139,92,246,.25);"><i class="fa fa-question-circle" style="color:rgba(139,92,246,.5);"></i></div>
       <h3>No quizzes yet</h3>
       <p><?php echo $isTeacher ? 'Create your first quiz.' : 'No quizzes have been posted yet.'; ?></p>
+      <?php if($isTeacher): ?>
+      <button type="button" class="btn-accent btn-accent-sm" style="margin-top:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="openNewQuizModal()"><i class="fa fa-plus"></i> Create Quiz</button>
+      <?php endif; ?>
     </div>
     <?php else: ?>
     <div class="cw-grid">
@@ -1902,7 +1918,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <h2><i class="fa fa-video-camera"></i> Online Classes</h2>
       <div class="tch-online-actions">
         <span class="tch-count-pill"><?php echo $stuSessCount; ?> session<?php echo $stuSessCount !== 1 ? 's' : ''; ?></span>
-        <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa fa-plus"></i> New Session</a>
+        <button type="button" class="btn-green-action" onclick="openNewOnlineSessionModal()"><i class="fa fa-plus"></i> New Session</button>
       </div>
     </div>
 
@@ -1911,7 +1927,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-empty-ring tch-ring-slate"><i class="fa fa-video-camera"></i></div>
       <h3>No online classes yet</h3>
       <p>Schedule your first online class.</p>
-      <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa fa-plus"></i> New Session</a>
+      <button type="button" class="btn-green-action" onclick="openNewOnlineSessionModal()"><i class="fa fa-plus"></i> New Session</button>
     </div>
     <?php else: ?>
     <div class="tch-sess-list">
@@ -1924,7 +1940,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
             $ssDur = $mins >= 60 ? floor($mins / 60) . 'h ' . ($mins % 60) . 'm' : $mins . ' min';
         }
       ?>
-      <div class="tch-sess-card is-<?php echo $ssStatus; ?>">
+      <div class="tch-sess-card is-<?php echo $ssStatus; ?>" id="tchSessRow_<?php echo $ss['id']; ?>">
         <div class="tch-sess-main">
           <div class="tch-sess-ic"><i class="fa fa-video-camera"></i></div>
           <div class="tch-sess-body">
@@ -1936,7 +1952,17 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
             </div>
           </div>
         </div>
-        <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa <?php echo $ssStatus === 'live' ? 'fa-sign-in' : 'fa-external-link'; ?>"></i> <?php echo $ssStatus === 'live' ? 'Open Live Room' : 'Manage'; ?></a>
+        <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <?php if ($ssStatus === 'live'): ?>
+            <a href="live_class?id=<?php echo $class_id; ?>&join=<?php echo $ss['id']; ?>" class="btn-green-action" style="background:linear-gradient(135deg,#ef4444,#dc2626);"><i class="fa fa-video-camera"></i> Join Live Room</a>
+          <?php elseif ($ssStatus === 'scheduled'): ?>
+            <a href="live_class?id=<?php echo $class_id; ?>&start=<?php echo $ss['id']; ?>" class="btn-green-action"><i class="fa fa-play"></i> Start Class</a>
+            <button type="button" class="btn-action-icon" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:7px 11px;cursor:pointer;" onclick="deleteOnlineSession(<?php echo $ss['id']; ?>)" title="Delete Session"><i class="fa fa-trash"></i></button>
+          <?php else: ?>
+            <button type="button" class="btn-action-icon" style="background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="viewOnlineAttendance(<?php echo $ss['id']; ?>, '<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $ss['title'] ?: 'Online Class'))); ?>')"><i class="fa fa-list"></i> Attendance</button>
+            <button type="button" class="btn-action-icon" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:7px 11px;cursor:pointer;" onclick="deleteOnlineSession(<?php echo $ss['id']; ?>)" title="Delete Session"><i class="fa fa-trash"></i></button>
+          <?php endif; ?>
+        </div>
       </div>
       <?php endforeach; ?>
     </div>
@@ -2442,7 +2468,57 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   </div>
 </div>
 
-
+<?php if($isTeacher): ?>
+<!-- ═══════════ CREATE QUIZ MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="quizModal">
+  <div class="cv-modal" style="max-width:720px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">
+      <h4><i class="fa fa-question-circle"></i> Create Quiz</h4>
+      <button class="cv-modal-x" onclick="closeModal('quizModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body">
+      <div class="cv-field"><label>Title <span class="req">*</span></label><input type="text" id="qTitle" class="cv-fc" placeholder="e.g. Chapter 1 Quiz"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+        <div class="cv-field"><label>Time Limit (min)</label><input type="number" id="qTimeLimit" class="cv-fc" min="0" placeholder="0"></div>
+        <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="qDueDate" class="cv-fc"></div>
+        <div class="cv-field">
+          <label>Class Record Term</label>
+          <select id="qTerm" class="cv-fc">
+            <option value="midterm">Midterm</option>
+            <option value="final">Final</option>
+            <option value="none">Practice</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;margin:0 0 12px;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#334155;margin:0;">
+          <input type="checkbox" id="qShuffleQ" checked> Shuffle questions
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#334155;margin:0;">
+          <input type="checkbox" id="qShuffleA" checked> Shuffle choices
+        </label>
+      </div>
+      <div class="cv-field">
+        <label>Paste questions <span class="req">*</span></label>
+        <div id="quizEditorContainer" style="display:flex;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;">
+          <div id="lineNumbers" style="padding:10px 8px;background:#f8fafc;color:#94a3b8;font-size:11px;line-height:1.6;text-align:right;min-width:36px;"></div>
+          <textarea id="qImportText" class="cv-fc" style="border:none;min-height:180px;font-family:Consolas,monospace;font-size:12px;" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;Answer: C. Heart&#10;Points: 2" oninput="updateTextareaCounts()"></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px;">
+          <span id="linesLabel">Lines: 1</span>
+          <span id="charsLabel">Characters: 0</span>
+        </div>
+      </div>
+      <div id="importAlert" style="display:none;"></div>
+      <div id="quizAlert" style="display:none;"></div>
+    </div>
+    <div class="cv-modal-foot">
+      <button class="btn-modal-cancel" onclick="closeModal('quizModal')">Cancel</button>
+      <button class="btn-modal-ok" id="btnCreateQuiz" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 3px 10px rgba(139,92,246,.3);"><i class="fa fa-save"></i> Create Quiz</button>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- ═══════════ FORMAT GUIDE MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="formatGuideModal" style="z-index: 100000;">
@@ -2924,6 +3000,86 @@ Essay: (teacher grades)</pre>
   </div>
 </div>
 
+<!-- ═══════════ SCHEDULE ONLINE CLASS SESSION MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="newOnlineSessionModal" style="z-index:99999;">
+  <div class="cv-modal" style="max-width:520px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#059669,#10b981);">
+      <h4 style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-video-camera"></i> Schedule Online Class Session
+      </h4>
+      <button class="cv-modal-x" onclick="closeModal('newOnlineSessionModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body" style="padding:22px;background:#f8fafc;">
+      <div id="newSessionAlert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:12.5px;font-weight:600;"></div>
+
+      <div class="cv-field" style="margin-bottom:14px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
+          <i class="fa fa-tag" style="color:#10b981;"></i> Session Title (Optional)
+        </label>
+        <input type="text" id="newSessTitle" class="form-control" placeholder="e.g. Online Class & Discussion" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
+            <i class="fa fa-calendar" style="color:#10b981;"></i> Date <span style="color:#ef4444;">*</span>
+          </label>
+          <input type="date" id="newSessDate" required class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+        </div>
+        <div class="cv-field" style="margin-bottom:0;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
+            <i class="fa fa-clock-o" style="color:#10b981;"></i> Time <span style="color:#ef4444;">*</span>
+          </label>
+          <input type="time" id="newSessTime" required class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+        </div>
+      </div>
+
+      <div class="cv-field" style="margin-bottom:14px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
+          <i class="fa fa-book" style="color:#10b981;"></i> Class Record Term
+        </label>
+        <select id="newSessTerm" class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+          <option value="midterm">&#128337; Midterm Term</option>
+          <option value="final">&#128338; Final Term</option>
+        </select>
+      </div>
+
+    </div>
+    <div class="cv-modal-foot" style="padding:14px 22px;background:#fff;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+      <button type="button" class="btn btn-default" onclick="closeModal('newOnlineSessionModal')" style="border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;">Cancel</button>
+      <div style="display:inline-flex;gap:8px;">
+        <button type="button" class="btn-green-action" id="btnSaveOnlineSess" onclick="submitNewOnlineSession(false)" style="background:#0284c7;border-color:#0284c7;font-size:12.5px;padding:8px 16px;">
+          <i class="fa fa-calendar-check-o"></i> Save Schedule
+        </button>
+        <button type="button" class="btn-green-action" id="btnStartOnlineSessNow" onclick="submitNewOnlineSession(true)" style="font-size:12.5px;padding:8px 16px;">
+          <i class="fa fa-play"></i> Start Class Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ONLINE CLASS ATTENDANCE MODAL ═══════════ -->
+<div class="cv-modal-overlay" id="onlineAttendanceModal" style="z-index:99999;">
+  <div class="cv-modal" style="max-width:680px;">
+    <div class="cv-modal-head" style="background:linear-gradient(135deg,#0284c7,#0369a1);">
+      <h4 style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-list"></i> <span id="onlineAttModalTitle">Class Attendance</span>
+      </h4>
+      <button class="cv-modal-x" onclick="closeModal('onlineAttendanceModal')">&times;</button>
+    </div>
+    <div class="cv-modal-body" id="onlineAttModalBody" style="padding:20px;max-height:480px;overflow-y:auto;background:#fff;">
+      <div style="text-align:center;padding:32px;color:#64748b;">
+        <i class="fa fa-spinner fa-spin fa-2x"></i>
+        <p style="margin-top:10px;font-size:13px;">Loading attendance records...</p>
+      </div>
+    </div>
+    <div class="cv-modal-foot" style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:flex-end;">
+      <button type="button" class="btn btn-default" onclick="closeModal('onlineAttendanceModal')" style="border-radius:8px;font-size:13px;font-weight:600;padding:7px 18px;">Close</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 const CLASSWORK_DATA_URL = CENLEARN_BASE_URL + '/system/shared/classwork_data.php';
@@ -2933,6 +3089,7 @@ const FOLDER_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/folder_handler.ph
 const ASSIGNMENT_HANDLER_URL = CENLEARN_BASE_URL + '/system/shared/assignment_handler.php';
 const MODULE_DELETE_URL = CENLEARN_BASE_URL + '/system/shared/module_delete.php';
 const MODULE_UPLOAD_URL = CENLEARN_BASE_URL + '/system/shared/module_upload.php';
+const LIVE_HANDLER_URL  = CENLEARN_BASE_URL + '/system/shared/live_handler.php';
 
 // ── Upload Module & Folder Management ──────────────────────────────────────
 function openUploadModal(folderId){
@@ -3127,7 +3284,12 @@ document.getElementById('btnCreateAssign').addEventListener('click', function(){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create';
     if(r.success){ showAlert('assignAlert','success','Assignment created!'); setTimeout(function(){ location.href='class_view?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('assignAlert','danger',r.msg||'Failed');
-  },'json');
+  },'json').fail(function(xhr){
+    btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create';
+    var msg = 'Failed to create assignment.';
+    try { var j = JSON.parse(xhr.responseText); if(j && j.msg) msg = j.msg; } catch(e) {}
+    showAlert('assignAlert','danger',msg);
+  });
 });
 
 function deleteAssignment(id){
@@ -3671,18 +3833,24 @@ if(_btnCQ) _btnCQ.addEventListener('click', function(){
   if(!questions.length){ showAlert('quizAlert','danger','Could not parse any questions. Check the format.'); return; }
 
   this.disabled=true; this.innerHTML='<i class="fa fa-spinner fa-spin"></i> Saving...';
+  var btn = this;
   var shQ = $('#qShuffleQ').length ? ($('#qShuffleQ').is(':checked') ? 1 : 0) : 1;
   var shA = $('#qShuffleA').length ? ($('#qShuffleA').is(':checked') ? 1 : 0) : 1;
-  $.post('quiz_handler.php',{ action:'create', class_id:CLASS_ID, title:title, time_limit:$('#qTimeLimit').val(), due_date:$('#qDueDate').val(), shuffle_questions:shQ, shuffle_answers:shA, questions:JSON.stringify(questions), term:$('#qTerm').val() },function(r){
+  $.post(QUIZ_HANDLER_URL,{ action:'create', class_id:CLASS_ID, title:title, time_limit:$('#qTimeLimit').val(), due_date:$('#qDueDate').val(), shuffle_questions:shQ, shuffle_answers:shA, questions:JSON.stringify(questions), term:$('#qTerm').val() },function(r){
     btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create Quiz';
     if(r.success){ showAlert('quizAlert','success','Quiz created!'); setTimeout(function(){ location.href='class_view?id='+CLASS_ID+'&tab=classwork'; },900); }
     else showAlert('quizAlert','danger',r.msg||'Failed');
-  },'json');
+  },'json').fail(function(xhr){
+    btn.disabled=false; btn.innerHTML='<i class="fa fa-save"></i> Create Quiz';
+    var msg = 'Failed to create quiz.';
+    try { var j = JSON.parse(xhr.responseText); if(j && j.msg) msg = j.msg; } catch(e) {}
+    showAlert('quizAlert','danger',msg);
+  });
 });
 
 function deleteQuiz(id){
   if(!confirm('Delete this quiz and all submissions?')) return;
-  $.post('quiz_handler.php',{action:'delete',id:id},function(r){ if(r.success) location.reload(); else alert(r.msg); },'json');
+  $.post(QUIZ_HANDLER_URL,{action:'delete',id:id},function(r){ if(r.success) location.reload(); else alert(r.msg); },'json');
 }
 
 var _currentQuizId = null;
@@ -6117,6 +6285,147 @@ function updateStudyPlanCellUI(idx, action, hours, days) {
 <?php endif; ?>
 function takeQuiz(quizId) {
   window.location.href = CENLEARN_BASE_URL + '/quizzes?take=' + quizId;
+}
+
+/* ── Online Class Session Management (Direct in Class View) ── */
+function openNewOnlineSessionModal(){
+  var now = new Date();
+  var yyyy = now.getFullYear();
+  var mm = String(now.getMonth() + 1).padStart(2, '0');
+  var dd = String(now.getDate()).padStart(2, '0');
+  var hh = String(now.getHours()).padStart(2, '0');
+  var min = String(now.getMinutes()).padStart(2, '0');
+
+  var dateEl = document.getElementById('newSessDate');
+  var timeEl = document.getElementById('newSessTime');
+  if(dateEl){
+    dateEl.value = yyyy + '-' + mm + '-' + dd;
+    dateEl.min = yyyy + '-' + mm + '-' + dd;
+  }
+  if(timeEl){
+    timeEl.value = hh + ':' + min;
+  }
+  $('#newSessTitle').val('');
+  $('#newSessTerm').val('midterm');
+  $('#newSessionAlert').hide();
+  $('#btnSaveOnlineSess').prop('disabled', false).html('<i class="fa fa-calendar-check-o"></i> Save Schedule');
+  $('#btnStartOnlineSessNow').prop('disabled', false).html('<i class="fa fa-play"></i> Start Class Now');
+  openModal('newOnlineSessionModal');
+}
+
+function submitNewOnlineSession(startImmediately){
+  var title = ($('#newSessTitle').val() || '').trim();
+  var dayVal = $('#newSessDate').val();
+  var timeVal = $('#newSessTime').val();
+  var term = $('#newSessTerm').val();
+  var presentThresh = 70;
+  var lateThresh = 30;
+
+  if(!dayVal || !timeVal){
+    $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
+      'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca'
+    }).text('Please select both a scheduled date and time.').show();
+    return;
+  }
+  var combinedDate = dayVal + 'T' + timeVal;
+  if(!title){
+    var d = new Date(combinedDate);
+    var options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true };
+    title = 'Online Class: ' + d.toLocaleString('en-US', options);
+  }
+
+  var postBtn = startImmediately ? $('#btnStartOnlineSessNow') : $('#btnSaveOnlineSess');
+  postBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
+
+  $.post(LIVE_HANDLER_URL, {
+    action: 'schedule',
+    class_id: <?php echo $class_id; ?>,
+    title: title,
+    scheduled_at: combinedDate,
+    term: term,
+    present_threshold: presentThresh,
+    late_threshold: lateThresh
+  }, function(r){
+    if(r && r.success){
+      var createdId = r.id;
+      if(startImmediately && createdId){
+        window.location.href = 'live_class?id=<?php echo $class_id; ?>&start=' + createdId;
+      } else {
+        closeModal('newOnlineSessionModal');
+        window.location.href = 'class_view?id=<?php echo $class_id; ?>&tab=online';
+      }
+    } else {
+      postBtn.prop('disabled', false).html(startImmediately ? '<i class="fa fa-play"></i> Start Class Now' : '<i class="fa fa-calendar-check-o"></i> Save Schedule');
+      $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
+        'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca'
+      }).text((r && r.msg) || 'Failed to create online class session.').show();
+    }
+  }, 'json').fail(function(){
+    postBtn.prop('disabled', false).html(startImmediately ? '<i class="fa fa-play"></i> Start Class Now' : '<i class="fa fa-calendar-check-o"></i> Save Schedule');
+    $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
+      'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca'
+    }).text('Network error while saving session. Please try again.').show();
+  });
+}
+
+function deleteOnlineSession(sessionId){
+  if(!confirm('Are you sure you want to delete this online class session? This cannot be undone.')) return;
+  $.post(LIVE_HANDLER_URL, { action: 'delete_session', session_id: sessionId }, function(r){
+    if(r && r.success){
+      var row = document.getElementById('tchSessRow_' + sessionId);
+      if(row) {
+        $(row).fadeOut(250, function(){ $(this).remove(); });
+      } else {
+        location.reload();
+      }
+    } else {
+      alert((r && r.msg) || 'Failed to delete online class session.');
+    }
+  }, 'json').fail(function(){
+    alert('Network error while deleting session.');
+  });
+}
+
+function viewOnlineAttendance(sessionId, title){
+  $('#onlineAttModalTitle').text(title ? ('Attendance: ' + title) : 'Class Attendance');
+  $('#onlineAttModalBody').html('<div style="text-align:center;padding:32px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13px;">Loading attendance records...</p></div>');
+  openModal('onlineAttendanceModal');
+
+  $.get(LIVE_HANDLER_URL, { action: 'attendance', session_id: sessionId }, function(r){
+    if(!r || !r.success){
+      $('#onlineAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">' + ((r && r.msg) || 'Failed to load attendance.') + '</p></div>');
+      return;
+    }
+    var list = r.attendance || [];
+    if(list.length === 0){
+      $('#onlineAttModalBody').html('<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-users fa-2x" style="opacity:.4;"></i><p style="margin-top:8px;font-size:13px;">No attendance records found for this session.</p></div>');
+      return;
+    }
+    var html = '<table class="table table-bordered table-striped" style="margin:0;font-size:12.5px;">';
+    html += '<thead><tr style="background:#f1f5f9;color:#475569;"><th>Student</th><th>Joined At</th><th>Left At</th><th>Duration</th><th>Joined %</th></tr></thead><tbody>';
+    list.forEach(function(a){
+      var pct = parseFloat(a.participation_percent);
+      if(isNaN(pct)) pct = 0;
+      pct = Math.max(0, Math.min(100, pct));
+      var pctColor = pct >= 70 ? '#166534' : (pct >= 30 ? '#92400e' : '#991b1b');
+      var pctBg = pct >= 70 ? '#dcfce7' : (pct >= 30 ? '#fef3c7' : '#fee2e2');
+      var dur = a.duration_minutes ? (a.duration_minutes + ' min') : '--';
+      var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--';
+      var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : 'Still in call';
+
+      html += '<tr>';
+      html += '<td><strong>' + (a.student_name || a.student_code) + '</strong><br><small style="color:#64748b;">' + (a.student_code || '') + '</small></td>';
+      html += '<td>' + joined + '</td>';
+      html += '<td>' + left + '</td>';
+      html += '<td>' + dur + '</td>';
+      html += '<td><span style="background:' + pctBg + ';color:' + pctColor + ';padding:3px 8px;border-radius:99px;font-weight:800;font-size:12px;">' + pct.toFixed(0) + '%</span></td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    $('#onlineAttModalBody').html(html);
+  }, 'json').fail(function(){
+    $('#onlineAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Network error loading attendance.</p></div>');
+  });
 }
 </script>
 <?php if(!$isTeacher && ($tab === 'performance' || $tab === 'grades')): ?>

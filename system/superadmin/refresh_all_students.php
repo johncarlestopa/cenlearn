@@ -21,13 +21,14 @@ $skipped = 0;
 while ($row = $q->fetch_assoc()) {
     $user_code = $row['user_code'];
 
-    $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+    $token = defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '';
+    $apiUrl = (defined('TECHNOPAL_API_URL') ? TECHNOPAL_API_URL : '') . '?' . http_build_query([
+        'action'    => 'student_schedule',
+        'token'     => $token,
+        'user_code' => $user_code,
+    ]);
+    $ch = curl_init($apiUrl);
     curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query([
-            'txtUserName' => $user_code,
-            'txtPassword' => '',
-        ]),
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
@@ -35,7 +36,6 @@ while ($row = $q->fetch_assoc()) {
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT        => 8,
         CURLOPT_USERAGENT      => 'Mozilla/5.0',
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
     ]);
     $raw      = curl_exec($ch);
     $curl_err = curl_error($ch);
@@ -58,6 +58,9 @@ while ($row = $q->fetch_assoc()) {
     if (!is_array($api)) {
         $skipped++;
         continue;
+    }
+    if (!empty($api['student']) && is_array($api['student'])) {
+        $api = array_merge($api['student'], $api);
     }
 
     // Only update if API returned meaningful profile fields

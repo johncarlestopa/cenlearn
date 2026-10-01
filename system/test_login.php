@@ -24,11 +24,16 @@ $q = $conn->query("SELECT user_code, first_name, last_name, year_level, section,
 
 $db = ($q && $q->num_rows > 0) ? $q->fetch_assoc() : null;
 
-// 2. Test API reachability (no credentials)
-$ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+// 2. Test API reachability
+$apiUrl = (defined('TECHNOPAL_API_URL') ? TECHNOPAL_API_URL : '') . '?' . http_build_query([
+    'action'    => 'login',
+    'token'     => defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '',
+    'user_code' => $user_code,
+]);
+$ch = curl_init($apiUrl);
 curl_setopt_array($ch,[
     CURLOPT_POST=>true,
-    CURLOPT_POSTFIELDS=>http_build_query(['txtUserName'=>$user_code,'txtPassword'=>'test123']),
+    CURLOPT_POSTFIELDS=>http_build_query(['user_code'=>$user_code,'username'=>$user_code,'password'=>'test123']),
     CURLOPT_RETURNTRANSFER=>true,CURLOPT_SSL_VERIFYPEER=>false,
     CURLOPT_SSL_VERIFYHOST=>false,CURLOPT_FOLLOWLOCATION=>false,
     CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>8,

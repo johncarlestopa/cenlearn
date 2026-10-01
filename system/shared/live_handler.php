@@ -217,6 +217,8 @@ if($action === 'attendance' && $_isTeacherRole){
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false, 'msg'=>'Unauthorized']); exit;
     }
+    // Synchronize latest participation calculations, durations and class records
+    calculateSessionParticipation($conn, $session_id);
     $sq = $conn->query("SELECT started_at, scheduled_at, ended_at, status, present_threshold, late_threshold FROM live_sessions WHERE id=$session_id LIMIT 1");
     if(!$sq || $sq->num_rows === 0){
         echo json_encode(['success'=>false, 'msg'=>'Session not found']); exit;
@@ -227,7 +229,8 @@ if($action === 'attendance' && $_isTeacherRole){
     $startedTs = strtotime($sess['started_at'] ?: ($sess['scheduled_at'] ?: 'now'));
     $endedTs = !empty($sess['ended_at']) ? strtotime($sess['ended_at']) : time();
     $sessionSecs = max(1, $endedTs - $startedTs);
-    $res = $conn->query("SELECT a.student_code, a.joined_at, a.left_at, u.first_name, u.last_name
+    $res = $conn->query("SELECT a.student_code, a.joined_at, a.left_at, a.duration_minutes, a.duration_seconds, a.participation_percent, a.status, a.score,
+                                u.first_name, u.last_name
                          FROM live_attendance a
                          LEFT JOIN users u ON a.student_code=u.user_code
                          WHERE a.session_id=$session_id
@@ -237,14 +240,24 @@ if($action === 'attendance' && $_isTeacherRole){
         while($r = $res->fetch_assoc()){
             $joinedTs = strtotime($r['joined_at'] ?: 'now');
             $leftTs = !empty($r['left_at']) ? strtotime($r['left_at']) : $endedTs;
-            $dur = max(0, min($endedTs, $leftTs) - max($startedTs, $joinedTs));
-            $pct = min(100.0, round(($dur / $sessionSecs) * 100, 1));
-            $score = ($pct >= $presentThresh) ? 2 : (($pct >= $lateThresh) ? 1 : 0);
+            $durSecs = max(0, min($endedTs, $leftTs) - max($startedTs, $joinedTs));
+            $durMins = $r['duration_minutes'] ?: round($durSecs / 60);
+            $pct = floatval($r['participation_percent'] ?: (($sessionSecs > 0) ? min(100.0, round(($durSecs / $sessionSecs) * 100, 1)) : 100.0));
+            $status = !empty($r['status']) ? $r['status'] : (($pct >= $presentThresh) ? 'present' : (($pct >= $lateThresh) ? 'late' : 'absent'));
+            $score = isset($r['score']) ? floatval($r['score']) : (($status === 'present') ? 2.00 : (($status === 'late') ? 1.00 : 0.00));
+            $fullName = trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+
             $list[] = [
                 'student_code' => $r['student_code'],
+                'student_name' => $fullName ?: $r['student_code'],
                 'first_name' => $r['first_name'] ?? '',
                 'last_name' => $r['last_name'] ?? '',
+                'joined_at' => $r['joined_at'],
+                'left_at' => $r['left_at'],
+                'duration_minutes' => $durMins,
+                'duration_seconds' => $durSecs,
                 'participation_percent' => $pct,
+                'status' => $status,
                 'score' => $score
             ];
         }

@@ -18,11 +18,15 @@ if($uq && $uq->num_rows > 0) $user = array_merge($user, $uq->fetch_assoc());
 $adminOverride = !empty($user['admin_override']);
 $isCacheStale  = empty($user['api_cached_at']) || (time() - strtotime($user['api_cached_at']) > 21600) || isset($_GET['sync']);
 
-if(!$adminOverride && $isCacheStale){
-    $ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+if(!$adminOverride && $isCacheStale && defined('TECHNOPAL_API_URL')){
+    $token = defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '';
+    $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
+        'action'    => 'student_schedule',
+        'token'     => $token,
+        'user_code' => $uc,
+    ]);
+    $ch = curl_init($apiUrl);
     curl_setopt_array($ch,[
-        CURLOPT_POST=>true,
-        CURLOPT_POSTFIELDS=>http_build_query(['txtUserName'=>$uc,'txtPassword'=>'']),
         CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_SSL_VERIFYPEER=>false,
         CURLOPT_SSL_VERIFYHOST=>false,
@@ -39,15 +43,20 @@ if(!$adminOverride && $isCacheStale){
         $trimmed=trim($cleaned);
         if($trimmed && ($trimmed[0]==='{' || $trimmed[0]==='[')){
             $api=json_decode($trimmed,true);
-            if(is_array($api)&&!empty($api['program_code'])){
-                $pc=$conn->real_escape_string($api['program_code']??'');
-                $pd=$conn->real_escape_string($api['program_description']??'');
-                $yl=intval($api['year_level']??0);
-                $sec=$conn->real_escape_string($api['section']??'');
-                $now=date('Y-m-d H:i:s');
-                $conn->query("UPDATE users SET program_code='$pc',program_description='$pd',year_level=$yl,section='$sec',api_cached_at='$now' WHERE user_code='$uc'");
-                $uq=$conn->query("SELECT * FROM users WHERE user_code='$uc'");
-                if($uq&&$uq->num_rows>0) $user=array_merge($user,$uq->fetch_assoc());
+            if(is_array($api)){
+                if(!empty($api['student']) && is_array($api['student'])){
+                    $api = array_merge($api['student'], $api);
+                }
+                if(!empty($api['program_code'])){
+                    $pc=$conn->real_escape_string($api['program_code']??'');
+                    $pd=$conn->real_escape_string($api['program_description']??'');
+                    $yl=intval($api['year_level']??0);
+                    $sec=$conn->real_escape_string($api['section']??'');
+                    $now=date('Y-m-d H:i:s');
+                    $conn->query("UPDATE users SET program_code='$pc',program_description='$pd',year_level=$yl,section='$sec',api_cached_at='$now' WHERE user_code='$uc'");
+                    $uq=$conn->query("SELECT * FROM users WHERE user_code='$uc'");
+                    if($uq&&$uq->num_rows>0) $user=array_merge($user,$uq->fetch_assoc());
+                }
             }
         }
     }

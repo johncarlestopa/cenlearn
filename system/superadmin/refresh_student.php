@@ -14,34 +14,44 @@ if(empty($user_code)){
     echo json_encode(['success'=>false,'msg'=>'User code required']); exit;
 }
 
-// Try TechnoPal with correct URL
-$ch = curl_init('https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
-curl_setopt_array($ch, [
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => http_build_query(['txtUserName'=>$user_code,'txtPassword'=>'']),
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_SSL_VERIFYPEER => false,
-    CURLOPT_SSL_VERIFYHOST => false,
-    CURLOPT_FOLLOWLOCATION => false,
-    CURLOPT_CONNECTTIMEOUT => 5,
-    CURLOPT_TIMEOUT        => 8,
-    CURLOPT_USERAGENT      => 'Mozilla/5.0',
-    CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
-]);
-$raw      = curl_exec($ch);
-$curl_err = curl_error($ch);
-$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
-
+// Try TechnoPal with new API
 $api_data = null;
-if(!$curl_err && $http_code == 200 && $raw){
-    $cleaned  = iconv('UTF-8','UTF-8//IGNORE', mb_convert_encoding($raw,'UTF-8','UTF-8'));
-    $trimmed  = trim($cleaned);
-    // Only accept valid JSON with actual profile fields
-    if($trimmed && ($trimmed[0]==='{' || $trimmed[0]==='[')){
-        $decoded = json_decode($trimmed, true);
-        if(is_array($decoded) && !empty($decoded['program_code'])){
-            $api_data = $decoded;
+if (defined('TECHNOPAL_API_URL')) {
+    $token = defined('TECHNOPAL_API_TOKEN') ? TECHNOPAL_API_TOKEN : '';
+    $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
+        'action'    => 'student_schedule',
+        'token'     => $token,
+        'user_code' => $user_code,
+    ]);
+    $ch = curl_init($apiUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_USERAGENT      => 'Mozilla/5.0',
+    ]);
+    $raw      = curl_exec($ch);
+    $curl_err = curl_error($ch);
+    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if(!$curl_err && $http_code == 200 && $raw){
+        $cleaned  = iconv('UTF-8','UTF-8//IGNORE', mb_convert_encoding($raw,'UTF-8','UTF-8'));
+        $trimmed  = trim($cleaned);
+        // Only accept valid JSON with actual profile fields
+        if($trimmed && ($trimmed[0]==='{' || $trimmed[0]==='[')){
+            $decoded = json_decode($trimmed, true);
+            if(is_array($decoded)){
+                if(!empty($decoded['student']) && is_array($decoded['student'])){
+                    $decoded = array_merge($decoded['student'], $decoded);
+                }
+                if(!empty($decoded['program_code'])){
+                    $api_data = $decoded;
+                }
+            }
         }
     }
 }

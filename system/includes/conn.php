@@ -207,7 +207,7 @@ if (!function_exists('safeAddColumns')) {
 // This makes page reloads and API responses execute with 0ms schema overhead.
 if (isset($conn) && $conn) {
     $forceSync = isset($_GET['migrate']) && ($_GET['migrate'] === '1' || $_GET['migrate'] === 'force');
-    $needsSync = $forceSync || empty($_SESSION['cenlearn_schema_synced_v']) || $_SESSION['cenlearn_schema_synced_v'] < 21;
+    $needsSync = $forceSync || empty($_SESSION['cenlearn_schema_synced_v']) || $_SESSION['cenlearn_schema_synced_v'] < 22;
 
     if ($needsSync) {
         // Critical self-heal: guarantee essential columns exist on any database state
@@ -241,13 +241,10 @@ if (isset($conn) && $conn) {
 
 // ── TechnoPal Integration API Configuration ────────────────────────────────
 if (!defined('TECHNOPAL_API_URL')) {
-    define('TECHNOPAL_API_URL', getenv('TECHNOPAL_API_URL') ?: ($_ENV['TECHNOPAL_API_URL'] ?? 'https://s1.bagocitycollege.com/bccweb/api/index.php'));
-}
-if (!defined('TECHNOPAL_LOGIN_URL')) {
-    define('TECHNOPAL_LOGIN_URL', getenv('TECHNOPAL_LOGIN_URL') ?: ($_ENV['TECHNOPAL_LOGIN_URL'] ?? 'https://web.bagocitycollege.com/BCCWeb/TPLoginAPI'));
+    define('TECHNOPAL_API_URL', 'https://s1.bagocitycollege.com/bccweb/api/index.php');
 }
 if (!defined('TECHNOPAL_API_TOKEN')) {
-    define('TECHNOPAL_API_TOKEN', getenv('TECHNOPAL_API_TOKEN') ?: ($_ENV['TECHNOPAL_API_TOKEN'] ?? 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI'));
+    define('TECHNOPAL_API_TOKEN', 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI');
 }
 
 /**
@@ -326,6 +323,8 @@ if (!function_exists('cenlearn_get_live_ice_servers')) {
             }
         }
 
+        // Cache baseline STUN servers so future requests never freeze or lag
+        @file_put_contents($cacheFile, json_encode($iceServers));
         return $iceServers;
     }
 }
