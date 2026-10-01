@@ -1942,6 +1942,17 @@ if ($action === 'submit') {
                       ON DUPLICATE KEY UPDATE score = $scaledScore");
     }
 
+    $practiceIns = (string)($quiz['instructions'] ?? '');
+    if (strpos($practiceIns, 'cenlearn-study-plan ') === 0 && $totalPossible > 0) {
+        $actQ = $conn->query("SELECT study_plan_id FROM study_plan_activities WHERE quiz_id = $quiz_id AND activity_type = 'REASSESSMENT' ORDER BY id DESC LIMIT 1");
+        if ($actQ && ($actRow = $actQ->fetch_assoc()) && intval($actRow['study_plan_id']) > 0) {
+            $postPct = round(($finalScore / $totalPossible) * 100.0, 2);
+            if (function_exists('cenlearn_record_study_plan_outcome')) {
+                cenlearn_record_study_plan_outcome($conn, intval($actRow['study_plan_id']), $postPct);
+            }
+        }
+    }
+
     $isReleased = intval($quiz['scores_released'] ?? 0);
     echo json_encode([
         'success'         => true,

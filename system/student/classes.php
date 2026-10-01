@@ -99,14 +99,14 @@ if (!function_exists('cenlearn_get_exact_subject_code')) {
 }
 
 $studentYear = intval($user['year_level'] ?? 0);
-$activeYearCond = ($studentYear > 0)
-    ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) >= $studentYear)"
-    : "";
 $historyYearCond = ($studentYear > 0)
     ? "OR (c.year_level IS NOT NULL AND c.year_level != '' AND CAST(c.year_level AS UNSIGNED) > 0 AND CAST(c.year_level AS UNSIGNED) < $studentYear)"
     : "";
+$availYearCond = ($studentYear > 0)
+    ? "AND (c.year_level IS NULL OR c.year_level = '' OR c.year_level = 0 OR CAST(c.year_level AS UNSIGNED) = $studentYear)"
+    : "";
 
-// Active classes — show current enrolled classes matching student current year level
+// Active classes — show current enrolled classes
 $my_classes = $conn->query("
     SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last,
            cat.subject AS cat_subject,
@@ -124,7 +124,6 @@ $my_classes = $conn->query("
     WHERE cm.user_code='$uc' AND c.teacher_code!='$uc'
       AND (c.is_archived=0 OR c.is_archived IS NULL)
       AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-      $activeYearCond
     GROUP BY c.id
     ORDER BY c.year_level DESC, cm.joined_at DESC
 ");
@@ -171,7 +170,7 @@ if(!$isGraduated){
           AND (c.is_archived=0 OR c.is_archived IS NULL)
           AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
           AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code='$uc')
-          $activeYearCond
+          $availYearCond
           $extraProg
         ORDER BY c.created_at DESC
     ");

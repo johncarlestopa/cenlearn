@@ -161,6 +161,8 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.2">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { font-family: 'Inter', sans-serif; background: #f0f4f8; margin: 0; color: #1e293b; }
@@ -516,19 +518,41 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .btn-outline:hover { border-color: #10b981; color: #10b981; text-decoration: none; }
 
     /* FULL-SCREEN SPACIOUS ATTENDANCE MODAL */
-    .cr-modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.65); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s; backdrop-filter: blur(5px); padding: 4px; }
-    .cr-modal-overlay.open { opacity: 1; pointer-events: all; }
+    .cr-modal-overlay { 
+      position: fixed; 
+      inset: 0; 
+      top: 0; 
+      left: 0; 
+      width: 100vw; 
+      height: 100vh; 
+      background: rgba(15, 23, 42, 0.68); 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      z-index: 100000 !important; 
+      opacity: 0; 
+      pointer-events: none; 
+      transition: opacity .2s ease; 
+      backdrop-filter: blur(5px); 
+      -webkit-backdrop-filter: blur(5px); 
+      padding: 16px; 
+      box-sizing: border-box; 
+    }
+    .cr-modal-overlay.open { 
+      opacity: 1; 
+      pointer-events: all; 
+    }
     
     .cr-modal { 
       background: #fff; 
-      border-radius: 12px; 
-      width: min(920px, 96vw); 
+      border-radius: 14px; 
+      width: min(960px, 94vw); 
       height: auto;
-      max-height: 92vh; 
+      max-height: 90vh; 
       margin: auto; 
       box-shadow: 0 25px 70px rgba(0,0,0,.35); 
       transform: translateY(6px); 
-      transition: all .25s ease-in-out; 
+      transition: transform .25s ease-in-out, width .2s ease, height .2s ease, border-radius .2s ease; 
       overflow: hidden; 
       display: flex; 
       flex-direction: column; 
@@ -539,11 +563,20 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       max-width: 100vw !important;
       max-height: 100vh !important;
       border-radius: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+    .cr-modal-overlay:has(.is-fullscreen),
+    .cr-modal-overlay.has-fs {
+      padding: 0 !important;
     }
     .cr-modal-overlay.open .cr-modal { transform: translateY(0); }
+    .cr-modal-overlay.open .cr-modal.is-fullscreen { transform: none !important; }
     
-    .cr-modal-body { padding: 10px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; }
-    .cr-modal-foot { padding: 8px 16px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; background: #f8fafc; flex-shrink: 0; }
+    .cr-modal-body { padding: 12px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .cr-modal-foot { padding: 10px 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; background: #f8fafc; flex-shrink: 0; }
     .cr-field { margin-bottom: 4px; }
     .cr-field label { display: block; font-size: 11px; font-weight: 700; color: #374151; margin-bottom: 2px; }
     .cr-fc { width: 100%; padding: 6px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 12px; font-family: 'Inter',sans-serif; background: #fff; font-weight: 600; color: #0f172a; }
@@ -651,7 +684,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     }
   </style>
 </head>
-<body>
+<body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
 <aside class="td-sidebar" id="sidebar">
@@ -665,16 +698,17 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li class="active"><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
     <ul>
       <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
       <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
       <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
       <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
@@ -1224,18 +1258,35 @@ function switchView(view) {
   }
 }
 
-function openModal(id){ document.getElementById(id).classList.add('open'); }
-function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function openModal(id){ 
+  var el = document.getElementById(id);
+  if(el) el.classList.add('open'); 
+}
+function closeModal(id){ 
+  var el = document.getElementById(id);
+  if(el) {
+    el.classList.remove('open'); 
+    el.classList.remove('has-fs');
+    var container = el.querySelector('.cr-modal');
+    if(container) container.classList.remove('is-fullscreen');
+    var icon = document.getElementById('modalFsIcon');
+    if(icon) icon.className = 'fa fa-expand';
+  }
+}
 
 function toggleModalFullscreen() {
   var el = document.getElementById('takeAttModalContainer');
   var icon = document.getElementById('modalFsIcon');
+  var overlay = document.getElementById('takeAttModal');
+  if(!el) return;
   if(el.classList.contains('is-fullscreen')) {
     el.classList.remove('is-fullscreen');
-    icon.className = 'fa fa-expand';
+    if(overlay) overlay.classList.remove('has-fs');
+    if(icon) icon.className = 'fa fa-expand';
   } else {
     el.classList.add('is-fullscreen');
-    icon.className = 'fa fa-compress';
+    if(overlay) overlay.classList.add('has-fs');
+    if(icon) icon.className = 'fa fa-compress';
   }
 }
 

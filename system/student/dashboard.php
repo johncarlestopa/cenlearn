@@ -50,6 +50,7 @@ $historyCount     = count($studyPlanHistory);
 $multiClassData = cenlearn_get_student_multi_class_recommendations($conn, $uc);
 $multiSummary = $multiClassData['overall_summary'] ?? $multiClassData['summary'] ?? [];
 $enrolledClassesPlans = $multiClassData['classes'] ?? [];
+$studyPlanApiOnline = function_exists('_is_ml_service_online') ? _is_ml_service_online() : false;
 
 $studentClassId = intval($_GET['class_id'] ?? $_GET['study_class_id'] ?? 0);
 if (!$studentClassId && !empty($enrolledClassesPlans)) {
@@ -712,8 +713,13 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
               <i class="fa fa-th-large" style="color:#6366f1;"></i> STUDY PLAN &amp; LEARNING RECOMMENDATIONS
             </div>
             <div style="font-size:12px;color:#64748b;margin-top:2px;">
-              AI study plans and adaptive learning recommendations separated per enrolled class and per topic. Select <strong>View Study Plan</strong> on any topic to inspect its schedule and resources.
+              Study plans use missed-quiz evidence for what to review. The schedule (hours, days, and step intensity) comes from the study-plan model when it is online.
             </div>
+            <?php if (!$studyPlanApiOnline): ?>
+            <div style="margin-top:8px;font-size:12px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 10px;">
+              Study-plan model offline. Schedules shown are rule-based until Flask is started on port 5001.
+            </div>
+            <?php endif; ?>
           </div>
         </div>
 
@@ -789,6 +795,12 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   $tNeedClr = $tNeed === 'REMEDIATION' ? '#991b1b' : ($tNeed === 'REINFORCEMENT' ? '#1e40af' : '#065f46');
                   $tNeedBg  = $tNeed === 'REMEDIATION' ? '#fee2e2' : ($tNeed === 'REINFORCEMENT' ? '#dbeafe' : '#d1fae5');
                   $tTrend = $tItem['score_trend'] ?? 'UNAVAILABLE';
+                  $tSource = strtolower((string)($tItem['schedule_source'] ?? ''));
+                  if ($tSource === '') {
+                    $tVer = strtolower((string)($tItem['model_version'] ?? ''));
+                    $tSource = ($tVer !== '' && $tVer !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
+                  }
+                  $isMlSchedule = ($tSource === 'ml');
                 ?>
                 <div style="border:1px solid <?php echo $tPriBorder; ?>;border-radius:10px;padding:12px 16px;background:<?php echo $tPriBg; ?>;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;transition:box-shadow 0.2s;">
                   <div style="flex:1;min-width:240px;">
@@ -800,6 +812,9 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                       </span>
                       <span style="background:#fff;color:<?php echo $tPriClr; ?>;border:1px solid <?php echo $tPriBorder; ?>;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">
                         Priority: <?php echo $tPri; ?>
+                      </span>
+                      <span style="background:<?php echo $isMlSchedule ? '#eef2ff' : '#f1f5f9'; ?>;color:<?php echo $isMlSchedule ? '#3730a3' : '#334155'; ?>;border:1px solid <?php echo $isMlSchedule ? '#c7d2fe' : '#cbd5e1'; ?>;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">
+                        <?php echo $isMlSchedule ? 'ML schedule' : 'Rule-based schedule'; ?>
                       </span>
                       <?php if($tTrend !== 'UNAVAILABLE'): ?>
                       <span style="font-size:11px;color:#475569;font-weight:700;">
@@ -1636,6 +1651,15 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
 
     var tRev = p.teacher_review || {};
     var isTeacherApproved = tRev.teacher_action && ['approved', 'modified'].indexOf(tRev.teacher_action.toLowerCase()) !== -1;
+    var scheduleSource = String(p.schedule_source || '').toLowerCase();
+    if (!scheduleSource) {
+      var modelVersion = String(p.model_version || '').toLowerCase();
+      scheduleSource = (modelVersion && modelVersion !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
+    }
+    var isMlSchedule = scheduleSource === 'ml';
+    var sourceBadge = isMlSchedule
+      ? '<span style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">ML schedule</span>'
+      : '<span style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Rule-based schedule</span>';
 
     var activities = p.day_by_day_plan || [];
     var totalActs = activities.length;
@@ -1659,7 +1683,9 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
             '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
             '    <span style="background:' + needBg + ';color:' + needClr + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Learning Need: ' + need + '</span>' +
             '    <span style="background:' + priBg + ';color:' + priClr + ';border:1px solid ' + priBorder + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Priority: ' + pri + '</span>' +
+            sourceBadge +
             (p.model_confidence ? '    <span style="background:#fff;border:1px solid #cbd5e1;color:#475569;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-pie-chart" style="color:#6366f1;"></i> Confidence: ' + p.model_confidence + '%</span>' : '') +
+            (p.recommended_hours || p.recommended_days ? '    <span style="background:#fff;border:1px solid #cbd5e1;color:#475569;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">' + (p.recommended_hours || '—') + ' hrs/day · ' + (p.recommended_days || '—') + ' days</span>' : '') +
             '  </div>' +
             '  <div>' +
             (isTeacherApproved ? '    <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-check-circle"></i> Teacher-Approved</span>' : '    <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-magic"></i> AI Decision-Support</span>') +

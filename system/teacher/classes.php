@@ -58,6 +58,36 @@ $classes = $conn->query("
 $totalClasses = $classes ? $classes->num_rows : 0;
 $classRows = [];
 if($classes) while($r = $classes->fetch_assoc()) $classRows[] = $r;
+// #region agent log
+$__dbgCards = [];
+foreach ($classRows as $__r) {
+    $__dbgCards[] = [
+        'id' => (int)$__r['id'],
+        'subject' => $__r['subject'] ?? '',
+        'shown' => cenlearn_get_exact_subject_code($__r),
+        'year' => $__r['year_level'] ?? '',
+        'course' => $__r['program_code'] ?? '',
+        'section' => $__r['section'] ?? '',
+        'students' => (int)($__r['student_count'] ?? 0),
+        'school_year' => $__r['school_year'] ?? '',
+        'code' => $__r['class_code'] ?? '',
+    ];
+}
+file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
+    'sessionId' => 'ad624f',
+    'runId' => 'repro8',
+    'hypothesisId' => 'V',
+    'location' => 'system/teacher/classes.php',
+    'message' => 'Classes page rendered for this login',
+    'data' => [
+        'user_code' => $user['user_code'] ?? '',
+        'user_group' => $user['user_group'] ?? '',
+        'department' => $user['department'] ?? '',
+        'cards' => $__dbgCards,
+    ],
+    'timestamp' => (int)round(microtime(true) * 1000),
+], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
+// #endregion
 $totalStudents = (int)($conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
 
 // Archived classes
@@ -164,6 +194,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     *,*::before,*::after{box-sizing:border-box;}
     html,body{margin:0;padding:0;overflow-x:hidden;}
@@ -816,8 +847,9 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       gap: 10px;
     }
   </style>
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.2">
 </head>
-<body>
+<body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside class="t-sidebar" id="sidebar">
   <div class="sb-brand">
@@ -826,29 +858,21 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
     <p>Learning Management System</p>
   </div>
   <nav class="sb-nav">
-    <div class="sb-nav-sec">Main</div>
+    <div class="sb-section">Teacher Menu</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active">
-        <a href="classes"><i class="fa fa-book"></i> Classes</a>
-        <ul class="sb-submenu" id="classSubmenu" style="display: none;">
-          <li><a href="class_view?id=0&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
-          <li><a href="class_view?id=0&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
-          <li><a href="live_class?id=0" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
-          <li><a href="class_view?id=0&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="class_record_detail?id=0" id="subRecord"><i class="fa fa-table"></i> Class Record</a></li>
-        </ul>
-      </li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
-    <div class="sb-nav-sec" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
     <ul>
       <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
       <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
       <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
       <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
@@ -876,7 +900,7 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <button class="btn-primary-t" onclick="openTechnoPalSyncModal()" style="display:inline-flex;align-items:center;gap:7px;padding:9px 16px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;font-size:13.5px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .18s;box-shadow:0 4px 14px rgba(16,185,129,.25);">
+      <button type="button" class="tch-btn-outline" onclick="openTechnoPalSyncModal()">
         <i class="fa fa-refresh" id="btnSyncSpinIcon"></i> Sync from TechnoPal
       </button>
     </div>

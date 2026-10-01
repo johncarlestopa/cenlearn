@@ -32,6 +32,8 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=1.3">
   <style>
     :root {
       --bg-main: #f0f4f8;
@@ -230,7 +232,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
     .img-preview { max-height: 80px; border-radius: 8px; margin-top: 8px; display: none; }
   </style>
 </head>
-<body>
+<body class="tch-ui">
 
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
@@ -243,19 +245,29 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li class="active"><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
+    <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+    <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <ul>
+      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
+      <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+    </ul>
+    <?php endif; ?>
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
       <div class="sb-av"><?php echo $initials; ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
-        <span>Teacher</span>
+        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? ('Dept Head (' . htmlspecialchars($user['department'] ?? '') . ')') : 'Teacher'; ?></span>
       </div>
     </div>
     <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>

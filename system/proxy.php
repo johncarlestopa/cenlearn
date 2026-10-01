@@ -103,6 +103,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         $course_code   = trim($group['course_code'] ?? '');
         $year_lvl      = intval($group['year_level'] ?? 0);
         $sec_name      = trim($group['section_name'] ?? '');
+        $sec_code      = trim($group['section_code'] ?? '');
         $students      = $group['students'] ?? [];
         $sched_codes   = $group['schedule_codes'] ?? [];
 
@@ -113,13 +114,14 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
         $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
 
-        $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $course_code . '||' . $sec_name);
+        $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $year_lvl . '||' . $course_code . '||' . $sec_name . '||' . $sec_code);
         if (!isset($aggregated[$aggKey])) {
             $aggregated[$aggKey] = [
                 'subject_code'        => $norm_subj_code,
                 'subject_description' => $norm_subj_name,
                 'course_code'         => $course_code,
                 'section_name'        => $sec_name,
+                'section_code'        => $sec_code,
                 'year_level_counts'   => [],
                 'schedule_codes'      => [],
                 'students'            => [],
@@ -151,6 +153,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         $subj_name   = $agg['subject_description'];
         $course_code = $agg['course_code'];
         $sec_name    = $agg['section_name'];
+        $sec_code    = trim($agg['section_code'] ?? '');
         $students    = array_values($agg['students']);
         $sched_codes = $agg['schedule_codes'];
 
@@ -167,6 +170,7 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         $subj_name_esc = $conn->real_escape_string($subj_name);
         $course_esc    = $conn->real_escape_string($course_code);
         $sec_esc       = $conn->real_escape_string($sec_name);
+        $sec_code_esc  = $conn->real_escape_string($sec_code);
 
         // 1. Maintain Master Subject Catalog
         $catCheck = $conn->query("
@@ -176,9 +180,11 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
               AND (UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc')) OR UPPER(TRIM(subject)) = UPPER(TRIM('$subj_code_esc')))
             LIMIT 1
         ");
+        $catCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $subj_code));
+        if ($catCode === '') $catCode = 'SUBJ';
+        $catCode = substr($catCode, 0, 16);
+        $catCodeEsc = $conn->real_escape_string($catCode);
         if (!$catCheck || $catCheck->num_rows === 0) {
-            $catCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($subj_code, 0, 8)));
-            $catCodeEsc = $conn->real_escape_string($catCode);
             $conn->query("INSERT IGNORE INTO classes 
                 (class_code, class_name, subject, program_code, teacher_code, is_subject_only, is_archived, created_at)
                 VALUES 
@@ -186,7 +192,9 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         } else {
             $catRow = $catCheck->fetch_assoc();
             $catId = (int)$catRow['id'];
-            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' WHERE id = $catId");
+            $codeTaken = $conn->query("SELECT id FROM classes WHERE class_code = '$catCodeEsc' AND id != $catId LIMIT 1");
+            $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$catCodeEsc'" : '';
+            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' $codeSql WHERE id = $catId");
         }
 
         // 2. Active Class
@@ -201,13 +209,24 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
               )
               AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
               AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
+              AND year_level = $primary_year_lvl
               AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
+              AND (
+                    schedule_json LIKE '%\"section_code\":\"$sec_code_esc\"%'
+                    OR schedule_json IS NULL
+                    OR schedule_json NOT LIKE '%section_code%'
+              )
             LIMIT 1
         ");
 
         $class_id = 0;
         $schedJson = $conn->real_escape_string(json_encode([
             'technopal_schedule_codes' => $sched_codes,
+            'section_code'             => $sec_code,
+            'subject_code'             => $subj_code,
+            'year_level'               => $primary_year_lvl,
+            'course_code'              => $course_code,
+            'section_name'             => $sec_name,
             'synced_at'                => date('Y-m-d H:i:s'),
             'academic_year'            => $ay,
             'semester'                 => $sem,
@@ -282,6 +301,19 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
                 }
 
                 $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$st_code_esc')");
+            }
+            $keepCodes = [];
+            foreach ($students as $stKeep) {
+                $keepCode = trim($stKeep['user_code'] ?? '');
+                if ($keepCode !== '') $keepCodes[] = "'" . $conn->real_escape_string($keepCode) . "'";
+            }
+            if (!empty($keepCodes)) {
+                $conn->query("
+                    DELETE cm FROM class_members cm
+                    JOIN users u ON u.user_code = cm.user_code
+                    WHERE cm.class_id = $class_id AND u.user_group = 'STUDENT'
+                      AND cm.user_code NOT IN (" . implode(',', $keepCodes) . ")
+                ");
             }
         }
     }

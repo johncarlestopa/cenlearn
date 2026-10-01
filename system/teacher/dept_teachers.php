@@ -145,170 +145,72 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Department Teachers</title>
-  <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn.css">
-  <link rel="stylesheet" href="bower_components/datatables.net-bs/css/dataTables.bootstrap.min.css">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.3">
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
-
-    /* Navigation Sidebar */
-    .td-sidebar {
-      position: fixed; top: 0; left: 0; width: 240px; height: 100vh;
-      background: linear-gradient(180deg, #0a1f0f 0%, #0d3320 55%, #065f46 100%);
-      display: flex; flex-direction: column; z-index: 200;
-      transition: transform .25s cubic-bezier(.4,0,.2,1); transform: translateX(-240px);
+    *{box-sizing:border-box;}
+    html,body{margin:0;padding:0;overflow-x:hidden;}
+    body{font-family:'Inter',sans-serif;background:#f0f4f8;color:#1e293b;}
+    .td-sidebar{position:fixed;top:0;left:0;height:100vh;overflow:hidden;z-index:200;transform:translateX(-240px);transition:transform .25s cubic-bezier(.4,0,.2,1);}
+    .td-sidebar.open{transform:translateX(0);}
+    @media(min-width:901px){.td-sidebar{transform:translateX(0);}}
+    .td-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;}
+    @media(min-width:901px){.td-main{margin-left:240px;}}
+    .td-topbar{background:#fff;padding:8px 18px;min-height:52px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;flex-wrap:wrap;gap:8px;}
+    .td-topbar-title h3{font-size:15px;font-weight:700;color:#0f172a;margin:0;}
+    .td-topbar-title p{font-size:11px;color:#64748b;margin:0;}
+    .cl-hamburger{background:none;border:none;font-size:18px;color:#334155;cursor:pointer;padding:6px 10px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:38px;}
+    @media(min-width:901px){.cl-hamburger{display:none;}}
+    .td-content{padding:16px 18px 36px;flex:1;}
+    .top-stats-card{display:grid;grid-template-columns:1fr 1fr 1fr;}
+    .stat-item{display:flex;align-items:center;gap:12px;}
+    .stat-circle{display:flex;align-items:center;justify-content:center;}
+    .filter-tabs-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+    .filter-tabs-row .search-box-modern{flex:1 1 auto;min-width:0;width:100%;max-width:none;}
+    .search-box-modern{position:relative;flex:1;min-width:220px;width:100%;}
+    .search-box-modern input{width:100%;}
+    .search-box-modern i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;}
+    body.tch-ui .filter-tabs-row .search-box-modern{flex:1 1 auto !important;width:100% !important;max-width:none !important;min-width:0 !important;}
+    body.tch-ui .search-box-modern input{width:100% !important;}
+    .crc-actions{justify-content:flex-end;}
+    .sec-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;}
+    .class-row-card{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+    .crc-left{display:flex;align-items:center;min-width:0;flex:1;}
+    .crc-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:800;letter-spacing:.2px;}
+    .crc-info{min-width:0;flex:1;}
+    .crc-title{margin:0 0 6px;font-size:13.5px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .crc-meta-row{display:flex;align-items:center;flex-wrap:wrap;}
+    .crc-actions{display:flex;align-items:center;flex-shrink:0;flex-wrap:wrap;gap:8px;}
+    .code-badge-green,.student-badge-blue{display:inline-flex;align-items:center;gap:6px;}
+    .badge-role-head{display:inline-flex;align-items:center;gap:4px;background:#fef3c7;color:#92400e;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;border:1px solid #fde68a;white-space:nowrap;}
+    .badge-role-teacher{display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;border:1px solid #bae6fd;white-space:nowrap;}
+    .badge-prog-tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;margin-right:3px;}
+    .status-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;}
+    .status-pill.active{background:#dcfce7;color:#15803d;}
+    .status-pill.inactive{background:#fee2e2;color:#b91c1c;}
+    .btn-transfer-head{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:34px;}
+    .btn-transfer-head:hover{background:linear-gradient(135deg,#d97706,#b45309);color:#fff;}
+    .head-now{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#0d9488;font-weight:700;background:#f0fdfa;border:1px solid #ccfbf1;padding:6px 10px;border-radius:8px;}
+    .empty-state{text-align:center;padding:36px 18px;background:#fff;border-radius:12px;border:1px solid #e2e8f0;}
+    footer.td-footer{text-align:center;padding:12px;font-size:11px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;margin-top:auto;}
+    #facultyGrid{display:flex;flex-direction:column;gap:10px;}
+    @media(max-width:768px){
+      body.tch-ui .top-stats-card .stat-item{flex-direction:column !important;text-align:center !important;gap:4px !important;}
+      .stat-circle{margin:0 auto;}
+      .search-box-modern{min-width:100%;width:100%;}
     }
-    .td-sidebar.open { transform: translateX(0); }
-    @media(min-width:901px){ .td-sidebar { transform: translateX(0); } }
-
-    .sb-brand { padding: 22px 20px 18px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 12px; }
-    .sb-logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #10b981, #059669); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; box-shadow: 0 4px 12px rgba(16,185,129,.35); }
-    .sb-brand h2 { font-size: 17px; font-weight: 800; color: #fff; margin: 0; line-height: 1.2; }
-    .sb-brand h2 span { color: #6ee7b7; }
-    .sb-brand p { font-size: 11px; color: rgba(255,255,255,.5); margin: 2px 0 0; }
-
-    .sb-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
-    .sb-section { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: rgba(255,255,255,.4); padding: 0 10px 8px; }
-    .sb-nav ul { list-style: none; padding: 0; margin: 0; }
-    .sb-nav li a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; color: rgba(255,255,255,.75); font-size: 13px; font-weight: 600; text-decoration: none; transition: all .15s; margin-bottom: 2px; }
-    .sb-nav li a:hover { background: rgba(255,255,255,.09); color: #fff; }
-    .sb-nav li.active a { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 3px 10px rgba(245,158,11,.3); }
-
-    .sb-footer { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .sb-user { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .sb-av { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .sb-meta { min-width: 0; }
-    .sb-meta strong { display: block; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sb-meta span { font-size: 10.5px; color: #fcd34d; font-weight: 600; }
-    .sb-out { color: rgba(255,255,255,.5); font-size: 15px; text-decoration: none; padding: 6px; border-radius: 6px; transition: color .15s; }
-    .sb-out:hover { color: #ef4444; }
-
-    /* Layout Main */
-    .td-main { margin-left: 0; min-height: 100vh; display: flex; flex-direction: column; transition: margin-left .25s cubic-bezier(.4,0,.2,1); }
-    @media(min-width:901px){ .td-main { margin-left: 240px; } }
-
-    .td-topbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
-    .td-topbar-title h3 { margin: 0; font-size: 18px; font-weight: 800; color: #0f172a; }
-    .td-topbar-title p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
-    .cl-hamburger { background: none; border: none; font-size: 20px; color: #334155; cursor: pointer; padding: 4px 8px; border-radius: 6px; margin-right: 4px; display: inline-flex; align-items: center; justify-content: center; }
-    @media(min-width:901px){ .cl-hamburger { display: none; } }
-
-    .td-content { padding: 24px 28px; flex: 1; }
-
-    /* Hero Banner */
-    .page-hero {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 60%, #1e1b4b 100%);
-      border-radius: 20px; padding: 26px 32px; color: #fff; margin-bottom: 24px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
-      box-shadow: 0 10px 25px rgba(15,23,42,.12); position: relative; overflow: hidden;
-    }
-    .page-hero::before {
-      content: ''; position: absolute; top: -50px; right: -50px; width: 200px; height: 200px;
-      border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,.2), transparent 70%);
-      pointer-events: none;
-    }
-    .page-hero h2 { font-size: 21px; font-weight: 800; margin: 0 0 6px; display: flex; align-items: center; gap: 10px; }
-    .page-hero p { font-size: 13px; color: #94a3b8; margin: 0; max-width: 650px; line-height: 1.5; }
-    .dept-chip {
-      background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid rgba(245,158,11,.35);
-      padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-
-    /* Stat Cards */
-    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .stat-card {
-      background: #fff; border-radius: 16px; border: 1px solid #e2e8f0;
-      padding: 18px 22px; display: flex; align-items: center; gap: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,.03); transition: transform .2s, box-shadow .2s;
-    }
-    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.06); }
-    .stat-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .stat-icon i { font-size: 20px; color: #fff; }
-    .stat-info strong { display: block; font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1; }
-    .stat-info span { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 4px; display: block; }
-
-    /* Modern Table Card */
-    .table-card {
-      background: #fff; border-radius: 18px; border: 1px solid #e2e8f0;
-      padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.03);
-    }
-    .table-card-hdr {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9; flex-wrap: wrap; gap: 12px;
-    }
-    .table-card-hdr h4 { margin: 0; font-size: 16px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
-
-    .dataTables_wrapper { padding: 0 !important; }
-    .dataTables_wrapper .dataTables_filter { margin-bottom: 14px; }
-    .dataTables_wrapper .dataTables_filter input {
-      border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 7px 14px; font-size: 13px; font-family: 'Inter', sans-serif;
-    }
-    .dataTables_wrapper .dataTables_filter input:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.15); }
-    .dataTables_wrapper .dataTables_length select { border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 5px 10px; font-size: 12.5px; }
-
-    .cl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .cl-table th {
-      background: #f8fafc; color: #475569; font-weight: 700; text-transform: uppercase;
-      font-size: 11px; letter-spacing: .6px; padding: 13px 16px; border-bottom: 2px solid #e2e8f0;
-    }
-    .cl-table td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-    .cl-table tr:hover td { background: #f8fafc; }
-
-    /* Teacher Cell */
-    .teacher-cell { display: flex; align-items: center; gap: 12px; }
-    .t-avatar {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg,#3b82f6,#1d4ed8);
-      color: #fff; display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 800; flex-shrink: 0; box-shadow: 0 2px 6px rgba(37,99,235,.2);
-    }
-    .t-avatar.head-av { background: linear-gradient(135deg,#f59e0b,#d97706); box-shadow: 0 2px 6px rgba(245,158,11,.25); }
-    .t-meta-name { font-size: 14px; font-weight: 700; color: #0f172a; display: block; line-height: 1.25; }
-    .t-meta-sub { font-size: 12px; color: #64748b; margin-top: 2px; display: block; }
-
-    /* Badges */
-    .badge-role-head { display: inline-flex; align-items: center; gap: 5px; background: #fef3c7; color: #92400e; padding: 4px 11px; border-radius: 99px; font-size: 11px; font-weight: 800; border: 1px solid #fde68a; }
-    .badge-role-teacher { display: inline-flex; align-items: center; gap: 5px; background: #e0f2fe; color: #0369a1; padding: 4px 11px; border-radius: 99px; font-size: 11px; font-weight: 800; border: 1px solid #bae6fd; }
-    .badge-prog-tag { display: inline-block; padding: 3px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; margin-right: 4px; }
-    .metric-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; }
-    .metric-pill.blue { background: #eff6ff; color: #1e40af; }
-    .metric-pill.purple { background: #f5f3ff; color: #6d28d9; }
-    .metric-pill.amber { background: #fffbeb; color: #b45309; }
-    .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
-    .status-pill.active { background: #dcfce7; color: #15803d; }
-    .status-pill.inactive { background: #fee2e2; color: #b91c1c; }
-
-    .btn-transfer-head {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
-      white-space: nowrap;
-    }
-    .btn-transfer-head:hover {
-      background: linear-gradient(135deg, #d97706, #b45309);
-      transform: translateY(-1px);
-      color: #fff;
+    @media(max-width:540px){
+      .td-topbar{padding:6px 12px;}
+      .td-content{padding:12px 12px 30px;}
     }
   </style>
 </head>
-<body>
-
+<body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
     <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
@@ -318,22 +220,21 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
     <ul>
-      <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
-      <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
-      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/classes"><i class="fa fa-book"></i> Classes</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/assignments"><i class="fa fa-database"></i> Assignments</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
-
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
     <ul>
-      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
-      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
-      <li class="active"><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
-      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
-      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
+      <li class="active"><a href="<?php echo cenlearn_base_url(); ?>/dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -344,171 +245,123 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
         <span>Dept Head (<?php echo htmlspecialchars($myDept); ?>)</span>
       </div>
     </div>
-    <a href="logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
+    <a href="<?php echo cenlearn_base_url(); ?>/logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
   </div>
 </aside>
-
 <div class="td-main">
   <header class="td-topbar">
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div class="td-topbar-title">
-        <h3>Department Faculty Management</h3>
+        <h3>Department Teachers</h3>
         <p><?php echo htmlspecialchars($deptFullName); ?></p>
       </div>
     </div>
-    <div>
-      <span class="badge-role-head"><i class="fa fa-shield"></i> <?php echo htmlspecialchars($myDept); ?> Department</span>
-    </div>
   </header>
-
   <div class="td-content">
 
-    <!-- Page Hero -->
-    <div class="page-hero">
-      <div>
-        <h2><i class="fa fa-users" style="color:#f59e0b;"></i> <?php echo htmlspecialchars($myDept); ?> Department Faculty</h2>
-        <p>Faculty members actively teaching courses and managing students under <?php echo htmlspecialchars($deptFullName); ?>.</p>
-      </div>
-      <div>
-        <span class="dept-chip">
-          <i class="fa fa-book"></i> <?php echo htmlspecialchars(implode(', ', $assignedPrograms)); ?>
-        </span>
-      </div>
-    </div>
-
-    <!-- Stats -->
-    <div class="stat-grid">
-      <div class="stat-card">
-        <div class="stat-icon" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"><i class="fa fa-users"></i></div>
+    <div class="top-stats-card">
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dcfce7;color:#10b981;"><i class="fa fa-users"></i></div>
         <div class="stat-info">
-          <strong><?php echo $totalFaculty; ?></strong>
           <span>Assigned Faculty</span>
+          <strong style="color:#10b981;"><?php echo $totalFaculty; ?></strong>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fa fa-check-circle"></i></div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dbeafe;color:#3b82f6;"><i class="fa fa-book"></i></div>
         <div class="stat-info">
-          <strong><?php echo $activeFaculty; ?></strong>
-          <span>Active Teachers</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i class="fa fa-book"></i></div>
-        <div class="stat-info">
-          <strong><?php echo $totalClassesAll; ?></strong>
           <span>Classes Handled</span>
+          <strong style="color:#3b82f6;"><?php echo $totalClassesAll; ?></strong>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fa fa-graduation-cap"></i></div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#ffedd5;color:#f59e0b;"><i class="fa fa-graduation-cap"></i></div>
         <div class="stat-info">
-          <strong><?php echo number_format($totalStudentsAll); ?></strong>
-          <span>Total Student Reach</span>
+          <span>Student Reach</span>
+          <strong style="color:#f59e0b;"><?php echo number_format($totalStudentsAll); ?></strong>
         </div>
       </div>
     </div>
 
-    <!-- Faculty Table Card -->
-    <div class="table-card">
-      <div class="table-card-hdr">
-        <h4><i class="fa fa-list" style="color:#3b82f6;"></i> Faculty Roster &amp; Teaching Load</h4>
-        <span style="font-size:12px;color:#64748b;font-weight:600;">Showing <?php echo $totalFaculty; ?> Department Instructors</span>
-      </div>
-      <div class="table-responsive">
-        <table class="cl-table" id="facultyTable" style="width:100%;">
-          <thead>
-            <tr>
-              <th>Faculty Member</th>
-              <th>Role / Position</th>
-              <th>Courses Taught</th>
-              <th>Contact Details</th>
-              <th style="text-align:center;">Active Classes</th>
-              <th style="text-align:center;">Enrolled Students</th>
-              <th style="text-align:center;">Assessments</th>
-              <th style="text-align:center;">Status</th>
-              <th style="text-align:center;">Leadership</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php if(empty($facultyRows)): ?>
-              <tr><td colspan="9" style="text-align:center;padding:28px;color:#94a3b8;">No faculty members found teaching classes in this department.</td></tr>
-            <?php else: ?>
-              <?php
-              foreach($facultyRows as $f):
-                $fn = $f['first_name'] ?? '';
-                $mn = $f['middle_name'] ?? '';
-                $ln = $f['last_name'] ?? '';
-                $fullName = trim("$ln, $fn $mn");
-                $init = strtoupper(($fn ? substr($fn,0,1) : '') . ($ln ? substr($ln,0,1) : '')) ?: 'TC';
-                $isHead = ($f['user_group'] === 'ADMIN');
-                $progsTaught = array_filter(array_map('trim', explode(',', $f['taught_programs'] ?? '')));
-              ?>
-              <tr>
-                <td>
-                  <div class="teacher-cell">
-                    <div class="t-avatar <?php echo $isHead ? 'head-av' : ''; ?>"><?php echo $init; ?></div>
-                    <div>
-                      <strong class="t-meta-name"><?php echo htmlspecialchars($fullName ?: 'Faculty Member'); ?></strong>
-                      <span class="t-meta-sub"><?php echo htmlspecialchars($f['email_address'] ?: 'No email registered'); ?></span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <span class="<?php echo $isHead ? 'badge-role-head' : 'badge-role-teacher'; ?>">
-                    <?php echo $isHead ? '<i class="fa fa-shield"></i> Dept Head' : '<i class="fa fa-user"></i> Faculty Teacher'; ?>
-                  </span>
-                </td>
-                <td>
-                  <?php if(!empty($progsTaught)): ?>
-                    <?php foreach($progsTaught as $pt): ?>
-                      <span class="badge-prog-tag"><?php echo htmlspecialchars($pt); ?></span>
-                    <?php endforeach; ?>
-                  <?php else: ?>
-                    <span class="badge-prog-tag"><?php echo htmlspecialchars($myDept); ?></span>
-                  <?php endif; ?>
-                </td>
-                <td>
-                  <div style="font-size:12.5px;color:#334155;font-weight:600;">
-                    <i class="fa fa-phone" style="color:#94a3b8;margin-right:4px;"></i>
-                    <?php echo htmlspecialchars($f['cp_number'] ?: '—'); ?>
-                  </div>
-                </td>
-                <td style="text-align:center;">
-                  <span class="metric-pill blue"><i class="fa fa-book"></i> <?php echo (int)$f['total_classes']; ?> classes</span>
-                </td>
-                <td style="text-align:center;">
-                  <span class="metric-pill purple"><i class="fa fa-users"></i> <?php echo (int)$f['total_students']; ?> students</span>
-                </td>
-                <td style="text-align:center;">
-                  <span class="metric-pill amber"><i class="fa fa-tasks"></i> <?php echo (int)$f['total_assignments'] + (int)$f['total_quizzes']; ?> items</span>
-                </td>
-                <td style="text-align:center;">
-                  <span class="status-pill <?php echo $f['is_active']==1 ? 'active' : 'inactive'; ?>">
-                    <i class="fa fa-circle" style="font-size:7px;"></i>
-                    <?php echo $f['is_active']==1 ? 'Active' : 'Inactive'; ?>
-                  </span>
-                </td>
-                <td style="text-align:center;white-space:nowrap;">
-                  <?php if ($isHead): ?>
-                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#0d9488;font-weight:700;background:#f0fdfa;border:1px solid #ccfbf1;padding:5px 10px;border-radius:20px;">
-                      <i class="fa fa-check-circle"></i> Current Head
-                    </span>
-                  <?php else: ?>
-                    <button type="button" class="btn-transfer-head" onclick="openTransferHeadModal('<?php echo htmlspecialchars($f['user_code'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars(addslashes($fullName ?: 'Faculty Member'), ENT_QUOTES); ?>')">
-                      <i class="fa fa-exchange"></i> Transfer Leadership
-                    </button>
-                  <?php endif; ?>
-                </td>
-              </tr>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </tbody>
-        </table>
+    <div class="filter-tabs-row">
+      <div class="search-box-modern">
+        <i class="fa fa-search"></i>
+        <input type="text" id="facultySearch" placeholder="Search faculty member..." oninput="filterFaculty()">
       </div>
     </div>
 
-    <!-- Transfer Leadership Modal -->
+    <div class="sec-hdr">
+      <h4 style="font-size:15px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-users" style="color:#10b981;"></i> Department Faculty
+      </h4>
+      <span style="font-size:13px;color:#64748b;font-weight:500;"><?php echo (int)$totalFaculty; ?> member<?php echo (int)$totalFaculty!==1?'s':''; ?></span>
+    </div>
+
+    <div id="facultyGrid">
+      <?php if (empty($facultyRows)): ?>
+        <div class="empty-state">
+          <i class="fa fa-users" style="font-size:28px;color:#cbd5e1;display:block;margin-bottom:8px;"></i>
+          <h4 style="margin:0 0 4px;font-size:14px;font-weight:700;color:#334155;">No faculty found</h4>
+          <p style="margin:0;font-size:12px;color:#64748b;">No faculty members found teaching classes in this department.</p>
+        </div>
+      <?php else: ?>
+        <?php foreach ($facultyRows as $f):
+          $fn = trim($f['first_name'] ?? '');
+          $mn = trim($f['middle_name'] ?? '');
+          $ln = trim($f['last_name'] ?? '');
+          $uc = trim($f['user_code'] ?? '');
+          if (strcasecmp($fn, 'Faculty') === 0 || ($fn === '' && $ln === '')) {
+            $fullName = $uc !== '' ? $uc : 'Faculty Member';
+            $init = strtoupper(substr($uc, 0, 2)) ?: 'TC';
+          } else {
+            $fullName = trim($ln . ($ln !== '' && $fn !== '' ? ', ' : '') . $fn . ($mn !== '' ? ' ' . $mn : ''));
+            $init = strtoupper(($fn !== '' ? substr($fn, 0, 1) : '') . ($ln !== '' ? substr($ln, 0, 1) : '')) ?: 'TC';
+          }
+          $isHead = ($f['user_group'] === 'ADMIN');
+          $progsTaught = array_filter(array_map('trim', explode(',', $f['taught_programs'] ?? '')));
+          $assess = (int)$f['total_assignments'] + (int)$f['total_quizzes'];
+          $searchName = strtolower($fullName . ' ' . ($f['user_code'] ?? '') . ' ' . ($f['taught_programs'] ?? ''));
+        ?>
+        <div class="class-row-card faculty-row" data-name="<?php echo htmlspecialchars($searchName); ?>">
+          <div class="crc-left">
+            <div class="crc-icon" style="<?php echo $isHead ? 'background:#fef3c7;border-color:#fde68a;color:#92400e;' : ''; ?>">
+              <?php echo htmlspecialchars($init); ?>
+            </div>
+            <div class="crc-info">
+              <h5 class="crc-title"><?php echo htmlspecialchars($fullName ?: 'Faculty Member'); ?></h5>
+              <div class="crc-meta-row">
+                <span class="<?php echo $isHead ? 'badge-role-head' : 'badge-role-teacher'; ?>">
+                  <?php echo $isHead ? '<i class="fa fa-shield"></i> Dept Head' : '<i class="fa fa-user"></i> Faculty Teacher'; ?>
+                </span>
+                <?php if (!empty($progsTaught)): foreach ($progsTaught as $pt): ?>
+                  <span class="badge-prog-tag"><?php echo htmlspecialchars($pt); ?></span>
+                <?php endforeach; else: ?>
+                  <span class="badge-prog-tag"><?php echo htmlspecialchars($myDept); ?></span>
+                <?php endif; ?>
+                <span class="code-badge-green"><i class="fa fa-book"></i> <?php echo (int)$f['total_classes']; ?> classes</span>
+                <span class="student-badge-blue"><i class="fa fa-users"></i> <?php echo (int)$f['total_students']; ?> students</span>
+                <span class="status-pill <?php echo $f['is_active']==1 ? 'active' : 'inactive'; ?>">
+                  <i class="fa fa-circle" style="font-size:7px;"></i>
+                  <?php echo $f['is_active']==1 ? 'Active' : 'Inactive'; ?>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="crc-actions">
+            <?php if ($isHead): ?>
+              <span class="head-now"><i class="fa fa-check-circle"></i> Current Head</span>
+            <?php else: ?>
+              <button type="button" class="btn-transfer-head" onclick="openTransferHeadModal('<?php echo htmlspecialchars($f['user_code'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars(addslashes($fullName ?: 'Faculty Member'), ENT_QUOTES); ?>')">
+                <i class="fa fa-exchange"></i> Transfer Leadership
+              </button>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </div>
+
     <div class="modal fade" id="transferHeadModal" tabindex="-1" role="dialog" aria-labelledby="transferHeadModalLabel" aria-hidden="true">
       <div class="modal-dialog" role="document" style="max-width:520px;margin-top:70px;">
         <div class="modal-content" style="border-radius:16px;border:none;box-shadow:0 20px 40px rgba(0,0,0,0.18);overflow:hidden;">
@@ -527,7 +380,6 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
                 Teacher Name
               </div>
             </div>
-
             <div style="background:#fffbeb;border:1px solid #fef3c7;border-left:4px solid #f59e0b;padding:14px;border-radius:8px;margin-bottom:18px;font-size:12.5px;color:#92400e;line-height:1.5;">
               <strong><i class="fa fa-exclamation-triangle"></i> Important Department Head Rule:</strong><br>
               Only <strong>1 Department Head</strong> is permitted per course/department.
@@ -538,7 +390,6 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
                 <li>You will be redirected to the faculty dashboard.</li>
               </ul>
             </div>
-
             <div class="form-group" style="margin-bottom:0;">
               <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:500;font-size:13px;color:#475569;">
                 <input type="checkbox" id="confirmTransferCheck" style="margin-top:3px;transform:scale(1.15);">
@@ -558,29 +409,19 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
     </div>
 
   </div>
-  <footer class="td-footer" style="text-align:center;padding:16px;font-size:12px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;margin-top:auto;">
-    CenLearn &bull; Department Head Faculty Supervision
-  </footer>
+  <footer class="td-footer">CenLearn</footer>
 </div>
-
-<script src="bower_components/jquery/dist/jquery.min.js"></script>
-<script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
-<script src="bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
+<script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
+<script src="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script>
-$(document).ready(function(){
-  $('#facultyTable').DataTable({
-    autoWidth: false,
-    pageLength: 20,
-    language: {
-      search: "_INPUT_",
-      searchPlaceholder: "Search faculty member..."
-    }
+function filterFaculty(){
+  var q = ((document.getElementById('facultySearch') || {}).value || '').toLowerCase().trim();
+  document.querySelectorAll('.faculty-row').forEach(function(row){
+    var name = (row.getAttribute('data-name') || '');
+    row.style.display = (!q || name.indexOf(q) !== -1) ? 'flex' : 'none';
   });
-});
-
+}
 var selectedTransferTeacherCode = '';
-
 function openTransferHeadModal(userCode, teacherName) {
   selectedTransferTeacherCode = userCode;
   $('#modalTargetTeacherName').text(teacherName);
@@ -589,17 +430,14 @@ function openTransferHeadModal(userCode, teacherName) {
   $('#transferErrorMsg').hide().text('');
   $('#transferHeadModal').modal('show');
 }
-
 $('#confirmTransferCheck').on('change', function() {
   $('#btnConfirmTransfer').prop('disabled', !this.checked);
 });
-
 $('#btnConfirmTransfer').on('click', function() {
   if (!selectedTransferTeacherCode) return;
   var $btn = $(this);
   $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
   $('#transferErrorMsg').hide();
-
   $.ajax({
     url: 'dept_teachers',
     type: 'POST',
@@ -619,15 +457,17 @@ $('#btnConfirmTransfer').on('click', function() {
         $('#transferErrorMsg').text(resp.message || 'Failed to transfer leadership. Please try again.').show();
       }
     },
-    error: function(xhr, status, error) {
+    error: function() {
       $btn.prop('disabled', false).html('<i class="fa fa-check"></i> Transfer Leadership Now');
       $('#transferErrorMsg').text('Network or server error while transferring leadership.').show();
     }
   });
 });
-
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
+// #region agent log
+(function(){function cs(sel){var el=document.querySelector(sel);if(!el)return null;var s=getComputedStyle(el);var b=el.getBoundingClientRect();return {display:s.display,pos:s.position,fd:s.flexDirection,t:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height)};}fetch('http://127.0.0.1:7737/ingest/f9b89d07-49f6-48f6-8eae-2306da468630',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ad624f'},body:JSON.stringify({sessionId:'ad624f',runId:'post-fix-4',hypothesisId:'UI6',location:'dept_teachers.php',message:'dept ui layout',data:{w:innerWidth,sidebar:cs('.td-sidebar'),stats:cs('.top-stats-card'),statItem:cs('.stat-item'),search:cs('.search-box-modern input'),filter:cs('.filter-tabs-row'),card:cs('.class-row-card')},timestamp:Date.now()})}).catch(function(){});})();
+// #endregion
 </script>
 </body>
 </html>

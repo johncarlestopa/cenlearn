@@ -231,9 +231,11 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
-  <?php if(!$isTeacher): ?>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <?php if(!$isTeacher): ?>
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-student-ui.css?v=1.2">
+  <?php else: ?>
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=1.2">
   <?php endif; ?>
   <script src="<?php echo cenlearn_base_url(); ?>/plugins/chart.umd.min.js"></script>
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
@@ -1353,7 +1355,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     }
   </style>
 </head>
-<body<?php echo !$isTeacher ? ' class="stu-ui"' : ''; ?>>
+<body class="<?php echo $isTeacher ? 'tch-ui' : 'stu-ui'; ?>">
 
 <!-- SIDEBAR -->
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
@@ -1367,25 +1369,26 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     <p>Learning Management System</p>
   </div>
   <nav class="sb-nav">
-    <div class="sb-nav-sec">Main</div>
+    <div class="sb-section">Teacher Menu</div>
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
-      <li class="active">
-        <a href="classes"><i class="fa fa-book"></i> Classes</a>
-        <ul class="sb-submenu" id="classSubmenu" style="display: block;">
-          <li class="<?php echo $tab==='materials'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=materials" id="subMaterials"><i class="fa fa-folder-open"></i> Materials</a></li>
-          <li class="<?php echo $tab==='classwork'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=classwork" id="subClasswork"><i class="fa fa-tasks"></i> Classwork</a></li>
-          <li><a href="live_class?id=<?php echo $class_id;?>" id="subLiveClass"><i class="fa fa-video-camera"></i> Online Class</a></li>
-          <li class="<?php echo $tab==='performance'?'active':''; ?>"><a href="class_view?id=<?php echo $class_id;?>&tab=performance" id="subPerformance"><i class="fa fa-line-chart"></i> Performance &amp; Analytics</a></li>
-          <li><a href="class_record_detail?id=<?php echo $class_id;?>" id="subRecord"><i class="fa fa-table"></i> Class Record</a></li>
-        </ul>
-      </li>
-      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
+      <li class="active"><a href="classes"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
-      <li><a href="assignments"><i class="fa fa-tasks"></i> Assignments</a></li>
+      <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
+      <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
     </ul>
+    <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
+    <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
+    <ul>
+      <li><a href="dept_overview"><i class="fa fa-tachometer"></i> Department Overview</a></li>
+      <li><a href="dept_classes"><i class="fa fa-folder-open"></i> Records of Classes</a></li>
+      <li><a href="dept_teachers"><i class="fa fa-users"></i> Department Teachers</a></li>
+      <li><a href="dept_students"><i class="fa fa-graduation-cap"></i> Department Students</a></li>
+      <li><a href="dept_reports"><i class="fa fa-bar-chart"></i> Academic Reports</a></li>
+    </ul>
+    <?php endif; ?>
   </nav>
   <div class="sb-footer">
     <div class="sb-user">
@@ -1443,6 +1446,9 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   </div>
   <?php endif; ?>
 
+  <?php if($isTeacher): ?>
+  <?php $tchActiveTab = $tab; include __DIR__ . '/../includes/teacher_class_shell.php'; ?>
+  <?php else: ?>
   <!-- Cover Banner -->
   <div class="cv-cover">
     <div class="cv-cover-dots"></div>
@@ -1521,6 +1527,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-cover-right"></div>
     </div>
   </div>
+  <?php endif; ?>
 
   <!-- Horizontal Navigation Tabs (Students Only) -->
   <?php if(!$isTeacher): ?>
@@ -1882,14 +1889,59 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
-  <?php elseif($tab === 'online' && !$isTeacher): ?>
-  <!-- ═══════════════ ONLINE CLASS TAB (STUDENT) ═══════════════ -->
+  <?php elseif($tab === 'online'): ?>
+  <!-- ═══════════════ ONLINE CLASS TAB ═══════════════ -->
     <?php
     $stuSessions = [];
     $stuSessQ = $conn->query("SELECT id, title, scheduled_at, started_at, ended_at, status FROM live_sessions WHERE class_id=$class_id ORDER BY FIELD(status,'live','scheduled','ended'), COALESCE(started_at, scheduled_at, created_at) DESC LIMIT 50");
     if ($stuSessQ) while ($sr = $stuSessQ->fetch_assoc()) $stuSessions[] = $sr;
     $stuSessCount = count($stuSessions);
     ?>
+    <?php if ($isTeacher): ?>
+    <div class="tch-online-hdr">
+      <h2><i class="fa fa-video-camera"></i> Online Classes</h2>
+      <div class="tch-online-actions">
+        <span class="tch-count-pill"><?php echo $stuSessCount; ?> session<?php echo $stuSessCount !== 1 ? 's' : ''; ?></span>
+        <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa fa-plus"></i> New Session</a>
+      </div>
+    </div>
+
+    <?php if (empty($stuSessions)): ?>
+    <div class="cv-empty">
+      <div class="cv-empty-ring tch-ring-slate"><i class="fa fa-video-camera"></i></div>
+      <h3>No online classes yet</h3>
+      <p>Schedule your first online class.</p>
+      <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa fa-plus"></i> New Session</a>
+    </div>
+    <?php else: ?>
+    <div class="tch-sess-list">
+      <?php foreach ($stuSessions as $ss):
+        $ssStatus = in_array($ss['status'], ['live', 'scheduled', 'ended'], true) ? $ss['status'] : 'ended';
+        $ssWhen = $ss['started_at'] ?: ($ss['scheduled_at'] ?: null);
+        $ssDur = '';
+        if ($ssStatus === 'ended' && $ss['started_at'] && $ss['ended_at']) {
+            $mins = max(0, (int) round((strtotime($ss['ended_at']) - strtotime($ss['started_at'])) / 60));
+            $ssDur = $mins >= 60 ? floor($mins / 60) . 'h ' . ($mins % 60) . 'm' : $mins . ' min';
+        }
+      ?>
+      <div class="tch-sess-card is-<?php echo $ssStatus; ?>">
+        <div class="tch-sess-main">
+          <div class="tch-sess-ic"><i class="fa fa-video-camera"></i></div>
+          <div class="tch-sess-body">
+            <div class="tch-sess-title"><?php echo htmlspecialchars(str_ireplace('Live Class', 'Online Class', $ss['title'] ?: 'Online Class')); ?></div>
+            <div class="tch-sess-meta">
+              <span class="tch-sess-pill <?php echo $ssStatus; ?>"><?php echo $ssStatus === 'live' ? 'Live Now' : ($ssStatus === 'scheduled' ? 'Scheduled' : 'Ended'); ?></span>
+              <?php if ($ssWhen): ?><span><i class="fa fa-calendar"></i><?php echo date('M d, Y g:i A', strtotime($ssWhen)); ?></span><?php endif; ?>
+              <?php if ($ssDur !== ''): ?><span><i class="fa fa-hourglass-half"></i><?php echo $ssDur; ?></span><?php endif; ?>
+            </div>
+          </div>
+        </div>
+        <a href="live_class?id=<?php echo $class_id; ?>" class="btn-green-action"><i class="fa <?php echo $ssStatus === 'live' ? 'fa-sign-in' : 'fa-external-link'; ?>"></i> <?php echo $ssStatus === 'live' ? 'Open Live Room' : 'Manage'; ?></a>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <?php else: ?>
     <div class="stu-live-hdr">
       <h2><i class="fa fa-video-camera"></i> Online Class Sessions</h2>
       <div class="stu-live-actions">
@@ -1943,6 +1995,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       </div>
       <?php endforeach; ?>
     </div>
+    <?php endif; ?>
     <?php endif; ?>
 
   <?php elseif(($tab === 'performance' || $tab === 'grades') && !$isTeacher): ?>

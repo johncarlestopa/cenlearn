@@ -37,6 +37,7 @@ import os
 import re
 import json
 import base64
+from datetime import datetime
 import numpy as np
 import joblib
 import mysql.connector
@@ -99,6 +100,19 @@ def load_model():
 
 # Automatically load models on startup / WSGI import
 load_model()
+
+@app.route("/", methods=["GET"])
+def index():
+    loaded = _study_plan_bundle is not None
+    return jsonify({
+        "service": "CenLearn Study Plan API",
+        "status": "ok",
+        "message": "Flask is running. Use GET /health or POST /study_plan.",
+        "health": "/health",
+        "study_plan": "/study_plan",
+        "study_plan_model_loaded": loaded,
+        "model_version": _study_plan_bundle.get("model_version") if _study_plan_bundle else None,
+    })
 
 @app.route("/health", methods=["GET"])
 def health():
@@ -659,6 +673,174 @@ def _retake_steps(diag):
     return steps
 
 
+STUDY_PLAN_CORE_FEATURES = [
+    "topic_mastery",
+    "recent_score",
+    "quiz_average",
+    "assignment_average",
+    "performance_task_average",
+    "exam_average",
+    "attendance_rate",
+    "completion_rate",
+    "quiz_attempts",
+    "performance_gap",
+    "improvement_rate",
+    "score_trend_num",
+    "engagement_score",
+    "previous_study_plan",
+    "previous_completion_rate",
+    "previous_improvement",
+]
+STUDY_PLAN_EXTRA_FEATURES = [
+    "missed_item_count",
+    "has_linked_module",
+    "quiz_score_pct",
+    "days_since_quiz",
+    "prev_plan_completion",
+]
+
+
+def _days_since(value):
+    if not value:
+        return 14.0
+    parsed = value
+    if isinstance(value, str):
+        try:
+            parsed = datetime.strptime(value[:19], "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            return 14.0
+    try:
+        if getattr(parsed, "tzinfo", None):
+            parsed = parsed.replace(tzinfo=None)
+        return float(max(0, min(365, (datetime.now() - parsed).days)))
+    except Exception:
+        return 14.0
+
+
+def _expected_study_plan_features():
+    if _study_plan_bundle:
+        names = _study_plan_bundle.get("feature_names")
+        if names:
+            return list(names)
+        clf = _study_plan_bundle.get("priority_classifier")
+        n_features = int(getattr(clf, "n_features_in_", 16) or 16)
+        if n_features >= 21:
+            return STUDY_PLAN_CORE_FEATURES + STUDY_PLAN_EXTRA_FEATURES
+        return STUDY_PLAN_CORE_FEATURES
+    return STUDY_PLAN_CORE_FEATURES + STUDY_PLAN_EXTRA_FEATURES
+
+
+def _build_study_plan_features(values):
+    names = _expected_study_plan_features()
+    return np.array([[float(values.get(name, 0.0) or 0.0) for name in names]], dtype=float)
+
+
+def _scale_retake_steps(diag, priority, need, hours, days, gap):
+    """Keep quiz activity types; scale minutes and step count from ML outputs."""
+    steps = _retake_steps(diag)
+    pri = str(priority or "MEDIUM").upper()
+    need_u = str(need or "REINFORCEMENT").upper()
+    hours = float(hours or 2.5)
+    days = int(days or 4)
+    gap = float(gap or 0.0)
+
+    intensity = 1.0
+    if pri == "HIGH" or need_u == "REMEDIATION":
+        intensity = 1.35
+    elif pri == "LOW" and need_u == "ENRICHMENT":
+        intensity = 0.7
+    elif pri == "LOW":
+        intensity = 0.8
+    hour_scale = 0.7 + (min(5.0, max(1.0, hours)) / 5.0) * 0.6
+
+    for step in steps:
+        activity = step.get("activity_type")
+        if activity == "MODULE_REVIEW":
+            base = 40 if diag.get("connected_module") else 10
+        elif activity == "CONCEPT_REVIEW":
+            base = 30
+        else:
+            base = 30
+        step["estimated_minutes"] = int(max(10, min(90, round(base * intensity * hour_scale))))
+
+    extra = []
+    if pri == "HIGH" and need_u == "REMEDIATION":
+        module = diag.get("connected_module")
+        extra.append({
+            "step_badge": "EXTRA DRILL",
+            "activity_type": "TARGETED_PRACTICE",
+            "title": "Second practice round on missed items",
+            "description": "Work another pass on the same missed questions before the practice quiz. The model added this round because the schedule is high-priority remediation.",
+            "estimated_minutes": int(max(20, min(50, round(25 * intensity)))),
+            "module_id": int(module.get("id")) if module else None,
+            "module_title": module.get("title") if module else None,
+            "quiz_id": None,
+            "quiz_title": None,
+            "completed": False,
+        })
+    elif pri == "LOW" and gap < 10:
+        steps = [step for step in steps if step.get("activity_type") != "CONCEPT_REVIEW"]
+
+    steps = steps + extra
+    for index, step in enumerate(steps, start=1):
+        step["step_number"] = index
+        step["day_number"] = min(index, max(1, days))
+        title = re.sub(r"^Step \d+:\s*", "", str(step.get("title") or ""))
+        step["title"] = f"Step {index}: {title}"
+    return steps
+
+
+def _ml_adaptive_recommendation(priority, need, hours, days, prev_out, gap, step_count, reason):
+    if prev_out:
+        p_comp = float(prev_out.get("completion_rate", 0.0) or 0.0)
+        p_post = float(prev_out.get("post_score", 0.0) or 0.0)
+        p_imp = float(prev_out.get("improvement", 0.0) or 0.0)
+        t_achieved = bool(prev_out.get("target_achieved", 0))
+        if p_comp < 50.0:
+            return {
+                "category": "LOW_COMPLETION",
+                "message": f"Previous study plan completion was {p_comp}%. The model kept intensity moderate until the last plan is finished.",
+                "action": "MAINTAIN_CURRENT_LEVEL_WITH_ADHERENCE_SUPPORT",
+            }
+        if t_achieved or p_post >= 80.0:
+            return {
+                "category": "TARGET_ACHIEVED",
+                "message": f"Previous post-assessment reached {p_post}% (+{p_imp} pts). The model shortened the next action.",
+                "action": "PROGRESS_TO_ENRICHMENT",
+            }
+        if p_imp >= 10.0:
+            return {
+                "category": "SIGNIFICANT_IMPROVEMENT",
+                "message": f"Last plan gained +{p_imp} points. A shorter {hours}h/day, {days}-day reinforcement is recommended.",
+                "action": "SHORT_REINFORCEMENT_PLAN",
+            }
+        return {
+            "category": "LOW_LEARNING_GAIN",
+            "message": f"Last plan showed little gain (+{p_imp} pts). The model increased time-on-task to {hours} hours/day for {days} days.",
+            "action": "DIAGNOSTIC_REMEDIATION_AND_CONSULTATION",
+        }
+
+    pri = str(priority or "MEDIUM").upper()
+    need_u = str(need or "REINFORCEMENT").upper()
+    if pri == "HIGH" or need_u == "REMEDIATION":
+        return {
+            "category": "ML_REMEDIATION_SCHEDULE",
+            "message": reason or f"Model schedule: {hours} hours/day for {days} days with {step_count} steps.",
+            "action": "EXTENDED_REVIEW_AND_DOUBLE_PRACTICE",
+        }
+    if pri == "LOW":
+        return {
+            "category": "ML_LIGHT_SCHEDULE",
+            "message": reason or f"Model schedule: {hours} hours/day for {days} days.",
+            "action": "SHORT_REVIEW_AND_RETAKE",
+        }
+    return {
+        "category": "ML_REINFORCEMENT_SCHEDULE",
+        "message": reason or f"Model schedule: {hours} hours/day for {days} days.",
+        "action": "REVIEW_MODULE_AND_RETAKE",
+    }
+
+
 def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_id=None):
     empty = {
         "evidence": False,
@@ -670,12 +852,14 @@ def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_
         "why_low": "Not enough quiz evidence yet. Take a quiz in this class to receive a study plan based on the questions you miss.",
         "missed_items": [],
         "connected_module": None,
+        "days_since_quiz": 14.0,
     }
     row = None
     if quiz_id:
         cur.execute("""
             SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
                    qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   qs.submitted_at,
                    ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
             FROM quizzes q
             JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
@@ -687,6 +871,7 @@ def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_
         cur.execute("""
             SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
                    qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   qs.submitted_at,
                    ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
             FROM quizzes q
             JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
@@ -700,6 +885,7 @@ def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_
         cur.execute("""
             SELECT q.id, q.title, q.module_id, qs.answers, qs.score, qs.total_points,
                    qs.ai_suggested_scores, qs.essay_scores, qs.teacher_overrides,
+                   qs.submitted_at,
                    ROUND(qs.score / NULLIF(qs.total_points, 0) * 100, 1) AS score_pct
             FROM quizzes q
             JOIN quiz_submissions qs ON qs.quiz_id = q.id AND qs.student_code = %s
@@ -788,6 +974,7 @@ def _diagnose_quiz_attempt(cur, class_id, student_code, target_topic=None, quiz_
         "focus_topic": focus,
         "missed_items": missed,
         "connected_module": module,
+        "days_since_quiz": _days_since(row.get("submitted_at")),
     }
     diag["why_low"] = _why_low_text(missed, score, diag["quiz_title"], module)
     return diag
@@ -1104,6 +1291,7 @@ def study_plan():
             "recommended_hours": None,
             "recommended_days": None,
             "schedule": None,
+            "schedule_source": "none",
             "learning_objective": "",
             "reason": diag.get("why_low") or "No scored quiz is on record for this class.",
             "model_version": _study_plan_bundle.get("model_version", "v2.0-adaptive") if _study_plan_bundle else "quiz-diagnosis",
@@ -1149,6 +1337,7 @@ def study_plan():
             "recommended_hours": 0,
             "recommended_days": 0,
             "schedule": "No retake scheduled",
+            "schedule_source": "quiz-diagnosis",
             "learning_objective": f"Keep the {score}% score on {diag.get('quiz_title')}.",
             "reason": diag.get("why_low"),
             "model_confidence": None,
@@ -1288,24 +1477,29 @@ def study_plan():
         0.0, 100.0
     )), 1)
 
-    feature_vector = np.array([[
-        current_mastery,
-        recent_score,
-        q_avg,
-        a_avg,
-        pt_avg,
-        ex_avg,
-        att_rate,
-        comp_rate,
-        f_attempts,
-        perf_gap,
-        imp_rate,
-        trend_num,
-        engagement,
-        has_prev_plan,
-        prev_comp,
-        prev_imp
-    ]], dtype=float)
+    feature_vector = _build_study_plan_features({
+        "topic_mastery": current_mastery,
+        "recent_score": recent_score,
+        "quiz_average": q_avg,
+        "assignment_average": a_avg,
+        "performance_task_average": pt_avg,
+        "exam_average": ex_avg,
+        "attendance_rate": att_rate,
+        "completion_rate": comp_rate,
+        "quiz_attempts": f_attempts,
+        "performance_gap": perf_gap,
+        "improvement_rate": imp_rate,
+        "score_trend_num": trend_num,
+        "engagement_score": engagement,
+        "previous_study_plan": has_prev_plan,
+        "previous_completion_rate": prev_comp,
+        "previous_improvement": prev_imp,
+        "missed_item_count": float(len(diag.get("missed_items") or [])),
+        "has_linked_module": 1.0 if diag.get("connected_module") else 0.0,
+        "quiz_score_pct": float(diag.get("score_pct") or current_mastery),
+        "days_since_quiz": float(diag.get("days_since_quiz") or 14.0),
+        "prev_plan_completion": prev_comp,
+    })
 
     # 4. Predict via Champion ML Model Bundle
     pri_clf = _study_plan_bundle["priority_classifier"]
@@ -1584,12 +1778,13 @@ def study_plan():
     learning_objective = f"Review the missed questions on {diag.get('quiz_title')} and retake it with a score of at least 75%."
     matched_module = diag.get("connected_module")
     matched_quiz = {"id": int(diag["quiz_id"]), "title": diag.get("quiz_title")} if diag.get("quiz_id") else None
-    day_by_day_plan = _retake_steps(diag)
-    adaptive_recommendation = {
-        "category": "QUIZ_RETAKE_PLAN",
-        "message": reason,
-        "action": "REVIEW_MODULE_AND_RETAKE",
-        }
+    day_by_day_plan = _scale_retake_steps(
+        diag, final_priority, final_need, final_hours, final_days, learning_gap
+    )
+    adaptive_recommendation = _ml_adaptive_recommendation(
+        final_priority, final_need, final_hours, final_days, prev_out,
+        learning_gap, len(day_by_day_plan), reason
+    )
 
     response = {
         "success": True,
@@ -1611,9 +1806,10 @@ def study_plan():
         "recommended_hours": final_hours,
         "recommended_days": final_days,
         "schedule": f"{final_hours} hours/day for {final_days} days",
+        "schedule_source": "ml",
         "learning_objective": learning_objective,
         "reason": reason,
-        "model_version": _study_plan_bundle.get("model_version", "v2.0-adaptive"),
+        "model_version": _study_plan_bundle.get("model_version", "v3.0-schedule") if _study_plan_bundle else "quiz-diagnosis",
         "model_confidence": model_conf,
         "confidence_level": "HIGH" if model_conf >= 80.0 else ("MODERATE" if model_conf >= 65.0 else "LOW"),
         "weak_topics": scored_topics,

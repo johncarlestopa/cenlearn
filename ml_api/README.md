@@ -56,13 +56,29 @@ the trained model to `model/risk_model.pkl`.
 > As real outcome data accumulates (pass/fail, grades), you can retrain with
 > actual labels for better accuracy.
 
-### 4. Start the API server
+### 4. Start the API server (needed for student study-plan ML)
+
+XAMPP only starts PHP/MySQL. The study-plan Random Forest runs in Flask on port **5001**.
+
+**Windows / XAMPP:** double-click `ml_api/start_study_plan_api.bat`, or from a terminal:
 
 ```bash
+cd ml_api
 python app.py
 ```
 
-The server runs at `http://127.0.0.1:5001`.
+The server runs at `http://127.0.0.1:5001`. Confirm with `GET http://127.0.0.1:5001/health` (`study_plan_model_loaded` should be true).
+
+If Flask is down, students still get a quiz-based retake plan. The dashboard labels it **Rule-based schedule**.
+
+### 5. Train the study-plan model
+
+```bash
+python study_plan_dataset_builder.py
+python train_study_plan.py
+```
+
+Labels prefer teacher-reviewed hours/days/need and `study_plan_outcomes`. Score-threshold auto-labels are not used for `REAL_LMS` rows.
 
 ---
 
@@ -70,9 +86,11 @@ The server runs at `http://127.0.0.1:5001`.
 
 | Method | Path       | Description                        |
 |--------|------------|------------------------------------|
-| GET    | /health    | Check if server + model are loaded |
-| POST   | /predict   | Predict risk for one student       |
-| POST   | /retrain   | Retrain model without restarting   |
+| GET    | /health             | Check if server + models are loaded |
+| POST   | /predict            | Predict risk for one student        |
+| POST   | /study_plan         | Student study-plan schedule (ML)    |
+| POST   | /retrain            | Retrain risk model                  |
+| POST   | /retrain_study_plan | Rebuild study-plan forests          |
 
 ### POST /predict — example
 

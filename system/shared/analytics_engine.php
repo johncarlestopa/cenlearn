@@ -2784,6 +2784,7 @@ function cenlearn_assemble_quiz_study_plan($conn, $class_id, $student_code, $tar
         'study_plan' => [],
         'weak_topics' => [],
         'model_version' => 'quiz-diagnosis',
+        'schedule_source' => 'rule-based',
         'model_confidence' => null,
         'confidence_level' => null,
         'teacher_review' => [
@@ -2911,30 +2912,32 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
 
     $planData = null;
 
-    // 2. Query Python ML API (Port 5001)
-    $apiPayload = json_encode([
-        'student_class_id' => $cid,
-        'student_code' => $uc,
-        'topic' => $target_topic ?: '',
-        'quiz_id' => intval($quiz_id)
-    ]);
-    $ctx = stream_context_create([
-        'http' => [
-            'method'        => 'POST',
-            'header'        => "Content-Type: application/json\r\nContent-Length: " . strlen($apiPayload) . "\r\n",
-            'content'       => $apiPayload,
-            'timeout'       => defined('ML_API_TIMEOUT') ? ML_API_TIMEOUT : 4,
-            'ignore_errors' => true,
-        ]
-    ]);
-    $raw = @file_get_contents(defined('ML_STUDY_PLAN_URL') ? ML_STUDY_PLAN_URL : 'http://127.0.0.1:5001/study_plan', false, $ctx);
-    if ($raw !== false) {
-        $decoded = json_decode($raw, true);
-        $hasDiagnosis = is_array($decoded) && empty($decoded['error']) && (array_key_exists('why_low', $decoded) || !empty($decoded['focus_topic']));
-        if ($hasDiagnosis) {
-            $planData = $decoded;
-            if (empty($planData['quiz_diagnosis'])) {
-                $planData['focus_topic'] = cenlearn_resolve_specific_topic($planData['focus_topic'] ?? '', $cid, $conn);
+    // 2. Query Python ML API only when the study-plan port is up
+    if (_is_ml_service_online()) {
+        $apiPayload = json_encode([
+            'student_class_id' => $cid,
+            'student_code' => $uc,
+            'topic' => $target_topic ?: '',
+            'quiz_id' => intval($quiz_id)
+        ]);
+        $ctx = stream_context_create([
+            'http' => [
+                'method'        => 'POST',
+                'header'        => "Content-Type: application/json\r\nContent-Length: " . strlen($apiPayload) . "\r\n",
+                'content'       => $apiPayload,
+                'timeout'       => defined('ML_API_TIMEOUT') ? ML_API_TIMEOUT : 4,
+                'ignore_errors' => true,
+            ]
+        ]);
+        $raw = @file_get_contents(defined('ML_STUDY_PLAN_URL') ? ML_STUDY_PLAN_URL : 'http://127.0.0.1:5001/study_plan', false, $ctx);
+        if ($raw !== false) {
+            $decoded = json_decode($raw, true);
+            $hasDiagnosis = is_array($decoded) && empty($decoded['error']) && (array_key_exists('why_low', $decoded) || !empty($decoded['focus_topic']));
+            if ($hasDiagnosis) {
+                $planData = $decoded;
+                if (empty($planData['quiz_diagnosis'])) {
+                    $planData['focus_topic'] = cenlearn_resolve_specific_topic($planData['focus_topic'] ?? '', $cid, $conn);
+                }
             }
         }
     }
@@ -2942,6 +2945,16 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
     // 3. Quiz-answer diagnosis when the study-plan API is unreachable
     if (!$planData) {
         $planData = cenlearn_assemble_quiz_study_plan($conn, $cid, $uc, $target_topic, $quiz_id);
+        $planData['schedule_source'] = 'rule-based';
+        $planData['model_version'] = $planData['model_version'] ?? 'quiz-diagnosis';
+    } else {
+        $modelVersion = strtolower(trim((string)($planData['model_version'] ?? '')));
+        $hasMlSchedule = $modelVersion !== '' && $modelVersion !== 'quiz-diagnosis'
+            && array_key_exists('recommended_hours', $planData)
+            && $planData['recommended_hours'] !== null
+            && array_key_exists('recommended_days', $planData)
+            && $planData['recommended_days'] !== null;
+        $planData['schedule_source'] = $hasMlSchedule ? 'ml' : 'rule-based';
     }
 
     if (array_key_exists('evidence', $planData) && $planData['evidence'] === false) {
@@ -3053,12 +3066,27 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
             is_array($reviewModule) ? ($reviewModule['id'] ?? null) : null
         );
         $planData['practice_quiz'] = $practiceQuiz;
-        $planData['day_by_day_plan'] = cenlearn_retake_steps([
-            'quiz_title' => $planData['connected_quiz']['title'] ?? 'the quiz',
-            'quiz_id' => $practiceQuiz['id'] ?? null,
-            'connected_module' => is_array($reviewModule) ? $reviewModule : null,
-            'why_low' => cenlearn_step2_explanation($missedItems),
-        ]);
+        $keepMlSteps = ($planData['schedule_source'] ?? '') === 'ml'
+            && !empty($planData['day_by_day_plan'])
+            && is_array($planData['day_by_day_plan']);
+        if (!$keepMlSteps) {
+            $planData['day_by_day_plan'] = cenlearn_retake_steps([
+                'quiz_title' => $planData['connected_quiz']['title'] ?? 'the quiz',
+                'quiz_id' => $practiceQuiz['id'] ?? null,
+                'connected_module' => is_array($reviewModule) ? $reviewModule : null,
+                'why_low' => cenlearn_step2_explanation($missedItems),
+            ]);
+            $planData['schedule_source'] = 'rule-based';
+            $planData['model_version'] = $planData['model_version'] ?? 'quiz-diagnosis';
+        } else {
+            foreach ($planData['day_by_day_plan'] as &$step) {
+                if (($step['activity_type'] ?? '') === 'REASSESSMENT' && !empty($practiceQuiz['id'])) {
+                    $step['quiz_id'] = intval($practiceQuiz['id']);
+                    $step['quiz_title'] = $practiceQuiz['title'] ?? ($step['quiz_title'] ?? 'Study plan practice quiz');
+                }
+            }
+            unset($step);
+        }
     }
 
     // 5. Database Persistence in study_plan_records & study_plan_activities
@@ -3165,7 +3193,9 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
                 }
                 $reasonSql = $conn->real_escape_string($planData['reason'] ?? '');
                 $objSql = $conn->real_escape_string($planData['learning_objective'] ?? '');
-                $conn->query("UPDATE study_plan_records SET reason = '$reasonSql', learning_objective = '$objSql' WHERE id = $planRecordId");
+                $mVer = $conn->real_escape_string($planData['model_version'] ?? 'quiz-diagnosis');
+                $mConf = floatval($planData['model_confidence'] ?? 0);
+                $conn->query("UPDATE study_plan_records SET reason = '$reasonSql', learning_objective = '$objSql', model_version = '$mVer', model_confidence = $mConf WHERE id = $planRecordId");
             }
 
             $planData['day_by_day_plan'] = $savedActivities;
@@ -3437,6 +3467,8 @@ function cenlearn_get_student_multi_class_recommendations($conn, $student_code):
                 'quiz_title' => $plan['connected_quiz']['title'] ?? $lq['quiz_title'],
                 'connected_module' => $plan['connected_module'] ?? null,
                 'model_confidence' => (isset($plan['model_confidence']) && $plan['model_confidence'] !== null && $plan['model_confidence'] !== '') ? floatval($plan['model_confidence']) : null,
+                'model_version' => $plan['model_version'] ?? 'quiz-diagnosis',
+                'schedule_source' => $plan['schedule_source'] ?? ((isset($plan['model_version']) && strtolower((string)$plan['model_version']) !== 'quiz-diagnosis') ? 'ml' : 'rule-based'),
                 'teacher_review' => $plan['teacher_review'] ?? [],
                 'study_plan_id' => $plan['study_plan_id'] ?? null,
                 'plan_status' => $plan['plan_status'] ?? 'NOT_STARTED',

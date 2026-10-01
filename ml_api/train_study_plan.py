@@ -60,7 +60,12 @@ FEATURE_COLUMNS = [
     "engagement_score",
     "previous_study_plan",
     "previous_completion_rate",
-    "previous_improvement"
+    "previous_improvement",
+    "missed_item_count",
+    "has_linked_module",
+    "quiz_score_pct",
+    "days_since_quiz",
+    "prev_plan_completion",
 ]
 
 TREND_NUM_MAP = {
@@ -77,7 +82,14 @@ INV_PRIORITY_MAP = {0: "LOW", 1: "MEDIUM", 2: "HIGH"}
 NEED_MAP = {"ENRICHMENT": 0, "REINFORCEMENT": 1, "REMEDIATION": 2}
 INV_NEED_MAP = {0: "ENRICHMENT", 1: "REINFORCEMENT", 2: "REMEDIATION"}
 
-MODEL_VERSION = "v2.0-adaptive"
+MODEL_VERSION = "v3.0-schedule"
+SOURCE_WEIGHT = {
+    "TEACHER_REVIEWED": 4.0,
+    "OUTCOME": 3.0,
+    "REAL_LMS": 1.5,
+    "BENCHMARK": 0.6,
+    "SYNTHETIC": 0.25,
+}
 
 
 def load_and_validate_data():
@@ -113,6 +125,7 @@ def train():
     source_counts = {
         "REAL_LMS": sum(1 for r in data_rows if r.get("data_source") == "REAL_LMS"),
         "TEACHER_REVIEWED": sum(1 for r in data_rows if r.get("data_source") == "TEACHER_REVIEWED"),
+        "OUTCOME": sum(1 for r in data_rows if r.get("data_source") == "OUTCOME"),
         "BENCHMARK": sum(1 for r in data_rows if r.get("data_source") == "BENCHMARK"),
         "SYNTHETIC": sum(1 for r in data_rows if r.get("data_source") == "SYNTHETIC"),
     }
@@ -123,6 +136,7 @@ def train():
     y_need_list = []
     y_hours_list = []
     y_days_list = []
+    weight_list = []
 
     for r in data_rows:
         try:
@@ -147,6 +161,11 @@ def train():
                 float(r.get("previous_study_plan", 0)),
                 float(r.get("previous_completion_rate", 0.0)),
                 float(r.get("previous_improvement", 0.0)),
+                float(r.get("missed_item_count", 0)),
+                float(r.get("has_linked_module", 0)),
+                float(r.get("quiz_score_pct", r.get("recent_score", 70.0))),
+                float(r.get("days_since_quiz", r.get("days_since_last_activity", 7))),
+                float(r.get("prev_plan_completion", r.get("previous_completion_rate", 0.0))),
             ]
 
             p_raw = str(r["priority"]).strip().upper()
@@ -177,6 +196,7 @@ def train():
             y_need_list.append(n_val)
             y_hours_list.append(h_val)
             y_days_list.append(d_val)
+            weight_list.append(SOURCE_WEIGHT.get(str(r.get("data_source") or "").upper(), 0.5))
         except Exception:
             continue
 
@@ -185,11 +205,12 @@ def train():
     y_need = np.array(y_need_list, dtype=int)
     y_hours = np.array(y_hours_list, dtype=float)
     y_days = np.array(y_days_list, dtype=float)
+    sample_weights = np.array(weight_list, dtype=float)
 
     # 1. Stratified Train/Test Split (80% Train, 20% Test)
     # Stratify using y_priority to maintain class representation
-    X_train, X_test, y_p_train, y_p_test, y_n_train, y_n_test, y_h_train, y_h_test, y_d_train, y_d_test = train_test_split(
-        X, y_priority, y_need, y_hours, y_days,
+    X_train, X_test, y_p_train, y_p_test, y_n_train, y_n_test, y_h_train, y_h_test, y_d_train, y_d_test, w_train, w_test = train_test_split(
+        X, y_priority, y_need, y_hours, y_days, sample_weights,
         test_size=0.20, random_state=42, stratify=y_priority
     )
 
@@ -197,7 +218,7 @@ def train():
     priority_clf = RandomForestClassifier(
         n_estimators=150, max_depth=10, random_state=42, class_weight="balanced"
     )
-    priority_clf.fit(X_train, y_p_train)
+    priority_clf.fit(X_train, y_p_train, sample_weight=w_train)
     p_preds = priority_clf.predict(X_test)
 
     p_acc = accuracy_score(y_p_test, p_preds) * 100.0
@@ -213,7 +234,7 @@ def train():
     need_clf = RandomForestClassifier(
         n_estimators=150, max_depth=10, random_state=42, class_weight="balanced"
     )
-    need_clf.fit(X_train, y_n_train)
+    need_clf.fit(X_train, y_n_train, sample_weight=w_train)
     n_preds = need_clf.predict(X_test)
 
     n_acc = accuracy_score(y_n_test, n_preds) * 100.0
@@ -227,7 +248,7 @@ def train():
 
     # 4. Train Recommended Study Hours Regressor (Model C)
     hours_reg = RandomForestRegressor(n_estimators=100, max_depth=8, random_state=42)
-    hours_reg.fit(X_train, y_h_train)
+    hours_reg.fit(X_train, y_h_train, sample_weight=w_train)
     h_preds = hours_reg.predict(X_test)
 
     h_mae = mean_absolute_error(y_h_test, h_preds)
@@ -236,7 +257,7 @@ def train():
 
     # 5. Train Recommended Study Days Regressor (Model D)
     days_reg = RandomForestRegressor(n_estimators=80, max_depth=6, random_state=42)
-    days_reg.fit(X_train, y_d_train)
+    days_reg.fit(X_train, y_d_train, sample_weight=w_train)
     d_preds = days_reg.predict(X_test)
 
     d_mae = mean_absolute_error(y_d_test, d_preds)
@@ -318,9 +339,12 @@ def train():
     print(f"\nUnique Students:\n{unique_students}")
     print(f"\nTopics:\n{unique_topics}")
     print(f"\nTeacher Reviewed:\n{source_counts['TEACHER_REVIEWED']}")
+    print(f"\nOutcome-labeled:\n{source_counts.get('OUTCOME', 0)}")
     print(f"\nREAL LMS:\n{source_counts['REAL_LMS']}")
     print(f"\nBENCHMARK:\n{source_counts['BENCHMARK']}")
     print(f"\nSYNTHETIC:\n{source_counts['SYNTHETIC']}")
+    print("\nNote: high accuracy on BENCHMARK/SYNTHETIC labels is not success.")
+    print("Prefer TEACHER_REVIEWED + OUTCOME counts growing over time.")
 
     print("\n----------------------------------------")
     print("Priority Model:")

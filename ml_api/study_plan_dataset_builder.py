@@ -20,6 +20,7 @@ Strict Data Quality Standards:
 
 import os
 import csv
+from datetime import datetime
 import numpy as np
 import mysql.connector
 from config import DB_CONFIG
@@ -55,6 +56,11 @@ CSV_HEADERS = [
     "previous_completion_rate",
     "previous_post_assessment",
     "previous_improvement",
+    "missed_item_count",
+    "has_linked_module",
+    "quiz_score_pct",
+    "days_since_quiz",
+    "prev_plan_completion",
     "teacher_reviewed",
     "teacher_decision",
     "teacher_learning_need",
@@ -124,6 +130,42 @@ def normalize_learning_need(raw, priority="MEDIUM"):
     elif priority == "LOW":
         return "ENRICHMENT"
     return "REINFORCEMENT"
+
+
+GENERIC_TOPIC_NAMES = {
+    "general", "general subject concepts", "general concepts",
+    "general course concepts", "quiz", "quiz 1", "quiz 2", "exam",
+    "default", "uncategorized", "",
+}
+
+
+def days_since_value(value, default=14.0):
+    if not value:
+        return default
+    parsed = value
+    if isinstance(value, str):
+        try:
+            parsed = datetime.strptime(value[:19], "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            return default
+    try:
+        if getattr(parsed, "tzinfo", None):
+            parsed = parsed.replace(tzinfo=None)
+        return float(max(0, min(365, (datetime.now() - parsed).days)))
+    except Exception:
+        return default
+
+
+def product_feature_defaults(score_pct, missed=None, has_module=1, days_since=7, prev_comp=0.0):
+    if missed is None:
+        missed = max(0, int(round((100.0 - float(score_pct or 0)) / 12.0)))
+    return {
+        "missed_item_count": int(max(0, missed)),
+        "has_linked_module": 1 if has_module else 0,
+        "quiz_score_pct": sanitize_pct(score_pct),
+        "days_since_quiz": float(np.clip(days_since, 0, 365)),
+        "prev_plan_completion": sanitize_pct(prev_comp, 0.0),
+    }
 
 
 def calculate_score_trend(recent_score, previous_score):
@@ -245,6 +287,7 @@ def load_benchmark_dataset():
 
             rec_hours = round(float(np.clip(float(r.get("Recommended_Study_Hours_Per_Day", 2.5)), 0.5, 6.0)), 1)
             rec_days = int(np.clip(sanitize_int(r.get("Recommended_Study_Days_Per_Week", 4), 1, 4), 1, 7))
+            extras = product_feature_defaults(topic_score, None, 1, days_since, 0.0)
 
             rows.append({
                 "student_id": idx,
@@ -273,6 +316,11 @@ def load_benchmark_dataset():
                 "previous_completion_rate": 0.0,
                 "previous_post_assessment": 0.0,
                 "previous_improvement": 0.0,
+                "missed_item_count": extras["missed_item_count"],
+                "has_linked_module": extras["has_linked_module"],
+                "quiz_score_pct": extras["quiz_score_pct"],
+                "days_since_quiz": extras["days_since_quiz"],
+                "prev_plan_completion": extras["prev_plan_completion"],
                 "teacher_reviewed": 0,
                 "teacher_decision": "NONE",
                 "teacher_learning_need": "NONE",
@@ -318,9 +366,10 @@ def load_real_lms_records():
             key = (int(tr["class_id"]), str(tr["student_code"]).strip(), str(tr["topic"]).strip().lower())
             teacher_reviews[key] = tr
 
-        # 2. Fetch student historical study plan outcomes
+        # 2. Fetch student historical study plan outcomes (schedule that preceded a real gain)
         cur.execute("""
             SELECT spr.student_code, spr.class_id, spr.topic_name,
+                   spr.priority, spr.learning_need, spr.recommended_hours, spr.recommended_days,
                    spo.pre_score, spo.post_score, spo.improvement, spo.completion_rate, spo.target_achieved
             FROM study_plan_records spr
             JOIN study_plan_outcomes spo ON spr.id = spo.study_plan_id
@@ -426,6 +475,26 @@ def load_real_lms_records():
             WHERE tp.total_points_available > 0
         """)
         db_records = cur.fetchall()
+
+        cur.execute("""
+            SELECT qs.student_code, q.class_id, qs.quiz_id, qs.score, qs.total_points, qs.submitted_at
+            FROM quiz_submissions qs
+            JOIN quizzes q ON qs.quiz_id = q.id
+            WHERE qs.total_points > 0
+            ORDER BY qs.submitted_at DESC
+        """)
+        latest_quiz = {}
+        for qrow in cur.fetchall() or []:
+            qkey = (str(qrow["student_code"]).strip(), int(qrow["class_id"]))
+            if qkey not in latest_quiz:
+                latest_quiz[qkey] = qrow
+
+        cur.execute("SELECT quiz_id, COUNT(*) AS cnt FROM quiz_questions GROUP BY quiz_id")
+        question_counts = {int(r["quiz_id"]): int(r["cnt"]) for r in (cur.fetchall() or [])}
+
+        cur.execute("SELECT class_id, COUNT(*) AS cnt FROM class_modules GROUP BY class_id")
+        module_counts = {int(r["class_id"]): int(r["cnt"]) for r in (cur.fetchall() or [])}
+
         cur.close()
         conn.close()
 
@@ -490,10 +559,41 @@ def load_real_lms_records():
                 prev_post = 0.0
                 prev_imp = 0.0
 
-            # Teacher review check
+            latest = latest_quiz.get((sc, cid))
+            if latest:
+                qcnt = question_counts.get(int(latest["quiz_id"]), 8)
+                score_frac = float(latest["score"] or 0) / max(1.0, float(latest["total_points"] or 1))
+                missed_item_count = max(0, int(round(qcnt * (1.0 - score_frac))))
+                quiz_score_pct = sanitize_pct(score_frac * 100.0)
+                days_since_quiz = days_since_value(latest.get("submitted_at"), 7.0)
+            else:
+                missed_item_count = max(0, int(round((100.0 - float(recent_score or 0)) / 12.0)))
+                quiz_score_pct = sanitize_pct(recent_score)
+                days_since_quiz = days_since_value(rec.get("last_attempt"), 14.0)
+            has_linked_module = 1 if module_counts.get(cid, 0) > 0 else 0
+            extras = product_feature_defaults(
+                quiz_score_pct, missed_item_count, has_linked_module, days_since_quiz, prev_comp
+            )
+
+            # Teacher review check — only genuine teacher_* fields, not auto-predicted copies
             t_key = (cid, sc, topic.lower())
-            if t_key in teacher_reviews:
-                tr = teacher_reviews[t_key]
+            tr = teacher_reviews.get(t_key)
+            t_act = str((tr or {}).get("teacher_action") or "").lower()
+            has_teacher_label = bool(
+                tr
+                and t_act in ("approved", "modified")
+                and (tr.get("teacher_hours") or tr.get("teacher_priority") or tr.get("teacher_learning_need"))
+            )
+            usable_outcome = bool(
+                prev_outcome
+                and (
+                    float(prev_outcome.get("improvement") or 0) > 0
+                    or int(prev_outcome.get("target_achieved") or 0) == 1
+                )
+                and (prev_outcome.get("priority") or prev_outcome.get("recommended_hours"))
+            )
+
+            if has_teacher_label:
                 teacher_reviewed = 1
                 teacher_decision = str(tr.get("teacher_action") or "approved").upper()
                 teacher_p = normalize_priority(tr.get("teacher_priority") or "MEDIUM")
@@ -503,29 +603,21 @@ def load_real_lms_records():
                 rec_hours = float(tr.get("teacher_hours") or 2.5)
                 rec_days = int(tr.get("teacher_days") or 4)
                 data_source = "TEACHER_REVIEWED"
-            else:
+            elif usable_outcome:
                 teacher_reviewed = 0
                 teacher_decision = "NONE"
                 teacher_p = "NONE"
                 teacher_n = "NONE"
-                data_source = "REAL_LMS"
+                priority = normalize_priority(prev_outcome.get("priority") or "MEDIUM")
+                learning_need = normalize_learning_need(prev_outcome.get("learning_need") or "", priority)
+                rec_hours = float(prev_outcome.get("recommended_hours") or 2.5)
+                rec_days = int(prev_outcome.get("recommended_days") or 4)
+                data_source = "OUTCOME"
+            else:
+                continue
 
-                # Multi-signal performance-based initial labeling
-                if mastery < 65.0 or perf_gap > 18.0:
-                    priority = "HIGH"
-                    learning_need = "REMEDIATION"
-                    rec_hours = 3.5
-                    rec_days = 5
-                elif mastery < 80.0 or perf_gap > 4.0:
-                    priority = "MEDIUM"
-                    learning_need = "REINFORCEMENT"
-                    rec_hours = 2.5
-                    rec_days = 4
-                else:
-                    priority = "LOW"
-                    learning_need = "ENRICHMENT"
-                    rec_hours = 1.5
-                    rec_days = 3
+            if topic.lower() in GENERIC_TOPIC_NAMES and data_source not in ("TEACHER_REVIEWED", "OUTCOME"):
+                continue
 
             lms_rows.append({
                 "student_id": stu_id,
@@ -554,6 +646,11 @@ def load_real_lms_records():
                 "previous_completion_rate": prev_comp,
                 "previous_post_assessment": prev_post,
                 "previous_improvement": prev_imp,
+                "missed_item_count": extras["missed_item_count"],
+                "has_linked_module": extras["has_linked_module"],
+                "quiz_score_pct": extras["quiz_score_pct"],
+                "days_since_quiz": extras["days_since_quiz"],
+                "prev_plan_completion": extras["prev_plan_completion"],
                 "teacher_reviewed": teacher_reviewed,
                 "teacher_decision": teacher_decision,
                 "teacher_learning_need": teacher_n,
@@ -570,7 +667,7 @@ def load_real_lms_records():
     return lms_rows
 
 
-def generate_synthetic_records(count=120):
+def generate_synthetic_records(count=40):
     """
     Generates controlled, realistic synthetic records covering under-represented educational edge cases:
     1. High-performing students (85-98%) qualifying for ENRICHMENT (low priority)
@@ -662,6 +759,9 @@ def generate_synthetic_records(count=120):
             (0.35 * att_rate) + (0.30 * quiz_avg) + (0.25 * assign_avg) + (0.10 * comp_rate),
             0.0, 100.0
         )), 1)
+        extras = product_feature_defaults(
+            topic_score, None, 1, int(np.random.choice([1, 2, 3, 5])), prev_comp
+        )
 
         synthetic_rows.append({
             "student_id": 9000 + i,
@@ -690,6 +790,11 @@ def generate_synthetic_records(count=120):
             "previous_completion_rate": prev_comp,
             "previous_post_assessment": prev_post,
             "previous_improvement": prev_imp,
+            "missed_item_count": extras["missed_item_count"],
+            "has_linked_module": extras["has_linked_module"],
+            "quiz_score_pct": extras["quiz_score_pct"],
+            "days_since_quiz": extras["days_since_quiz"],
+            "prev_plan_completion": extras["prev_plan_completion"],
             "teacher_reviewed": 0,
             "teacher_decision": "NONE",
             "teacher_learning_need": "NONE",
@@ -717,15 +822,17 @@ def build_training_dataset():
     lms_rows = load_real_lms_records()
     real_lms_count = sum(1 for r in lms_rows if r["data_source"] == "REAL_LMS")
     teacher_rev_count = sum(1 for r in lms_rows if r["data_source"] == "TEACHER_REVIEWED")
+    outcome_count = sum(1 for r in lms_rows if r["data_source"] == "OUTCOME")
     print(f"Loaded Real LMS records: {real_lms_count}")
     print(f"Loaded Teacher-Reviewed records: {teacher_rev_count}")
+    print(f"Loaded Outcome-labeled records: {outcome_count}")
 
     # 2. Load benchmark dataset (1,200 unique students)
     bench_rows = load_benchmark_dataset()
     print(f"Loaded Benchmark records: {len(bench_rows)}")
 
     # 3. Generate controlled synthetic edge-cases
-    synth_rows = generate_synthetic_records(count=120)
+    synth_rows = generate_synthetic_records(count=40)
     print(f"Generated Synthetic records: {len(synth_rows)}")
 
     all_rows = lms_rows + bench_rows + synth_rows
@@ -759,6 +866,15 @@ def build_training_dataset():
         r["topic_mastery"] = sanitize_pct(r["topic_mastery"])
         r["recommended_hours"] = float(np.clip(r["recommended_hours"], 0.5, 6.0))
         r["recommended_days"] = int(np.clip(r["recommended_days"], 1, 7))
+        extras = product_feature_defaults(
+            r.get("quiz_score_pct", r.get("recent_score", 70)),
+            r.get("missed_item_count"),
+            r.get("has_linked_module", 1),
+            r.get("days_since_quiz", r.get("days_since_last_activity", 7)),
+            r.get("prev_plan_completion", r.get("previous_completion_rate", 0)),
+        )
+        for key, value in extras.items():
+            r.setdefault(key, value)
 
         cleaned.append(r)
 
@@ -778,6 +894,7 @@ def build_training_dataset():
     source_counts = {
         "REAL_LMS": sum(1 for r in cleaned if r["data_source"] == "REAL_LMS"),
         "TEACHER_REVIEWED": sum(1 for r in cleaned if r["data_source"] == "TEACHER_REVIEWED"),
+        "OUTCOME": sum(1 for r in cleaned if r["data_source"] == "OUTCOME"),
         "BENCHMARK": sum(1 for r in cleaned if r["data_source"] == "BENCHMARK"),
         "SYNTHETIC": sum(1 for r in cleaned if r["data_source"] == "SYNTHETIC"),
     }
@@ -798,6 +915,7 @@ def build_training_dataset():
     print(f"Unique Topics:           {stats['unique_topics']}")
     print(f"Real LMS Records:        {source_counts['REAL_LMS']}")
     print(f"Teacher-Reviewed:        {source_counts['TEACHER_REVIEWED']}")
+    print(f"Outcome-labeled:         {source_counts['OUTCOME']}")
     print(f"Benchmark Records:       {source_counts['BENCHMARK']}")
     print(f"Synthetic Records:       {source_counts['SYNTHETIC']}")
     print(f"Duplicates Dropped:      {dropped_duplicates}")

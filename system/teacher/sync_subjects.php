@@ -3,18 +3,20 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 include __DIR__ . '/../includes/conn.php';
 include_once __DIR__ . '/../includes/programs.php';
 
-header('Content-Type: application/json; charset=utf-8');
+if (!defined('CENLEARN_SYNC_LIB_ONLY')) {
+    header('Content-Type: application/json; charset=utf-8');
 
-if (empty($_SESSION['user'])) {
-    echo json_encode(['success' => false, 'msg' => 'Authentication required. Please log in.']);
-    exit;
-}
+    if (empty($_SESSION['user'])) {
+        echo json_encode(['success' => false, 'msg' => 'Authentication required. Please log in.']);
+        exit;
+    }
 
-$user = $_SESSION['user'];
-$role = strtoupper($user['user_group'] ?? '');
-if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
-    echo json_encode(['success' => false, 'msg' => 'Access denied. Only faculty and administrators can sync subjects.']);
-    exit;
+    $user = $_SESSION['user'];
+    $role = strtoupper($user['user_group'] ?? '');
+    if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
+        echo json_encode(['success' => false, 'msg' => 'Access denied. Only faculty and administrators can sync subjects.']);
+        exit;
+    }
 }
 
 if (!defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) {
@@ -101,13 +103,45 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
     }
 
     $tc_esc = $conn->real_escape_string($teacher_code);
+    $codeCol = $conn->query("SHOW COLUMNS FROM classes LIKE 'class_code'");
+    if ($codeCol && ($codeColRow = $codeCol->fetch_assoc()) && preg_match('/varchar\((\d+)\)/i', (string)$codeColRow['Type'], $codeLen) && (int)$codeLen[1] < 50) {
+        $conn->query("ALTER TABLE classes MODIFY class_code varchar(50) NOT NULL");
+    }
     $ay_esc = $conn->real_escape_string($ay);
+
+    // Ensure faculty account exists in users table and has department assigned
+    $checkTeacher = $conn->query("SELECT id, user_code, department, first_name, last_name FROM users WHERE UPPER(TRIM(user_code)) = UPPER(TRIM('$tc_esc')) LIMIT 1");
+    $firstCourse = !empty($groups[0]['course_code']) ? trim($groups[0]['course_code']) : '';
+    $tDept = function_exists('get_department_for_program') ? get_department_for_program($firstCourse) : '';
+    $tDeptEsc = $conn->real_escape_string($tDept);
+    if (!$checkTeacher || $checkTeacher->num_rows === 0) {
+        $defaultPw = $conn->real_escape_string(password_hash($teacher_code, PASSWORD_DEFAULT));
+        $conn->query("
+            INSERT INTO users 
+            (user_code, password_hash, first_name, last_name, department, user_group, is_active, api_cached_at)
+            VALUES 
+            ('$tc_esc', '$defaultPw', 'Faculty', '$tc_esc', '$tDeptEsc', 'TEACHER', 1, NOW())
+        ");
+    } else {
+        $tRow = $checkTeacher->fetch_assoc();
+        $updates = [];
+        if (empty($tRow['department']) && $tDept !== '') {
+            $updates[] = "department = '$tDeptEsc'";
+        }
+        if (trim(($tRow['first_name'] ?? '') . ($tRow['last_name'] ?? '')) === '') {
+            $updates[] = "first_name = 'Faculty', last_name = '$tc_esc'";
+        }
+        if (!empty($updates)) {
+            $conn->query("UPDATE users SET " . implode(', ', $updates) . " WHERE id = " . (int)$tRow['id']);
+        }
+    }
 
     $createdClassesCount = 0;
     $updatedClassesCount = 0;
     $totalEnrolledCount  = 0;
     $archivedOldCount    = 0;
     $syncedDetails       = [];
+    $claimedClassIds     = [];
 
     // Auto-Archive Previous Academic Year Subjects for this teacher
     if ($archiveOld && !empty($groups)) {
@@ -140,6 +174,60 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
 
+    // ── Build Section Dictionary to Accurately Resolve Schedule Codes ──
+    // TechnoPal schedule codes embed the true section code: 3 digits term + 3 digits section code + subject code
+    // (e.g. "043057DM  107" -> term "043", section code "057" = IS 2-A).
+    $sectionDict = [
+        '058' => ['course_code' => 'IS', 'year_level' => 1, 'section_name' => 'A'],
+        '063' => ['course_code' => 'IS', 'year_level' => 1, 'section_name' => 'B'],
+        '057' => ['course_code' => 'IS', 'year_level' => 2, 'section_name' => 'A'],
+        '056' => ['course_code' => 'IS', 'year_level' => 2, 'section_name' => 'B'],
+        '062' => ['course_code' => 'IS', 'year_level' => 3, 'section_name' => 'A'],
+        '061' => ['course_code' => 'IS', 'year_level' => 3, 'section_name' => 'B'],
+        '060' => ['course_code' => 'IS', 'year_level' => 4, 'section_name' => 'A'],
+        '059' => ['course_code' => 'IS', 'year_level' => 4, 'section_name' => 'B'],
+    ];
+
+    // Supplement from API groups with primary student rosters
+    foreach ($groups as $g) {
+        $sc = trim($g['section_code'] ?? '');
+        $sn = trim($g['section_name'] ?? '');
+        $yl = intval($g['year_level'] ?? 0);
+        $cc = trim($g['course_code'] ?? '');
+        $stCount = count($g['students'] ?? []);
+        if ($sc !== '' && $yl > 0 && $stCount > 5) {
+            if (!isset($sectionDict[$sc]) || $stCount > ($sectionDict[$sc]['student_count'] ?? 0)) {
+                $sectionDict[$sc] = [
+                    'course_code'   => $cc,
+                    'year_level'    => $yl,
+                    'section_name'  => $sn,
+                    'section_code'  => $sc,
+                    'student_count' => $stCount,
+                ];
+            }
+        }
+    }
+
+    // Supplement from database classes with established section metadata
+    $dbSecQ = $conn->query("
+        SELECT DISTINCT program_code, year_level, section,
+               JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.section_code')) as sc
+        FROM classes
+        WHERE schedule_json LIKE '%\"section_code\"%'
+          AND year_level > 0 AND section != ''
+    ");
+    while ($dbSecRow = $dbSecQ->fetch_assoc()) {
+        $sc = trim($dbSecRow['sc'] ?? '');
+        if ($sc !== '' && !isset($sectionDict[$sc])) {
+            $sectionDict[$sc] = [
+                'course_code'   => trim($dbSecRow['program_code']),
+                'year_level'    => intval($dbSecRow['year_level']),
+                'section_name'  => trim($dbSecRow['section']),
+                'section_code'  => $sc,
+            ];
+        }
+    }
+
     // Aggregate & Unify TechnoPal Groups by (subject_code, subject_description, course_code, section_name)
     // Irregular students often cause TechnoPal to split groups. Aggregating brings all students into the correct unified class.
     $aggregated = [];
@@ -149,6 +237,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $course_code   = trim($group['course_code'] ?? '');
         $year_lvl      = intval($group['year_level'] ?? 0);
         $sec_name      = trim($group['section_name'] ?? '');
+        $sec_code      = trim($group['section_code'] ?? '');
         $students      = $group['students'] ?? [];
         $sched_codes   = $group['schedule_codes'] ?? [];
 
@@ -160,22 +249,43 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $norm_subj_code = preg_replace('/\s+/', ' ', $raw_subj_code);
         $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
 
-        $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $course_code . '||' . $sec_name);
+        // Resolve true section info from schedule_code (fixes irregular student groups distorting section or year level)
+        $resolvedSecCode = $sec_code;
+        $resolvedSecName = $sec_name;
+        $resolvedYear    = $year_lvl;
+        $resolvedCourse  = $course_code;
+
+        foreach ($sched_codes as $sc) {
+            if (preg_match('/^\d{3}(\d{3})(.*)$/', trim($sc), $m)) {
+                $extracted = $m[1];
+                if (isset($sectionDict[$extracted])) {
+                    $resolvedSecCode = $extracted;
+                    $resolvedSecName = $sectionDict[$extracted]['section_name'];
+                    $resolvedYear    = (int)$sectionDict[$extracted]['year_level'];
+                    $resolvedCourse  = $sectionDict[$extracted]['course_code'];
+                    break;
+                }
+            }
+        }
+
+        // One class per subject code, resolved year level, course, section, and section code.
+        $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $resolvedYear . '||' . $resolvedCourse . '||' . $resolvedSecName . '||' . $resolvedSecCode);
         if (!isset($aggregated[$aggKey])) {
             $aggregated[$aggKey] = [
                 'subject_code'        => $norm_subj_code,
                 'subject_description' => $norm_subj_name,
-                'course_code'         => $course_code,
-                'section_name'        => $sec_name,
+                'course_code'         => $resolvedCourse,
+                'section_name'        => $resolvedSecName,
+                'section_code'        => $resolvedSecCode,
                 'year_level_counts'   => [],
                 'schedule_codes'      => [],
                 'students'            => [],
             ];
         }
 
-        if ($year_lvl > 0) {
+        if ($resolvedYear > 0) {
             $count = count($students) ?: 1;
-            $aggregated[$aggKey]['year_level_counts'][$year_lvl] = ($aggregated[$aggKey]['year_level_counts'][$year_lvl] ?? 0) + $count;
+            $aggregated[$aggKey]['year_level_counts'][$resolvedYear] = ($aggregated[$aggKey]['year_level_counts'][$resolvedYear] ?? 0) + $count;
         }
 
         foreach ($sched_codes as $sc) {
@@ -187,7 +297,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         foreach ($students as $st) {
             $st_code = trim($st['user_code'] ?? '');
             if (!empty($st_code)) {
-                $st['group_year_level'] = $year_lvl;
+                $st['group_year_level'] = $resolvedYear;
                 $aggregated[$aggKey]['students'][$st_code] = $st;
             }
         }
@@ -198,6 +308,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $subj_name   = $agg['subject_description'];
         $course_code = $agg['course_code'];
         $sec_name    = $agg['section_name'];
+        $sec_code    = trim($agg['section_code'] ?? '');
         $students    = array_values($agg['students']);
         $sched_codes = $agg['schedule_codes'];
 
@@ -224,9 +335,11 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
               AND (UPPER(TRIM(class_name)) = UPPER(TRIM('$subj_name_esc')) OR UPPER(TRIM(subject)) = UPPER(TRIM('$subj_code_esc')))
             LIMIT 1
         ");
+        $catCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $subj_code));
+        if ($catCode === '') $catCode = 'SUBJ';
+        $catCode = substr($catCode, 0, 16);
+        $catCodeEsc = $conn->real_escape_string($catCode);
         if (!$catCheck || $catCheck->num_rows === 0) {
-            $catCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($subj_code, 0, 8)));
-            $catCodeEsc = $conn->real_escape_string($catCode);
             $conn->query("INSERT IGNORE INTO classes 
                 (class_code, class_name, subject, program_code, teacher_code, is_subject_only, is_archived, created_at)
                 VALUES 
@@ -234,12 +347,25 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         } else {
             $catRow = $catCheck->fetch_assoc();
             $catId = (int)$catRow['id'];
-            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' WHERE id = $catId");
+            $codeTaken = $conn->query("SELECT id FROM classes WHERE class_code = '$catCodeEsc' AND id != $catId LIMIT 1");
+            $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$catCodeEsc'" : '';
+            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' $codeSql WHERE id = $catId");
         }
+        // #region agent log
+        @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
+            'sessionId' => 'ad624f',
+            'runId' => 'post-fix-code',
+            'hypothesisId' => 'H',
+            'location' => 'system/teacher/sync_subjects.php',
+            'message' => 'Catalog subject code',
+            'data' => ['teacher' => $teacher_code, 'subject' => $subj_code, 'catalog_code' => $catCode, 'year' => $primary_year_lvl, 'course' => $course_code, 'section' => $sec_name],
+            'timestamp' => (int)round(microtime(true) * 1000),
+        ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
+        // #endregion
 
-        // 2. Check if active class already exists for this Teacher + Subject + Course + Section + AY
+        // 2. Match this TechnoPal offering. Do not reuse a class that belongs to a different section_code.
         $classQuery = $conn->query("
-            SELECT id, class_code FROM classes 
+            SELECT id, class_code, year_level, schedule_json FROM classes 
             WHERE teacher_code = '$tc_esc'
               AND (is_subject_only = 0 OR is_subject_only IS NULL)
               AND (is_archived = 0 OR is_archived IS NULL)
@@ -250,21 +376,76 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
               AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
               AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
               AND (school_year = '$ay_esc' OR school_year IS NULL OR school_year = '')
-            LIMIT 1
         ");
 
         $class_id = 0;
+        $bestScore = -1;
+        $groupStudentCodes = [];
+        foreach ($students as $stPick) {
+            $codePick = trim($stPick['user_code'] ?? '');
+            if ($codePick !== '') $groupStudentCodes[$codePick] = true;
+        }
+        if ($classQuery) {
+            while ($candidate = $classQuery->fetch_assoc()) {
+                $candId = (int)$candidate['id'];
+                if (!empty($claimedClassIds[$candId])) continue;
+                $stored = json_decode($candidate['schedule_json'] ?? '', true);
+                if (!is_array($stored)) $stored = [];
+                $storedSection = trim((string)($stored['section_code'] ?? ''));
+                $storedCodes = $stored['technopal_schedule_codes'] ?? [];
+                if (!is_array($storedCodes)) $storedCodes = [];
+
+                // Priority 1: Match on schedule codes directly (highest confidence, preserves class even if year level was mislabeled)
+                if (!empty($storedCodes) && !empty($sched_codes) && array_intersect($storedCodes, $sched_codes)) {
+                    $score = 20000;
+                } elseif ($storedSection !== '' && $sec_code !== '' && strcasecmp($storedSection, $sec_code) === 0) {
+                    if ((int)$candidate['year_level'] !== (int)$primary_year_lvl) continue;
+                    $score = 10000;
+                } else {
+                    if ($storedSection !== '' && $sec_code !== '' && strcasecmp($storedSection, $sec_code) !== 0) continue;
+                    if ((int)$candidate['year_level'] !== (int)$primary_year_lvl) continue;
+                    if (!empty($storedCodes) && !empty($sched_codes) && !array_intersect($storedCodes, $sched_codes)) continue;
+                    $overlap = 0;
+                    if (!empty($groupStudentCodes)) {
+                        $memQ = $conn->query("SELECT user_code FROM class_members WHERE class_id = $candId");
+                        while ($memQ && ($mem = $memQ->fetch_assoc())) {
+                            if (isset($groupStudentCodes[$mem['user_code']])) $overlap++;
+                        }
+                    }
+                    $score = 100 + $overlap;
+                }
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $class_id = $candId;
+                }
+            }
+        }
+        if ($class_id) $claimedClassIds[$class_id] = true;
+
         $schedJson = $conn->real_escape_string(json_encode([
             'technopal_schedule_codes' => $sched_codes,
+            'section_code'             => $sec_code,
+            'subject_code'             => $subj_code,
+            'year_level'               => $primary_year_lvl,
+            'course_code'              => $course_code,
+            'section_name'             => $sec_name,
             'synced_at'                => date('Y-m-d H:i:s'),
             'academic_year'            => $ay,
             'semester'                 => $sem,
         ]));
 
-        if ($classQuery && $classQuery->num_rows > 0) {
-            $existing = $classQuery->fetch_assoc();
-            $class_id = (int)$existing['id'];
+        $trackCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $subj_code));
+        if ($trackCode === '') $trackCode = 'SUBJ';
+        $trackCode .= '-' . strtoupper(preg_replace('/[^A-Z0-9]/i', '', $course_code));
+        $trackCode .= '-' . (int)$primary_year_lvl . strtoupper(preg_replace('/[^A-Z0-9]/i', '', $sec_name));
+        if ($sec_code !== '') $trackCode .= '-' . preg_replace('/[^A-Z0-9]/i', '', $sec_code);
+        $trackCode = substr($trackCode, 0, 50);
+        $trackEsc = $conn->real_escape_string($trackCode);
+
+        if ($class_id) {
             $updatedClassesCount++;
+            $codeTaken = $conn->query("SELECT id FROM classes WHERE class_code = '$trackEsc' AND id != $class_id LIMIT 1");
+            $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$trackEsc'" : '';
             $conn->query("
                 UPDATE classes SET 
                     subject       = '$subj_code_esc',
@@ -274,19 +455,16 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                     section       = '$sec_esc',
                     school_year   = '$ay_esc',
                     schedule_json = '$schedJson'
+                    $codeSql
                 WHERE id = $class_id
             ");
         } else {
-            $baseCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($subj_code, 0, 6)));
-            if (strlen($baseCode) < 3) $baseCode = 'CLS';
-            $randSuffix = strtoupper(substr(md5(uniqid($subj_code . $sec_name, true)), 0, 3));
-            $newCode = substr($baseCode, 0, 3) . $randSuffix;
-            
+            $newCode = $trackCode;
             while (true) {
                 $codeEsc = $conn->real_escape_string($newCode);
                 $checkUnique = $conn->query("SELECT id FROM classes WHERE class_code = '$codeEsc' LIMIT 1");
                 if (!$checkUnique || $checkUnique->num_rows === 0) break;
-                $newCode = substr($baseCode, 0, 2) . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 4));
+                $newCode = substr($trackCode, 0, 40) . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 4));
             }
 
             $codeEsc = $conn->real_escape_string($newCode);
@@ -299,6 +477,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
 
             if ($insClass) {
                 $class_id = (int)$conn->insert_id;
+                $claimedClassIds[$class_id] = true;
                 $createdClassesCount++;
                 $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$tc_esc')");
             }
@@ -360,6 +539,65 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             }
         }
 
+        // Also ensure all students belonging to this section are enrolled
+        // (TechnoPal API sometimes only returns a partial list for block-scheduled subjects like DM 107)
+        if ($course_code !== '' && $primary_year_lvl > 0 && $sec_name !== '') {
+            $secStudentQ = $conn->query("
+                SELECT user_code FROM users 
+                WHERE user_group = 'STUDENT'
+                  AND UPPER(TRIM(program_code)) = UPPER(TRIM('$course_esc'))
+                  AND year_level = $primary_year_lvl
+                  AND UPPER(TRIM(section)) = UPPER(TRIM('$sec_esc'))
+            ");
+            if ($secStudentQ && $secStudentQ->num_rows > 0) {
+                while ($stRow = $secStudentQ->fetch_assoc()) {
+                    $st_code_esc = $conn->real_escape_string($stRow['user_code']);
+                    $students[] = ['user_code' => $stRow['user_code']];
+                    $insMember = $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($class_id, '$st_code_esc')");
+                    if ($insMember && $conn->affected_rows > 0) {
+                        $groupEnrolled++;
+                        $totalEnrolledCount++;
+                    }
+                }
+            }
+        }
+
+        $keepCodes = [];
+        foreach ($students as $stKeep) {
+            $keepCode = trim($stKeep['user_code'] ?? '');
+            if ($keepCode !== '') $keepCodes[] = "'" . $conn->real_escape_string($keepCode) . "'";
+        }
+        $keepSql = !empty($keepCodes) ? (' AND cm.user_code NOT IN (' . implode(',', array_unique($keepCodes)) . ')') : '';
+        $conn->query("
+            DELETE cm FROM class_members cm
+            JOIN users u ON u.user_code = cm.user_code
+            WHERE cm.class_id = $class_id AND u.user_group = 'STUDENT' $keepSql
+        ");
+        $removedStudents = (int)$conn->affected_rows;
+
+        // #region agent log
+        @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
+            'sessionId' => 'ad624f',
+            'runId' => 'post-fix',
+            'hypothesisId' => 'A',
+            'location' => 'system/teacher/sync_subjects.php',
+            'message' => 'Synced one TechnoPal offering',
+            'data' => [
+                'teacher' => $teacher_code,
+                'subject' => $subj_code,
+                'section' => $sec_name,
+                'section_code' => $sec_code,
+                'year' => $primary_year_lvl,
+                'schedule_codes' => $sched_codes,
+                'class_id' => $class_id,
+                'api_students' => count($students),
+                'newly_enrolled' => $groupEnrolled,
+                'removed_students' => $removedStudents,
+            ],
+            'timestamp' => (int)round(microtime(true) * 1000),
+        ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
+        // #endregion
+
         $syncedDetails[] = [
             'subject'   => "$subj_code - $subj_name",
             'section'   => "$course_code $primary_year_lvl-$sec_name",
@@ -367,6 +605,35 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             'enrolled'  => $groupEnrolled,
         ];
     }
+
+    $staleArchived = 0;
+    if (!empty($claimedClassIds)) {
+        $keepIds = implode(',', array_map('intval', array_keys($claimedClassIds)));
+        $conn->query("
+            UPDATE classes
+            SET is_archived = 1, archived_at = NOW()
+            WHERE teacher_code = '$tc_esc'
+              AND (is_subject_only = 0 OR is_subject_only IS NULL)
+              AND (is_archived = 0 OR is_archived IS NULL)
+              AND school_year = '$ay_esc'
+              AND schedule_json LIKE '%technopal_schedule_codes%'
+              AND id NOT IN ($keepIds)
+        ");
+        $staleArchived = (int)$conn->affected_rows;
+        $archivedOldCount += $staleArchived;
+    }
+
+    // #region agent log
+    @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
+        'sessionId' => 'ad624f',
+        'runId' => 'post-fix-all',
+        'hypothesisId' => 'D',
+        'location' => 'system/teacher/sync_subjects.php',
+        'message' => 'Archived current classes missing from TechnoPal',
+        'data' => ['teacher' => $teacher_code, 'stale_archived' => $staleArchived, 'claimed' => count($claimedClassIds)],
+        'timestamp' => (int)round(microtime(true) * 1000),
+    ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
+    // #endregion
 
     return [
         'success'              => true,
@@ -379,11 +646,63 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
 }
 
 // ── Execute Sync ─────────────────────────────────────────────────────────────
-if ($syncDept) {
+if (defined('CENLEARN_SYNC_LIB_ONLY')) return;
+
+$syncAll = (isset($_POST['sync_all']) && (int)$_POST['sync_all'] === 1) || ($role === 'SUPERADMIN' && $syncDept && empty($user['department']) && empty($_POST['dept']));
+
+if ($syncAll) {
+    $tq = $conn->query("
+        SELECT DISTINCT u.user_code 
+        FROM users u 
+        WHERE u.user_group IN ('TEACHER', 'ADMIN') AND u.user_code != ''
+    ");
+
+    $teachersToSync = [];
+    if ($tq) {
+        while ($tRow = $tq->fetch_assoc()) {
+            $teachersToSync[] = $tRow['user_code'];
+        }
+    }
+    if (!empty($user['user_code']) && !in_array($user['user_code'], $teachersToSync) && in_array($role, ['TEACHER', 'ADMIN'])) {
+        $teachersToSync[] = $user['user_code'];
+    }
+
+    $totalCreated = 0;
+    $totalUpdated = 0;
+    $totalArchived = 0;
+    $totalEnrolled = 0;
+    $allDetails = [];
+
+    foreach ($teachersToSync as $tc) {
+        $res = cenlearn_sync_single_teacher($conn, $tc, $ay, $sem, $archiveOld);
+        if (!empty($res['success'])) {
+            $totalCreated += (int)($res['created_classes'] ?? 0);
+            $totalUpdated += (int)($res['updated_classes'] ?? 0);
+            $totalArchived += (int)($res['archived_old_classes'] ?? 0);
+            $totalEnrolled += (int)($res['total_enrolled'] ?? 0);
+            if (!empty($res['details'])) {
+                $allDetails = array_merge($allDetails, $res['details']);
+            }
+        }
+    }
+
+    $archMsg = $totalArchived > 0 ? ", $totalArchived past subjects archived" : "";
+    echo json_encode([
+        'success'              => true,
+        'msg'                  => "Institution-wide synchronization completed for " . count($teachersToSync) . " faculty! ($totalCreated new classes created$archMsg, $totalUpdated updated, $totalEnrolled student enrollments verified).",
+        'created_classes'      => $totalCreated,
+        'updated_classes'      => $totalUpdated,
+        'archived_old_classes' => $totalArchived,
+        'total_enrolled'       => $totalEnrolled,
+        'faculty_count'        => count($teachersToSync),
+        'details'              => $allDetails,
+    ]);
+    exit;
+} elseif ($syncDept) {
     // Sync all teachers belonging to the department
-    $myDept = strtoupper(trim($user['department'] ?? ''));
+    $myDept = !empty($_POST['dept']) ? strtoupper(trim($_POST['dept'])) : strtoupper(trim($user['department'] ?? ''));
     if (empty($myDept)) {
-        echo json_encode(['success' => false, 'msg' => 'No department assigned to your account.']);
+        echo json_encode(['success' => false, 'msg' => 'No department assigned or specified for synchronization.']);
         exit;
     }
     $myDeptEsc = $conn->real_escape_string($myDept);
@@ -405,7 +724,7 @@ if ($syncDept) {
             $teachersToSync[] = $tRow['user_code'];
         }
     }
-    if (!in_array($user['user_code'], $teachersToSync)) {
+    if (!in_array($user['user_code'], $teachersToSync) && in_array($role, ['TEACHER', 'ADMIN'])) {
         $teachersToSync[] = $user['user_code'];
     }
 
