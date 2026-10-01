@@ -305,7 +305,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
           <h4 style="margin:0 0 4px;font-size:14px;font-weight:700;color:#334155;">No faculty found</h4>
           <p style="margin:0;font-size:12px;color:#64748b;">No faculty members found teaching classes in this department.</p>
         </div>
-      <?php else: ?>
+            <?php else: ?>
         <?php foreach ($facultyRows as $f):
           $fn = trim($f['first_name'] ?? '');
           $mn = trim($f['middle_name'] ?? '');
@@ -318,8 +318,8 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
             $fullName = trim($ln . ($ln !== '' && $fn !== '' ? ', ' : '') . $fn . ($mn !== '' ? ' ' . $mn : ''));
             $init = strtoupper(($fn !== '' ? substr($fn, 0, 1) : '') . ($ln !== '' ? substr($ln, 0, 1) : '')) ?: 'TC';
           }
-          $isHead = ($f['user_group'] === 'ADMIN');
-          $progsTaught = array_filter(array_map('trim', explode(',', $f['taught_programs'] ?? '')));
+                $isHead = ($f['user_group'] === 'ADMIN');
+                $progsTaught = array_filter(array_map('trim', explode(',', $f['taught_programs'] ?? '')));
           $assess = (int)$f['total_assignments'] + (int)$f['total_quizzes'];
           $searchName = strtolower($fullName . ' ' . ($f['user_code'] ?? '') . ' ' . ($f['taught_programs'] ?? ''));
         ?>
@@ -327,39 +327,39 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
           <div class="crc-left">
             <div class="crc-icon" style="<?php echo $isHead ? 'background:#fef3c7;border-color:#fde68a;color:#92400e;' : ''; ?>">
               <?php echo htmlspecialchars($init); ?>
-            </div>
+                    </div>
             <div class="crc-info">
               <h5 class="crc-title"><?php echo htmlspecialchars($fullName ?: 'Faculty Member'); ?></h5>
               <div class="crc-meta-row">
-                <span class="<?php echo $isHead ? 'badge-role-head' : 'badge-role-teacher'; ?>">
-                  <?php echo $isHead ? '<i class="fa fa-shield"></i> Dept Head' : '<i class="fa fa-user"></i> Faculty Teacher'; ?>
-                </span>
+                  <span class="<?php echo $isHead ? 'badge-role-head' : 'badge-role-teacher'; ?>">
+                    <?php echo $isHead ? '<i class="fa fa-shield"></i> Dept Head' : '<i class="fa fa-user"></i> Faculty Teacher'; ?>
+                  </span>
                 <?php if (!empty($progsTaught)): foreach ($progsTaught as $pt): ?>
-                  <span class="badge-prog-tag"><?php echo htmlspecialchars($pt); ?></span>
+                      <span class="badge-prog-tag"><?php echo htmlspecialchars($pt); ?></span>
                 <?php endforeach; else: ?>
-                  <span class="badge-prog-tag"><?php echo htmlspecialchars($myDept); ?></span>
-                <?php endif; ?>
+                    <span class="badge-prog-tag"><?php echo htmlspecialchars($myDept); ?></span>
+                  <?php endif; ?>
                 <span class="code-badge-green"><i class="fa fa-book"></i> <?php echo (int)$f['total_classes']; ?> classes</span>
                 <span class="student-badge-blue"><i class="fa fa-users"></i> <?php echo (int)$f['total_students']; ?> students</span>
-                <span class="status-pill <?php echo $f['is_active']==1 ? 'active' : 'inactive'; ?>">
-                  <i class="fa fa-circle" style="font-size:7px;"></i>
-                  <?php echo $f['is_active']==1 ? 'Active' : 'Inactive'; ?>
-                </span>
+                  <span class="status-pill <?php echo $f['is_active']==1 ? 'active' : 'inactive'; ?>">
+                    <i class="fa fa-circle" style="font-size:7px;"></i>
+                    <?php echo $f['is_active']==1 ? 'Active' : 'Inactive'; ?>
+                  </span>
               </div>
             </div>
           </div>
           <div class="crc-actions">
-            <?php if ($isHead): ?>
+                  <?php if ($isHead): ?>
               <span class="head-now"><i class="fa fa-check-circle"></i> Current Head</span>
-            <?php else: ?>
-              <button type="button" class="btn-transfer-head" onclick="openTransferHeadModal('<?php echo htmlspecialchars($f['user_code'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars(addslashes($fullName ?: 'Faculty Member'), ENT_QUOTES); ?>')">
-                <i class="fa fa-exchange"></i> Transfer Leadership
-              </button>
-            <?php endif; ?>
+                  <?php else: ?>
+                    <button type="button" class="btn-transfer-head" onclick="openTransferHeadModal('<?php echo htmlspecialchars($f['user_code'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars(addslashes($fullName ?: 'Faculty Member'), ENT_QUOTES); ?>')">
+                      <i class="fa fa-exchange"></i> Transfer Leadership
+                    </button>
+                  <?php endif; ?>
           </div>
         </div>
-        <?php endforeach; ?>
-      <?php endif; ?>
+              <?php endforeach; ?>
+            <?php endif; ?>
     </div>
 
     <div class="modal fade" id="transferHeadModal" tabindex="-1" role="dialog" aria-labelledby="transferHeadModalLabel" aria-hidden="true">

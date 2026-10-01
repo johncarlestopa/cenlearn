@@ -724,6 +724,20 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     }
     body.tch-ui #createQuizModal.modal { z-index: 100010 !important; }
     body.tch-ui #createQuizModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #copyQuizModal.modal { z-index: 100020 !important; }
+    body.tch-ui #copyQuizModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #copyQuizModal .modal-dialog,
+    body.tch-ui #copyQuizModal .modal-content,
+    body.tch-ui #copyQuizModal .cp-row,
+    body.tch-ui #copyQuizModal .btn-select-cp { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #questionGuideModal.modal { z-index: 100030 !important; }
+    body.tch-ui #questionGuideModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #questionGuideModal .modal-dialog,
+    body.tch-ui #questionGuideModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #assignedClassesModal.modal { z-index: 100020 !important; }
+    body.tch-ui #assignedClassesModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #assignedClassesModal .modal-dialog,
+    body.tch-ui #assignedClassesModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
   </style>
 </head>
 <body class="tch-ui">
@@ -1373,7 +1387,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 </div>
 
 <!-- ── Question Type Format Guide Modal (Matching Picture) ── -->
-<div class="modal fade" id="questionGuideModal" tabindex="-1" role="dialog" style="z-index: 1070;">
+<div class="modal fade" id="questionGuideModal" tabindex="-1" role="dialog" data-backdrop="false">
   <div class="modal-dialog" role="document" style="max-width: 560px; margin: 50px auto;">
     <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 20px 45px -12px rgba(0,0,0,0.25); background: #ffffff; overflow: hidden;">
       <div class="modal-header" style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; background: #fff;">

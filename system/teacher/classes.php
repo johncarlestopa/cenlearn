@@ -870,6 +870,8 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
   <style>
     body.tch-ui #syncTechnoPalModal.modal { z-index: 100010 !important; }
     body.tch-ui #syncTechnoPalModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #createClassModal.modal { z-index: 100010 !important; }
+    body.tch-ui #createClassModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
   </style>
 </head>
 <body class="tch-ui">
@@ -923,6 +925,9 @@ $icons = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil',
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
+      <button type="button" class="tch-btn-outline" onclick="$('#createClassModal').modal('show')">
+        <i class="fa fa-plus"></i> Create Class
+      </button>
       <button type="button" class="tch-btn-outline" onclick="openTechnoPalSyncModal()">
         <i class="fa fa-refresh" id="btnSyncSpinIcon"></i> Sync from TechnoPal
       </button>
@@ -1800,7 +1805,8 @@ function showAlert(el,type,msg){$(el).attr('class','m-alert '+type).html('<i cla
 
 // Section checkbox toggle
 document.querySelectorAll('.sec-lbl').forEach(function(lbl){
-  lbl.addEventListener('click',function(){
+  lbl.addEventListener('click',function(e){
+    e.preventDefault();
     var cb=this.querySelector('.sec-cb');
     cb.checked=!cb.checked;
     var icon=this.querySelector('i');

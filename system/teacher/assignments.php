@@ -427,6 +427,14 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
     footer.td-footer { text-align: center; padding: 14px; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; background: #fff; margin-top: 30px; }
     body.tch-ui #createAssignmentModal.modal { z-index: 100010 !important; }
     body.tch-ui #createAssignmentModal .modal-dialog { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #copyAssignmentModal.modal { z-index: 100020 !important; }
+    body.tch-ui #copyAssignmentModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #copyAssignmentModal .modal-dialog,
+    body.tch-ui #copyAssignmentModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #assignedClassesModal.modal { z-index: 100020 !important; }
+    body.tch-ui #assignedClassesModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #assignedClassesModal .modal-dialog,
+    body.tch-ui #assignedClassesModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
   </style>
 </head>
 <body class="tch-ui">
