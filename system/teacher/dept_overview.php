@@ -263,9 +263,9 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
             <div class="empty-msg">
               <i class="fa fa-inbox"></i>
               No student submissions recorded for this department yet.
-            </div>
-          <?php else: ?>
-            <?php while($sub = $recentDeptSubs->fetch_assoc()): ?>
+      </div>
+      <?php else: ?>
+        <?php while($sub = $recentDeptSubs->fetch_assoc()): ?>
               <div class="act-row">
                 <div class="act-ico"><i class="fa fa-upload"></i></div>
                 <div class="act-body">
@@ -276,8 +276,8 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
               </div>
             <?php endwhile; ?>
           <?php endif; ?>
-        </div>
-      </div>
+            </div>
+          </div>
     </div>
 
   </div>

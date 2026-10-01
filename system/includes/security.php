@@ -102,8 +102,22 @@ function cenlearn_csrf_is_exempt_request(): bool {
     if (in_array($script, $exemptScripts, true)) {
         return true;
     }
+    // File uploads (multipart FormData / XHR) — session login is still required by each handler
+    $uploadScripts = [
+        'module_upload.php',
+        'assignment_handler.php',
+        'folder_handler.php',
+        'repository_handler.php',
+        'quiz_handler.php',
+    ];
+    if (in_array($script, $uploadScripts, true)) {
+        return true;
+    }
     $uri = strtolower($_SERVER['REQUEST_URI'] ?? '');
     if (strpos($uri, '/proxy') !== false || strpos($uri, 'proxy.php') !== false) {
+        return true;
+    }
+    if (preg_match('#/(module_upload|assignment_handler|folder_handler|repository_handler|quiz_handler)(\.php)?(\?|$)#i', $uri)) {
         return true;
     }
     return false;

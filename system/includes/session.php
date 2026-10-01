@@ -105,20 +105,14 @@ if (php_sapi_name() !== 'cli' && !headers_sent()) {
             $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.2';
             $buffer = preg_replace('~</head>~i', '<link rel="stylesheet" href="' . $cssHref . '">' . "\n</head>", $buffer, 1);
         }
-        if (stripos($buffer, '</head>') !== false && stripos($buffer, 'name="csrf-token"') === false && !empty($_SESSION['user'])) {
-            $csrfVal = htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8');
-            $csrfJs  = json_encode(csrf_token(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-            $csrfBlock = '<meta name="csrf-token" content="' . $csrfVal . '">' . "\n"
-                . '<script>window.CENLEARN_CSRF=' . $csrfJs . ';</script>' . "\n";
-            $buffer = preg_replace('~</head>~i', $csrfBlock . '</head>', $buffer, 1);
-        }
         if (stripos($buffer, '</body>') !== false && stripos($buffer, 'cenlearn-network.js') === false) {
             $prefix = cenlearn_base_url() . '/';
             $injection = "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
-                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.5" defer></script>' . "\n";
+                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.4" defer></script>' . "\n";
             return str_ireplace('</body>', $injection . '</body>', $buffer);
         }
         return $buffer;
     });
 }
 ?>
+                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.5" defer></script>' . "\n";

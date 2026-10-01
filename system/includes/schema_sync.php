@@ -922,12 +922,7 @@ if (!function_exists('cenlearn_sync_schema')) {
                 }
             } catch (\Throwable $e) {}
 
-            // 4. Stored Procedure sp_resequence_all_ids (Safe Stub)
-            $conn->query("DROP PROCEDURE IF EXISTS `sp_resequence_all_ids`");
-            $conn->query("CREATE PROCEDURE `sp_resequence_all_ids`()
-            BEGIN
-                SELECT 'Resequence aborted: Primary keys cannot be safely renumbered without cascading foreign keys.' AS `status`;
-            END");
+            // (Stored procedures omitted — not used by CenLearn; avoids phpMyAdmin / shared-host import errors.)
 
             // 5. Seed default administrator if users table is empty (Fresh install self-heal)
             $uCountRes = $conn->query("SELECT COUNT(*) AS total FROM `users`");

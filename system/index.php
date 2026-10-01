@@ -663,8 +663,12 @@ function login(){
       } else {
         var role = (res.user_group || '').toUpperCase();
         var isGrad = !!res.graduated_at;
+        var profileIncomplete = role === 'STUDENT'
+          && (!res.first_name || !res.program_code || !res.year_level || !res.section);
+        
         var targetUrl = 'dashboard';
         if(role === 'STUDENT' && isGrad)                  targetUrl = 'graduated';
+        else if(role === 'STUDENT' && profileIncomplete)  targetUrl = 'complete_profile';
         else if(role === 'STUDENT')                       targetUrl = 'dashboard';
         else if(role === 'TEACHER' || role === 'FACULTY' || role === 'ADMIN') targetUrl = 'dashboard';
         else if(role === 'SUPERADMIN')                    targetUrl = 'dashboard';

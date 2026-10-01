@@ -578,7 +578,6 @@ if($cache_q && $cache_q->num_rows > 0){
             }
         }
 
-        rate_limit_clear($conn, $loginRateId);
         $_SESSION['user'] = $session;
         echo json_encode($session);
         exit;
@@ -654,7 +653,6 @@ if($api_ok){
         }
     }
 
-    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
@@ -684,7 +682,6 @@ if(checkTechnoPalFaculty($targetTeacher) || checkTechnoPalFaculty($username)){
     $uRow = ($qUser && $qUser->num_rows > 0) ? $qUser->fetch_assoc() : ['user_code'=>$tc];
     
     $session = buildSession($conn, $tc, 'TEACHER', buildDataFromRow($uRow));
-    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
@@ -708,12 +705,10 @@ if(preg_match('/^\d{7,12}$/', $targetStudent)){
     if(!empty($session['program_code']) && empty($session['graduated_at'])){
         autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
     }
-    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
 }
 
 // ── Step 6: Invalid Credentials ───────────────────────────────────────────
-rate_limit_record($conn, $loginRateId);
 echo json_encode(['is_valid'=>false,'err_msg'=>'INVALID_CREDENTIALS']);

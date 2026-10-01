@@ -296,7 +296,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         $norm_subj_name = preg_replace('/\s+/', ' ', $raw_subj_name);
 
         // The schedule code names the teacher's real class: term + section code + subject.
-        // A small group can be labeled with the wrong year or section, which hides that class.
         [$resolvedSecCode, $resolvedSecName, $resolvedYear, $resolvedCourse] = cenlearn_resolve_group_from_schedule_codes(
             $sched_codes,
             $sectionDict,
@@ -342,6 +341,43 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
 
+    // TechnoPal often lists the full roster on one subject in a block but only a few on siblings (same 6-digit prefix).
+    $blockRoster = [];
+    foreach ($aggregated as $agg) {
+        $prefixes = [];
+        foreach ($agg['schedule_codes'] as $scRaw) {
+            if (preg_match('/^(\d{6})/', trim((string)$scRaw), $m)) {
+                $prefixes[$m[1]] = true;
+            }
+        }
+        foreach (array_keys($prefixes) as $pfx) {
+            $blockKey = $pfx . '||' . strtoupper($agg['course_code']) . '||' . strtoupper($agg['section_code']) . '||' . strtoupper($agg['section_name']);
+            $cnt = count($agg['students']);
+            if (!isset($blockRoster[$blockKey]) || $cnt > $blockRoster[$blockKey]['count']) {
+                $blockRoster[$blockKey] = ['count' => $cnt, 'students' => $agg['students']];
+            }
+        }
+    }
+    foreach ($aggregated as $aggKey => $aggRef) {
+        $prefixes = [];
+        foreach ($aggRef['schedule_codes'] as $scRaw) {
+            if (preg_match('/^(\d{6})/', trim((string)$scRaw), $m)) {
+                $prefixes[$m[1]] = true;
+            }
+        }
+        foreach (array_keys($prefixes) as $pfx) {
+            $blockKey = $pfx . '||' . strtoupper($aggRef['course_code']) . '||' . strtoupper($aggRef['section_code']) . '||' . strtoupper($aggRef['section_name']);
+            if (!isset($blockRoster[$blockKey]) || $blockRoster[$blockKey]['count'] <= count($aggRef['students'])) {
+                continue;
+            }
+            foreach ($blockRoster[$blockKey]['students'] as $code => $st) {
+                if (!isset($aggregated[$aggKey]['students'][$code])) {
+                    $aggregated[$aggKey]['students'][$code] = $st;
+                }
+            }
+        }
+    }
+
     // Primary program on this teacher's TechnoPal load (by roster size). Skip other programs so shared
     // schedule codes (e.g. 063) do not create stray classes or pollute IS sections.
     $courseWeight = [];
@@ -374,6 +410,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
         $sec_name    = $agg['section_name'];
         $sec_code    = trim($agg['section_code'] ?? '');
+        $students    = array_values($agg['students']);
         $sched_codes = $agg['schedule_codes'];
 
         // Determine majority/primary year level
@@ -411,10 +448,8 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         } else {
             $catRow = $catCheck->fetch_assoc();
             $catId = (int)$catRow['id'];
-            $codeTaken = $conn->query("SELECT id FROM classes WHERE class_code = '$catCodeEsc' AND id != $catId LIMIT 1");
-            $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$catCodeEsc'" : '';
-            $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' $codeSql WHERE id = $catId");
         }
+
         // 2. Match this TechnoPal offering. Do not reuse a class that belongs to a different section_code.
         $historyMatch = $asHistory
             ? "AND school_year = '$ay_esc'"
@@ -673,6 +708,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $archivedOldCount += $staleArchived;
         }
     }
+    // #endregion
 
     return [
         'success'              => true,
