@@ -61,20 +61,60 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         'sem'       => $sem,
     ]);
 
-    $ch = curl_init($apiUrl);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_TIMEOUT        => 25,
-        CURLOPT_CONNECTTIMEOUT => 8,
-        CURLOPT_USERAGENT      => 'CenLearn/2.0 (TechnoPal Sync)',
-    ]);
+    $rawResponse = false;
+    $curlError   = '';
+    $httpCode    = 0;
 
-    $rawResponse = curl_exec($ch);
-    $curlError   = curl_error($ch);
-    $httpCode    = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    if (function_exists('curl_init')) {
+        $ch = curl_init($apiUrl);
+        $curlOpts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 5,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 CenLearn/2.0',
+            CURLOPT_HTTPHEADER     => [
+                'Accept: application/json, text/plain, */*',
+                'Cache-Control: no-cache',
+            ],
+        ];
+        if (defined('CURL_IPRESOLVE_V4')) {
+            $curlOpts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+        curl_setopt_array($ch, $curlOpts);
+
+        $rawResponse = curl_exec($ch);
+        $curlError   = curl_error($ch);
+        $httpCode    = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+    }
+
+    // Resilient fallback for cloud hosts blocking cURL or experiencing IPv6/DNS issues
+    if ((!$rawResponse || $httpCode !== 200) && ini_get('allow_url_fopen')) {
+        $ctx = stream_context_create([
+            'http' => [
+                'method'          => 'GET',
+                'timeout'         => 30,
+                'follow_location' => 1,
+                'max_redirects'   => 5,
+                'header'          => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0\r\nAccept: application/json\r\n",
+                'ignore_errors'   => true,
+            ],
+            'ssl' => [
+                'verify_peer'      => false,
+                'verify_peer_name' => false,
+            ]
+        ]);
+        $streamRes = @file_get_contents($apiUrl, false, $ctx);
+        if ($streamRes !== false && strlen($streamRes) > 0) {
+            $rawResponse = $streamRes;
+            $httpCode    = 200;
+            $curlError   = '';
+        }
+    }
 
     if ($curlError || $httpCode !== 200 || empty($rawResponse)) {
         return [

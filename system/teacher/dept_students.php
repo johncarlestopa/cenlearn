@@ -600,6 +600,7 @@ if($studentsQ){
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/datatables.net/js/jquery.dataTables.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js"></script>
 <script>
+const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 $(document).ready(function(){
   $('#studentsTable').DataTable({ autoWidth:false, scrollX:true, pageLength:25 });
 });
@@ -620,7 +621,7 @@ function performDeptSync(){
   alertBox.css('background', '#eff6ff').css('color', '#1e40af').css('border', '1px solid #bfdbfe').html('<i class="fa fa-spinner fa-spin"></i> Synchronizing department faculty & student rosters for ' + ay + '...').show();
 
   $.ajax({
-    url: 'sync_subjects.php',
+    url: (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL ? CENLEARN_BASE_URL + '/sync_subjects' : 'sync_subjects.php'),
     type: 'POST',
     data: { ay: ay, sem: sem, sync_dept: 1, archive_old: 1 },
     dataType: 'json',

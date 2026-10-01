@@ -241,13 +241,13 @@ if (isset($conn) && $conn) {
 
 // ── TechnoPal Integration API Configuration ────────────────────────────────
 if (!defined('TECHNOPAL_API_URL')) {
-    define('TECHNOPAL_API_URL', 'https://s1.bagocitycollege.com/bccweb/api/index.php');
+    define('TECHNOPAL_API_URL', getenv('TECHNOPAL_API_URL') ?: ($_ENV['TECHNOPAL_API_URL'] ?? 'https://s1.bagocitycollege.com/bccweb/api/index.php'));
 }
 if (!defined('TECHNOPAL_LOGIN_URL')) {
-    define('TECHNOPAL_LOGIN_URL', 'https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+    define('TECHNOPAL_LOGIN_URL', getenv('TECHNOPAL_LOGIN_URL') ?: ($_ENV['TECHNOPAL_LOGIN_URL'] ?? 'https://web.bagocitycollege.com/BCCWeb/TPLoginAPI'));
 }
 if (!defined('TECHNOPAL_API_TOKEN')) {
-    define('TECHNOPAL_API_TOKEN', 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI');
+    define('TECHNOPAL_API_TOKEN', getenv('TECHNOPAL_API_TOKEN') ?: ($_ENV['TECHNOPAL_API_TOKEN'] ?? 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI'));
 }
 
 /**

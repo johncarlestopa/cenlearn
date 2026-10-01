@@ -69,6 +69,18 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
     $ay = ($currentMonth >= 8) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
     $sem = '1';
 
+    if (!defined('CENLEARN_SYNC_LIB_ONLY')) {
+        define('CENLEARN_SYNC_LIB_ONLY', true);
+    }
+    $syncLib = __DIR__ . '/teacher/sync_subjects.php';
+    if (file_exists($syncLib)) {
+        require_once $syncLib;
+        if (function_exists('cenlearn_sync_single_teacher')) {
+            $syncRes = cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, 0);
+            return !empty($syncRes['success']) ? ((int)($syncRes['created_classes'] ?? 0) + (int)($syncRes['updated_classes'] ?? 0)) : 0;
+        }
+    }
+
     $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
         'action'    => 'teacher_schedule_students',
         'token'     => TECHNOPAL_API_TOKEN,
@@ -77,19 +89,36 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
         'sem'       => $sem,
     ]);
 
-    $ch = curl_init($apiUrl);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_TIMEOUT        => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT      => 'CenLearn/2.0',
-    ]);
-    $rawResponse = curl_exec($ch);
-    curl_close($ch);
+    $rawResponse = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($apiUrl);
+        $curlOpts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 5,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0',
+        ];
+        if (defined('CURL_IPRESOLVE_V4')) {
+            $curlOpts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+        }
+        curl_setopt_array($ch, $curlOpts);
+        $rawResponse = curl_exec($ch);
+        curl_close($ch);
+    }
 
-    $data = json_decode(trim($rawResponse), true);
+    if (!$rawResponse && ini_get('allow_url_fopen')) {
+        $ctx = stream_context_create([
+            'http' => ['method' => 'GET', 'timeout' => 25, 'follow_location' => 1, 'max_redirects' => 5],
+            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false]
+        ]);
+        $rawResponse = @file_get_contents($apiUrl, false, $ctx);
+    }
+
+    $data = json_decode(trim((string)$rawResponse), true);
     if (!is_array($data) || empty($data['ok']) || empty($data['groups'])) return 0;
 
     $tc_esc = $conn->real_escape_string($teacher_code);

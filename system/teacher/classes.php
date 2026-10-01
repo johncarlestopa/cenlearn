@@ -1991,11 +1991,11 @@ function performTechnoPalSync(){
   alertBox.removeClass('danger success').addClass('m-alert').css('background', '#eff6ff').css('color', '#1e40af').css('borderColor', '#bfdbfe').html('<i class="fa fa-spinner fa-spin"></i> Connecting to TechnoPal API and syncing subjects & students for ' + ay + '...').show();
 
   $.ajax({
-    url: 'sync_subjects.php',
+    url: (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL ? CENLEARN_BASE_URL + '/sync_subjects' : 'sync_subjects.php'),
     type: 'POST',
     data: { ay: ay, sem: sem, archive_old: archiveOld },
     dataType: 'json',
-    timeout: 30000,
+    timeout: 60000,
     success: function(res){
       if(res.success){
         alertBox.removeClass('danger').addClass('m-alert success').css('background', '#f0fdf4').css('color', '#166534').css('borderColor', '#bbf7d0').html('<i class="fa fa-check-circle"></i> ' + res.msg).show();
