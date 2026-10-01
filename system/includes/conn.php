@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/security.php';
+
 // Disable PCRE JIT to prevent Windows security restriction warnings
 ini_set('pcre.jit', '0');
 
@@ -329,3 +331,5 @@ if (!function_exists('cenlearn_get_live_ice_servers')) {
     }
 }
 
+// Authenticated POST requests: CSRF validation (login/proxy exempt — see security.php).
+cenlearn_csrf_guard_if_post();

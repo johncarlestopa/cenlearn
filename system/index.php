@@ -15,9 +15,8 @@ if (preg_match('#/(?:system/index\.php)$#i', $parsedReq)) {
     exit;
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/includes/security.php';
+cenlearn_start_session();
 unset($_SESSION['user']);
 ?>
 <!DOCTYPE html>
@@ -657,19 +656,15 @@ function login(){
         hideCenLoader();
         openLogin();
         if(res.err_msg === 'API_DOWN_NO_CACHE'){
-          showErr('⚠ Authentication server is offline. <a href="set_password.php" style="color:#dc2626;font-weight:700;">Click here to set your password</a> and log in.');
+          showErr('⚠ Authentication server is offline. Please try again later or contact your administrator.');
         } else {
           showErr('Invalid username or password. Please try again.');
         }
       } else {
         var role = (res.user_group || '').toUpperCase();
         var isGrad = !!res.graduated_at;
-        var profileIncomplete = role === 'STUDENT'
-          && (!res.first_name || !res.program_code || !res.year_level || !res.section);
-        
         var targetUrl = 'dashboard';
         if(role === 'STUDENT' && isGrad)                  targetUrl = 'graduated';
-        else if(role === 'STUDENT' && profileIncomplete)  targetUrl = 'complete_profile';
         else if(role === 'STUDENT')                       targetUrl = 'dashboard';
         else if(role === 'TEACHER' || role === 'FACULTY' || role === 'ADMIN') targetUrl = 'dashboard';
         else if(role === 'SUPERADMIN')                    targetUrl = 'dashboard';

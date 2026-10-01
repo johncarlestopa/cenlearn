@@ -1,9 +1,14 @@
 <?php
 include __DIR__ . '/../includes/session.php';
 include __DIR__ . '/../includes/conn.php';
-
+require_once __DIR__ . '/../includes/student_class_sync.php';
 
 $uc = $conn->real_escape_string($user['user_code']);
+
+// Align enrollments with faculty TechnoPal rosters (same classes teachers see for this student).
+if (strtoupper($user['user_group'] ?? '') === 'STUDENT') {
+    cenlearn_refresh_student_classes_from_technopal($conn, $user['user_code']);
+}
 
 $pg_res = $conn->query("SELECT * FROM published_grades WHERE student_code='$uc'");
 $publishedGradesMap = [];
@@ -149,32 +154,7 @@ $archived_classes = $conn->query("
 ");
 $archivedCount = $archived_classes ? $archived_classes->num_rows : 0;
 
-$available_classes = null;
-if(!$isGraduated){
-    $pc  = $conn->real_escape_string(strtoupper(trim($user['program_code'] ?? '')));
-    $sec = $conn->real_escape_string(strtoupper(trim($user['section'] ?? '')));
-    
-    $whereConds = [];
-    if($pc !== '') {
-        $whereConds[] = "(c.program_code='' OR c.program_code IS NULL OR UPPER(c.program_code)='$pc')";
-    }
-    $extraProg = !empty($whereConds) ? (" AND " . implode(" AND ", $whereConds)) : "";
-
-    $available_classes = $conn->query("
-        SELECT c.*, u.first_name AS teacher_first, u.last_name AS teacher_last
-        FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code))
-        WHERE c.teacher_code!='$uc'
-          AND (c.is_archived=0 OR c.is_archived IS NULL)
-          AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)
-          AND NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.class_id=c.id AND cm.user_code='$uc')
-          $availYearCond
-          $extraProg
-        ORDER BY c.created_at DESC
-    ");
-}
-
 $initials = strtoupper(substr($user['first_name'] ?? 'S',0,1).substr($user['last_name'] ?? 'T',0,1));
-$availCount = $available_classes ? $available_classes->num_rows : 0;
 
 $palette = ['#1792bb','#10b981','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899','#0ea5e9'];
 $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil','fa-music','fa-leaf'];
@@ -676,13 +656,8 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div>
         <h3>My Classes</h3>
-        <p><?php echo $classCount; ?> class<?php echo $classCount!==1?'es':''; ?> enrolled<?php echo $availCount>0?' &bull; '.$availCount.' available':''; ?></p>
+        <p><?php echo $classCount; ?> class<?php echo $classCount!==1?'es':''; ?> enrolled</p>
       </div>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <button type="button" class="stu-join-btn" onclick="$('#joinClassModal').modal('show')">
-        <i class="fa fa-plus-circle"></i> Join Class
-      </button>
     </div>
   </header>
 
@@ -938,35 +913,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   <footer class="stu-footer">&copy; <?php echo date('Y'); ?> CenLearn LMS. All rights reserved.</footer>
 </div>
 
-<!-- ── Join Class Modal ── -->
-<div class="modal fade" id="joinClassModal" tabindex="-1" role="dialog">
-  <div class="modal-dialog" role="document" style="max-width:420px;margin:60px auto;">
-    <div class="modal-content" style="border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 20px 45px -12px rgba(0,0,0,0.25);overflow:hidden;">
-      <div class="modal-header" style="padding:14px 18px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;background:#fff;">
-        <h4 class="modal-title" style="font-size:14.5px;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;">
-          <i class="fa fa-plus-circle" style="color:#10b981;"></i> Join Class by Code
-        </h4>
-        <button type="button" class="close" data-dismiss="modal" style="font-size:22px;color:#94a3b8;border:none;background:none;">&times;</button>
-      </div>
-      <div class="modal-body" style="padding:18px;">
-        <label style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;display:block;">
-          Enter Class / Subject Code:
-        </label>
-        <input type="text" id="joinClassCodeInput" class="form-control" placeholder="e.g. CAP09-A" style="height:40px;font-size:14px;font-weight:700;letter-spacing:1px;border-radius:8px;border:1.5px solid #cbd5e1;padding:8px 12px;text-transform:uppercase;">
-        <p style="font-size:11.5px;color:#64748b;margin-top:8px;margin-bottom:0;">
-          <i class="fa fa-info-circle" style="color:#0284c7;"></i> Ask your teacher for the class code, then enter it above to join.
-        </p>
-      </div>
-      <div class="modal-footer" style="padding:10px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:7px;font-weight:600;font-size:12px;padding:6px 14px;color:#475569;border:1px solid #cbd5e1;background:#fff;">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btnSubmitJoinCode" onclick="joinWithCode()" style="border-radius:7px;font-weight:700;font-size:12px;padding:6px 18px;background:#10b981;border:none;box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-          <i class="fa fa-sign-in"></i> Join Class
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
@@ -983,7 +929,7 @@ function switchTab(tabId, btn){
 
 function filterCards(){
   var q = (document.getElementById('classSearch').value || '').toLowerCase();
-  var cards = document.querySelectorAll('#classesGrid .class-row-card, #availableGrid .class-row-card, #historyGrid .class-row-card');
+  var cards = document.querySelectorAll('#classesGrid .class-row-card, #historyGrid .class-row-card');
   var visible = 0;
   cards.forEach(function(c){
     var name = (c.dataset.name || '').toLowerCase();
@@ -997,44 +943,6 @@ function filterCards(){
 
 function filterHistory(){
   filterCards();
-}
-
-function quickJoin(classId, btn){
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Joining…';
-  $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php', { action: 'join_by_id', class_id: classId }, function(res){
-    if(res.success){
-      btn.innerHTML = '<i class="fa fa-check"></i> Joined!';
-      setTimeout(function(){ location.reload(); }, 900);
-    } else {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa fa-sign-in"></i> Join Class';
-      alert(res.msg || 'Could not join.');
-    }
-  }, 'json');
-}
-
-function joinWithCode(){
-  var code = ($('#joinClassCodeInput').val() || '').trim();
-  if(!code){
-    alert('Please enter a class code.');
-    $('#joinClassCodeInput').focus();
-    return;
-  }
-  var btn = $('#btnSubmitJoinCode');
-  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Joining…');
-  $.post(CENLEARN_BASE_URL + '/system/shared/class_save.php', { action: 'join', class_code: code }, function(res){
-    if(res.success){
-      alert("Successfully joined '" + (res.class_name || code) + "'!");
-      location.reload();
-    } else {
-      btn.prop('disabled', false).html('<i class="fa fa-sign-in"></i> Join Class');
-      alert(res.msg || 'Could not join class.');
-    }
-  }, 'json').fail(function(){
-    btn.prop('disabled', false).html('<i class="fa fa-sign-in"></i> Join Class');
-    alert('Network error. Please try again.');
-  });
 }
 
 function leaveClass(classId, className){

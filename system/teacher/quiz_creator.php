@@ -835,6 +835,24 @@ function handleFileSelect(files) {
   reader.readAsText(file);
 }
 
+function peelLeadingQuizSectionHeaderCreator(lines) {
+  if (!lines.length || lines[0].match(/^\d+[\.\)]/)) {
+    return { section: null, lines: lines };
+  }
+  const h = lines[0].toLowerCase();
+  let section = null;
+  if (h.includes('modified true')) section = 'mtf';
+  else if (h.includes('multiple choice')) section = 'mc';
+  else if (h.includes('true or false') || h.includes('true / false')) section = 'tf';
+  else if (h.includes('identification')) section = 'id';
+  else if (h.includes('enumeration')) section = 'enum';
+  else if (h.includes('essay') || h.includes('short answer')) section = 'essay';
+  if (section) {
+    return { section: section, lines: lines.slice(1) };
+  }
+  return { section: null, lines: lines };
+}
+
 // ── Parse Spreadsheet TSV / CSV / Text Blocks ────────────────────────────────
 function parsePastedSpreadsheet(text) {
   saveHistory();
@@ -966,7 +984,12 @@ function parsePastedSpreadsheet(text) {
     const blocks = text.split(/\n\s*\n/);
 
     blocks.forEach(block => {
-      const bLines = block.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+      let bLines = block.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+      if(bLines.length === 0) return;
+
+      const peeled = peelLeadingQuizSectionHeaderCreator(bLines);
+      if (peeled.section) currentSection = peeled.section;
+      bLines = peeled.lines;
       if(bLines.length === 0) return;
 
       // Check for section headers (e.g. "Multiple Choice", "True or False", "Modified True or False", "Identification", "Enumeration", "Essay")
@@ -991,7 +1014,7 @@ function parsePastedSpreadsheet(text) {
         const lowerL = l.toLowerCase();
 
         // Filter out section titles/instructions inside a question block
-        if(lowerL.startsWith('(write true') || lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') {
+        if(lowerL.startsWith('(write true') || lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'modified true or false' || lowerL === 'modified true / false' || lowerL.includes('modified true or false') || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') {
           return;
         }
 
@@ -1049,13 +1072,19 @@ function parsePastedSpreadsheet(text) {
           correctAnswer = options[idx] || options[0] || '';
         }
         correctIndex = (idx >= 0 && idx < options.length) ? idx : 0;
-      // 3. Modified True / False
+      // 3. Modified True / False (must run before plain T/F when section is MTF)
       else if(currentSection === 'mtf' || lowerAns.startsWith('modified') || lowerAns.includes('modified:') || (lowerAns.includes('(') && (lowerAns.includes('false') || lowerAns.includes('true')))) {
         qType = 'modified_true_false';
         options = ['True', 'False'];
-        const isF = (lowerAns.includes('false') || lowerAns === 'f' || lowerAns.startsWith('modified'));
+        const isPlainTrue = (lowerAns === 'true' || lowerAns === 't' || lowerAns === '1');
+        const isF = !isPlainTrue && (lowerAns.includes('false') || lowerAns === 'f' || lowerAns.startsWith('modified'));
         correctIndex = isF ? 1 : 0;
-        if(!isF && (lowerAns.startsWith('true') || lowerAns === 't' || lowerAns === '1' || lowerAns === '')) {
+        if (isPlainTrue) {
+          correctAnswer = 'True';
+        } else if (isF) {
+          const mtfMatch = correctAnswer.match(/(?:false|modified|replace)\s*[\(\—\-\:\,]\s*([^)]*)\)?/i) || correctAnswer.match(/\(([^)]+)\)/);
+          correctAnswer = 'False' + (mtfMatch ? (' (' + mtfMatch[1].trim() + ')') : '');
+        } else if (!correctAnswer) {
           correctAnswer = 'True';
         }
       }
@@ -1077,6 +1106,19 @@ function parsePastedSpreadsheet(text) {
         options = [];
       }
 
+      let truthValue = null;
+      let correctReplacement = '';
+      if (qType === 'modified_true_false') {
+        truthValue = (correctAnswer && correctAnswer.toLowerCase().trim().startsWith('false')) ? 0 : 1;
+        if (truthValue === 0) {
+          const mtfMatch = correctAnswer.match(/\(([^)]+)\)/);
+          if (mtfMatch) correctReplacement = mtfMatch[1].trim();
+        }
+        if (points < 2) points = 2;
+      } else if (qType === 'true_false') {
+        truthValue = (correctAnswer === 'False') ? 0 : 1;
+      }
+
       questionsData.push({
         id: Date.now() + Math.random(),
         question_type: qType,
@@ -1084,6 +1126,8 @@ function parsePastedSpreadsheet(text) {
         options: options,
         correct_index: correctIndex,
         correct_answer: correctAnswer,
+        truth_value: truthValue,
+        correct_replacement: correctReplacement,
         points: points,
         topic: topic,
         difficulty: 'medium',
@@ -1252,6 +1296,28 @@ function renderCards() {
         `;
       }
       choicesOrAnswerHtml = `<div class="q-choice-grid" style="grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${choicesHtml}</div>`;
+    } else if(qType === 'modified_true_false') {
+      const isTruth = (q.truth_value === 1 || q.truth_value === '1' || ((q.correct_answer || '').toLowerCase().trim() === 'true'));
+      const repWord = q.correct_replacement || '';
+      choicesOrAnswerHtml = `
+        <div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid ${isTruth ? '#86efac' : '#fecdd3'};background:${isTruth ? '#f0fdf4' : '#fff1f2'};">
+          <div style="font-size:12px;font-weight:700;color:${isTruth ? '#15803d' : '#be123c'};">
+            <i class="fa ${isTruth ? 'fa-check-circle' : 'fa-times-circle'}"></i>
+            ${isTruth ? 'Statement is TRUE (no correction)' : 'Statement is FALSE (modified)'}
+          </div>
+          ${isTruth ? `
+            <div style="font-size:11px;color:#166534;margin-top:4px;">Student selects <strong>True</strong> for full credit (${pts} pts).</div>
+          ` : `
+            <div style="margin-top:4px;font-size:11.5px;color:#9f1239;">Replacement: <strong>${escapeHtml(repWord || '(set below)')}</strong></div>
+          `}
+          <div class="preview-ans-box" style="margin-top:8px;">
+            <div class="preview-ans-label">Parsed Answer Key</div>
+            <div class="preview-ans-val">
+              <input type="text" class="form-control-custom" style="padding:2px 6px;font-size:12px;font-weight:700;border:none;background:transparent;color:#15803d;width:100%;" value="${escapeHtml(q.correct_answer || '')}" oninput="updateCorrectAnswerDirect(${idx}, this.value)">
+            </div>
+          </div>
+        </div>
+      `;
     } else {
       // Clean Correct Answer Box matching screenshot
       const ansDisplay = q.correct_answer || 'None specified';
@@ -1387,6 +1453,12 @@ function updateMTFText(idx, val) {
 
 function updateCorrectAnswerDirect(idx, val) {
   questionsData[idx].correct_answer = val;
+  if (questionsData[idx].question_type === 'modified_true_false') {
+    const lower = (val || '').toLowerCase().trim();
+    questionsData[idx].truth_value = (lower.startsWith('false') || lower.includes('modified')) ? 0 : 1;
+    const m = (val || '').match(/\(([^)]+)\)/);
+    questionsData[idx].correct_replacement = (questionsData[idx].truth_value === 0 && m) ? m[1].trim() : '';
+  }
 }
 
 function updateTopic(idx, val) { questionsData[idx].topic = val; }
@@ -1523,6 +1595,9 @@ function submitPublishQuiz() {
     } else if(qType === 'modified_true_false') {
       opts = ['True', 'False'];
       correctAns = q.correct_answer || 'True';
+      if (q.truth_value === null || q.truth_value === undefined) {
+        q.truth_value = correctAns.toLowerCase().includes('false') ? 0 : 1;
+      }
     } else if(qType === 'identification' || qType === 'enumeration') {
       opts = [];
       correctAns = q.correct_answer || '';
@@ -1537,14 +1612,21 @@ function submitPublishQuiz() {
       return;
     }
 
-    formattedQuestions.push({
+    const row = {
       question_type: qType,
       question_text: qText,
       topic: q.topic || 'General',
       points: q.points || 1,
       options: opts,
       correct_answer: correctAns
-    });
+    };
+    if (qType === 'modified_true_false' || qType === 'true_false') {
+      row.truth_value = (q.truth_value !== null && q.truth_value !== undefined) ? q.truth_value : (correctAns.toLowerCase() === 'false' ? 0 : 1);
+      if (qType === 'modified_true_false' && q.correct_replacement) {
+        row.correct_replacement = q.correct_replacement;
+      }
+    }
+    formattedQuestions.push(row);
   });
 
   if(hasErrors) {

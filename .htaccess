@@ -2,6 +2,11 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Block sensitive paths (debug scripts, env, backups)
+    RewriteRule ^scratch(/|$) - [F,L]
+    RewriteRule ^(\.env|\.cenlearn\.env)$ - [F,L]
+    RewriteRule \.(sql|log|bak|backup)$ - [F,L,NC]
+
     # 1. Static Asset Passthrough: Map dist, bower_components, plugins, uploads, vendor directly to system/
     RewriteRule ^(dist|bower_components|uploads|plugins|vendor)/(.*)$ system/$1/$2 [L,NC]
 
@@ -45,4 +50,7 @@
     AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/json
 </IfModule>
 
+<FilesMatch "^(db_config\.php|\.env|\.cenlearn\.env)$">
+    Require all denied
+</FilesMatch>
 

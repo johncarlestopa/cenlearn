@@ -18,9 +18,8 @@ if (php_sapi_name() !== 'cli' && !headers_sent() && extension_loaded('zlib')) {
     }
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/system/includes/security.php';
+cenlearn_start_session();
 
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
@@ -95,11 +94,7 @@ $rootRoutes = [
     'index'            => 'system/index.php',
     'login'            => 'system/index.php',
     'logout'           => 'system/logout.php',
-    'proxy'            => 'system/proxy.php',
-    'complete_profile' => 'system/complete_profile.php',
-    'set_password'     => 'system/set_password.php',
-    'save_profile'     => 'system/save_profile.php',
-    'test_login'       => 'system/test_login.php'
+    'proxy'            => 'system/proxy.php'
 ];
 
 if (isset($rootRoutes[$cleanPath])) {

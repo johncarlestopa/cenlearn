@@ -1,0 +1,4 @@
+# Deny direct web access to configuration
+<Files "db_config.php">
+    Require all denied
+</Files>

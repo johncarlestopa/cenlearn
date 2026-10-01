@@ -409,6 +409,27 @@
         timeout: timeoutMs
       });
 
+      if (!window.__cenlearn_csrf_prefilter_hooked) {
+        window.__cenlearn_csrf_prefilter_hooked = true;
+        $.ajaxPrefilter(function (options) {
+          var method = (options.type || options.method || 'GET').toUpperCase();
+          if (method !== 'POST' || !window.CENLEARN_CSRF) return;
+          options.headers = $.extend({}, options.headers || {}, {
+            'X-CSRF-TOKEN': window.CENLEARN_CSRF
+          });
+          var d = options.data;
+          if (typeof FormData !== 'undefined' && d instanceof FormData) {
+            if (!d.has('_csrf')) d.append('_csrf', window.CENLEARN_CSRF);
+            return;
+          }
+          if (typeof d === 'string') {
+            options.data = (d ? d + '&' : '') + '_csrf=' + encodeURIComponent(window.CENLEARN_CSRF);
+            return;
+          }
+          options.data = $.extend({}, d || {}, { _csrf: window.CENLEARN_CSRF });
+        });
+      }
+
       // Avoid double-hooking prefilter
       if (window.__cenlearn_ajax_prefilter_hooked) return;
       window.__cenlearn_ajax_prefilter_hooked = true;

@@ -20,7 +20,7 @@ $_prefix = cenlearn_base_url() . '/';
 <script src="<?php echo $_prefix; ?>bower_components/jquery-slimscroll/jquery.slimscroll.min.js"></script>
 <script src="<?php echo $_prefix; ?>bower_components/fastclick/lib/fastclick.js"></script>
 <script src="<?php echo $_prefix; ?>dist/js/adminlte.min.js"></script>
-<script src="<?php echo $_prefix; ?>dist/js/cenlearn-network.js?v=3.4"></script>
+<script src="<?php echo $_prefix; ?>dist/js/cenlearn-network.js?v=3.5"></script>
 <script src="<?php echo $_prefix; ?>dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 // Universal Responsive Sidebar & Overlay Control

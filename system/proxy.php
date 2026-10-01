@@ -1,5 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/includes/security.php';
+cenlearn_start_session();
 header('Content-Type: application/json');
 
 $username  = trim($_POST['txtUserName']  ?? $_POST['username'] ?? '');
@@ -14,6 +15,12 @@ if(!$username || !$password){
 
 include 'includes/conn.php';
 include_once 'includes/programs.php';
+
+$loginRateId = substr(($_SERVER['REMOTE_ADDR'] ?? 'unknown') . '|' . strtolower($username), 0, 100);
+if (rate_limit_check($conn, $loginRateId)) {
+    echo json_encode(['is_valid' => false, 'err_msg' => 'TOO_MANY_ATTEMPTS']);
+    exit;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function normalizeRole($raw){
@@ -571,6 +578,7 @@ if($cache_q && $cache_q->num_rows > 0){
             }
         }
 
+        rate_limit_clear($conn, $loginRateId);
         $_SESSION['user'] = $session;
         echo json_encode($session);
         exit;
@@ -646,6 +654,7 @@ if($api_ok){
         }
     }
 
+    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
@@ -675,6 +684,7 @@ if(checkTechnoPalFaculty($targetTeacher) || checkTechnoPalFaculty($username)){
     $uRow = ($qUser && $qUser->num_rows > 0) ? $qUser->fetch_assoc() : ['user_code'=>$tc];
     
     $session = buildSession($conn, $tc, 'TEACHER', buildDataFromRow($uRow));
+    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
@@ -698,10 +708,12 @@ if(preg_match('/^\d{7,12}$/', $targetStudent)){
     if(!empty($session['program_code']) && empty($session['graduated_at'])){
         autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
     }
+    rate_limit_clear($conn, $loginRateId);
     $_SESSION['user'] = $session;
     echo json_encode($session);
     exit;
 }
 
 // ── Step 6: Invalid Credentials ───────────────────────────────────────────
+rate_limit_record($conn, $loginRateId);
 echo json_encode(['is_valid'=>false,'err_msg'=>'INVALID_CREDENTIALS']);

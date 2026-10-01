@@ -27,6 +27,20 @@ $displayName = $user['display_name'] ?? 'Teacher';
     *,*::before,*::after{box-sizing:border-box;}
     body{font-family:'Inter',sans-serif;background:#f0f4f8;margin:0;color:#1e293b;-webkit-font-smoothing:antialiased;}
 
+    /* Erase dark screen / backdrop for past subject repository materials and quizzes */
+    .modal-backdrop,
+    .modal-backdrop.in,
+    .modal-backdrop.fade.in {
+      display: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+    .modal {
+      background: transparent !important;
+    }
+
     /* Sidebar */
     .td-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0a1f0f 0%,#0d3320 55%,#065f46 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
     .td-sidebar.open{transform:translateX(0);}
@@ -264,9 +278,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
 </div>
 
 <!-- Modal: Subject Details & Learning Materials -->
-<div class="modal fade" id="subjectDetailModal" tabindex="-1">
+<div class="modal fade" id="subjectDetailModal" tabindex="-1" data-backdrop="false">
   <div class="modal-dialog modal-lg">
-    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08);">
       <div style="padding:10px 14px;background:linear-gradient(135deg,#0a1f0f,#059669);display:flex;align-items:center;justify-content:space-between;color:#fff;">
         <h4 id="sdModalTitle" style="font-size:13px;font-weight:700;margin:0;color:#fff;"><i class="fa fa-book"></i> Subject Details</h4>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;">&times;</button>
@@ -279,9 +293,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
 </div>
 
 <!-- Modal: Past Quizzes of Subject -->
-<div class="modal fade" id="pastQuizzesModal" tabindex="-1">
+<div class="modal fade" id="pastQuizzesModal" tabindex="-1" data-backdrop="false">
   <div class="modal-dialog modal-lg">
-    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08);">
       <div style="padding:10px 14px;background:linear-gradient(135deg,#6d28d9,#8b5cf6);display:flex;align-items:center;justify-content:space-between;color:#fff;">
         <h4 id="pqModalTitle" style="font-size:13px;font-weight:700;margin:0;color:#fff;"><i class="fa fa-question-circle"></i> Subject Quizzes</h4>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;">&times;</button>
@@ -294,9 +308,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
 </div>
 
 <!-- Modal: Preview Quiz Questions -->
-<div class="modal fade" id="previewQuizModal" tabindex="-1">
+<div class="modal fade" id="previewQuizModal" tabindex="-1" data-backdrop="false">
   <div class="modal-dialog modal-lg">
-    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08);">
       <div style="padding:10px 14px;background:linear-gradient(135deg,#0284c7,#0369a1);display:flex;align-items:center;justify-content:space-between;color:#fff;">
         <div>
           <h4 id="prevQuizTitle" style="font-size:13px;font-weight:700;margin:0;color:#fff;"><i class="fa fa-eye"></i> Question Bank Preview</h4>
@@ -318,9 +332,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
 </div>
 
 <!-- Modal: Clone Quiz to My Active Class -->
-<div class="modal fade" id="cloneQuizModal" tabindex="-1">
+<div class="modal fade" id="cloneQuizModal" tabindex="-1" data-backdrop="false">
   <div class="modal-dialog">
-    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;">
+    <div class="modal-content" style="border:none;border-radius:12px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08);">
       <div style="padding:10px 14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:space-between;color:#fff;">
         <h4 style="font-size:13px;font-weight:700;margin:0;color:#fff;"><i class="fa fa-clone"></i> Clone Quiz to My Class</h4>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;">&times;</button>
@@ -369,6 +383,17 @@ function closeSidebar(){ document.getElementById('sidebar').classList.remove('op
 $(document).ready(function(){
   loadSubjects();
   loadMyClasses();
+
+  // Erase dark screen / backdrop for past subject repository materials and quizzes
+  $('.modal').on('show.bs.modal shown.bs.modal', function(){
+    $('.modal-backdrop').remove();
+    $('body').removeClass('modal-open').css('padding-right', '');
+  });
+  $('.modal').on('click', function(e){
+    if ($(e.target).hasClass('modal')) {
+      $(this).modal('hide');
+    }
+  });
 });
 
 function loadMyClasses(){

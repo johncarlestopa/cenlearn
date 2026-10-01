@@ -26,7 +26,9 @@ body.tch-ui .td-sidebar {
 }
 /* Ensure modals and overlays always sit in front of the fixed sidebar (z-index 9999) */
 body.tch-ui .cr-modal-overlay,
-body.tch-ui .modal-backdrop,
+body.tch-ui .modal-backdrop {
+  z-index: 99998 !important;
+}
 body.tch-ui .modal {
   z-index: 100000 !important;
 }

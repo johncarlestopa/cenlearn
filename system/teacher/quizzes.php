@@ -216,6 +216,21 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     html, body { margin: 0; padding: 0; overflow-x: hidden; }
     body { font-family: 'Inter', sans-serif; background: #f0f4f8; color: #1e293b; }
 
+    /* Erase dark screen / backdrop for teachers questions key answer & answers review */
+    #submissionsModal ~ .modal-backdrop,
+    #studentAnswersModal ~ .modal-backdrop,
+    body.no-dark-backdrop .modal-backdrop {
+      display: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+    #submissionsModal.in,
+    #studentAnswersModal.in {
+      background: transparent !important;
+    }
+
     /* ── Sidebar Styling ── */
     /* ── Sidebar Styling ── */
     .td-sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: linear-gradient(180deg, #0c1a2e 0%, #0f2d4a 55%, #0f5f80 100%); display: flex; flex-direction: column; z-index: 200; transition: transform .25s cubic-bezier(.4,0,.2,1); transform: translateX(-240px); }
@@ -997,9 +1012,9 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 </div>
 
 <!-- ── View Quiz Questions & Answer Key / Submissions Modal ── -->
-<div class="modal fade" id="submissionsModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="submissionsModal" tabindex="-1" role="dialog" data-backdrop="false">
   <div class="modal-dialog modal-lg" role="document" style="max-width:920px;">
-    <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);">
+    <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25), 0 0 0 1px rgba(0,0,0,0.08);">
       <div class="modal-header" style="background:linear-gradient(135deg,#0f2d4a,#1e3a5f);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;">
         <h5 class="modal-title" id="subModalTitle" style="font-weight:700;display:flex;align-items:center;gap:8px;margin:0;font-size:15px;"><i class="fa fa-list-alt" style="color:#60a5fa;"></i> Quiz Questions & Answer Key</h5>
         <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.9;background:none;border:none;font-size:20px;">&times;</button>
@@ -1021,7 +1036,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 </div>
 
 <!-- ── Detailed Student Answers Review Modal ── -->
-<div class="modal fade" id="studentAnswersModal" tabindex="-1" role="dialog">
+<div class="modal fade" id="studentAnswersModal" tabindex="-1" role="dialog" data-backdrop="false">
   <div class="modal-dialog" role="document" style="max-width:96%;width:1200px;margin:20px auto;">
     <div class="modal-content" style="border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.18);display:flex;flex-direction:column;max-height:calc(96vh - 40px);">
       <div class="modal-header" style="background:linear-gradient(135deg,#4f46e5,#4338ca);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
@@ -1980,6 +1995,27 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
   return matchedIndices;
 }
 
+/** If the first line is a section title (not "1. ..."), set section and drop that line. */
+function peelLeadingQuizSectionHeader(lines) {
+  if (!lines.length || lines[0].match(/^\d+[\.\)]/)) {
+    return { section: null, lines: lines };
+  }
+  const h = lines[0].toLowerCase();
+  let section = null;
+  if (h.includes('modified true')) section = 'mtf';
+  else if (h.includes('multi-select') || h.includes('multiple answers')) section = 'msq';
+  else if (h.includes('multiple choice')) section = 'mc';
+  else if (h.includes('true or false') || h.includes('true / false')) section = 'tf';
+  else if (h.includes('identification')) section = 'id';
+  else if (h.includes('enumeration')) section = 'enum';
+  else if (h.includes('matching')) section = 'match';
+  else if (h.includes('essay') || h.includes('short answer')) section = 'essay';
+  if (section) {
+    return { section: section, lines: lines.slice(1) };
+  }
+  return { section: null, lines: lines };
+}
+
 function parseAndPreviewCq() {
   const text = $('#cqPasteArea').val();
   if(!text || !text.trim()) {
@@ -1998,6 +2034,11 @@ function parseAndPreviewCq() {
 
   rawBlocks.forEach(block => {
     let bLines = block.split('\n').map(l => l.trim()).filter(l => l !== '');
+    if(bLines.length === 0) return;
+
+    const peeled = peelLeadingQuizSectionHeader(bLines);
+    if (peeled.section) currentSection = peeled.section;
+    bLines = peeled.lines;
     if(bLines.length === 0) return;
 
     // Check for standalone section headers
@@ -2864,6 +2905,8 @@ function normalizeBool(val){
 
 function viewSubmissions(quizId) {
   currentActiveQuizId = quizId;
+  $('.modal-backdrop').remove();
+  $('body').addClass('no-dark-backdrop');
   $('#quizQuestionsContainer').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13.5px;font-weight:600;">Loading questions & correct answers...</p></div>');
   $('#quizSubmissionsContainer').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13.5px;font-weight:600;">Loading submissions...</p></div>');
   $('#quizQuestionsStats').empty();
@@ -4382,6 +4425,23 @@ function deleteQuiz(quizId) {
     alert('Server error while deleting quiz: ' + (xhr.responseText || err || 'Network error'));
   });
 }
+
+// ── Erase dark screen / backdrop for teachers questions key answer ──
+$(function(){
+  $('#submissionsModal, #studentAnswersModal').on('show.bs.modal shown.bs.modal', function(){
+    $('body').addClass('no-dark-backdrop');
+    $('.modal-backdrop').remove();
+  });
+  $('#submissionsModal, #studentAnswersModal').on('hidden.bs.modal', function(){
+    $('body').removeClass('no-dark-backdrop');
+    $('.modal-backdrop').remove();
+  });
+  $('#submissionsModal, #studentAnswersModal').on('click', function(e){
+    if($(e.target).hasClass('modal')){
+      $(this).modal('hide');
+    }
+  });
+});
 </script>
 </body>
 </html>

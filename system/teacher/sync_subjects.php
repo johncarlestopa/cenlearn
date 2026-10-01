@@ -50,6 +50,48 @@ safeAddColumns($conn, 'users', [
 ]);
 
 /**
+ * Map TechnoPal schedule codes (term + section code + subject) to year/section/course.
+ * Skips dictionary lookup when the group's program does not match the embedded section (e.g. ABH on IS code 063).
+ */
+function cenlearn_resolve_group_from_schedule_codes(array $sched_codes, array $sectionDict, $subj_code, $course_code, $year_lvl, $sec_name, $sec_code) {
+    $resolvedSecCode = $sec_code;
+    $resolvedSecName = $sec_name;
+    $resolvedYear    = (int)$year_lvl;
+    $resolvedCourse  = $course_code;
+
+    $normSubj = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)$subj_code));
+    $groupCourse = strtoupper(trim((string)$course_code));
+
+    $best = null;
+    foreach ($sched_codes as $scRaw) {
+        $sc = trim((string)$scRaw);
+        if (!preg_match('/^\d{3}(\d{3})(.*)$/', $sc, $m) || !isset($sectionDict[$m[1]])) {
+            continue;
+        }
+        $dict = $sectionDict[$m[1]];
+        $dictCourse = strtoupper(trim((string)($dict['course_code'] ?? '')));
+        if ($groupCourse !== '' && $dictCourse !== '' && $groupCourse !== $dictCourse) {
+            continue;
+        }
+        $tail = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)$m[2]));
+        $subjMatch = ($normSubj !== '' && $tail !== ''
+            && (strpos($tail, $normSubj) !== false || strpos($normSubj, $tail) !== false));
+        $score = $subjMatch ? 2 : 1;
+        if ($best === null || $score > $best['score']) {
+            $best = ['score' => $score, 'sec' => $m[1], 'dict' => $dict];
+        }
+    }
+    if ($best !== null) {
+        $resolvedSecCode = $best['sec'];
+        $resolvedSecName = $best['dict']['section_name'];
+        $resolvedYear    = (int)$best['dict']['year_level'];
+        $resolvedCourse  = $best['dict']['course_code'];
+    }
+
+    return [$resolvedSecCode, $resolvedSecName, $resolvedYear, $resolvedCourse];
+}
+
+/**
  * Core function to synchronize a single teacher's schedule and students with TechnoPal API
  */
 function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveOld = 1, $asHistory = false) {
@@ -255,19 +297,15 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
 
         // The schedule code names the teacher's real class: term + section code + subject.
         // A small group can be labeled with the wrong year or section, which hides that class.
-        $resolvedSecCode = $sec_code;
-        $resolvedSecName = $sec_name;
-        $resolvedYear    = $year_lvl;
-        $resolvedCourse  = $course_code;
-        foreach ($sched_codes as $sc) {
-            if (preg_match('/^\d{3}(\d{3})(.*)$/', trim($sc), $m) && isset($sectionDict[$m[1]])) {
-                $resolvedSecCode = $m[1];
-                $resolvedSecName = $sectionDict[$m[1]]['section_name'];
-                $resolvedYear    = (int)$sectionDict[$m[1]]['year_level'];
-                $resolvedCourse  = $sectionDict[$m[1]]['course_code'];
-                break;
-            }
-        }
+        [$resolvedSecCode, $resolvedSecName, $resolvedYear, $resolvedCourse] = cenlearn_resolve_group_from_schedule_codes(
+            $sched_codes,
+            $sectionDict,
+            $norm_subj_code,
+            $course_code,
+            $year_lvl,
+            $sec_name,
+            $sec_code
+        );
 
         // One class per subject code, resolved year level, course, section, and section code.
         $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $resolvedYear . '||' . $resolvedCourse . '||' . $resolvedSecName . '||' . $resolvedSecCode);
@@ -304,13 +342,38 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
 
+    // Primary program on this teacher's TechnoPal load (by roster size). Skip other programs so shared
+    // schedule codes (e.g. 063) do not create stray classes or pollute IS sections.
+    $courseWeight = [];
+    foreach ($groups as $g) {
+        $cc = strtoupper(trim($g['course_code'] ?? ''));
+        if ($cc === '') continue;
+        $courseWeight[$cc] = ($courseWeight[$cc] ?? 0) + count($g['students'] ?? []);
+    }
+    arsort($courseWeight);
+    $primaryTeacherCourse = $courseWeight !== [] ? (string)key($courseWeight) : '';
+    $courseWeightTotal = array_sum($courseWeight);
+    $primaryCourseShare = ($courseWeightTotal > 0 && $primaryTeacherCourse !== '')
+        ? (($courseWeight[$primaryTeacherCourse] ?? 0) / $courseWeightTotal)
+        : 1.0;
+
     foreach ($aggregated as $aggKey => $agg) {
         $subj_code   = $agg['subject_code'];
         $subj_name   = $agg['subject_description'];
         $course_code = $agg['course_code'];
+        $students    = array_values($agg['students']);
+        // Drop tiny cross-program spillovers when one program dominates this teacher's load.
+        if (
+            !$asHistory
+            && $primaryTeacherCourse !== ''
+            && strcasecmp($course_code, $primaryTeacherCourse) !== 0
+            && $primaryCourseShare >= 0.85
+            && count($students) <= 3
+        ) {
+            continue;
+        }
         $sec_name    = $agg['section_name'];
         $sec_code    = trim($agg['section_code'] ?? '');
-        $students    = array_values($agg['students']);
         $sched_codes = $agg['schedule_codes'];
 
         // Determine majority/primary year level
@@ -352,18 +415,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $codeSql = (!$codeTaken || $codeTaken->num_rows === 0) ? ", class_code = '$catCodeEsc'" : '';
             $conn->query("UPDATE classes SET subject = '$subj_code_esc', class_name = '$subj_name_esc' $codeSql WHERE id = $catId");
         }
-        // #region agent log
-        @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
-            'sessionId' => 'ad624f',
-            'runId' => 'post-fix-code',
-            'hypothesisId' => 'H',
-            'location' => 'system/teacher/sync_subjects.php',
-            'message' => 'Catalog subject code',
-            'data' => ['teacher' => $teacher_code, 'subject' => $subj_code, 'catalog_code' => $catCode, 'year' => $primary_year_lvl, 'course' => $course_code, 'section' => $sec_name],
-            'timestamp' => (int)round(microtime(true) * 1000),
-        ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
-        // #endregion
-
         // 2. Match this TechnoPal offering. Do not reuse a class that belongs to a different section_code.
         $historyMatch = $asHistory
             ? "AND school_year = '$ay_esc'"
@@ -400,6 +451,9 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
 
                 // Priority 1: Match on schedule codes directly (highest confidence, preserves class even if year level was mislabeled)
                 if (!empty($storedCodes) && !empty($sched_codes) && array_intersect($storedCodes, $sched_codes)) {
+                    if ($sec_code !== '' && $storedSection !== '' && strcasecmp($storedSection, $sec_code) !== 0) {
+                        continue;
+                    }
                     $score = 20000;
                 } elseif ($storedSection !== '' && $sec_code !== '' && strcasecmp($storedSection, $sec_code) === 0) {
                     if ((int)$candidate['year_level'] !== (int)$primary_year_lvl) continue;
@@ -579,29 +633,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             WHERE cm.class_id = $class_id AND u.user_group != 'STUDENT'
         ");
 
-        // #region agent log
-        @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
-            'sessionId' => 'ad624f',
-            'runId' => 'post-fix',
-            'hypothesisId' => 'A',
-            'location' => 'system/teacher/sync_subjects.php',
-            'message' => 'Synced one TechnoPal offering',
-            'data' => [
-                'teacher' => $teacher_code,
-                'subject' => $subj_code,
-                'section' => $sec_name,
-                'section_code' => $sec_code,
-                'year' => $primary_year_lvl,
-                'schedule_codes' => $sched_codes,
-                'class_id' => $class_id,
-                'api_students' => count($students),
-                'newly_enrolled' => $groupEnrolled,
-                'removed_students' => $removedStudents,
-            ],
-            'timestamp' => (int)round(microtime(true) * 1000),
-        ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
-        // #endregion
-
         $syncedDetails[] = [
             'subject'   => "$subj_code - $subj_name",
             'section'   => "$course_code $primary_year_lvl-$sec_name",
@@ -642,18 +673,6 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $archivedOldCount += $staleArchived;
         }
     }
-
-    // #region agent log
-    @file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
-        'sessionId' => 'ad624f',
-        'runId' => 'post-fix-all',
-        'hypothesisId' => 'D',
-        'location' => 'system/teacher/sync_subjects.php',
-        'message' => 'Archived current classes missing from TechnoPal',
-        'data' => ['teacher' => $teacher_code, 'stale_archived' => $staleArchived, 'claimed' => count($claimedClassIds)],
-        'timestamp' => (int)round(microtime(true) * 1000),
-    ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
-    // #endregion
 
     return [
         'success'              => true,
