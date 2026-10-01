@@ -46,11 +46,19 @@ if($class_id){
         $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id");
     } elseif ($role === 'ADMIN') {
         $dept = $conn->real_escape_string($user['department'] ?? '');
-        $chk = $conn->query("SELECT c.id FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$tc' OR u.department='$dept' OR c.program_code='$dept')");
+        $chk = $conn->query("SELECT c.id, c.teacher_code FROM classes c LEFT JOIN users u ON UPPER(TRIM(c.teacher_code)) = UPPER(TRIM(u.user_code)) WHERE c.id=$class_id AND (c.teacher_code='$tc' OR u.department='$dept' OR c.program_code='$dept')");
     } else {
         $chk = $conn->query("SELECT id FROM classes WHERE id=$class_id AND teacher_code='$tc'");
     }
     if(!$chk || $chk->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Unauthorized']); exit; }
+
+    if ($role === 'ADMIN') {
+        $cRow = $chk->fetch_assoc();
+        if (strcasecmp(trim($cRow['teacher_code'] ?? ''), trim($tc)) !== 0) {
+            echo json_encode(['success'=>false,'msg'=>'Class record is in read-only mode for Department Head.']);
+            exit;
+        }
+    }
 }
 
 // ── Add column ────────────────────────────────────────────────────────────

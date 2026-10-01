@@ -189,11 +189,11 @@ if (!function_exists('cenlearn_dept_class_card')) {
             </div>
           </div>
           <div class="crc-actions">
-            <a href="class_view?id=<?php echo (int)$cl['id']; ?>" class="crc-btn open-btn">
-              <i class="fa fa-folder-open"></i> Open
+            <a href="class_record_detail?id=<?php echo (int)$cl['id']; ?>&term=general&view=readonly" class="crc-btn ghost-btn" title="View Student Grades">
+              <i class="fa fa-bar-chart" style="color:#2563eb;"></i> View Grades
             </a>
-            <a href="class_record_detail?id=<?php echo (int)$cl['id']; ?>" class="crc-btn ghost-btn icon-only" title="Class Record">
-              <i class="fa fa-table"></i>
+            <a href="class_record_detail?id=<?php echo (int)$cl['id']; ?>&view=readonly" class="crc-btn ghost-btn" title="View Class Record" style="margin-left:6px;">
+              <i class="fa fa-table" style="color:#10b981;"></i> View Class Record
             </a>
           </div>
         </div>

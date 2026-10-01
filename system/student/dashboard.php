@@ -725,11 +725,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <div style="font-size:12px;color:#64748b;margin-top:2px;">
               Study plans use missed-quiz evidence for what to review. The schedule (hours, days, and step intensity) comes from the study-plan model when it is online.
             </div>
-            <?php if (!$studyPlanApiOnline): ?>
-            <div style="margin-top:8px;font-size:12px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 10px;">
-              Study-plan model offline. Schedules shown are rule-based until Flask is started on port 5001.
-            </div>
-            <?php endif; ?>
+
           </div>
         </div>
 

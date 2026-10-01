@@ -32,6 +32,10 @@ if ($role === 'SUPERADMIN') {
 if (!$cq || $cq->num_rows === 0) { die('Access denied.'); }
 $class = $cq->fetch_assoc();
 $classTeacher = $conn->real_escape_string($class['teacher_code'] ?? $tc);
+$isOwner = (strcasecmp(trim($class['teacher_code'] ?? ''), trim($tc)) === 0);
+$isReadOnly = (isset($_GET['readonly']) && $_GET['readonly'] == '1')
+           || (isset($_GET['view']) && $_GET['view'] === 'readonly')
+           || ($role === 'ADMIN' && !$isOwner);
 
 $initials = $user['initials'] ?? 'TC';
 $displayName = $user['display_name'] ?? 'Teacher';
@@ -986,21 +990,28 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
   <header class="cr-topbar">
     <div style="display:flex;align-items:center;gap:12px;min-width:0;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <a href="classes" class="cr-back-btn" title="Back to Classes">
-        <i class="fa fa-arrow-left"></i> <span>Back to Classes</span>
+      <?php $backUrl = ($role === 'ADMIN' ? 'dept_classes' : 'classes'); ?>
+      <a href="<?php echo $backUrl; ?>" class="cr-back-btn" title="Back">
+        <i class="fa fa-arrow-left"></i> <span>Back to <?php echo ($role === 'ADMIN' ? 'Records of Classes' : 'Classes'); ?></span>
       </a>
       <div style="min-width:0;">
-        <h3><?php echo htmlspecialchars($class['class_name']); ?> — Class Record</h3>
+        <h3><?php echo htmlspecialchars($class['class_name']); ?> &mdash; <?php echo ($term === 'general' ? 'Student Grades' : 'Class Record'); ?><?php if($isReadOnly): ?> <span style="font-size:12px;font-weight:600;color:#64748b;">(Read-Only)</span><?php endif; ?></h3>
         <?php $cleanSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? ''))); ?>
         <p><?php echo htmlspecialchars($cleanSubj ?: ($class['class_code'] ?? '')); ?><?php if($class['section']): ?> &bull; Sec <?php echo htmlspecialchars($class['section']); ?><?php endif; ?> &bull; <?php echo count($studentRows); ?> students</p>
       </div>
     </div>
     <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-      <button class="btn-green" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 2px 8px rgba(16,185,129,.35);" onclick="openFormulaModal()"><i class="fa fa-calculator"></i> Configure Grading Formula</button>
-      <?php if($isGradesPublished): ?>
-        <button class="btn-green" style="background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 2px 8px rgba(239,68,68,.35);" onclick="togglePublishGrades(false)"><i class="fa fa-eye-slash"></i> Hide Grades</button>
+      <?php if ($isReadOnly): ?>
+        <span style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;color:#475569;border:1px solid #cbd5e1;padding:7px 14px;border-radius:10px;font-size:12px;font-weight:700;">
+          <i class="fa fa-lock" style="color:#64748b;"></i> Read-Only View
+        </span>
       <?php else: ?>
-        <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="togglePublishGrades(true)"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
+        <button class="btn-green" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 2px 8px rgba(16,185,129,.35);" onclick="openFormulaModal()"><i class="fa fa-calculator"></i> Configure Grading Formula</button>
+        <?php if($isGradesPublished): ?>
+          <button class="btn-green" style="background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 2px 8px rgba(239,68,68,.35);" onclick="togglePublishGrades(false)"><i class="fa fa-eye-slash"></i> Hide Grades</button>
+        <?php else: ?>
+          <button class="btn-green" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 8px rgba(59,130,246,.35);" onclick="togglePublishGrades(true)"><i class="fa fa-paper-plane"></i> Send Grades to Students</button>
+        <?php endif; ?>
       <?php endif; ?>
     </div>
   </header>
@@ -1018,9 +1029,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <!-- Term Toggle Row -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
         <div style="display:flex;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:4px;">
-          <a href="?id=<?php echo $class_id; ?>&term=midterm" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
-          <a href="?id=<?php echo $class_id; ?>&term=final" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
-          <a href="?id=<?php echo $class_id; ?>&term=general" class="tab-btn <?php echo $term==='general'?'active':''; ?>" style="<?php echo $term==='general'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-graduation-cap"></i> General Grades</a>
+          <a href="?id=<?php echo $class_id; ?>&term=midterm<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
+          <a href="?id=<?php echo $class_id; ?>&term=final<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
+          <a href="?id=<?php echo $class_id; ?>&term=general<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='general'?'active':''; ?>" style="<?php echo $term==='general'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-graduation-cap"></i> General Grades</a>
         </div>
         <div style="font-size:12px;color:#64748b;font-weight:600;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;">
           <span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span>
@@ -1044,9 +1055,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <span style="font-size:12px;color:#64748b;font-weight:600;"><i class="fa fa-table" style="color:#10b981;"></i> Consolidated Grade Book</span>
+          <?php if(!$isReadOnly): ?>
           <button type="button" class="btn-ghost-sm" onclick="openFormulaModal()" style="border: 1.5px solid #10b981; color: #10b981; background: #fff; padding: 5px 12px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
             <i class="fa fa-calculator"></i> Configure Grading Formula
           </button>
+          <?php endif; ?>
         </div>
         <button class="btn-export" onclick="exportCSV('tableUnifiedRecord','class_record')"><i class="fa fa-download"></i> Export CSV</button>
       </div>
@@ -1145,33 +1158,41 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th colspan="<?php echo count($termDeportmentCols) + 1; ?>" style="background:#f0f9ff;color:#0369a1;border-bottom:2px solid #0284c7;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span><i class="fa fa-smile-o"></i> DEPORTMENT</span>
+                    <?php if(!$isReadOnly): ?>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #0284c7; color: #0284c7; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Deportment Column" onclick="quickAddDeportment(this)">
                       <i class="fa fa-plus"></i>
                     </button>
+                    <?php endif; ?>
                   </div>
                 </th>
                 <th colspan="<?php echo count($termQuizCols) + 1; ?>" style="background:#f0fdf4;color:#15803d;border-bottom:2px solid #10b981;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span>QUIZ</span>
+                    <?php if(!$isReadOnly): ?>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #10b981; color: #10b981; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Quiz Column" onclick="quickAddColumn('written', this)">
                       <i class="fa fa-plus"></i>
                     </button>
+                    <?php endif; ?>
                   </div>
                 </th>
                 <th colspan="<?php echo count($termAssignCols) + 1; ?>" style="background:#fffbeb;color:#b45309;border-bottom:2px solid #f59e0b;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span>PERFORMANCE TASK</span>
+                    <?php if(!$isReadOnly): ?>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #f59e0b; color: #f59e0b; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Performance Task Column" onclick="quickAddColumn('performance', this)">
                       <i class="fa fa-plus"></i>
                     </button>
+                    <?php endif; ?>
                   </div>
                 </th>
                 <th colspan="<?php echo count($termExamCols) + 1; ?>" style="background:#faf5ff;color:#6b21a8;border-bottom:2px solid #7c3aed;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span>EXAM</span>
+                    <?php if(!$isReadOnly): ?>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed #7c3aed; color: #7c3aed; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add Exam Column" onclick="quickAddColumn('exam', this)">
                       <i class="fa fa-plus"></i>
                     </button>
+                    <?php endif; ?>
                   </div>
                 </th>
                 <!-- Dynamic Custom Component Group Headers -->
@@ -1185,9 +1206,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th colspan="<?php echo count($customCols) + 1; ?>" style="background:<?php echo $cTheme['bg']; ?>;color:<?php echo $cTheme['text']; ?>;border-bottom:2px solid <?php echo $cTheme['border']; ?>;font-weight:700;">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span><?php echo strtoupper(htmlspecialchars($cName)); ?> (<?php echo (int)($ew['pct'] ?? 0); ?>%)</span>
+                    <?php if(!$isReadOnly): ?>
                     <button type="button" class="btn-ghost-sm" style="border: 1.5px dashed <?php echo $cTheme['btn']; ?>; color: <?php echo $cTheme['btn']; ?>; background: #ffffff; width: 22px; height: 22px; padding: 0; font-size: 11px; border-radius: 50%; cursor: pointer; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all .15s;" title="Add <?php echo htmlspecialchars($cName); ?> Column" onclick="quickAddColumn('<?php echo addslashes($cKey); ?>', this, '<?php echo addslashes($cName); ?>')">
                       <i class="fa fa-plus"></i>
                     </button>
+                    <?php endif; ?>
                   </div>
                 </th>
                 <?php endforeach; ?>
@@ -1246,19 +1269,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:65px;background:#f0f9ff;">
                   <span style="font-weight:700;font-size:12px;color:#0369a1;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
-                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
-                    <input type="number" tabindex="-1" min="1" max="1000" 
-                      value="<?php echo (int)$col['max_score']; ?>" 
-                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
-                      title="Adjust max score"
-                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
-                      onkeydown="if(event.key==='Enter'){this.blur();}"
-                      onclick="this.select()">
-                  </div>
+                  <?php if($isReadOnly): ?>
+                    <span style="font-size:11px;font-weight:700;color:#64748b;display:inline-block;margin:2px 0;">/ <?php echo (int)$col['max_score']; ?></span>
+                  <?php else: ?>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                      <input type="number" tabindex="-1" min="1" max="1000" 
+                        value="<?php echo (int)$col['max_score']; ?>" 
+                        style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                        title="Adjust max score"
+                        onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                        onkeydown="if(event.key==='Enter'){this.blur();}"
+                        onclick="this.select()">
+                    </div>
+                  <?php endif; ?>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <?php if(!$isReadOnly): ?>
                   <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                  <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#f0f9ff;color:#0369a1;font-weight:700;">Dep %</th>
@@ -1279,19 +1308,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:65px;background:#f9fbf9;">
                   <span style="font-weight:700;font-size:12px;color:#15803d;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
-                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
-                    <input type="number" tabindex="-1" min="1" max="1000" 
-                      value="<?php echo (int)$col['max_score']; ?>" 
-                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
-                      title="Adjust max score"
-                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
-                      onkeydown="if(event.key==='Enter'){this.blur();}"
-                      onclick="this.select()">
-                  </div>
+                  <?php if($isReadOnly): ?>
+                    <span style="font-size:11px;font-weight:700;color:#64748b;display:inline-block;margin:2px 0;">/ <?php echo (int)$col['max_score']; ?></span>
+                  <?php else: ?>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                      <input type="number" tabindex="-1" min="1" max="1000" 
+                        value="<?php echo (int)$col['max_score']; ?>" 
+                        style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                        title="Adjust max score"
+                        onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                        onkeydown="if(event.key==='Enter'){this.blur();}"
+                        onclick="this.select()">
+                    </div>
+                  <?php endif; ?>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <?php if(!$isReadOnly): ?>
                   <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                  <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#f0fdf4;color:#15803d;font-weight:700;">Avg %</th>
@@ -1312,19 +1347,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:65px;background:#fffdfa;">
                   <span style="font-weight:700;font-size:12px;color:#b45309;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
-                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
-                    <input type="number" tabindex="-1" min="1" max="1000" 
-                      value="<?php echo (int)$col['max_score']; ?>" 
-                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
-                      title="Adjust max score"
-                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
-                      onkeydown="if(event.key==='Enter'){this.blur();}"
-                      onclick="this.select()">
-                  </div>
+                  <?php if($isReadOnly): ?>
+                    <span style="font-size:11px;font-weight:700;color:#64748b;display:inline-block;margin:2px 0;">/ <?php echo (int)$col['max_score']; ?></span>
+                  <?php else: ?>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                      <input type="number" tabindex="-1" min="1" max="1000" 
+                        value="<?php echo (int)$col['max_score']; ?>" 
+                        style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                        title="Adjust max score"
+                        onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                        onkeydown="if(event.key==='Enter'){this.blur();}"
+                        onclick="this.select()">
+                    </div>
+                  <?php endif; ?>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <?php if(!$isReadOnly): ?>
                   <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                  <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#fffdfa;color:#b45309;font-weight:700;">Avg %</th>
@@ -1347,19 +1388,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:65px;background:#fdfbfe;">
                   <span style="font-weight:700;font-size:12px;color:#6b21a8;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
-                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
-                    <input type="number" tabindex="-1" min="1" max="1000" 
-                      value="<?php echo (int)$col['max_score']; ?>" 
-                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
-                      title="Adjust max score"
-                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
-                      onkeydown="if(event.key==='Enter'){this.blur();}"
-                      onclick="this.select()">
-                  </div>
+                  <?php if($isReadOnly): ?>
+                    <span style="font-size:11px;font-weight:700;color:#64748b;display:inline-block;margin:2px 0;">/ <?php echo (int)$col['max_score']; ?></span>
+                  <?php else: ?>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                      <input type="number" tabindex="-1" min="1" max="1000" 
+                        value="<?php echo (int)$col['max_score']; ?>" 
+                        style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                        title="Adjust max score"
+                        onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                        onkeydown="if(event.key==='Enter'){this.blur();}"
+                        onclick="this.select()">
+                    </div>
+                  <?php endif; ?>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <?php if(!$isReadOnly): ?>
                   <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                  <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:#fdfbfe;color:#6b21a8;font-weight:700;">Avg %</th>
@@ -1381,19 +1428,25 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 ?>
                 <th style="min-width:65px;background:#f8fafc;">
                   <span style="font-weight:700;font-size:12px;color:<?php echo $cTheme['text']; ?>;"><?php echo htmlspecialchars($cleanTitle); ?></span><br>
-                  <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
-                    <input type="number" tabindex="-1" min="1" max="1000" 
-                      value="<?php echo (int)$col['max_score']; ?>" 
-                      style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
-                      title="Adjust max score"
-                      onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
-                      onkeydown="if(event.key==='Enter'){this.blur();}"
-                      onclick="this.select()">
-                  </div>
+                  <?php if($isReadOnly): ?>
+                    <span style="font-size:11px;font-weight:700;color:#64748b;display:inline-block;margin:2px 0;">/ <?php echo (int)$col['max_score']; ?></span>
+                  <?php else: ?>
+                    <div style="display:inline-flex;align-items:center;justify-content:center;margin:2px 0;">
+                      <input type="number" tabindex="-1" min="1" max="1000" 
+                        value="<?php echo (int)$col['max_score']; ?>" 
+                        style="width:38px;height:18px;font-size:10.5px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:4px;text-align:center;padding:0;outline:none;" 
+                        title="Adjust max score"
+                        onchange="updateColMaxScore(<?php echo $col['id']; ?>, this.value)"
+                        onkeydown="if(event.key==='Enter'){this.blur();}"
+                        onclick="this.select()">
+                    </div>
+                  <?php endif; ?>
                   <?php if($colDate): ?>
                     <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo $colDate; ?></span>
                   <?php endif; ?>
+                  <?php if(!$isReadOnly): ?>
                   <button type="button" tabindex="-1" class="btn-del-col" onclick="deleteCol(<?php echo $col['id']; ?>)" title="Delete"><i class="fa fa-times"></i></button>
+                  <?php endif; ?>
                 </th>
                 <?php endforeach; ?>
                 <th style="min-width:65px;background:<?php echo $cTheme['bg']; ?>;color:<?php echo $cTheme['text']; ?>;font-weight:700;">Avg %</th>
@@ -1456,22 +1509,34 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   $pct = ($maxScore > 0) ? ($scVal / $maxScore) * 100 : 0;
                 ?>
                 <td style="text-align:center;padding:4px 6px;">
-                  <?php if($recStatus === 'excused'): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon excused" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Excused (2 pts) — Click to mark Absent">
-                      <i class="fa fa-shield"></i>
-                    </button>
-                  <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon late" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Late (1 pt) — Click to mark Absent">
-                      <i class="fa fa-clock-o"></i>
-                    </button>
-                  <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon present" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 1.00, 'late', this)" title="Present (2 pts) — Click to mark Late">
-                      <i class="fa fa-check"></i>
-                    </button>
+                  <?php if($isReadOnly): ?>
+                    <?php if($recStatus === 'excused'): ?>
+                      <span class="btn-att-icon excused" style="cursor:default;pointer-events:none;" title="Excused (2 pts)"><i class="fa fa-shield"></i></span>
+                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
+                      <span class="btn-att-icon late" style="cursor:default;pointer-events:none;" title="Late (1 pt)"><i class="fa fa-clock-o"></i></span>
+                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
+                      <span class="btn-att-icon present" style="cursor:default;pointer-events:none;" title="Present (2 pts)"><i class="fa fa-check"></i></span>
+                    <?php else: ?>
+                      <span class="btn-att-icon absent" style="cursor:default;pointer-events:none;" title="Absent (0 pts)"><i class="fa fa-times"></i></span>
+                    <?php endif; ?>
                   <?php else: ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon absent" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 2.00, 'present', this)" title="Absent (0 pts) — Click to mark Present">
-                      <i class="fa fa-times"></i>
-                    </button>
+                    <?php if($recStatus === 'excused'): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon excused" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Excused (2 pts) — Click to mark Absent">
+                        <i class="fa fa-shield"></i>
+                      </button>
+                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon late" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Late (1 pt) — Click to mark Absent">
+                        <i class="fa fa-clock-o"></i>
+                      </button>
+                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon present" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 1.00, 'late', this)" title="Present (2 pts) — Click to mark Late">
+                        <i class="fa fa-check"></i>
+                      </button>
+                    <?php else: ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon absent" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 2.00, 'present', this)" title="Absent (0 pts) — Click to mark Present">
+                        <i class="fa fa-times"></i>
+                      </button>
+                    <?php endif; ?>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
@@ -1484,14 +1549,18 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   $sc = $scores[$col['id']][$uc] ?? '';
                 ?>
                 <td>
-                  <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
-                    value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
-                    placeholder="—"
-                    data-col-id="<?php echo $col['id']; ?>"
-                    data-student="<?php echo htmlspecialchars($uc); ?>"
-                    onclick="this.select()"
-                    onfocus="this.select()"
-                    onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php if($isReadOnly): ?>
+                    <span style="display:inline-block;font-size:12px;font-weight:600;color:<?php echo $sc !== '' ? '#0f172a' : '#94a3b8'; ?>;"><?php echo $sc !== '' ? htmlspecialchars($sc) : '—'; ?></span>
+                  <?php else: ?>
+                    <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
+                      value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
+                      placeholder="—"
+                      data-col-id="<?php echo $col['id']; ?>"
+                      data-student="<?php echo htmlspecialchars($uc); ?>"
+                      onclick="this.select()"
+                      onfocus="this.select()"
+                      onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
                 <td class="grade-cell cell-dep-pct <?php echo $g['components']['deportment']!==null&&$g['components']['deportment']>=75?'grade-pass':'grade-fail'; ?>" style="background:#f0f9ff;color:#0369a1;font-weight:800;">
@@ -1509,6 +1578,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <?php else: ?>
                       <span style="color:#cbd5e1;font-size:12px;">—</span>
                     <?php endif; ?>
+                  <?php elseif($isReadOnly): ?>
+                    <span style="display:inline-block;font-size:12px;font-weight:600;color:<?php echo $sc !== '' ? '#0f172a' : '#94a3b8'; ?>;"><?php echo $sc !== '' ? htmlspecialchars($sc) : '—'; ?></span>
                   <?php else: ?>
                     <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
                       value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
@@ -1536,6 +1607,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <?php else: ?>
                       <span style="color:#cbd5e1;font-size:12px;">—</span>
                     <?php endif; ?>
+                  <?php elseif($isReadOnly): ?>
+                    <span style="display:inline-block;font-size:12px;font-weight:600;color:<?php echo $sc !== '' ? '#0f172a' : '#94a3b8'; ?>;"><?php echo $sc !== '' ? htmlspecialchars($sc) : '—'; ?></span>
                   <?php else: ?>
                     <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
                       value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
@@ -1569,6 +1642,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                     <?php else: ?>
                       <span style="color:#cbd5e1;font-size:12px;">—</span>
                     <?php endif; ?>
+                  <?php elseif($isReadOnly): ?>
+                    <span style="display:inline-block;font-size:12px;font-weight:600;color:<?php echo $sc !== '' ? '#0f172a' : '#94a3b8'; ?>;"><?php echo $sc !== '' ? htmlspecialchars($sc) : '—'; ?></span>
                   <?php else: ?>
                     <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
                       value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
@@ -1596,14 +1671,18 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                         $sc = $scores[$col['id']][$uc] ?? '';
                 ?>
                 <td>
-                  <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
-                    value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
-                    placeholder="—"
-                    data-col-id="<?php echo $col['id']; ?>"
-                    data-student="<?php echo htmlspecialchars($uc); ?>"
-                    onclick="this.select()"
-                    onfocus="this.select()"
-                    onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php if($isReadOnly): ?>
+                    <span style="display:inline-block;font-size:12px;font-weight:600;color:<?php echo $sc !== '' ? '#0f172a' : '#94a3b8'; ?>;"><?php echo $sc !== '' ? htmlspecialchars($sc) : '—'; ?></span>
+                  <?php else: ?>
+                    <input type="number" class="score-input" min="0" max="<?php echo $col['max_score']; ?>"
+                      value="<?php echo $sc !== '' ? htmlspecialchars($sc) : ''; ?>"
+                      placeholder="—"
+                      data-col-id="<?php echo $col['id']; ?>"
+                      data-student="<?php echo htmlspecialchars($uc); ?>"
+                      onclick="this.select()"
+                      onfocus="this.select()"
+                      onchange="saveScore(<?php echo $col['id']; ?>,'<?php echo addslashes($uc); ?>',this.value, this)">
+                  <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
                 <?php 
@@ -1650,9 +1729,11 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <!-- Section 1: Attendance Table -->
       <div class="cr-section-title">
         <span><i class="fa fa-calendar-check-o" style="color:#10b981;"></i> Attendance Record (<?php echo $weights['attendance_pct'] ?? 10; ?>%)</span>
+        <?php if(!$isReadOnly): ?>
         <button type="button" class="btn-add-col" style="border-color:#10b981;color:#10b981;" onclick="openModal('addF2FModal')">
           <i class="fa fa-plus"></i> Add Attendance Session
         </button>
+        <?php endif; ?>
       </div>
       <?php if(empty($termAttendanceCols)): ?>
       <div class="empty-state"><i class="fa fa-calendar-times-o"></i><p>No attendance sessions recorded yet for this term.</p></div>
@@ -1733,22 +1814,34 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   $recStatus = $attStatuses[$sessionId][$uc] ?? '';
                 ?>
                 <td style="text-align:center;padding:4px 6px;">
-                  <?php if($recStatus === 'excused'): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon excused" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Excused (2 pts) — Click to mark Absent">
-                      <i class="fa fa-shield"></i>
-                    </button>
-                  <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon late" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Late (1 pt) — Click to mark Absent">
-                      <i class="fa fa-clock-o"></i>
-                    </button>
-                  <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon present" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 1.00, 'late', this)" title="Present (2 pts) — Click to mark Late">
-                      <i class="fa fa-check"></i>
-                    </button>
+                  <?php if($isReadOnly): ?>
+                    <?php if($recStatus === 'excused'): ?>
+                      <span class="btn-att-icon excused" style="cursor:default;pointer-events:none;" title="Excused (2 pts)"><i class="fa fa-shield"></i></span>
+                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
+                      <span class="btn-att-icon late" style="cursor:default;pointer-events:none;" title="Late (1 pt)"><i class="fa fa-clock-o"></i></span>
+                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
+                      <span class="btn-att-icon present" style="cursor:default;pointer-events:none;" title="Present (2 pts)"><i class="fa fa-check"></i></span>
+                    <?php else: ?>
+                      <span class="btn-att-icon absent" style="cursor:default;pointer-events:none;" title="Absent (0 pts)"><i class="fa fa-times"></i></span>
+                    <?php endif; ?>
                   <?php else: ?>
-                    <button type="button" tabindex="-1" class="btn-att-icon absent" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 2.00, 'present', this)" title="Absent (0 pts) — Click to mark Present">
-                      <i class="fa fa-times"></i>
-                    </button>
+                    <?php if($recStatus === 'excused'): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon excused" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Excused (2 pts) — Click to mark Absent">
+                        <i class="fa fa-shield"></i>
+                      </button>
+                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon late" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Late (1 pt) — Click to mark Absent">
+                        <i class="fa fa-clock-o"></i>
+                      </button>
+                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon present" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 1.00, 'late', this)" title="Present (2 pts) — Click to mark Late">
+                        <i class="fa fa-check"></i>
+                      </button>
+                    <?php else: ?>
+                      <button type="button" tabindex="-1" class="btn-att-icon absent" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 2.00, 'present', this)" title="Absent (0 pts) — Click to mark Present">
+                        <i class="fa fa-times"></i>
+                      </button>
+                    <?php endif; ?>
                   <?php endif; ?>
                 </td>
                 <?php endforeach; ?>
@@ -2228,9 +2321,11 @@ var QUIZ_COUNT   = <?php echo count($termQuizCols); ?>;
 var PERF_COUNT   = <?php echo count($termAssignCols); ?>;
 var EXAM_COUNT   = <?php echo count($termExamCols); ?>;
 var DEP_COUNT    = <?php echo count($termDeportmentCols); ?>;
+var IS_READ_ONLY = <?php echo $isReadOnly ? 'true' : 'false'; ?>;
 
 // Automatic One-Click Column Inserter (No modal required)
 function quickAddColumn(comp, btn, customTitle){
+  if(IS_READ_ONLY) return false;
   if(btn) btn.disabled = true;
   var titles = {
     written: 'Quiz ' + (QUIZ_COUNT + 1),
@@ -2261,6 +2356,7 @@ function quickAddColumn(comp, btn, customTitle){
 
 // Inline Adjustable Max Score Inserter
 function updateColMaxScore(colId, newMax){
+  if(IS_READ_ONLY) return false;
   var val = parseFloat(newMax);
   if(isNaN(val) || val <= 0){
     alert('Please enter a valid max score greater than 0.');
@@ -2287,6 +2383,7 @@ function updateColMaxScore(colId, newMax){
 
 // Automatic One-Click Deportment Inserter (Graded Column, No modal required)
 function quickAddDeportment(btn){
+  if(IS_READ_ONLY) return false;
   if(btn) btn.disabled = true;
   var title = '' + (DEP_COUNT + 1);
   $.post('class_record_handler.php', {
@@ -2311,6 +2408,7 @@ function quickAddDeportment(btn){
 
 // Interactive Attendance Cycling (2 pts Present -> 1 pt Late -> 0 pts Absent -> 2 pts Present)
 function cycleAttendanceScore(colId, studentCode, nextScore, nextStatus, btnEl) {
+  if(IS_READ_ONLY) return false;
   $.post('class_record_handler.php', {
     action: 'save_score',
     class_id: CLASS_ID,
@@ -2354,6 +2452,7 @@ function cycleAttendanceScore(colId, studentCode, nextScore, nextStatus, btnEl) 
 }
 
 function toggleF2F(colId, studentCode, currentScore) {
+  if(IS_READ_ONLY) return false;
   var next = 2.00;
   if(currentScore >= 1.5) next = 1.00;
   else if(currentScore >= 0.5) next = 0.00;
@@ -2363,6 +2462,7 @@ function toggleF2F(colId, studentCode, currentScore) {
 
 // Add F2F modal submit
 function submitAddF2F() {
+  if(IS_READ_ONLY) return false;
   var title = document.getElementById('addF2FTitle').value.trim();
   var term  = document.getElementById('addF2FTerm').value;
   var date  = document.getElementById('addF2FDate').value;
@@ -2410,6 +2510,7 @@ document.querySelectorAll('.cr-modal-overlay').forEach(function(el){
 });
 
 function openAddCol(comp){
+  if(IS_READ_ONLY) return false;
   var labels = {written:'Quiz',performance:'Performance Task',exam:'Exam'};
   document.getElementById('addColComp').value = comp;
   document.getElementById('addColModalTitle').innerHTML = '<i class="fa fa-plus-circle"></i> Add '+labels[comp];
@@ -2421,6 +2522,7 @@ function openAddCol(comp){
 }
 
 function submitAddCol(){
+  if(IS_READ_ONLY) return false;
   var title = document.getElementById('addColTitle').value.trim();
   var max   = document.getElementById('addColMax').value;
   var comp  = document.getElementById('addColComp').value;
@@ -2435,6 +2537,7 @@ function submitAddCol(){
 }
 
 function deleteCol(colId){
+  if(IS_READ_ONLY) return false;
   showModernConfirm({
     type: 'hide',
     icon: 'fa-trash',
@@ -2472,6 +2575,7 @@ function deleteCol(colId){
 // Smooth in-place auto-save: No page reload, zero screen blink / motion flicker
 var _saveTimer = {};
 function saveScore(colId, stuCode, val, inputEl, immediate){
+  if(IS_READ_ONLY) return false;
   var key = colId + '_' + stuCode;
   clearTimeout(_saveTimer[key]);
 
@@ -2744,6 +2848,7 @@ var hasSavedFormulaChanges = false;
 var isSavingFormula = false;
 
 function openFormulaModal() {
+  if (IS_READ_ONLY) return false;
   hasSavedFormulaChanges = false;
   openModal('gradingFormulaModal');
   updateModalWeightsValidation();
@@ -3193,6 +3298,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function togglePublishGrades(shouldPublish) {
+  if (IS_READ_ONLY) return false;
   var termLabel = (ACTIVE_TERM === 'midterm' ? 'Midterm' : (ACTIVE_TERM === 'final' ? 'Final' : 'Semestral / General'));
   
   if (shouldPublish) {

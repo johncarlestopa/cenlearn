@@ -24,6 +24,8 @@
  */
 
 // ── ML API endpoint (configurable via environment or fallback to local port) ──
+// Set ML_API_URL in your db_config.php or environment to point to your Flask service.
+// Leave unset (or set ML_ENABLED=false) on shared hosting where Flask cannot run.
 if (!defined('ML_API_URL')) {
     define('ML_API_URL', getenv('ML_API_URL') ?: 'http://127.0.0.1:5001/predict');
 }
@@ -38,6 +40,11 @@ if (!defined('ML_TOPIC_URL')) {
 }
 if (!defined('ML_STUDY_PLAN_URL')) {
     define('ML_STUDY_PLAN_URL', getenv('ML_STUDY_PLAN_URL') ?: 'http://127.0.0.1:5001/study_plan');
+}
+// ML_ENABLED: set to 'false' in db_config.php (define('ML_ENABLED','false');) on shared hosting
+// where the Flask model will never be available. This skips all socket probes.
+if (!defined('ML_ENABLED')) {
+    define('ML_ENABLED', getenv('ML_ENABLED') ?: 'auto');
 }
 
 /**
@@ -138,14 +145,42 @@ function _is_ml_service_online(): bool {
     if ($online !== null) {
         return $online;
     }
-    $host = '127.0.0.1';
-    $port = 5001;
-    if (defined('ML_API_URL')) {
-        $pHost = parse_url(ML_API_URL, PHP_URL_HOST);
-        $pPort = parse_url(ML_API_URL, PHP_URL_PORT);
-        if ($pHost) $host = $pHost;
-        if ($pPort) $port = (int)$pPort;
+
+    // Honour explicit ML_ENABLED=false — skip all network probes immediately
+    if (defined('ML_ENABLED') && strtolower((string)ML_ENABLED) === 'false') {
+        $online = false;
+        return false;
     }
+
+    // On shared/managed hosting (Hostinger, cPanel, etc.) the ML_API_URL will
+    // still point to 127.0.0.1:5001 (its default). Attempting a socket connect
+    // to the loopback on a host where Flask is not running wastes ~50ms per
+    // request and causes occasional warning logs. Detect this case by checking
+    // whether the operator explicitly configured an external ML_API_URL.
+    $mlUrl = defined('ML_API_URL') ? ML_API_URL : '';
+    $mlEnvExplicit = (getenv('ML_API_URL') !== false && getenv('ML_API_URL') !== '');
+    $host = parse_url($mlUrl, PHP_URL_HOST) ?: '127.0.0.1';
+    $port = (int)(parse_url($mlUrl, PHP_URL_PORT) ?: 5001);
+
+    // If no explicit external ML_API_URL was provided and the host is loopback,
+    // skip the socket probe on non-local deployments (shared hosting).
+    if (!$mlEnvExplicit && ($host === '127.0.0.1' || $host === 'localhost')) {
+        // Detect if we are on a non-local host (production/shared hosting)
+        $serverHost = strtolower(preg_replace('/:\d+$/', '', trim($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '')));
+        $isLocalHost = ($serverHost === 'localhost' || $serverHost === '127.0.0.1' || $serverHost === ''
+            || strpos($serverHost, '192.168.') === 0
+            || strpos($serverHost, '10.') === 0
+            || substr($serverHost, -6) === '.local'
+            || strpos($serverHost, '.') === false);
+        if (!$isLocalHost) {
+            // We are on a live/remote server with no explicitly configured ML URL —
+            // Flask is not available; skip the socket probe and return offline.
+            $online = false;
+            return false;
+        }
+    }
+
+    // Attempt fast socket probe (50ms timeout)
     $fp = @fsockopen($host, $port, $errno, $errstr, 0.05);
     if (!$fp) {
         $online = false;
@@ -2794,17 +2829,20 @@ function cenlearn_assemble_quiz_study_plan($conn, $class_id, $student_code, $tar
         ],
     ];
     if (empty($diag['evidence'])) {
+        // No quiz evidence yet — use a sensible rule-based default schedule
+        // so the study plan page always shows meaningful guidance rather than nulls.
         $base['baseline_score'] = null;
         $base['current_mastery'] = null;
         $base['target_score'] = 75;
         $base['learning_gap'] = null;
-        $base['priority'] = null;
-        $base['learning_need'] = null;
-        $base['recommended_hours'] = null;
-        $base['recommended_days'] = null;
-        $base['schedule'] = null;
-        $base['learning_objective'] = '';
+        $base['priority'] = 'MEDIUM';
+        $base['learning_need'] = 'REINFORCEMENT';
+        $base['recommended_hours'] = 1.5;
+        $base['recommended_days'] = 3;
+        $base['schedule'] = '1.5 hours/day, 3 days/week';
+        $base['learning_objective'] = 'Complete your first quiz in this class to generate a personalised study plan.';
         $base['reason'] = $diag['why_low'];
+        $base['objective'] = 'Complete your first quiz to get a personalized study plan tailored to your results.';
         $base['adaptive_recommendation'] = [
             'category' => 'NO_QUIZ_EVIDENCE',
             'message' => $diag['why_low'],

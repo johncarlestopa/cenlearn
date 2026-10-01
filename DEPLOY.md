@@ -65,6 +65,26 @@ define('DB_HOST', 'localhost');
 define('DB_USER', 'u520834156_usrCenLrn');
 define('DB_PASS', 'YOUR_DB_PASSWORD_HERE');
 define('DB_NAME', 'u520834156_dbCenLearn26');
+
+// ── ML / Study Plan AI Model (Python/Flask) ──────────────────────────────────
+// The AI study plan model runs as a separate Flask service on port 5001.
+// On shared hosting (Hostinger, cPanel) where Python/Flask cannot run,
+// set ML_ENABLED to 'false'. The system will automatically use the
+// rule-based study plan engine instead (schedules + recommendations still work).
+//
+// Options:
+//   'false'  — Shared hosting (no Flask): skip all ML probes, rule-based only.
+//   'auto'   — (Default) Auto-detect: probe 127.0.0.1:5001 on localhost only.
+//   'true'   — Force enable (use with ML_API_URL pointing to your Flask server).
+define('ML_ENABLED', 'false');
+
+// If you deploy the Flask ML API to an external server (e.g. Render.com),
+// uncomment and set these to your deployed Flask URL:
+// define('ML_ENABLED', 'true');
+// define('ML_API_URL',        'https://your-flask-app.onrender.com/predict');
+// define('ML_API_BATCH_URL',  'https://your-flask-app.onrender.com/predict_batch');
+// define('ML_STUDY_PLAN_URL', 'https://your-flask-app.onrender.com/study_plan');
+// define('ML_TOPIC_URL',      'https://your-flask-app.onrender.com/topic_analytics');
 ```
 
 *(Note: `conn.php` automatically falls back to these credentials if `db_config.php` is not created).*

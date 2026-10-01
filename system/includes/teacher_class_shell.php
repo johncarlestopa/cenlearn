@@ -7,13 +7,20 @@ if (!isset($class, $class_id) || !is_array($class)) return;
 $tchActiveTab = $tchActiveTab ?? '';
 $tchSubject   = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? '')));
 $tchTeacher   = strtoupper(trim(($class['tf'] ?? '') . ' ' . ($class['tl'] ?? '')));
-$tchTabs = [
-    'materials'   => ['class_view?id=' . $class_id . '&tab=materials',   'fa-book',          'Materials'],
-    'classwork'   => ['class_view?id=' . $class_id . '&tab=classwork',   'fa-file-text-o',   'Classwork'],
-    'online'      => ['class_view?id=' . $class_id . '&tab=online',      'fa-video-camera',  'Online Class'],
-    'performance' => ['class_view?id=' . $class_id . '&tab=performance', 'fa-line-chart',    'Performance &amp; Analytics'],
-    'record'      => ['class_record_detail?id=' . $class_id,             'fa-table',         'Subject Class Record'],
-];
+$isReadOnlyMode = !empty($isReadOnly);
+if ($isReadOnlyMode) {
+    $tchTabs = [
+        'record' => ['class_record_detail?id=' . $class_id . '&view=readonly', 'fa-table', 'Subject Class Record'],
+    ];
+} else {
+    $tchTabs = [
+        'materials'   => ['class_view?id=' . $class_id . '&tab=materials',   'fa-book',          'Materials'],
+        'classwork'   => ['class_view?id=' . $class_id . '&tab=classwork',   'fa-file-text-o',   'Classwork'],
+        'online'      => ['class_view?id=' . $class_id . '&tab=online',      'fa-video-camera',  'Online Class'],
+        'performance' => ['class_view?id=' . $class_id . '&tab=performance', 'fa-line-chart',    'Performance &amp; Analytics'],
+        'record'      => ['class_record_detail?id=' . $class_id,             'fa-table',         'Subject Class Record'],
+    ];
+}
 ?>
 <div class="cv-cover tch-cv-cover">
   <div class="cv-cover-dots"></div>
@@ -45,7 +52,7 @@ $tchTabs = [
     <div class="cv-cover-left">
       <div class="tch-cv-toprow">
         <button type="button" class="cl-hamburger tch-cv-burger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-        <a href="classes" class="tch-cv-back"><i class="fa fa-arrow-left"></i> Back to Classes</a>
+        <a href="<?php echo (isset($role) && $role === 'ADMIN' ? 'dept_classes' : 'classes'); ?>" class="tch-cv-back"><i class="fa fa-arrow-left"></i> Back to <?php echo (isset($role) && $role === 'ADMIN' ? 'Records of Classes' : 'Classes'); ?></a>
       </div>
       <h1><?php echo htmlspecialchars($class['class_name']); ?></h1>
       <?php
