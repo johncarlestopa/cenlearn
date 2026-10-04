@@ -66,58 +66,67 @@ $displayName = $user['display_name'] ?? 'Teacher';
     .sb-out{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px;width:100%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11px;font-weight:500;text-decoration:none;transition:background .2s;}
     .sb-out:hover{background:rgba(255,255,255,.13);color:#fff;}
 
-    /* Main Layout */
-    .repo-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;}
-    @media(min-width:901px){.repo-main{margin-left:240px;}}
-    .repo-topbar{background:#fff;padding:0 16px;height:48px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 3px rgba(0,0,0,.02);gap:8px;}
-    .repo-content{padding:10px 14px 36px;flex:1;max-width:1380px;margin:0 auto;width:100%;}
+    /* Main Layout (aligned with Classes page) */
+    .t-main{margin-left:0;min-height:100vh;display:flex;flex-direction:column;}
+    @media(min-width:901px){.t-main{margin-left:240px;}}
+    .t-topbar{background:#fff;padding:0 28px;height:62px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.04);gap:12px;flex-wrap:wrap;}
+    .t-topbar h3{font-size:16px;font-weight:700;color:#0f172a;margin:0;}
+    .t-topbar p{font-size:12px;color:#64748b;margin:0;}
+    .t-content{padding:26px 28px 52px;flex:1;max-width:1380px;margin:0 auto;width:100%;box-sizing:border-box;}
 
-    /* Hero */
-    .repo-hero{background:linear-gradient(135deg,#0a1f0f 0%,#059669 100%);border-radius:10px;padding:10px 14px;margin-bottom:10px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;}
-    .repo-hero::before{content:'';position:absolute;top:-30px;right:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.06);}
-    .repo-hero-text h2{color:#fff;font-size:14px;font-weight:800;margin:0 0 2px;}
-    .repo-hero-text p{color:rgba(255,255,255,.82);font-size:10.5px;margin:0;line-height:1.35;}
-    .repo-chips{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:6px;}
-    .repo-chip{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.15);color:#fff;padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:600;}
-    .repo-hero-icon{width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-    .repo-hero-icon i{font-size:15px;color:#fff;}
+    .top-stats-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px 18px;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:18px;box-shadow:0 3px 14px rgba(0,0,0,.02);gap:8px;}
+    .stat-item{display:flex;align-items:center;gap:12px;min-width:0;}
+    .stat-item:not(:last-child){border-right:1px solid #f1f5f9;padding-right:14px;}
+    .stat-item:not(:first-child){padding-left:14px;}
+    .stat-circle{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+    .stat-info span{display:block;font-size:11.5px;font-weight:600;color:#64748b;}
+    .stat-info strong{font-size:18px;font-weight:800;line-height:1.2;}
 
-    /* Stats Grid */
-    .repo-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
-    .r-stat-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:6px 10px;text-align:center;}
-    .r-stat-num{font-size:17px;font-weight:800;line-height:1.1;margin-bottom:1px;}
-    .r-stat-lbl{font-size:8.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px;}
+    .filter-tabs-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+    .search-box-modern{position:relative;flex:1;min-width:220px;}
+    .search-box-modern input{width:100%;padding:11px 16px 11px 42px;border:1.5px solid #e2e8f0;border-radius:11px;font-size:13px;font-family:'Inter',sans-serif;background:#fff;color:#1e293b;box-shadow:0 2px 6px rgba(0,0,0,.02);}
+    .search-box-modern input:focus{outline:none;border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.12);}
+    .search-box-modern i{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:14px;}
+    .repo-filter-selects{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .fc-sm{padding:10px 12px;min-height:42px;border:1.5px solid #e2e8f0;border-radius:11px;font-size:12.5px;font-family:'Inter',sans-serif;color:#1e293b;background:#fff;outline:none;cursor:pointer;}
+    .fc-sm:focus{border-color:#10b981;}
 
-    /* Filter Bar */
-    .filter-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:7px 10px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
-    .filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;}
-    .fc-sm{padding:4px 8px;height:30px;border:1.5px solid #e2e8f0;border-radius:6px;font-size:11px;font-family:'Inter',sans-serif;color:#1e293b;background:#f8fafc;outline:none;cursor:pointer;transition:border-color .15s;}
-    .fc-sm:focus{border-color:#10b981;background:#fff;}
-    .search-wrap{position:relative;min-width:180px;flex:1;}
-    .search-wrap input{width:100%;height:30px;padding:4px 8px 4px 26px;border:1.5px solid #e2e8f0;border-radius:6px;font-size:11px;font-family:'Inter',sans-serif;outline:none;background:#fff;}
-    .search-wrap input:focus{border-color:#10b981;}
-    .search-wrap i{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:10px;color:#94a3b8;}
+    .class-row-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 18px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 2px 8px rgba(15,23,42,.03);transition:all .18s;}
+    .class-row-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(37,99,235,.08);border-color:#cbd5e1;}
+    .class-row-card.archived{opacity:.92;}
+    .crc-left{display:flex;align-items:center;gap:16px;min-width:0;flex:1;}
+    .crc-icon{width:48px;height:48px;min-width:48px;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;flex-shrink:0;}
+    .crc-info{min-width:0;flex:1;}
+    .crc-title{font-size:15px;font-weight:800;color:#0f2744;margin:0 0 6px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .crc-meta-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:6px;}
+    .meta-item-box{display:inline-flex;align-items:center;gap:8px;}
+    .meta-text-stack{display:flex;flex-direction:column;}
+    .meta-text-stack .meta-val{font-weight:800;font-size:12.5px;color:#0f172a;line-height:1.15;}
+    .meta-text-stack .meta-sub{font-size:10px;font-weight:500;color:#64748b;}
+    .meta-v-divider{width:1px;height:22px;background:#e2e8f0;flex-shrink:0;}
+    .pill-students-blue,.student-badge-blue{background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700;padding:5px 12px;border-radius:8px;border:1px solid #bfdbfe;display:inline-flex;align-items:center;gap:6px;}
+    .pill-code-green,.code-badge-green{background:#ecfdf5;color:#047857;font-size:12px;font-weight:700;padding:5px 12px;border-radius:8px;border:1px solid #a7f3d0;display:inline-flex;align-items:center;gap:6px;}
+    .pill-status-arch{background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;}
+    .pill-status-active{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;}
+    .crc-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;}
+    .crc-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:9px;font-size:12.5px;font-weight:600;font-family:'Inter',sans-serif;text-decoration:none;cursor:pointer;border:none;min-height:36px;transition:all .15s;}
+    .crc-btn.open-btn{background:#0284c7;color:#fff;box-shadow:0 3px 10px rgba(2,132,199,.25);}
+    .crc-btn.open-btn:hover{background:#0369a1;color:#fff;text-decoration:none;}
+    .crc-btn.record-btn{background:#059669;color:#fff;box-shadow:0 3px 10px rgba(5,150,105,.25);}
+    .crc-btn.record-btn:hover{background:#047857;color:#fff;}
+    .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+    .repo-ay-block{margin-bottom:22px;}
+    .repo-ay-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #10b981;border-radius:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.02);flex-wrap:wrap;gap:8px;}
+    .repo-ay-badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#0f172a;}
+    .repo-ay-badge i{color:#10b981;}
+    .repo-ay-count{font-size:12px;font-weight:600;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;padding:3px 10px;border-radius:8px;}
+    .crc-subline{font-size:12px;font-weight:600;color:#64748b;margin:0 0 8px;line-height:1.4;word-wrap:break-word;}
+    .crc-meta-row.compact{gap:8px;}
+    .repo-ay-block .crc-title{white-space:normal;text-transform:none;font-size:14px;}
 
-    /* Subject Cards Grid */
-    .subjects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;}
-    .subj-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:9px 11px;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s;}
-    .subj-card:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.04);border-color:#cbd5e1;}
-    .sc-header{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:5px;}
-    .sc-title{font-size:12px;font-weight:700;color:#0f172a;margin:0 0 1px;line-height:1.25;}
-    .sc-code{font-size:9.5px;color:#64748b;font-family:monospace;font-weight:600;}
-    .sc-badge{padding:1.5px 5px;border-radius:4px;font-size:9px;font-weight:700;white-space:nowrap;}
-    .sc-instructor{display:flex;align-items:center;gap:5px;margin:3px 0 6px;padding:4px 6px;background:#f8fafc;border-radius:6px;}
-    .sc-inst-av{width:20px;height:20px;border-radius:5px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:800;color:#475569;}
-    .sc-inst-name{font-size:10.5px;font-weight:600;color:#334155;}
-    .sc-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;text-align:center;padding:5px 0;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;margin-bottom:7px;}
-    .sc-cnt-num{font-size:12px;font-weight:800;color:#0f172a;}
-    .sc-cnt-lbl{font-size:8px;color:#64748b;text-transform:uppercase;font-weight:700;}
-    .sc-actions{display:flex;align-items:center;gap:5px;margin-top:auto;}
-    .btn-repo{flex:1;height:26px;padding:3px 6px;border-radius:5px;font-size:10.5px;font-weight:600;font-family:'Inter',sans-serif;text-align:center;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid transparent;transition:all .15s;}
+    .btn-repo{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;border:1px solid transparent;transition:all .15s;}
     .btn-repo-primary{background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
-    .btn-repo-primary:hover{opacity:.9;color:#fff;}
     .btn-repo-secondary{background:#f1f5f9;border-color:#e2e8f0;color:#475569;}
-    .btn-repo-secondary:hover{background:#e2e8f0;color:#0f172a;}
 
     /* Modals */
     .q-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:7px 9px;margin-bottom:5px;}
@@ -132,18 +141,20 @@ $displayName = $user['display_name'] ?? 'Teacher';
     footer.repo-footer{text-align:center;padding:10px;font-size:10.5px;color:#94a3b8;border-top:1px solid #e2e8f0;background:#fff;margin-top:auto;}
 
     @media(max-width:900px){
-      .repo-topbar{padding:0 12px;height:44px;}
-      .repo-content{padding:8px 10px 30px;}
-      .repo-stats-grid{grid-template-columns:repeat(2,1fr);gap:6px;}
+      .t-topbar{padding:0 12px;height:auto;min-height:52px;}
+      .t-content{padding:16px 12px 36px;}
+      .top-stats-card{grid-template-columns:repeat(2,1fr);}
+      .stat-item:not(:last-child){border-right:none;padding-right:0;}
+      .stat-item:not(:first-child){padding-left:0;}
     }
-    @media(max-width:600px){
-      .repo-hero{flex-direction:column;align-items:flex-start;padding:8px 10px;}
-      .repo-hero-icon{display:none;}
-      .filter-card{flex-direction:column;align-items:stretch;}
-      .filter-group{flex-direction:column;align-items:stretch;}
-      .search-wrap{min-width:0;width:100%;}
+    @media(max-width:620px){
+      .class-row-card{flex-direction:column;align-items:flex-start;}
+      .crc-left{width:100%;}
+      .crc-actions{width:100%;}
+      .crc-btn{flex:1;}
+      .repo-filter-selects{width:100%;}
       .fc-sm{width:100%;}
-      .subjects-grid{grid-template-columns:1fr;}
+      .meta-v-divider{display:none;}
     }
   </style>
 </head>
@@ -190,65 +201,49 @@ $displayName = $user['display_name'] ?? 'Teacher';
   </div>
 </aside>
 
-<div class="repo-main">
-  <header class="repo-topbar">
-    <div style="display:flex;align-items:center;gap:8px;">
+<div class="t-main">
+  <header class="t-topbar">
+    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
-      <div>
-        <h3 style="font-size:13.5px;font-weight:700;color:#0f172a;margin:0;">Institutional Curriculum &amp; Past Quiz Repository</h3>
-        <p style="font-size:10px;color:#64748b;margin:0;">Cross-faculty historical subject explorer &amp; question bank archive</p>
+      <div style="min-width:0;">
+        <h3>Past Subject Repository</h3>
+        <p>Browse archived subjects, materials, and quiz banks</p>
       </div>
     </div>
-    <button class="btn-repo btn-repo-secondary" onclick="loadSubjects()" style="padding:3px 8px;font-size:11px;height:26px;flex:none;">
+    <button type="button" class="btn-repo btn-repo-secondary" onclick="loadSubjects()" style="flex:none;">
       <i class="fa fa-refresh"></i> Refresh
     </button>
   </header>
 
-  <div class="repo-content">
+  <div class="t-content">
 
-    <!-- Hero Banner -->
-    <div class="repo-hero">
-      <div class="repo-hero-text">
-        <h2>Curriculum Archive &amp; Past Subjects Repository</h2>
-        <p>Browse institutional subjects, inspect historical quizzes created by faculty, and import question banks for teaching continuity.</p>
-        <div class="repo-chips">
-          <span class="repo-chip"><i class="fa fa-institution"></i> College-Wide</span>
-          <span class="repo-chip"><i class="fa fa-clone"></i> 1-Click Quiz Cloning</span>
-          <span class="repo-chip"><i class="fa fa-history"></i> Past &amp; Active</span>
-        </div>
+    <div class="top-stats-card">
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#f1f5f9;color:#0f172a;"><i class="fa fa-book"></i></div>
+        <div class="stat-info"><span>Subjects</span><strong id="statTotalSubs" style="color:#0f172a;">-</strong></div>
       </div>
-      <div class="repo-hero-icon"><i class="fa fa-archive"></i></div>
-    </div>
-
-    <!-- Stats Grid -->
-    <div class="repo-stats-grid">
-      <div class="r-stat-card">
-        <div class="r-stat-num" id="statTotalSubs" style="color:#0f172a;">-</div>
-        <div class="r-stat-lbl">Institutional Subjects</div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#ede9fe;color:#7c3aed;"><i class="fa fa-question-circle"></i></div>
+        <div class="stat-info"><span>Quizzes</span><strong id="statTotalQuizzes" style="color:#7c3aed;">-</strong></div>
       </div>
-      <div class="r-stat-card">
-        <div class="r-stat-num" id="statTotalQuizzes" style="color:#8b5cf6;">-</div>
-        <div class="r-stat-lbl">Past &amp; Active Quizzes</div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#dcfce7;color:#10b981;"><i class="fa fa-user"></i></div>
+        <div class="stat-info"><span>Faculty</span><strong id="statTotalFaculty" style="color:#10b981;">-</strong></div>
       </div>
-      <div class="r-stat-card">
-        <div class="r-stat-num" id="statTotalFaculty" style="color:#10b981;">-</div>
-        <div class="r-stat-lbl">Teaching Faculty</div>
-      </div>
-      <div class="r-stat-card">
-        <div class="r-stat-num" id="statArchived" style="color:#f59e0b;">-</div>
-        <div class="r-stat-lbl">Past / Archived</div>
+      <div class="stat-item">
+        <div class="stat-circle" style="background:#ffedd5;color:#f59e0b;"><i class="fa fa-archive"></i></div>
+        <div class="stat-info"><span>Archived</span><strong id="statArchived" style="color:#f59e0b;">-</strong></div>
       </div>
     </div>
 
-    <!-- Filter Bar -->
-    <div class="filter-card">
-      <div class="filter-group">
-        <div class="search-wrap">
-          <i class="fa fa-search"></i>
-          <input type="text" id="searchInput" placeholder="Search subject title, class code, or instructor..." onkeyup="filterSubjects()">
-        </div>
+    <div class="filter-tabs-row">
+      <div class="search-box-modern">
+        <i class="fa fa-search"></i>
+        <input type="text" id="searchInput" placeholder="Search subject, code, or instructor..." onkeyup="filterSubjects()">
+      </div>
+      <div class="repo-filter-selects">
         <select id="programSelect" class="fc-sm" onchange="loadSubjects()">
-          <option value="">— All Programs —</option>
+          <option value="">All Programs</option>
           <?php if(!empty($BCC_PROGRAMS)): ?>
             <?php foreach($BCC_PROGRAMS as $p): ?>
               <option value="<?php echo htmlspecialchars($p['code']); ?>"><?php echo htmlspecialchars($p['code'].' — '.$p['desc']); ?></option>
@@ -261,14 +256,20 @@ $displayName = $user['display_name'] ?? 'Teacher';
           <?php endif; ?>
         </select>
         <select id="statusSelect" class="fc-sm" onchange="loadSubjects()">
-          <option value="archived">Past / Archived Classes</option>
-          <option value="all">All (Active &amp; Past)</option>
-          <option value="active">Active Classes Only</option>
+          <option value="archived">Past / Archived</option>
+          <option value="all">All Subjects</option>
+          <option value="active">Active Only</option>
         </select>
       </div>
     </div>
 
-    <!-- Subjects Container -->
+    <div class="sec-hdr">
+      <h4 style="font-size:15px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+        <i class="fa fa-archive" style="color:#10b981;"></i> Repository Subjects
+      </h4>
+      <span id="repoVisibleCount" style="font-size:13px;color:#64748b;font-weight:500;">Loading...</span>
+    </div>
+
     <div id="subjectsContainer">
       <div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
     </div>
@@ -477,56 +478,81 @@ function filterSubjects(){
 }
 
 function renderSubjects(list){
+  var countEl = document.getElementById('repoVisibleCount');
+  if(countEl){
+    var n = list ? list.length : 0;
+    countEl.textContent = n + ' subject' + (n === 1 ? '' : 's');
+  }
+
   if(!list || list.length === 0){
     var isArchFilter = ($('#statusSelect').val() === 'archived');
     var emptyMsg = isArchFilter
-      ? '<p style="font-size:12px;margin:0 0 10px;color:#64748b;">No past or archived subjects found.</p><button type="button" class="btn-repo btn-repo-primary" onclick="$(\'#statusSelect\').val(\'all\'); loadSubjects();" style="display:inline-flex;padding:5px 14px;height:auto;font-size:11px;border-radius:6px;"><i class="fa fa-th-list"></i> View All Subjects (Active &amp; Past)</button>'
-      : '<p style="font-size:12px;margin:0;color:#64748b;">No subjects found matching your filter criteria.</p>';
-    $('#subjectsContainer').html('<div class="an-empty" style="background:#fff;border-radius:9px;border:1px solid #e2e8f0;padding:32px 16px;"><i class="fa fa-inbox"></i>' + emptyMsg + '</div>');
+      ? '<p style="font-size:13px;margin:0 0 12px;color:#64748b;">No past or archived subjects found.</p><button type="button" class="btn-repo btn-repo-primary" onclick="$(\'#statusSelect\').val(\'all\'); loadSubjects();"><i class="fa fa-th-list"></i> View All Subjects</button>'
+      : '<p style="font-size:13px;margin:0;color:#64748b;">No subjects match your search or filters.</p>';
+    $('#subjectsContainer').html('<div class="an-empty" style="background:#fff;border-radius:14px;border:1px solid #e2e8f0;padding:40px 20px;"><i class="fa fa-inbox"></i>' + emptyMsg + '</div>');
     return;
   }
 
-  var html = '<div class="subjects-grid">';
+  var groups = {};
   list.forEach(function(s){
-    var isArch = s.is_archived == 1;
-    var statusBadge = isArch 
-      ? '<span class="sc-badge" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Past</span>'
-      : '<span class="sc-badge" style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;">Active</span>';
-
-    var progBadge = s.program_code ? '<span class="sc-badge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;margin-left:3px;">'+escapeHtml(s.program_code)+'</span>' : '';
-    var secTag = s.section ? ' &bull; Sec ' + escapeHtml(s.section) : '';
-    var yrTag = s.year_level ? 'Yr ' + escapeHtml(s.year_level) : '';
-
-    var tFirst = s.teacher_first_name || 'Faculty';
-    var tLast  = s.teacher_last_name || '';
-    var tInit  = (tFirst.charAt(0) + (tLast.charAt(0) || '')).toUpperCase();
-    var isOwn  = s.is_own_class ? ' <span style="font-size:9px;background:#10b981;color:#fff;padding:1px 4px;border-radius:4px;margin-left:3px;">You</span>' : '';
-
-    html += '<div class="subj-card">' +
-            '  <div class="sc-header">' +
-            '    <div>' +
-            '      <h4 class="sc-title">'+escapeHtml(s.class_name || s.subject)+'</h4>' +
-            '      <div class="sc-code">'+escapeHtml(s.class_code ? s.class_code : (s.subject || '')) + (yrTag ? ' &bull; ' + yrTag : '') + secTag + '</div>' +
-            '    </div>' +
-            '    <div>' + statusBadge + progBadge + '</div>' +
-            '  </div>' +
-            '  <div class="sc-instructor">' +
-            '    <div class="sc-inst-av">'+escapeHtml(tInit)+'</div>' +
-            '    <div class="sc-inst-name"><i class="fa fa-user" style="color:#94a3b8;font-size:9px;margin-right:2px;"></i> '+escapeHtml(tFirst+' '+tLast) + isOwn + '</div>' +
-            '  </div>' +
-            '  <div class="sc-counts">' +
-            '    <div><div class="sc-cnt-num" style="color:#8b5cf6;">'+parseInt(s.quiz_count||0)+'</div><div class="sc-cnt-lbl">Quizzes</div></div>' +
-            '    <div><div class="sc-cnt-num" style="color:#3b82f6;">'+parseInt(s.module_count||0)+'</div><div class="sc-cnt-lbl">Modules</div></div>' +
-            '    <div><div class="sc-cnt-num" style="color:#f59e0b;">'+parseInt(s.assign_count||0)+'</div><div class="sc-cnt-lbl">Tasks</div></div>' +
-            '    <div><div class="sc-cnt-num" style="color:#10b981;">'+parseInt(s.student_count||0)+'</div><div class="sc-cnt-lbl">Students</div></div>' +
-            '  </div>' +
-            '  <div class="sc-actions">' +
-            '    <button class="btn-repo btn-repo-secondary" onclick="openSubjectDetails('+s.id+')"><i class="fa fa-file-text-o"></i> Materials</button>' +
-            '    <button class="btn-repo btn-repo-primary" onclick="openSubjectQuizzes('+s.id+')"><i class="fa fa-question-circle"></i> Quizzes ('+parseInt(s.quiz_count||0)+')</button>' +
-            '  </div>' +
-            '</div>';
+    var ay = (s.school_year || '').trim();
+    if(!ay) ay = 'Unassigned School Year';
+    if(!groups[ay]) groups[ay] = [];
+    groups[ay].push(s);
   });
-  html += '</div>';
+
+  var ayKeys = Object.keys(groups).sort(function(a, b){
+    if(a === 'Unassigned School Year') return 1;
+    if(b === 'Unassigned School Year') return -1;
+    return b.localeCompare(a);
+  });
+
+  var html = '';
+  ayKeys.forEach(function(ay){
+    var items = groups[ay].slice().sort(function(a, b){
+      var ya = parseInt(a.year_level, 10) || 0;
+      var yb = parseInt(b.year_level, 10) || 0;
+      if(yb !== ya) return yb - ya;
+      return (a.class_name || '').localeCompare(b.class_name || '');
+    });
+    html += '<div class="repo-ay-block">' +
+      '<div class="repo-ay-hdr">' +
+        '<span class="repo-ay-badge"><i class="fa fa-calendar"></i> Academic Year ' + escapeHtml(ay) + '</span>' +
+        '<span class="repo-ay-count">' + items.length + ' subject' + (items.length === 1 ? '' : 's') + '</span>' +
+      '</div>';
+
+    items.forEach(function(s){
+      var isArch = s.is_archived == 1;
+      var cardClass = 'class-row-card' + (isArch ? ' archived' : '');
+      var statusPill = isArch
+        ? '<span class="pill-status-arch"><i class="fa fa-history"></i> Past</span>'
+        : '<span class="pill-status-active"><i class="fa fa-check-circle"></i> Active</span>';
+
+      var title = escapeHtml(s.class_name || s.subject || 'Subject');
+      var code = escapeHtml(s.class_code || s.subject || '—');
+      var prog = escapeHtml(s.program_code || 'N/A');
+      var yrSec = 'Year ' + escapeHtml(s.year_level || '—') + ' · Sec ' + escapeHtml(s.section || '—');
+      var qz = parseInt(s.quiz_count || 0, 10);
+      var subline = prog + ' · ' + yrSec + ' · ' + code;
+
+      html += '<div class="' + cardClass + '">' +
+        '<div class="crc-left">' +
+          '<div class="crc-icon"><i class="fa fa-book"></i></div>' +
+          '<div class="crc-info">' +
+            '<h5 class="crc-title">' + title + '</h5>' +
+            '<p class="crc-subline">' + subline + '</p>' +
+            '<div class="crc-meta-row compact">' + statusPill + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="crc-actions">' +
+          '<button type="button" class="crc-btn open-btn" onclick="openSubjectDetails(' + s.id + ')"><i class="fa fa-folder-open"></i> Materials</button>' +
+          '<button type="button" class="crc-btn record-btn" onclick="openSubjectQuizzes(' + s.id + ')"><i class="fa fa-question-circle"></i> Quizzes (' + qz + ')</button>' +
+        '</div>' +
+      '</div>';
+    });
+
+    html += '</div>';
+  });
 
   $('#subjectsContainer').html(html);
 }

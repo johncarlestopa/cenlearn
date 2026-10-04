@@ -539,7 +539,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=1.2">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.6">
   <style>
     *{box-sizing:border-box;}
     .t-sidebar{position:fixed;top:0;left:0;width:240px;height:100vh;background:linear-gradient(180deg,#0f2027 0%,#203a43 55%,#2c5364 100%);display:flex;flex-direction:column;z-index:200;transition:transform .25s cubic-bezier(.4,0,.2,1);transform:translateX(-240px);}
@@ -551,7 +551,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     .sb-brand h2{color:#fff;font-size:16px;font-weight:800;margin:0;}
     .sb-brand h2 span{color:#10b981;}
     .sb-brand p{color:rgba(255,255,255,.3);font-size:9.5px;margin:2px 0 0;}
-    .sb-nav{flex:1;padding:10px 0;overflow-y:auto;}
+    .sb-nav{flex:1;padding:10px 0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;}
+    .sb-nav::-webkit-scrollbar{display:none;width:0;height:0;}
+    .sb-av{display:none !important;}
     .sb-nav-sec{padding:8px 18px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:1.5px;text-transform:uppercase;}
     .sb-nav ul{list-style:none;margin:0;padding:0;}
     .sb-nav li a{display:flex;align-items:center;gap:10px;padding:9px 18px;color:rgba(255,255,255,.55);text-decoration:none;font-size:12.5px;font-weight:500;transition:all .18s;border-left:3px solid transparent;}
@@ -559,8 +561,9 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     .sb-nav li.active a{background:rgba(16,185,129,.15);color:#fff;border-left-color:#10b981;font-weight:600;}
     .sb-nav li a i{width:16px;text-align:center;font-size:13px;}
     .sb-footer{padding:12px 18px;border-top:1px solid rgba(255,255,255,.07);}
-    .sb-user{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
-    .sb-av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;}
+    .sb-user{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:8px;text-align:center;width:100%;}
+    .sb-meta{text-align:center;width:100%;}
+    .sb-meta strong,.sb-meta span{text-align:center;white-space:normal;max-width:100%;}
     .sb-meta strong{display:block;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
     .sb-meta span{color:rgba(255,255,255,.38);font-size:9.5px;}
     .sb-out{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;width:100%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.1);border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;transition:all .18s;}
@@ -609,15 +612,20 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
     /* Table shared */
     .cr-table-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;}
     .cr-table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;position:relative;}
-    table.cr-table{border-collapse:collapse;min-width:100%;font-size:12px;}
+    table.cr-table{border-collapse:collapse;width:100%;min-width:100%;font-size:12px;table-layout:auto;}
     .cr-table th,.cr-table td{border:1px solid #e8edf2;padding:0;white-space:nowrap;}
     .cr-table th{background:#f8fafc;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;padding:7px 9px;text-align:center;position:sticky;top:0;z-index:2;}
     .cr-table td{padding:5px 7px;text-align:center;color:#334155;}
     .cr-table tbody tr:hover td{background:#f8fafc;}
     .col-no{width:32px;min-width:32px;}
-    .col-name{min-width:170px;text-align:left !important;font-weight:600;color:#0f172a;padding-left:10px !important;position:sticky;left:0;z-index:3;background:#fff;}
+    .col-name{min-width:100px;max-width:min(240px,42vw);text-align:center !important;font-weight:600;color:#0f172a;padding:5px 10px !important;position:sticky;left:0;z-index:3;background:#fff;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere;}
+    .col-name-text{font-size:12px;font-weight:700;color:#0f172a;line-height:1.35;text-align:center;}
     .cr-table th.col-name{z-index:4;background:#f8fafc;}
     .cr-table tbody tr:hover td.col-name{background:#f8fafc;}
+    @media (max-width: 768px){
+      .col-name{max-width:min(180px,50vw);font-size:11px;}
+      .col-name-text{font-size:11px;}
+    }
     .comp-hdr-written{background:#dbeafe;color:#1d4ed8;}
     .comp-hdr-performance{background:#dcfce7;color:#166534;}
     .comp-hdr-exam{background:#ede9fe;color:#5b21b6;}
@@ -1018,11 +1026,6 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
 
   <div class="cr-content">
 
-    <!-- Tab Switcher -->
-    <div class="tab-switcher">
-      <button class="tab-btn active" onclick="switchTab('tab-record',this)"><i class="fa fa-table"></i> Class Record</button>
-    </div>
-
     <!-- ===== TAB 1: CLASS RECORD ===== -->
     <div class="tab-panel active" id="tab-record">
 
@@ -1052,15 +1055,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <?php if(empty($studentRows)): ?>
       <div class="empty-state"><i class="fa fa-users"></i><p>No students enrolled yet.</p></div>
       <?php else: ?>
-      <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-        <div class="tab-toolbar-left" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span style="font-size:12px;color:#64748b;font-weight:600;"><i class="fa fa-table" style="color:#10b981;"></i> Consolidated Grade Book</span>
-          <?php if(!$isReadOnly): ?>
-          <button type="button" class="btn-ghost-sm" onclick="openFormulaModal()" style="border: 1.5px solid #10b981; color: #10b981; background: #fff; padding: 5px 12px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-            <i class="fa fa-calculator"></i> Configure Grading Formula
-          </button>
-          <?php endif; ?>
-        </div>
+      <div class="tab-toolbar" style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <button class="btn-export" onclick="exportCSV('tableUnifiedRecord','class_record')"><i class="fa fa-download"></i> Export CSV</button>
       </div>
 
@@ -1071,7 +1066,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
             <thead>
               <tr>
                 <th rowspan="2" class="col-no">#</th>
-                <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
+                <th rowspan="2" class="col-name" style="text-align:center;">Student Name</th>
                 <th colspan="2" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">
                   MIDTERM (<?php echo $weights['midterm_weight'] ?? 40; ?>%)
                 </th>
@@ -1099,21 +1094,13 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 $finG = $studentFinalGrades[$uc]['final'] ?? null;
                 $genG = $studentOverallGrades[$uc] ?? null;
                 [$genStatus, $genSClr, $genSBg] = gradeStatus($genG);
-                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
-                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
                 if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr data-student="<?php echo htmlspecialchars($uc); ?>">
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                    </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($nameDisplay); ?></div>
                 </td>
                 <td class="grade-cell" style="background:#eff6ff;color:<?php echo $midG!==null&&$midG>=75?'#166534':'#991b1b'; ?>;font-weight:700;text-align:center;">
                   <?php echo $midG !== null ? $midG.'%' : '—'; ?>
@@ -1149,8 +1136,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
             <thead>
               <tr>
                 <th rowspan="2" class="col-no">#</th>
-                <th rowspan="2" class="col-name" style="text-align:left;">Student Name</th>
-                <th colspan="<?php echo count($termAttendanceCols) + 1; ?>" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;">
+                <th rowspan="2" class="col-name" style="text-align:center;">Student Name</th>
+                <th colspan="1" style="background:#eff6ff;color:#1d4ed8;border-bottom:2px solid #3b82f6;font-weight:700;" title="Session marks are managed in Attendance">
                   <div style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
                     <span><i class="fa fa-calendar-check-o"></i> ATTENDANCE</span>
                   </div>
@@ -1217,46 +1204,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 <th colspan="<?php echo $term === 'midterm' ? 3 : 4; ?>" style="background:#fef3c7;color:#92400e;border-bottom:2px solid #fbbf24;font-weight:700;"><?php echo $term === 'midterm' ? 'Midterm Grades' : 'Final Grades'; ?></th>
               </tr>
               <tr>
-                <!-- Attendance Header Columns -->
-                <?php foreach($termAttendanceCols as $col): 
-                   $displayTitle = trim($col['title'] ?? '');
-                   $sessionDateStr = '';
-                   $isOnlineSession = (empty($col['is_f2f']) && (!empty($col['session_id']) || ($col['cas_session_type'] ?? '') === 'online'));
-                   if (!empty($col['session_id'])) {
-                       $rawDate = !empty($col['session_started']) ? $col['session_started'] : (!empty($col['session_scheduled']) ? $col['session_scheduled'] : null);
-                       if ($rawDate) {
-                           $sessionDateStr = date('M d', strtotime($rawDate));
-                       } elseif (!empty($displayTitle) && strtotime($displayTitle)) {
-                           $sessionDateStr = date('M d', strtotime($displayTitle));
-                       }
-                       if (empty($displayTitle) || strtotime($displayTitle)) {
-                           $displayTitle = $sessionDateStr ?: date('M d', strtotime($displayTitle ?: 'now'));
-                           $subDate = '';
-                       } else {
-                           $subDate = $sessionDateStr;
-                       }
-                   } else {
-                       if (!empty($displayTitle) && strtotime($displayTitle)) {
-                           $displayTitle = date('M d', strtotime($displayTitle));
-                       }
-                       $subDate = '';
-                   }
-                ?>
-                <th style="min-width:62px;text-align:center;background:#f8fafc;">
-                  <div style="margin-bottom:3px;">
-                    <?php if($isOnlineSession): ?>
-                      <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;" title="Online Class Attendance"><i class="fa fa-video-camera"></i> ONLINE</span>
-                    <?php else: ?>
-                      <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;" title="Face-to-Face Class Attendance"><i class="fa fa-users"></i> F2F</span>
-                    <?php endif; ?>
-                  </div>
-                  <span style="font-weight:700;font-size:11.5px;color:#1e40af;"><?php echo htmlspecialchars(strtoupper($displayTitle)); ?></span>
-                  <?php if(!empty($subDate) && strcasecmp(trim($displayTitle), trim($subDate)) !== 0): ?>
-                    <span style="font-size:10px;font-weight:600;color:#64748b;display:block;"><?php echo strtoupper($subDate); ?></span>
-                  <?php endif; ?>
-                </th>
-                <?php endforeach; ?>
-                <th style="min-width:65px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Att %</th>
+                <th style="min-width:72px;background:#eff6ff;color:#1d4ed8;font-weight:700;">Att %</th>
 
                 <!-- Deportment Header Columns -->
                 <?php foreach($termDeportmentCols as $depIdx => $col): 
@@ -1467,81 +1415,19 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                 $g  = $studentGrades[$uc];
                 $overallGrade = $studentOverallGrades[$uc];
                 [$overallStatus,$overallSClr,$overallSBg] = gradeStatus($overallGrade);
-                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
-                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
                 if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr data-student="<?php echo htmlspecialchars($uc); ?>">
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                    </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($nameDisplay); ?></div>
                 </td>
 
-                <!-- Attendance Values -->
-                <?php 
-                $attTotalEarned = 0;
-                $attTotalMax = 0;
-                foreach($termAttendanceCols as $col) {
-                    $attTotalMax += floatval($col['max_score'] ?: 2.00);
-                }
-                foreach($termAttendanceCols as $col):
-                  $colId = $col['id'];
-                  $sc = $scores[$colId][$uc] ?? '';
-                  $maxScore = floatval($col['max_score'] ?: 2.00);
-                  $hasScore = ($sc !== '' && $sc !== null);
-                  $scVal = $hasScore ? floatval($sc) : 0.00;
-                  $sessionId = intval($col['attendance_session_id'] ?: ($col['session_id'] ?? 0));
-                  $recStatus = $attStatuses[$sessionId][$uc] ?? '';
-                  if ($hasScore) {
-                      $attTotalEarned += $scVal;
-                  } elseif ($recStatus === 'present' || $recStatus === 'excused') {
-                      $attTotalEarned += 2.00;
-                  } elseif ($recStatus === 'late') {
-                      $attTotalEarned += 1.00;
-                  }
-                  $pct = ($maxScore > 0) ? ($scVal / $maxScore) * 100 : 0;
-                ?>
-                <td style="text-align:center;padding:4px 6px;">
-                  <?php if($isReadOnly): ?>
-                    <?php if($recStatus === 'excused'): ?>
-                      <span class="btn-att-icon excused" style="cursor:default;pointer-events:none;" title="Excused (2 pts)"><i class="fa fa-shield"></i></span>
-                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
-                      <span class="btn-att-icon late" style="cursor:default;pointer-events:none;" title="Late (1 pt)"><i class="fa fa-clock-o"></i></span>
-                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
-                      <span class="btn-att-icon present" style="cursor:default;pointer-events:none;" title="Present (2 pts)"><i class="fa fa-check"></i></span>
-                    <?php else: ?>
-                      <span class="btn-att-icon absent" style="cursor:default;pointer-events:none;" title="Absent (0 pts)"><i class="fa fa-times"></i></span>
-                    <?php endif; ?>
-                  <?php else: ?>
-                    <?php if($recStatus === 'excused'): ?>
-                      <button type="button" tabindex="-1" class="btn-att-icon excused" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Excused (2 pts) — Click to mark Absent">
-                        <i class="fa fa-shield"></i>
-                      </button>
-                    <?php elseif($recStatus === 'late' || ($hasScore && $scVal >= 0.5 && $scVal < 1.5)): ?>
-                      <button type="button" tabindex="-1" class="btn-att-icon late" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 0.00, 'absent', this)" title="Late (1 pt) — Click to mark Absent">
-                        <i class="fa fa-clock-o"></i>
-                      </button>
-                    <?php elseif($recStatus === 'present' || ($hasScore && $scVal >= 1.5)): ?>
-                      <button type="button" tabindex="-1" class="btn-att-icon present" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 1.00, 'late', this)" title="Present (2 pts) — Click to mark Late">
-                        <i class="fa fa-check"></i>
-                      </button>
-                    <?php else: ?>
-                      <button type="button" tabindex="-1" class="btn-att-icon absent" onclick="cycleAttendanceScore(<?php echo $colId; ?>,'<?php echo addslashes($uc); ?>', 2.00, 'present', this)" title="Absent (0 pts) — Click to mark Present">
-                        <i class="fa fa-times"></i>
-                      </button>
-                    <?php endif; ?>
-                  <?php endif; ?>
-                </td>
-                <?php endforeach; ?>
-                <td class="grade-cell cell-att-pct <?php echo ($attTotalMax > 0 && ($attTotalEarned/$attTotalMax)>=0.75) ? 'grade-pass' : 'grade-fail'; ?>" style="background:#eff6ff;color:#1d4ed8;font-weight:800;">
-                  <?php echo $attTotalMax > 0 ? round(($attTotalEarned / $attTotalMax) * 100, 1) . '%' : '—'; ?>
+                <!-- Attendance percentage only (session marks: Attendance page) -->
+                <?php $attPctVal = $g['components']['attendance'] ?? null; ?>
+                <td class="grade-cell cell-att-pct <?php echo ($attPctVal !== null && $attPctVal >= 75) ? 'grade-pass' : 'grade-fail'; ?>" style="background:#eff6ff;color:#1d4ed8;font-weight:800;">
+                  <?php echo $attPctVal !== null ? $attPctVal . '%' : '—'; ?>
                 </td>
 
                 <!-- Deportment Values (Graded Score Input) -->
@@ -1744,7 +1630,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
             <thead>
               <tr>
                 <th class="col-no">#</th>
-                <th class="col-name" style="text-align:left;">Student Name</th>
+                <th class="col-name" style="text-align:center;">Student Name</th>
                 <?php foreach($termAttendanceCols as $col): 
                    $rawDate = !empty($col['attendance_date']) ? $col['attendance_date'] : (!empty($col['created_at']) ? $col['created_at'] : null);
                    $displayTitle = trim($col['title'] ?? '');
@@ -1788,21 +1674,13 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   }
                 }
                 $attPct = ($termAttMaxTotal > 0) ? round(($earnedPoints / $termAttMaxTotal) * 100, 1) : null;
-                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
-                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
                 if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                    </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($nameDisplay); ?></div>
                 </td>
                 <?php foreach($termAttendanceCols as $col): ?>
                 <?php 
@@ -1910,7 +1788,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
             <thead>
               <tr>
                 <th class="col-no">#</th>
-                <th class="col-name" style="text-align:left;">Student Name</th>
+                <th class="col-name" style="text-align:center;">Student Name</th>
                 <?php foreach($quizList as $qz): ?>
                 <th style="min-width:90px;">
                   <?php echo htmlspecialchars($qz['title']); ?><br>
@@ -1931,21 +1809,13 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   if($sub && $sub['total_points'] > 0) $pcts[] = $sub['score']/$sub['total_points']*100;
                 }
                 $avgPct = count($pcts) ? round(array_sum($pcts)/count($pcts),1) : null;
-                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
-                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
                 if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                    <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                    <div>
-                      <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                    </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($nameDisplay); ?></div>
                 </td>
                 <?php foreach($quizList as $qz):
                   // Bug 3 fix: reset variables each iteration so a student with no
@@ -2031,7 +1901,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
             <thead>
               <tr>
                 <th class="col-no">#</th>
-                <th class="col-name" style="text-align:left;">Student Name</th>
+                <th class="col-name" style="text-align:center;">Student Name</th>
                 <?php foreach($assignList as $as): ?>
                 <th style="min-width:100px;">
                   <?php echo htmlspecialchars($as['title']); ?><br>
@@ -2053,21 +1923,13 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
                   if($grade !== null && $as['points'] > 0) $pcts[] = $grade/$as['points']*100;
                 }
                 $avgPct = count($pcts) ? round(array_sum($pcts)/count($pcts),1) : null;
-                $initials = (!empty($s['first_name']) || !empty($s['last_name']))
-                  ? strtoupper(substr($s['first_name']?:$s['last_name'],0,1).substr($s['last_name']?:$s['first_name'],0,1))
-                  : 'ST';
                 $nameDisplay = trim($s['last_name'] . ($s['last_name'] !== '' && $s['first_name'] !== '' ? ', ' : '') . $s['first_name']);
                 if ($nameDisplay === '') $nameDisplay = 'Student ' . ($i + 1);
               ?>
               <tr>
                 <td style="color:#94a3b8;font-size:11px;"><?php echo $i+1; ?></td>
                 <td class="col-name">
-                  <div style="display:flex;align-items:center;gap:7px;">
-                     <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initials; ?></div>
-                     <div>
-                       <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($nameDisplay); ?></div>
-                     </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($nameDisplay); ?></div>
                 </td>
                 <?php foreach($assignList as $as):
                   // Bug 3 fix: reset variables each iteration
@@ -3195,30 +3057,120 @@ function forceSaveAndCloseFormula() {
 });
 
 // Bug 10 fix: exportCSV used col.innerText which returns empty for <input> elements.
-// Now reads input.value when available so score cells export correctly.
+// Shared cell rules with Attendance CSV export (scores, status icons, plain text).
+function cenlearnExportCsvCellText(col) {
+  var inp = col.querySelector('input.score-input');
+  if (inp) {
+    return inp.value !== '' ? inp.value : '';
+  }
+  var attBtn = col.querySelector('button.btn-att-icon');
+  if (attBtn) {
+    var st = (attBtn.getAttribute('data-status') || 'unrecorded').toLowerCase();
+    if (st === 'unrecorded' || st === '') return '—';
+    return st.charAt(0).toUpperCase() + st.slice(1);
+  }
+  var pill = col.querySelector('button.status-pill');
+  if (pill) {
+    var pst = (pill.getAttribute('data-status') || pill.innerText || '').trim().toLowerCase();
+    if (pst === 'unrecorded' || pst === '' || pst === '—') return '—';
+    if (pst === 'present' || pst === 'late' || pst === 'absent' || pst === 'excused') {
+      return pst.charAt(0).toUpperCase() + pst.slice(1);
+    }
+    return pill.innerText.replace(/\n/g, ' ').trim();
+  }
+  var clone = col.cloneNode(true);
+  if (clone.querySelectorAll) {
+    clone.querySelectorAll('button,.btn-del-col,.btn-ghost-sm').forEach(function(el){ el.remove(); });
+  }
+  return clone.innerText.replace(/\s+/g, ' ').trim();
+}
+
+function cenlearnCsvEscape(text) {
+  text = String(text == null ? '' : text);
+  if (/[",\n\r]/.test(text)) {
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  return text;
+}
+
+function cenlearnBuildTableExportGrid(table) {
+  var grid = [];
+  var trs = table.querySelectorAll('tr');
+  for (var rowIdx = 0; rowIdx < trs.length; rowIdx++) {
+    if (!grid[rowIdx]) grid[rowIdx] = [];
+    var colIdx = 0;
+    var cells = trs[rowIdx].cells;
+    for (var i = 0; i < cells.length; i++) {
+      while (grid[rowIdx][colIdx] != null) colIdx++;
+      var cell = cells[i];
+      var rs = parseInt(cell.getAttribute('rowspan') || '1', 10);
+      var cs = parseInt(cell.getAttribute('colspan') || '1', 10);
+      if (!rs || rs < 1) rs = 1;
+      if (!cs || cs < 1) cs = 1;
+      var text = cenlearnExportCsvCellText(cell);
+      for (var r = 0; r < rs; r++) {
+        for (var c = 0; c < cs; c++) {
+          var tr = rowIdx + r;
+          var tc = colIdx + c;
+          if (!grid[tr]) grid[tr] = [];
+          if (r === 0 && c === 0) grid[tr][tc] = text;
+          else if (grid[tr][tc] == null) grid[tr][tc] = '';
+        }
+      }
+      colIdx += cs;
+    }
+  }
+  var maxCols = 0;
+  grid.forEach(function(row){ maxCols = Math.max(maxCols, row.length); });
+  grid.forEach(function(row){
+    for (var c = 0; c < maxCols; c++) {
+      if (row[c] == null) row[c] = '';
+    }
+  });
+  return grid;
+}
+
+function cenlearnFlattenExportHeaders(grid, headerRowCount) {
+  if (!grid.length || headerRowCount <= 1) return grid;
+  var top = grid[0] || [];
+  var sub = grid[1] || [];
+  var merged = [];
+  var carryGroup = '';
+  for (var i = 0; i < top.length; i++) {
+    var a = (top[i] || '').replace(/\s+/g, ' ').trim();
+    var b = (sub[i] || '').replace(/\s+/g, ' ').trim();
+    if (a) carryGroup = a;
+    if (a && b && a !== b) merged.push(a + ' - ' + b);
+    else if (b) merged.push(carryGroup && b !== carryGroup ? (carryGroup + ' - ' + b) : b);
+    else if (a) merged.push(a);
+    else merged.push('');
+  }
+  var out = [merged];
+  for (var r = headerRowCount; r < grid.length; r++) out.push(grid[r]);
+  return out;
+}
+
+function cenlearnDownloadCsvFile(filename, grid) {
+  var lines = grid.map(function(row){
+    return row.map(function(cell){ return cenlearnCsvEscape(cell); }).join(',');
+  });
+  var blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 500);
+}
+
 function exportCSV(tableId, filename) {
   var table = document.getElementById(tableId);
   if(!table) return;
-  var rows = table.querySelectorAll('tr');
-  var csv = [];
-  rows.forEach(function(row) {
-    var cols = row.querySelectorAll('th, td');
-    var rowData = [];
-    cols.forEach(function(col) {
-      var inp = col.querySelector('input.score-input');
-      var text = inp
-        ? (inp.value !== '' ? inp.value : '')
-        : col.innerText.replace(/\n/g,' ').trim();
-      text = text.replace(/,/g,';');
-      rowData.push('"' + text + '"');
-    });
-    csv.push(rowData.join(','));
-  });
-  var blob = new Blob([csv.join('\n')], {type:'text/csv'});
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename + '_<?php echo $class_id; ?>.csv';
-  a.click();
+  var grid = cenlearnBuildTableExportGrid(table);
+  var headerRows = table.tHead ? table.tHead.rows.length : 0;
+  if (headerRows >= 2) {
+    grid = cenlearnFlattenExportHeaders(grid, headerRows);
+  }
+  cenlearnDownloadCsvFile(filename + '_<?php echo $class_id; ?>.csv', grid);
 }
 
 var ACTIVE_TERM = '<?php echo $term; ?>';

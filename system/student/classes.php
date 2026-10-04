@@ -640,7 +640,6 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
   </nav>
   <div class="stu-sb-foot">
     <div class="stu-sb-user">
-      <div class="stu-sb-av"><?php echo $initials; ?></div>
       <div class="stu-sb-meta">
         <strong><?php echo htmlspecialchars($user['first_name'].' '.$user['last_name']); ?></strong>
         <span>Student</span>
@@ -882,7 +881,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php if(!empty($c['school_year'])): ?>
                 <span class="meta-v-divider"></span>
                 <span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #fde68a;">
-                  S.Y. <?php echo htmlspecialchars($c['school_year']); ?>
+                  A.Y. <?php echo htmlspecialchars($c['school_year']); ?>
                 </span>
                 <?php endif; ?>
               </div>

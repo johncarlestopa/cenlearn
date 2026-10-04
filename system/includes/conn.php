@@ -248,6 +248,10 @@ if (!defined('TECHNOPAL_API_URL')) {
 if (!defined('TECHNOPAL_API_TOKEN')) {
     define('TECHNOPAL_API_TOKEN', 'eyJ1YyI6IlRDLVRFU1QiLCJ1biI6InRlc3R0ZWFjaGVyIiwiZm4iOiJUZXN0IiwibG4iOiJUZWFjaGVyIn0.NbmQf-y3hQ8zalOtplUEKW3e2TjSFxNaGBiv_aZVKzI');
 }
+// TechnoPal Login API (verifies teacher & student accounts from TechnoPal)
+if (!defined('TECHNOPAL_LOGIN_API_URL')) {
+    define('TECHNOPAL_LOGIN_API_URL', 'https://web.bagocitycollege.com/BCCWeb/TPLoginAPI');
+}
 
 /**
  * Dynamic ICE/TURN configuration generator with cross-network relay capabilities.

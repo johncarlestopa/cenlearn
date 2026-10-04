@@ -139,15 +139,33 @@ if($action === 'delete_session' && $_isTeacherRole){
         echo json_encode(['success'=>false,'msg'=>'Unauthorized or session not found']); exit;
     }
 
+    // Linked rows on Teacher Attendance (online sessions mirrored in class_attendance_sessions)
+    $casIds = [];
+    $casQ = $conn->query("SELECT id FROM class_attendance_sessions WHERE live_session_id=$session_id");
+    if($casQ){
+        while($casRow = $casQ->fetch_assoc()){
+            $casIds[] = intval($casRow['id']);
+        }
+    }
+
     // Clean up associated column in class_record if any
-    $colQ = $conn->query("SELECT id FROM class_record_columns WHERE session_id=$session_id");
+    $colSql = "SELECT id FROM class_record_columns WHERE session_id=$session_id";
+    if(!empty($casIds)){
+        $colSql .= " OR attendance_session_id IN (" . implode(',', $casIds) . ")";
+    }
+    $colQ = $conn->query($colSql);
     if($colQ && $colQ->num_rows > 0){
         while($cRow = $colQ->fetch_assoc()){
             $colId = intval($cRow['id']);
             $conn->query("DELETE FROM class_record_scores WHERE column_id=$colId");
+            $conn->query("DELETE FROM class_record_columns WHERE id=$colId");
         }
-        $conn->query("DELETE FROM class_record_columns WHERE session_id=$session_id");
     }
+
+    if(!empty($casIds)){
+        $conn->query("DELETE FROM class_attendance_records WHERE session_id IN (" . implode(',', $casIds) . ")");
+    }
+    $conn->query("DELETE FROM class_attendance_sessions WHERE live_session_id=$session_id");
 
     $conn->query("DELETE FROM live_peers WHERE session_id=$session_id");
     $conn->query("DELETE FROM live_admission WHERE session_id=$session_id");

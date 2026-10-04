@@ -114,5 +114,3 @@ if (php_sapi_name() !== 'cli' && !headers_sent()) {
         return $buffer;
     });
 }
-?>
-                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.5" defer></script>' . "\n";

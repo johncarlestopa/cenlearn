@@ -113,17 +113,61 @@ if($selected_class_id){
             calculateSessionParticipation($conn, intval($uls['id']));
         }
     }
+
+    // Merge then remove duplicate online rows (same live_session_id) for matrix/calendar
+    $conn->query("
+        UPDATE class_attendance_records r
+        INNER JOIN class_attendance_sessions cas_dup ON r.session_id = cas_dup.id
+        INNER JOIN class_attendance_sessions cas_keep
+            ON cas_keep.class_id = cas_dup.class_id
+            AND cas_keep.term = cas_dup.term
+            AND cas_keep.live_session_id = cas_dup.live_session_id
+            AND cas_keep.live_session_id > 0
+            AND cas_keep.id < cas_dup.id
+        SET r.session_id = cas_keep.id
+        WHERE cas_dup.class_id = $selected_class_id AND cas_dup.term = '$active_term'
+    ");
+    $conn->query("
+        DELETE cas_dup FROM class_attendance_sessions cas_dup
+        INNER JOIN class_attendance_sessions cas_keep
+            ON cas_keep.class_id = cas_dup.class_id
+            AND cas_keep.term = cas_dup.term
+            AND cas_keep.live_session_id = cas_dup.live_session_id
+            AND cas_keep.live_session_id > 0
+            AND cas_keep.id < cas_dup.id
+        WHERE cas_dup.class_id = $selected_class_id AND cas_dup.term = '$active_term'
+    ");
 }
 
 // Fetch attendance sessions for selected class & active term
 $sessions = [];
 if($selected_class_id){
     $sessQ = $conn->query("
-        SELECT * FROM class_attendance_sessions
-        WHERE class_id = $selected_class_id AND term = '$active_term'
-        ORDER BY attendance_date ASC, id ASC
+        SELECT cas.*,
+               ls.started_at AS live_started_at,
+               ls.scheduled_at AS live_scheduled_at,
+               ls.title AS live_title
+        FROM class_attendance_sessions cas
+        LEFT JOIN live_sessions ls ON ls.id = cas.live_session_id AND cas.live_session_id > 0
+        WHERE cas.class_id = $selected_class_id AND cas.term = '$active_term'
+        ORDER BY cas.attendance_date ASC,
+                 COALESCE(ls.started_at, ls.scheduled_at, CONCAT(cas.attendance_date, ' 00:00:00')) ASC,
+                 cas.id ASC
     ");
     while($s = $sessQ->fetch_assoc()) $sessions[] = $s;
+
+    // Display guard: one column per linked online live class
+    $dedupedSessions = [];
+    $seenLiveSessionIds = [];
+    foreach($sessions as $s){
+        $liveSid = intval($s['live_session_id'] ?? 0);
+        if($liveSid > 0){
+            if(isset($seenLiveSessionIds[$liveSid])) continue;
+            $seenLiveSessionIds[$liveSid] = true;
+        }
+        $dedupedSessions[] = $s;
+    }
+    $sessions = $dedupedSessions;
 }
 
 // Fetch student attendance records map: [session_id][student_code] => status
@@ -178,7 +222,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.2">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.6">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { font-family: 'Inter', sans-serif; background: #f0f4f8; margin: 0; color: #1e293b; }
@@ -193,7 +237,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .sb-brand h2 { color: #fff; font-size: 16px; font-weight: 800; margin: 0; }
     .sb-brand h2 span { color: #34d399; }
     .sb-brand p { color: rgba(255,255,255,.35); font-size: 9.5px; margin: 2px 0 0; }
-    .sb-nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+    .sb-nav { flex: 1; padding: 10px 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+    .sb-nav::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .sb-av { display: none !important; }
     .sb-section { padding: 8px 18px 4px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,.25); letter-spacing: 1.4px; text-transform: uppercase; }
     .sb-nav ul { list-style: none; margin: 0; padding: 0; }
     .sb-nav li a { display: flex; align-items: center; gap: 10px; padding: 9px 18px; color: rgba(255,255,255,.6); text-decoration: none; font-size: 12.5px; font-weight: 500; transition: all .18s; border-left: 3px solid transparent; }
@@ -201,8 +247,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .sb-nav li.active a { background: rgba(52,211,153,.12); color: #fff; border-left-color: #34d399; }
     .sb-nav li a i { width: 17px; text-align: center; font-size: 14px; }
     .sb-footer { padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.07); }
-    .sb-user { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-    .sb-av { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg,#10b981,#059669); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; flex-shrink: 0; }
+    .sb-user { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; text-align: center; width: 100%; }
+    .sb-meta { text-align: center; width: 100%; }
+    .sb-meta strong, .sb-meta span { text-align: center; white-space: normal; max-width: 100%; }
     .sb-meta strong { display: block; color: #fff; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
     .sb-meta span { color: rgba(255,255,255,.4); font-size: 9.5px; }
     .sb-out { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; width: 100%; background: rgba(255,255,255,.07); color: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.1); border-radius: 6px; font-size: 11.5px; font-weight: 500; text-decoration: none; transition: background .2s; }
@@ -513,11 +560,18 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .table-header h4 { font-size: 13.5px; font-weight: 800; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 6px; }
 
     .table-responsive-custom { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table.att-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    table.att-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 11.5px; table-layout: auto; }
     table.att-table th, table.att-table td { border: 1px solid #e8edf2; padding: 7px 9px; text-align: center; white-space: nowrap; }
     table.att-table th { background: #f8fafc; font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; position: sticky; top: 0; z-index: 2; }
-    table.att-table td.col-name { text-align: left; position: sticky; left: 0; background: #fff; z-index: 3; font-weight: 600; color: #0f172a; min-width: 170px; }
-    table.att-table th.col-name { position: sticky; left: 0; z-index: 4; background: #f8fafc; }
+    table.att-table td.col-name { text-align: center; position: sticky; left: 0; background: #fff; z-index: 3; font-weight: 600; color: #0f172a; min-width: 100px; max-width: min(240px, 42vw); white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; padding: 6px 10px; }
+    table.att-table th.col-name { position: sticky; left: 0; z-index: 4; background: #f8fafc; text-transform: none; letter-spacing: 0; text-align: center; }
+    .col-name-text { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.35; text-align: center; }
+    .roster-table thead th:nth-child(2), .roster-table tbody td:nth-child(2) { text-align: center; }
+    @media (max-width: 768px) {
+      table.att-table td.col-name { max-width: min(180px, 50vw); }
+      .col-name-text { font-size: 11px; }
+      .status-radio-group { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+    }
 
     /* Status Pills & Buttons */
     .status-pill { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 3px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700; border: none; cursor: pointer; transition: all .15s; }
@@ -526,6 +580,18 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .status-pill.absent { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
     .status-pill.excused { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
     .status-pill.unrecorded { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+
+    /* Matrix attendance icons (compact — details in tooltip / edit modal) */
+    .btn-att-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid transparent;
+      font-size: 13px; cursor: pointer; transition: all .15s; padding: 0; background: #f8fafc;
+    }
+    .btn-att-icon.present { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .btn-att-icon.late { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .btn-att-icon.excused { background: #e0f2fe; color: #0284c7; border-color: #bae6fd; }
+    .btn-att-icon.absent { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
+    .btn-att-icon.unrecorded { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; cursor: pointer; }
 
     /* Action Buttons */
     .btn-green { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px; background: linear-gradient(135deg,#10b981,#059669); color: #fff; border: none; border-radius: 7px; font-size: 11px; font-weight: 700; font-family: 'Inter',sans-serif; cursor: pointer; text-decoration: none; transition: opacity .2s; white-space: nowrap; }
@@ -626,21 +692,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .roster-table tr { transition: background 0.15s ease; }
     .roster-table tbody tr:nth-child(even) { background: #fafafa; }
     .roster-table tbody tr:hover { background: #f0fdf4 !important; }
-
-    .st-avatar-badge {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
-    }
 
     .status-radio-group { 
       display: inline-flex; 
@@ -793,7 +844,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
               ?>
                 <span class="fcb-tag fcb-tag-sec" title="Year & Section"><i class="fa fa-users"></i> <?php echo htmlspecialchars($yrSec); ?></span>
               <?php endif; ?>
-              <span class="fcb-tag fcb-tag-students" title="Total Enrolled Students"><i class="fa fa-id-card-o"></i> <?php echo count($studentRows); ?> Enrolled</span>
             <?php else: ?>
               <span class="fcb-tag fcb-tag-muted">No active class selected</span>
             <?php endif; ?>
@@ -913,19 +963,19 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                   <th style="width:36px;">#</th>
                   <th class="col-name">Student Name</th>
                   <?php foreach($sessions as $sess): 
-                    $isOnline = ($sess['session_type'] ?? '') === 'online';
+                    $isOnline = ($sess['session_type'] ?? '') === 'online' || intval($sess['live_session_id'] ?? 0) > 0;
+                    $hdrDate = date('M d, Y', strtotime($sess['attendance_date']));
                   ?>
-                    <th style="min-width:105px;">
+                    <th style="min-width:62px;text-align:center;">
                       <div style="margin-bottom:3px;">
                         <?php if($isOnline): ?>
-                          <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;" title="Online Class Attendance"><i class="fa fa-video-camera"></i> ONLINE</span>
+                          <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;" title="Online Class"><i class="fa fa-video-camera"></i> ONLINE</span>
                         <?php else: ?>
-                          <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;" title="Face-to-Face Class Attendance"><i class="fa fa-users"></i> F2F</span>
+                          <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;font-size:8.5px;font-weight:800;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;" title="Face-to-Face"><i class="fa fa-users"></i> F2F</span>
                         <?php endif; ?>
                       </div>
-                      <span style="font-weight:700;color:#0f172a;font-size:11.5px;"><?php echo date('M d, Y', strtotime($sess['attendance_date'])); ?></span>
-                      <br>
-                      <button style="border:none;background:none;color:#ef4444;font-size:10px;cursor:pointer;opacity:.6;" onclick="deleteSession(<?php echo $sess['id']; ?>)" title="Delete session"><i class="fa fa-trash"></i></button>
+                      <span style="font-weight:700;color:#0f172a;font-size:11px;line-height:1.2;display:block;text-transform:none;letter-spacing:0;"><?php echo htmlspecialchars($hdrDate); ?></span>
+                      <button style="border:none;background:none;color:#ef4444;font-size:10px;cursor:pointer;opacity:.6;margin-top:2px;" onclick="deleteSession(<?php echo (int)$sess['id']; ?>)" title="Delete session"><i class="fa fa-trash"></i></button>
                     </th>
                   <?php endforeach; ?>
                   <th style="min-width:65px;background:#f0fdf4;color:#166534;">Present</th>
@@ -937,7 +987,6 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
               <tbody>
                 <?php foreach($studentRows as $idx => $st):
                   $uc = $st['user_code'];
-                  $initialsSt = strtoupper(substr($st['first_name'],0,1).substr($st['last_name'],0,1));
                   $stPresent = 0; $stLate = 0; $stAbsent = 0; $stExcused = 0;
                   foreach($sessions as $sess){
                     $stStatus = $attMap[$sess['id']][$uc] ?? null;
@@ -950,40 +999,42 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                   $stTotalMax    = count($sessions) * 2.0;
                   $stPct         = $stTotalMax > 0 ? round(($stTotalEarned / $stTotalMax) * 100, 1) : 0;
                 ?>
-                <tr>
+                <tr data-student-code="<?php echo htmlspecialchars($uc, ENT_QUOTES); ?>" data-session-count="<?php echo count($sessions); ?>">
                   <td style="color:#94a3b8;font-size:11px;"><?php echo $idx + 1; ?></td>
                   <td class="col-name">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                      <div style="width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;"><?php echo $initialsSt; ?></div>
-                      <div>
-                        <div style="font-size:12px;font-weight:700;color:#0f172a;"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></div>
-                      </div>
-                    </div>
+                    <div class="col-name-text"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></div>
                   </td>
 
                   <?php foreach($sessions as $sess):
                     $sid = $sess['id'];
                     $status = $attMap[$sid][$uc] ?? 'unrecorded';
                     $rem = $attRemarksMap[$sid][$uc] ?? '';
-                    $label = ucfirst($status);
-                    if($status === 'unrecorded') $label = '—';
+                    $tipParts = [];
+                    if($status === 'present') $tipParts[] = 'Present (2 pts)';
+                    elseif($status === 'late') $tipParts[] = 'Late (1 pt)';
+                    elseif($status === 'absent') $tipParts[] = 'Absent (0 pts)';
+                    elseif($status === 'excused') $tipParts[] = 'Excused (2 pts)';
+                    else $tipParts[] = 'Not recorded — click to mark';
+                    if($rem !== '') $tipParts[] = $rem;
+                    $cellTitle = htmlspecialchars(implode(' · ', $tipParts), ENT_QUOTES, 'UTF-8');
+                    $iconClass = in_array($status, ['present','late','absent','excused'], true) ? $status : 'unrecorded';
                   ?>
-                  <td>
-                    <button class="status-pill <?php echo $status; ?>" onclick="cycleStatus(<?php echo $sid; ?>, '<?php echo addslashes($uc); ?>', '<?php echo $status; ?>')" title="<?php echo htmlspecialchars($rem ?: $label); ?>">
-                      <?php echo $label; ?>
+                  <td style="text-align:center;padding:4px 5px;" data-sess-id="<?php echo (int)$sid; ?>">
+                    <button type="button" class="btn-att-icon <?php echo $iconClass; ?>" data-status="<?php echo htmlspecialchars($status); ?>" onclick="cycleStatus(<?php echo (int)$sid; ?>, '<?php echo addslashes($uc); ?>', this)" title="<?php echo $cellTitle; ?>">
+                      <?php if($status === 'excused'): ?><i class="fa fa-shield"></i>
+                      <?php elseif($status === 'late'): ?><i class="fa fa-clock-o"></i>
+                      <?php elseif($status === 'present'): ?><i class="fa fa-check"></i>
+                      <?php elseif($status === 'absent'): ?><i class="fa fa-times"></i>
+                      <?php else: ?><i class="fa fa-minus" style="font-size:11px;"></i>
+                      <?php endif; ?>
                     </button>
-                    <?php if(!empty($rem)): ?>
-                      <div style="font-size:9.5px;color:#0284c7;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;" title="<?php echo htmlspecialchars($rem); ?>">
-                        <?php echo htmlspecialchars($rem); ?>
-                      </div>
-                    <?php endif; ?>
                   </td>
                   <?php endforeach; ?>
 
-                  <td style="font-weight:700;color:#166534;background:#f0fdf4;"><?php echo $stPresent; ?></td>
-                  <td style="font-weight:700;color:#b45309;background:#fffbeb;"><?php echo $stLate; ?></td>
-                  <td style="font-weight:700;color:#991b1b;background:#fef2f2;"><?php echo $stAbsent; ?></td>
-                  <td style="font-weight:800;color:<?php echo $stPct >= 75 ? '#166534' : '#991b1b'; ?>;background:#eff6ff;">
+                  <td class="st-present-cell" style="font-weight:700;color:#166534;background:#f0fdf4;"><?php echo $stPresent; ?></td>
+                  <td class="st-late-cell" style="font-weight:700;color:#b45309;background:#fffbeb;"><?php echo $stLate; ?></td>
+                  <td class="st-absent-cell" style="font-weight:700;color:#991b1b;background:#fef2f2;"><?php echo $stAbsent; ?></td>
+                  <td class="st-pct-cell" style="font-weight:800;color:<?php echo $stPct >= 75 ? '#166534' : '#991b1b'; ?>;background:#eff6ff;">
                     <?php echo $stPct; ?>%
                   </td>
                 </tr>
@@ -1041,19 +1092,12 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
             </tr>
           </thead>
           <tbody>
-            <?php foreach($studentRows as $i => $st): 
-              $stInitials = strtoupper(substr($st['first_name'],0,1).substr($st['last_name'],0,1));
-            ?>
+            <?php foreach($studentRows as $i => $st): ?>
               <tr>
                 <td style="color:#94a3b8;font-weight:700;text-align:center;font-size:11.5px;"><?php echo $i + 1; ?></td>
                 <td>
-                  <div style="display:flex;align-items:center;gap:10px;">
-                    <div class="st-avatar-badge"><?php echo $stInitials; ?></div>
-                    <div>
-                      <strong style="font-size:12.5px;color:#0f172a;display:block;"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></strong>
-                      <div id="roster_rem_<?php echo $st['user_code']; ?>" style="font-size:11px;color:#0284c7;font-weight:600;margin-top:2px;display:none;"></div>
-                    </div>
-                  </div>
+                  <div class="col-name-text"><?php echo htmlspecialchars($st['last_name'].', '.$st['first_name']); ?></div>
+                  <div id="roster_rem_<?php echo $st['user_code']; ?>" style="font-size:11px;color:#0284c7;font-weight:600;margin-top:2px;display:none;"></div>
                 </td>
                 <td style="text-align:center;">
                   <div class="status-radio-group">
@@ -1450,11 +1494,11 @@ function renderCalendar() {
     if(!sList || sList.length === 0) return '';
     var phtml = '';
     sList.forEach(function(sObj){
-      var isOnline = (sObj.session_type === 'online');
+      var isOnline = (sObj.session_type === 'online') || (parseInt(sObj.live_session_id, 10) > 0);
       var pillClass = isOnline ? 'cal-event-pill online-pill' : 'cal-event-pill has-att';
       var icon = isOnline ? 'fa-video-camera' : 'fa-check-circle';
-      var titleText = sObj.title || (isOnline ? 'Online Class' : formatDateTitle(dStr));
-      phtml += '<div class="' + pillClass + '" style="margin-bottom:3px;cursor:pointer;" onclick="event.stopPropagation(); openTakeAttendanceModalWithDate(\'' + dStr + '\', \'' + escapeHtml(titleText) + '\', ' + sObj.id + ');"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><i class="fa ' + icon + '"></i> ' + escapeHtml(titleText) + '</span></div>';
+      var pillLabel = isOnline ? 'Online' : formatDateTitle(dStr);
+      phtml += '<div class="' + pillClass + '" style="margin-bottom:3px;cursor:pointer;" onclick="event.stopPropagation(); openTakeAttendanceModalWithDate(\'' + dStr + '\', \'\', ' + sObj.id + ');"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><i class="fa ' + icon + '"></i> ' + escapeHtml(pillLabel) + '</span></div>';
     });
     return phtml;
   }
@@ -1646,13 +1690,17 @@ function submitAttendanceSession(){
   });
 }
 
-function cycleStatus(sessionId, studentCode, currentStatus) {
+function cycleStatus(sessionId, studentCode, btnEl) {
+  var currentStatus = btnEl.getAttribute('data-status') || 'unrecorded';
   var nextStatus = 'present';
   if(currentStatus === 'present') nextStatus = 'late';
   else if(currentStatus === 'late') nextStatus = 'absent';
   else if(currentStatus === 'absent') nextStatus = 'excused';
   else if(currentStatus === 'excused') nextStatus = 'present';
   else nextStatus = 'present';
+
+  // Disable button while saving to prevent double-clicks
+  btnEl.disabled = true;
 
   $.post('attendance_handler.php', {
     action: 'update_student_status',
@@ -1661,12 +1709,78 @@ function cycleStatus(sessionId, studentCode, currentStatus) {
     student_code: studentCode,
     status: nextStatus
   }, function(r){
+    btnEl.disabled = false;
     if(r.success){
-      location.reload();
+      // --- Update button in-place (no page reload, no scroll, no view switch) ---
+      var iconMap = {
+        'present':    'fa fa-check',
+        'late':       'fa fa-clock-o',
+        'absent':     'fa fa-times',
+        'excused':    'fa fa-shield',
+        'unrecorded': 'fa fa-minus'
+      };
+      var tipMap = {
+        'present':    'Present (2 pts)',
+        'late':       'Late (1 pt)',
+        'absent':     'Absent (0 pts)',
+        'excused':    'Excused (2 pts)',
+        'unrecorded': 'Not recorded — click to mark'
+      };
+      var allClasses = ['present','late','absent','excused','unrecorded'];
+      allClasses.forEach(function(c){ btnEl.classList.remove(c); });
+      btnEl.classList.add(nextStatus);
+      btnEl.setAttribute('data-status', nextStatus);
+      btnEl.setAttribute('onclick', 'cycleStatus(' + sessionId + ', \'' + studentCode + '\', this)');
+      btnEl.title = tipMap[nextStatus] || nextStatus;
+      var iconEl = btnEl.querySelector('i');
+      if(iconEl) {
+        iconEl.className = iconMap[nextStatus] || 'fa fa-minus';
+        if(nextStatus === 'unrecorded') iconEl.style.fontSize = '11px';
+        else iconEl.style.fontSize = '';
+      }
+
+      // Flash animation on the cell
+      var td = btnEl.closest('td');
+      if(td) {
+        td.style.transition = 'background 0.15s';
+        td.style.background = '#d1fae5';
+        setTimeout(function(){ td.style.background = ''; }, 380);
+      }
+
+      // Recalculate row stats in-place
+      var row = btnEl.closest('tr');
+      if(row) {
+        var sessionCount = parseInt(row.getAttribute('data-session-count') || '0', 10);
+        var allBtns = row.querySelectorAll('button.btn-att-icon');
+        var p = 0, l = 0, ab = 0, ex = 0;
+        allBtns.forEach(function(b){
+          var s = b.getAttribute('data-status') || 'unrecorded';
+          if(s === 'present') p++;
+          else if(s === 'late') l++;
+          else if(s === 'absent') ab++;
+          else if(s === 'excused') ex++;
+        });
+        var earned = (p * 2.0) + (l * 1.0) + (ex * 2.0);
+        var maxPts = sessionCount * 2.0;
+        var pct = maxPts > 0 ? Math.round((earned / maxPts) * 1000) / 10 : 0;
+
+        var pcEl  = row.querySelector('.st-present-cell');
+        var lcEl  = row.querySelector('.st-late-cell');
+        var abEl  = row.querySelector('.st-absent-cell');
+        var ptEl  = row.querySelector('.st-pct-cell');
+        if(pcEl) pcEl.textContent = p;
+        if(lcEl) lcEl.textContent = l;
+        if(abEl) abEl.textContent = ab;
+        if(ptEl) {
+          ptEl.textContent = pct + '%';
+          ptEl.style.color = pct >= 75 ? '#166534' : '#991b1b';
+        }
+      }
     } else {
       alert(r.msg || 'Failed to update status');
     }
   }, 'json').fail(function(){
+    btnEl.disabled = false;
     alert('Network or server error while updating status.');
   });
 }
@@ -1686,29 +1800,96 @@ function deleteSession(sessionId) {
   });
 }
 
+function cenlearnExportCsvCellText(col) {
+  var inp = col.querySelector('input.score-input');
+  if (inp) {
+    return inp.value !== '' ? inp.value : '';
+  }
+  var attBtn = col.querySelector('button.btn-att-icon');
+  if (attBtn) {
+    var st = (attBtn.getAttribute('data-status') || 'unrecorded').toLowerCase();
+    if (st === 'unrecorded' || st === '') return '—';
+    return st.charAt(0).toUpperCase() + st.slice(1);
+  }
+  var pill = col.querySelector('button.status-pill');
+  if (pill) {
+    var pst = (pill.getAttribute('data-status') || pill.innerText || '').trim().toLowerCase();
+    if (pst === 'unrecorded' || pst === '' || pst === '—') return '—';
+    if (pst === 'present' || pst === 'late' || pst === 'absent' || pst === 'excused') {
+      return pst.charAt(0).toUpperCase() + pst.slice(1);
+    }
+    return pill.innerText.replace(/\n/g, ' ').trim();
+  }
+  var clone = col.cloneNode(true);
+  if (clone.querySelectorAll) {
+    clone.querySelectorAll('button,.btn-del-col,.btn-ghost-sm').forEach(function(el){ el.remove(); });
+  }
+  return clone.innerText.replace(/\s+/g, ' ').trim();
+}
+
+function cenlearnCsvEscape(text) {
+  text = String(text == null ? '' : text);
+  if (/[",\n\r]/.test(text)) {
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  return text;
+}
+
+function cenlearnBuildTableExportGrid(table) {
+  var grid = [];
+  var trs = table.querySelectorAll('tr');
+  for (var rowIdx = 0; rowIdx < trs.length; rowIdx++) {
+    if (!grid[rowIdx]) grid[rowIdx] = [];
+    var colIdx = 0;
+    var cells = trs[rowIdx].cells;
+    for (var i = 0; i < cells.length; i++) {
+      while (grid[rowIdx][colIdx] != null) colIdx++;
+      var cell = cells[i];
+      var rs = parseInt(cell.getAttribute('rowspan') || '1', 10);
+      var cs = parseInt(cell.getAttribute('colspan') || '1', 10);
+      if (!rs || rs < 1) rs = 1;
+      if (!cs || cs < 1) cs = 1;
+      var text = cenlearnExportCsvCellText(cell);
+      for (var r = 0; r < rs; r++) {
+        for (var c = 0; c < cs; c++) {
+          var tr = rowIdx + r;
+          var tc = colIdx + c;
+          if (!grid[tr]) grid[tr] = [];
+          if (r === 0 && c === 0) grid[tr][tc] = text;
+          else if (grid[tr][tc] == null) grid[tr][tc] = '';
+        }
+      }
+      colIdx += cs;
+    }
+  }
+  var maxCols = 0;
+  grid.forEach(function(row){ maxCols = Math.max(maxCols, row.length); });
+  grid.forEach(function(row){
+    for (var c = 0; c < maxCols; c++) {
+      if (row[c] == null) row[c] = '';
+    }
+  });
+  return grid;
+}
+
+function cenlearnDownloadCsvFile(filename, grid) {
+  var lines = grid.map(function(row){
+    return row.map(function(cell){ return cenlearnCsvEscape(cell); }).join(',');
+  });
+  var blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 500);
+}
+
 function exportAttendanceCSV() {
   var table = document.getElementById('matrixAttTable');
   if(!table) return;
-  var rows = table.querySelectorAll('tr');
-  var csv = [];
-  rows.forEach(function(row){
-    var cols = row.querySelectorAll('th, td');
-    var rowData = [];
-    cols.forEach(function(col){
-      var btn = col.querySelector('button.status-pill');
-      var text = btn ? btn.innerText.trim() : col.innerText.replace(/\n/g,' ').trim();
-      text = text.replace(/,/g,';');
-      rowData.push('"' + text + '"');
-    });
-    csv.push(rowData.join(','));
-  });
-
-  var blob = new Blob([csv.join('\n')], {type:'text/csv'});
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  var grid = cenlearnBuildTableExportGrid(table);
   var currentTermVal = (document.getElementById('selectTermFilter') ? document.getElementById('selectTermFilter').value : '') || ACTIVE_TERM;
-  a.download = 'Attendance_Class_' + CLASS_ID + '_' + currentTermVal + '.csv';
-  a.click();
+  cenlearnDownloadCsvFile('Attendance_Class_' + CLASS_ID + '_' + currentTermVal + '.csv', grid);
 }
 
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }

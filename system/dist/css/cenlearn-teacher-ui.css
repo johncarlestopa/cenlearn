@@ -106,6 +106,15 @@ body.tch-ui .sb-nav {
   padding: 0 0 16px !important;
   flex: 1 !important;
   overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html body.tch-ui aside.t-sidebar .sb-nav::-webkit-scrollbar,
+html body.tch-ui aside.td-sidebar .sb-nav::-webkit-scrollbar,
+body.tch-ui .sb-nav::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 html body.tch-ui aside.t-sidebar .sb-nav ul,
 html body.tch-ui aside.td-sidebar .sb-nav ul,
@@ -199,44 +208,53 @@ body.tch-ui .sb-footer {
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   display: flex !important;
   flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
   gap: 8px !important;
   background: transparent !important;
 }
 body.tch-ui .sb-user {
   display: flex !important;
-  align-items: center !important;
-  gap: 12px !important;
-  width: 100% !important;
-}
-body.tch-ui .sb-av {
-  width: 38px !important;
-  height: 38px !important;
-  border-radius: 10px !important;
-  background: #009e66 !important;
-  color: #ffffff !important;
-  font-size: 13.5px !important;
-  font-weight: 800 !important;
-  display: flex !important;
+  flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  flex-shrink: 0 !important;
-  box-shadow: 0 2px 8px rgba(0, 158, 102, 0.35) !important;
+  gap: 4px !important;
+  width: 100% !important;
+  flex: none !important;
+  text-align: center !important;
+}
+body.tch-ui .sb-av {
+  display: none !important;
+}
+/* No initial avatar boxes beside student/teacher names in tables & rosters */
+body.tch-ui .cr-table .stu-av,
+body.tch-ui .att-table .stu-av,
+body.tch-ui .roster-table .stu-av,
+body.tch-ui .col-name .stu-av,
+body.tch-ui .ph-avatar,
+body.tch-ui .faculty-row .crc-icon {
+  display: none !important;
 }
 body.tch-ui .sb-meta {
   min-width: 0 !important;
-  flex: 1 !important;
+  flex: none !important;
+  width: 100% !important;
+  text-align: center !important;
+  align-items: center !important;
 }
 body.tch-ui .sb-meta strong {
   display: block !important;
   font-size: 13px !important;
   font-weight: 800 !important;
   color: #ffffff !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
   line-height: 1.25 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.2px !important;
+  text-align: center !important;
+  word-wrap: break-word !important;
 }
 body.tch-ui .sb-meta span {
   display: block !important;
@@ -244,9 +262,24 @@ body.tch-ui .sb-meta span {
   color: #6e9481 !important;
   font-weight: 500 !important;
   margin-top: 2px !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  text-align: center !important;
+}
+/* Center student names in gradebook & attendance (mobile + desktop) */
+body.tch-ui .cr-table td.col-name,
+body.tch-ui .cr-table th.col-name,
+body.tch-ui .att-table td.col-name,
+body.tch-ui .att-table th.col-name {
+  text-align: center !important;
+}
+body.tch-ui .col-name-text {
+  text-align: center !important;
+}
+body.tch-ui .roster-table thead th:nth-child(2),
+body.tch-ui .roster-table tbody td:nth-child(2) {
+  text-align: center !important;
 }
 body.tch-ui .sb-out {
   display: flex !important;
@@ -1550,4 +1583,28 @@ body.tch-ui .qrc-icon {
   body.tch-ui .cv-meta-pill { font-size: 10px; }
   body.tch-ui .stat-grid { grid-template-columns: 1fr !important; }
   body.tch-ui .stat-grid .stat-card { border-right: 0 !important; }
+}
+
+/* Sidebar profile + roster names centered (overrides cenlearn.css row footer) */
+html body.tch-ui aside.t-sidebar .sb-footer,
+html body.tch-ui aside.td-sidebar .sb-footer {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+}
+html body.tch-ui aside .sb-user {
+  flex: none !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+}
+html body.tch-ui aside .sb-meta {
+  align-items: center !important;
+  text-align: center !important;
+  width: 100% !important;
+}
+html body.tch-ui aside .sb-meta strong,
+html body.tch-ui aside .sb-meta span {
+  text-align: center !important;
+  width: 100% !important;
 }

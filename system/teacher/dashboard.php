@@ -3,6 +3,12 @@ include '../includes/session.php';
 include '../includes/conn.php';
 include '../includes/programs.php';
 
+// TechnoPal auto-sync (background, throttled every 30 min)
+include_once __DIR__ . '/../includes/technopal_autosync.php';
+if (in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'], true) && function_exists('cenlearn_tp_autosync_trigger')) {
+    cenlearn_tp_autosync_trigger($conn, $user['user_code'] ?? '');
+}
+
 // Auto-heal missing columns if running on an older database
 if (function_exists('safeAddColumns')) {
     safeAddColumns($conn, 'classes', [
@@ -25,10 +31,14 @@ $fetchCount = function($sql) use ($conn) {
     return 0;
 };
 
-$totalClasses  = $fetchCount("SELECT COUNT(*) AS c FROM classes WHERE teacher_code='$tc' AND (is_subject_only=0 OR is_subject_only IS NULL)");
-$totalStudents = $fetchCount("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
-$totalAssign   = $fetchCount("SELECT COUNT(*) AS c FROM assignments a JOIN classes c ON a.class_id=c.id WHERE c.teacher_code='$tc' AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
-$totalQuizzes  = $fetchCount("SELECT COUNT(*) AS c FROM quizzes q JOIN classes c ON q.class_id=c.id WHERE c.teacher_code='$tc' AND (c.is_archived=0 OR c.is_archived IS NULL)");
+// Classes: active only (not archived, not subject-only) — matches what classes.php shows
+$totalClasses  = $fetchCount("SELECT COUNT(*) AS c FROM classes WHERE teacher_code='$tc' AND (is_archived=0 OR is_archived IS NULL) AND (is_subject_only=0 OR is_subject_only IS NULL)");
+// Students: distinct students enrolled in ACTIVE classes only (avoids inflation from archived classes)
+$totalStudents = $fetchCount("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+// Assignments: LEFT JOIN so teacher_code on assignment is also matched; active non-subject-only classes
+$totalAssign   = $fetchCount("SELECT COUNT(DISTINCT a.id) AS c FROM assignments a LEFT JOIN classes c ON a.class_id=c.id WHERE (a.teacher_code='$tc' OR c.teacher_code='$tc') AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+// Quizzes: LEFT JOIN on class so standalone quizzes (class_id=0/NULL) are counted; active non-subject-only only
+$totalQuizzes  = $fetchCount("SELECT COUNT(DISTINCT q.id) AS c FROM quizzes q LEFT JOIN classes c ON q.class_id=c.id AND q.class_id > 0 WHERE q.teacher_code='$tc' AND (q.class_id IS NULL OR q.class_id=0 OR ((c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)))");
 
 
 $recentSubs = null;
@@ -211,7 +221,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
       .hide-mobile{display:none !important;}
     }
   </style>
-  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.2">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.6">
 </head>
 <body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>

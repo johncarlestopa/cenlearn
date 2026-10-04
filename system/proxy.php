@@ -513,6 +513,64 @@ function isApiSuccess($data){
         || !empty($data['ok']);
 }
 
+// ── Step 0: STRICT TechnoPal Login Gate (TPLoginAPI) ───────────────────────
+// Every login must be verified by the official TechnoPal Login API.
+// If the account is not a valid TechnoPal account (or the API cannot verify it), login is denied.
+// Local SUPERADMIN accounts are exempt so the system owner is never locked out.
+// TECHNOPAL_LOGIN_API_URL is defined in includes/conn.php
+
+function verifyTechnoPalLoginStrict($username, $password, $callback, $requestId){
+    $ch = curl_init(TECHNOPAL_LOGIN_API_URL);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => http_build_query([
+            'txtUserName'  => $username,
+            'txtPassword'  => $password,
+            'txtCallback'  => $callback,
+            'txtRequestId' => $requestId,
+        ]),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_HTTPHEADER     => ['Accept: application/json', 'X-Requested-With: XMLHttpRequest'],
+        CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0',
+    ]);
+    $raw       = curl_exec($ch);
+    $curl_err  = curl_error($ch);
+    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($curl_err || $http_code != 200 || !$raw) {
+        return ['ok' => false, 'reason' => 'TECHNOPAL_UNREACHABLE'];
+    }
+    $trimmed = trim($raw);
+    if ($trimmed === '' || ($trimmed[0] !== '{' && $trimmed[0] !== '[')) {
+        return ['ok' => false, 'reason' => 'TECHNOPAL_UNREACHABLE'];
+    }
+    $decoded = json_decode($trimmed, true);
+    if (!is_array($decoded) || empty($decoded['is_valid'])) {
+        return ['ok' => false, 'reason' => 'NOT_TECHNOPAL_ACCOUNT'];
+    }
+    return ['ok' => true, 'data' => $decoded];
+}
+
+$tpGateUser  = preg_replace('/[^a-zA-Z0-9]/', '', $username);
+$tpGateU     = $conn->real_escape_string($username);
+$tpGateUc    = $conn->real_escape_string($tpGateUser);
+$tpGateQ     = $conn->query("SELECT user_group FROM users WHERE (UPPER(user_code)=UPPER('$tpGateU') OR UPPER(user_code)=UPPER('$tpGateUc')) LIMIT 1");
+$tpGateRole  = ($tpGateQ && $tpGateQ->num_rows > 0) ? strtoupper(trim($tpGateQ->fetch_assoc()['user_group'] ?? '')) : '';
+
+if ($tpGateRole !== 'SUPERADMIN') {
+    $tpGate = verifyTechnoPalLoginStrict($username, $password, $callback, $requestId);
+    if (!$tpGate['ok']) {
+        echo json_encode(['is_valid' => false, 'err_msg' => $tpGate['reason']]);
+        exit;
+    }
+}
+
 // ── Step 1: Fast-Path Local Verification (Instant Login < 10ms) ───────────
 $cleanUser   = preg_replace('/[^a-zA-Z0-9]/', '', $username);
 $u_esc       = $conn->real_escape_string($username);
