@@ -222,7 +222,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.6">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.8">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { font-family: 'Inter', sans-serif; background: #f0f4f8; margin: 0; color: #1e293b; }
@@ -769,7 +769,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li class="active"><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>

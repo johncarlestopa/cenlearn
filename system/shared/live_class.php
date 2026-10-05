@@ -1852,7 +1852,7 @@ $iceServersJson = json_encode($iceServers);
       <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -2577,6 +2577,17 @@ var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
 var TEACHER_NAME = '<?php echo addslashes($teacherFullName); ?>';
 var MY_PEER_ID = '';
+/* Webinar star: students connect only to the teacher (no student–student mesh).
+   Scale check (manual, same LAN): join 5, then 15, then 30, then 50.
+   Pass: at least 48 of 50 stay connected 15 minutes; joining student 41–50
+   does not make the earlier students reopen student–student calls; teacher
+   audio and screen stay usable; heartbeats still update live_peers.last_seen.
+   Fail: cascade reconnects, widespread ICE failed, or PHP errors on get_peers. */
+var LIVE_MODE = 'webinar';
+var LIVE_MAX_PARTICIPANTS = 55;
+var MAX_TEACHER_VIDEO_TILES = 8;
+var _rosterCount = 0;
+var _spotlightIds = {};
 
 // ── Dynamic Multi-Network ICE config (STUN + Dynamic Authenticated TURN Relay) ──
 var ICE_SERVERS = <?php echo $iceServersJson ?: '[]'; ?>;
@@ -2647,11 +2658,11 @@ function _getInitialVideoConstraints(){
   var effectiveType = conn ? (conn.effectiveType || '4g') : '4g';
   var isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
-  if(effectiveType === 'slow-2g' || effectiveType === '2g'){
+  if(effectiveType === 'slow-2g' || effectiveType === '2g' || (typeof LIVE_MODE !== 'undefined' && LIVE_MODE === 'webinar')){
     return {
       width: { ideal: 480, max: 640 },
       height: { ideal: 360, max: 480 },
-      frameRate: { ideal: 15, max: 20 },
+      frameRate: { ideal: 15, max: 15 },
       facingMode: 'user'
     };
   }
@@ -2695,25 +2706,49 @@ var manualPinnedPeerId = null;
 // Bitrate table per tier and peer count (engineered with safe decodable floors for cross-network connectivity)
 var BITRATE_TABLE = {
   // [tier][peerCount bucket] => {video, audio}
-  0: { few: 220000, some: 160000, many: 120000, classroom: 100000 }, // low tier (safe decodable keyframe floor)
-  1: { few: 380000, some: 260000, many: 180000, classroom: 140000 }, // medium tier
-  2: { few: 650000, some: 420000, many: 280000, classroom: 200000 }, // high tier
+  0: { few: 220000, some: 160000, many: 120000, classroom: 100000, largeClass: 70000 },
+  1: { few: 380000, some: 260000, many: 180000, classroom: 140000, largeClass: 90000 },
+  2: { few: 650000, some: 420000, many: 280000, classroom: 200000, largeClass: 120000 },
 };
 
 // Screen sharing bitrate table per tier and peer count (avoids upload bufferbloat during slide transitions)
 var SCREEN_BITRATE_TABLE = {
   // Screen/video playback needs substantially more bitrate than slides.
-  0: { few: 900000, some: 700000, many: 550000, classroom: 450000 },
-  1: { few: 3000000, some: 2200000, many: 1500000, classroom: 1000000 },
-  2: { few: 5000000, some: 3500000, many: 2200000, classroom: 1400000 },
+  0: { few: 900000, some: 700000, many: 550000, classroom: 450000, largeClass: 350000 },
+  1: { few: 3000000, some: 2200000, many: 1500000, classroom: 1000000, largeClass: 700000 },
+  2: { few: 5000000, some: 3500000, many: 2200000, classroom: 1400000, largeClass: 900000 },
 };
 
 function _getPeerBucket(){
-  var n = Object.keys(peers).length;
+  var n = Math.max(Object.keys(peers).length, (typeof _rosterCount === 'number' ? _rosterCount : 0));
   if(n <= 2)  return 'few';
   if(n <= 6)  return 'some';
   if(n <= 14) return 'many';
-  return 'classroom'; // 15 to 30+ participants
+  if(n <= 30) return 'classroom';
+  return 'largeClass'; // 31–50+ webinar viewers
+}
+function _noteRosterSize(list){
+  if(!Array.isArray(list)) return;
+  _rosterCount = list.length;
+}
+function _webinarActive(){
+  return (typeof LIVE_MODE !== 'undefined' && LIVE_MODE === 'webinar');
+}
+function _webinarIsTeacherTile(tileId, name){
+  if(tileId === 'screen' || tileId === 'ppt' || tileId === 'local') return true;
+  if(tileId && (tileId === teacherPeerId || tileId === currentRoomId)) return true;
+  var n = (name || '');
+  return /instructor|teacher/i.test(n);
+}
+function _webinarAllowStudentTile(tileId){
+  if(_spotlightIds[tileId]) return true;
+  var shown = 0;
+  Object.keys(_spotlightIds).forEach(function(id){ if(_spotlightIds[id]) shown++; });
+  if(shown < MAX_TEACHER_VIDEO_TILES){
+    _spotlightIds[tileId] = true;
+    return true;
+  }
+  return false;
 }
 
 // Per-peer link quality: each connection gets its own tier so one weak link never degrades the others
@@ -2792,11 +2827,11 @@ async function _applyQualityToPeer(pc, tier, force){
   var bucket  = _getPeerBucket();
   var vbr = BITRATE_TABLE[tier][bucket];
   var sbr = SCREEN_BITRATE_TABLE[tier][bucket];
-  var abr = (bucket === 'classroom') ? 40000 : 64000; // 40kbps-64kbps HD Opus voice for crystal-clear speaking
+  var abr = (bucket === 'classroom' || bucket === 'largeClass') ? 40000 : 64000; // 40kbps-64kbps HD Opus voice for crystal-clear speaking
   var isSharingActive = !!(screenOn || screenStream || (pptState && pptState.active));
-  var scaleDown = (tier === 0 || bucket === 'classroom') ? 2 : 1; // scale down video in 30-person rooms or poor connections
-  var maxFps    = (bucket === 'classroom') ? 15 : (tier === 0 ? 15 : (tier === 1 ? 24 : 30));
-  var screenFps = (bucket === 'many' || bucket === 'classroom' || tier === 0) ? 15 : (tier === 1 ? 24 : 30);
+  var scaleDown = (tier === 0 || bucket === 'classroom' || bucket === 'largeClass') ? 2 : 1; // scale down video in large rooms or poor connections
+  var maxFps    = (bucket === 'largeClass') ? 15 : ((bucket === 'classroom') ? 15 : (tier === 0 ? 15 : (tier === 1 ? 24 : 30)));
+  var screenFps = (bucket === 'largeClass') ? 15 : ((bucket === 'many' || bucket === 'classroom' || tier === 0) ? 15 : (tier === 1 ? 24 : 30));
   var critPid = _peerIdForPc(pc);
   var critical = !!(critPid && _peerCritical[critPid]);
   if(critical){
@@ -3888,6 +3923,15 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   var currentLocalId = (typeof MY_PEER_ID !== 'undefined' && MY_PEER_ID) ? MY_PEER_ID : (peer ? peer.id : '');
   if(!isLocal && (tileId === currentLocalId || tileId === 'local')) return;
 
+  /* Webinar: students only decode the teacher (and screen/PPT). Teacher decodes at most MAX_TEACHER_VIDEO_TILES student cameras. */
+  if(_webinarActive() && !isLocal){
+    if(!IS_TEACHER){
+      if(!_webinarIsTeacherTile(tileId, name)) return;
+    } else if(!_webinarAllowStudentTile(tileId)){
+      return;
+    }
+  }
+
   var existing = document.getElementById('tile_' + tileId);
   if(existing) existing.remove();
 
@@ -4607,7 +4651,7 @@ function joinCall(sessionId, roomId){
             clearInterval(_teacherDiscoveryInterval); _teacherDiscoveryInterval = null; return;
           }
           _teacherCallExistingStudents(sessionId);
-        }, 3500);
+        }, (_rosterCount > 15 || Object.keys(peers).length > 15) ? 9000 : 3500);
       }
 
       peer.on('call', function(call){
@@ -4641,7 +4685,8 @@ function joinCall(sessionId, roomId){
           watchLowLatencyReceiver(call.peerConnection);
           _applyScreenTrackToPeer(call);
 
-          // Fast Mesh Signaling: Teacher broadcasts the new student to all other students
+          // Fast Mesh Signaling is disabled in webinar mode (star: teacher ↔ each student only).
+          if(!_webinarActive()){
           var activeStudents = [];
           Object.keys(peers).forEach(function(pid){
             var pCall = peers[pid];
@@ -4662,6 +4707,7 @@ function joinCall(sessionId, roomId){
               } catch(e){}
             }
           });
+          }
 
           // Attach resilient ICE connection state monitor
           _attachPeerIceMonitor(call, call.peer, studentCode, name, true);
@@ -4725,39 +4771,59 @@ function _teacherCallExistingStudents(sessionId){
     dataType: 'json',
     success: function(r){
       if(!r || !r.peers) return;
+      _noteRosterSize(r.peers);
       _syncPeersMediaState(r.peers);
+      var queue = [];
       r.peers.forEach(function(p){
-        if(p.role === 'STUDENT' && p.peer_id && p.peer_id !== MY_PEER_ID && !peers[p.peer_id] && !document.getElementById('tile_' + p.peer_id)){
-          console.log('[teacher] Connecting to student in session:', p.name, p.peer_id);
-          _peerMediaStates[p.peer_id] = _peerMediaStates[p.peer_id] || {
-            cam: (typeof p.is_video_on !== 'undefined' ? parseInt(p.is_video_on) === 1 : true),
-            mic: (typeof p.is_audio_on !== 'undefined' ? parseInt(p.is_audio_on) === 1 : true)
-          };
-          var call = peer.call(p.peer_id, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'TEACHER', camOn:camOn, micOn:micOn}});
-          if(call){
-            peers[p.peer_id] = call;
-            call.on('stream', function(rs){
-              var existingById = document.getElementById('tile_' + call.peer);
-              if(existingById){
-                existingById.remove();
-                delete dataChannels[call.peer];
-              }
-              cleanupDuplicateTiles(call.peer, p.user_code, p.name);
-              addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
-              var knownM = _peerMediaStates[call.peer];
-              var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
-              setPeerCamState(call.peer, hasVid);
-              setupDataChannel(call, call.peer);
-              capBitrate(call.peerConnection);
-              watchLowLatencyReceiver(call.peerConnection);
-              _applyScreenTrackToPeer(call);
-              _attachPeerIceMonitor(call, call.peer, p.user_code, p.name, true);
-            });
-            call.on('close', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; });
-            call.on('error', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; });
-          }
+        if(p.role !== 'STUDENT' || !p.peer_id || p.peer_id === MY_PEER_ID) return;
+        var existing = peers[p.peer_id];
+        if(existing && existing.peerConnection){
+          var ice = existing.peerConnection.iceConnectionState;
+          if(ice === 'connected' || ice === 'completed' || ice === 'checking') return;
         }
+        if(document.getElementById('tile_' + p.peer_id) && existing) return;
+        queue.push(p);
       });
+      var gap = (queue.length > 15 || _rosterCount > 15) ? 350 : 80;
+      function placeOne(){
+        if(!inCall || !IS_TEACHER || !peer || peer.destroyed) return;
+        var p = queue.shift();
+        if(!p) return;
+        if(peers[p.peer_id] || document.getElementById('tile_' + p.peer_id)){
+          setTimeout(placeOne, 40);
+          return;
+        }
+        console.log('[teacher] Connecting to student in session:', p.name, p.peer_id);
+        _peerMediaStates[p.peer_id] = _peerMediaStates[p.peer_id] || {
+          cam: (typeof p.is_video_on !== 'undefined' ? parseInt(p.is_video_on) === 1 : true),
+          mic: (typeof p.is_audio_on !== 'undefined' ? parseInt(p.is_audio_on) === 1 : true)
+        };
+        var call = peer.call(p.peer_id, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'TEACHER', camOn:camOn, micOn:micOn}});
+        if(call){
+          peers[p.peer_id] = call;
+          call.on('stream', function(rs){
+            var existingById = document.getElementById('tile_' + call.peer);
+            if(existingById){
+              existingById.remove();
+              delete dataChannels[call.peer];
+            }
+            cleanupDuplicateTiles(call.peer, p.user_code, p.name);
+            addTile(rs, p.name || 'Student', false, call.peer, p.user_code);
+            var knownM = _peerMediaStates[call.peer];
+            var hasVid = (knownM && typeof knownM.cam !== 'undefined') ? knownM.cam : true;
+            setPeerCamState(call.peer, hasVid);
+            setupDataChannel(call, call.peer);
+            capBitrate(call.peerConnection);
+            watchLowLatencyReceiver(call.peerConnection);
+            _applyScreenTrackToPeer(call);
+            _attachPeerIceMonitor(call, call.peer, p.user_code, p.name, true);
+          });
+          call.on('close', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; });
+          call.on('error', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; });
+        }
+        if(queue.length) setTimeout(placeOne, gap);
+      }
+      placeOne();
     }
   });
 }
@@ -4918,6 +4984,11 @@ function joinAsStudent(sessionId, roomId){
 
     // Mute student microphone by default on join to eliminate acoustic feedback in multi-student classes
     micOn = false;
+    if(_webinarActive()){
+      camOn = false;
+      myStream.getVideoTracks().forEach(function(t){ t.enabled = false; });
+      if(typeof _updateLocalCamUI === 'function') _updateLocalCamUI();
+    }
     myStream.getAudioTracks().forEach(function(t){ t.enabled = false; });
     var bMic = document.getElementById('btnMic'); if(bMic) bMic.className = 'ctrl-btn';
     var mIco = document.getElementById('micIcon'); if(mIco) mIco.className = 'fa fa-microphone-slash';
@@ -4934,7 +5005,15 @@ function joinAsStudent(sessionId, roomId){
     peer.on('open', function(myPeerId){
       MY_PEER_ID = myPeerId;
       // Register peer ID so others can call us
-      $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'STUDENT', is_video_on: camOn ? 1 : 0, is_audio_on: micOn ? 1 : 0});
+      $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'STUDENT', is_video_on: camOn ? 1 : 0, is_audio_on: micOn ? 1 : 0}, function(reg){
+        if(reg && reg.full){
+          showToast(reg.msg || 'This online class is full.', 'red');
+          setTimeout(function(){ try { terminateStudentCall(reg.msg || 'This online class is full.'); } catch(e){} }, 600);
+        } else if(reg && typeof reg.attendee_count === 'number'){
+          _rosterCount = reg.attendee_count;
+          showToast('Connected as a viewer (' + reg.attendee_count + ' in class).', 'blue');
+        }
+      }, 'json');
       _startPeerHeartbeat(sessionId);
       _startAdaptiveQuality();
       _startPresenterPoll(sessionId);
@@ -5015,6 +5094,7 @@ function joinAsStudent(sessionId, roomId){
         cache: false,
         dataType: 'json',
         success: function(r){
+          if(r && r.peers) _noteRosterSize(r.peers);
           var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
           var targetTeacherId = (teacherPeer && teacherPeer.peer_id) ? teacherPeer.peer_id : currentRoomId;
           teacherPeerId = targetTeacherId;
@@ -5026,10 +5106,12 @@ function joinAsStudent(sessionId, roomId){
         }
       });
 
-      // ── Discover and call existing students (mesh) ────────────────────
+      // Webinar: do not open student–student calls (those caused join reconnect storms).
+      if(!_webinarActive()){
       setTimeout(function(){
         _discoverAndCallPeers(sessionId);
       }, 1000);
+      }
     });
 
     // ── Accept incoming calls from other students / teacher ───────────
@@ -5037,6 +5119,10 @@ function joinAsStudent(sessionId, roomId){
       var name = (incomingCall.metadata && incomingCall.metadata.name) ? incomingCall.metadata.name : 'Participant';
       var code = (incomingCall.metadata && incomingCall.metadata.code) ? incomingCall.metadata.code : null;
       var isTeacherCall = (incomingCall.metadata && incomingCall.metadata.role === 'TEACHER') || (incomingCall.peer === currentRoomId);
+      if(_webinarActive() && !isTeacherCall){
+        try { incomingCall.close(); } catch(e){}
+        return;
+      }
       var resolvedTileName = isTeacherCall ? ((typeof TEACHER_NAME !== 'undefined' && TEACHER_NAME) ? (TEACHER_NAME + ' (Instructor)') : 'Instructor') : name;
       
       if(incomingCall.metadata){
@@ -5087,8 +5173,8 @@ function joinAsStudent(sessionId, roomId){
       }
     });
 
-    /* Fast real-time zero-cache polling for session end (every 1.2s) */
-    var pollDelay = 1200;
+    /* Session-end poll. Slower when the roster is large so XAMPP is not flooded. */
+    var pollDelay = (_rosterCount > 30) ? 2500 : 1200;
     if(statusPollInterval){ clearInterval(statusPollInterval); statusPollInterval = null; }
     statusPollInterval = setInterval(function(){
       if(!inCall || _sessionEndHandled){
@@ -5425,12 +5511,14 @@ function handleDataMsg(raw, peerId){
     }
 
     if(data.type === 'peer_joined' && !IS_TEACHER){
+      if(_webinarActive()) return;
       if(data.peerId && data.peerId !== MY_PEER_ID && !document.getElementById('tile_' + data.peerId) && !peers[data.peerId]){
         _connectToSinglePeer(data.peerId, data.name || 'Student', data.code || null);
       }
     }
 
     if(data.type === 'peers_list' && !IS_TEACHER){
+      if(_webinarActive()) return;
       if(Array.isArray(data.peers)){
         data.peers.forEach(function(p){
           if(p.peerId && p.peerId !== MY_PEER_ID && !document.getElementById('tile_' + p.peerId) && !peers[p.peerId]){
@@ -8279,7 +8367,7 @@ function _startPeerHeartbeat(sessionId){
       is_audio_on: micOn ? 1 : 0,
       is_screen_on: (screenOn || (pptState && pptState.active)) ? 1 : 0
     });
-  }, 4000); // every 4s for instant cross-network sync
+  }, _webinarActive() ? 6000 : 4000); // webinar: 6s heartbeat so 50 clients do not hammer PHP
 }
 
 /* ── Remote Peer Media State Synchronizer (DB Fallback) ── */
@@ -8324,11 +8412,12 @@ function _startPresenterPoll(sessionId){
     }
     $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
       if(r && r.peers){
+        _noteRosterSize(r.peers);
         _syncServerPresenter(r.peers);
         _syncPeersMediaState(r.peers);
       }
     }, 'json');
-  }, 3500);
+  }, (_webinarActive() || _rosterCount > 30) ? 6000 : 3500);
 }
 
 function _syncServerPresenter(peersList){
@@ -8393,6 +8482,7 @@ function _syncServerPresenter(peersList){
 var _peerCallAttempts = {};
 
 function _connectToSinglePeer(targetPeerId, targetName, targetCode){
+  if(_webinarActive()) return;
   if(!inCall || !peer || IS_TEACHER || targetPeerId === currentRoomId || targetPeerId === teacherPeerId || targetPeerId === MY_PEER_ID) return;
   if(document.getElementById('tile_' + targetPeerId) || peers[targetPeerId]) return;
 
@@ -8463,9 +8553,11 @@ function _connectToSinglePeer(targetPeerId, targetName, targetCode){
 }
 
 function _discoverAndCallPeers(sessionId){
+  if(_webinarActive()) return;
   if(!inCall || IS_TEACHER || _isDiscoveringPeers) return;
   _isDiscoveringPeers = true;
-  $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+    $.get('live_handler.php', {action:'get_peers', session_id:sessionId}, function(r){
+    if(r && r.peers) _noteRosterSize(r.peers);
     _isDiscoveringPeers = false;
     if(!r.success || !r.peers) return;
     _syncServerPresenter(r.peers);
@@ -9166,6 +9258,7 @@ async function _runFaceInferenceTick() {
 
 async function startFaceDetection(videoEl) {
   if (IS_TEACHER) return;
+  if (_webinarActive() && _rosterCount > 25) return;
   stopFaceDetection();
 
   _lastFaceDetected = false;

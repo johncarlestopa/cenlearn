@@ -774,8 +774,23 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'total_paused_seconds' => 'int(11) NOT NULL DEFAULT 0',
                 'shuffle_seed'         => 'bigint(20) DEFAULT NULL',
                 'question_order'       => 'text DEFAULT NULL',
-                'options_order'        => 'text DEFAULT NULL'
+                'options_order'        => 'text DEFAULT NULL',
+                'tab_switches'         => 'int(11) NOT NULL DEFAULT 0',
+                'fullscreen_exits'     => 'int(11) NOT NULL DEFAULT 0'
             ]);
+
+            try {
+                $conn->query("CREATE TABLE IF NOT EXISTS `quiz_proctor_logs` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `quiz_id` int(11) NOT NULL,
+                    `student_code` varchar(50) NOT NULL,
+                    `violation_type` varchar(64) NOT NULL DEFAULT 'tab_switch',
+                    `reason` text DEFAULT NULL,
+                    `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_quiz_proctor_student` (`quiz_id`, `student_code`, `created_at`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            } catch (\Throwable $e) {}
 
             safeAddColumns($conn, 'live_sessions', [
                 'term' => "varchar(20) NOT NULL DEFAULT 'midterm'"
@@ -786,8 +801,16 @@ if (!function_exists('cenlearn_sync_schema')) {
                 'is_audio_on'    => 'tinyint(1) NOT NULL DEFAULT 1',
                 'is_screen_on'   => 'tinyint(1) NOT NULL DEFAULT 0',
                 'is_hand_raised' => 'tinyint(1) NOT NULL DEFAULT 0',
-                'last_heartbeat' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP'
+                'last_heartbeat' => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP',
+                'last_seen'      => 'datetime NOT NULL DEFAULT CURRENT_TIMESTAMP'
             ]);
+
+            try {
+                $idxLive = $conn->query("SHOW INDEX FROM `live_peers` WHERE Key_name = 'idx_live_peers_session_seen'");
+                if ($idxLive && $idxLive->num_rows === 0) {
+                    $conn->query("ALTER TABLE `live_peers` ADD INDEX `idx_live_peers_session_seen` (`session_id`, `last_seen`)");
+                }
+            } catch (\Throwable $e) {}
 
             safeAddColumns($conn, 'live_attendance', [
                 'duration_minutes'      => 'int(11) DEFAULT 0',

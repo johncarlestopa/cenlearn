@@ -186,6 +186,13 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
     if($sq->num_rows === 0){ echo json_encode(['success'=>true]); exit; }
     $sess = $sq->fetch_assoc();
     $class_id = intval($sess['class_id']);
+    $liveMax = 55;
+    $cntQ = $conn->query("SELECT COUNT(*) AS c FROM live_attendance WHERE session_id=$session_id AND student_code<>'$uc'");
+    $alreadyAtt = ($cntQ && ($crow = $cntQ->fetch_assoc())) ? intval($crow['c']) : 0;
+    if($alreadyAtt >= $liveMax){
+        echo json_encode(['success'=>false,'full'=>true,'msg'=>'This online class is full ('.$liveMax.' students).']);
+        exit;
+    }
 
     // 1. Record in live_attendance (rejoin sets left_at back to NULL)
     $conn->query("INSERT INTO live_attendance (session_id,student_code,joined_at,left_at,status,score)
@@ -324,6 +331,15 @@ if($action === 'register_peer'){
     $isAudioOn  = isset($_POST['is_audio_on']) ? intval($_POST['is_audio_on']) : 1;
     if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
     $r = ($_isTeacherRole || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
+    $liveMax = 55;
+    if($r !== 'TEACHER'){
+        $cntQ = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND role<>'TEACHER' AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND) AND user_code<>'$uc'");
+        $already = ($cntQ && ($crow = $cntQ->fetch_assoc())) ? intval($crow['c']) : 0;
+        if($already >= $liveMax){
+            echo json_encode(['success'=>false,'full'=>true,'msg'=>'This online class is full ('.$liveMax.' students).','attendee_count'=>$already]);
+            exit;
+        }
+    }
     $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on)
                   VALUES ($session_id,'$uc','$peer_id','$name','$r',$isVideoOn,$isAudioOn)
                   ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', is_video_on=$isVideoOn, is_audio_on=$isAudioOn, last_seen=NOW()");
@@ -331,7 +347,9 @@ if($action === 'register_peer'){
     if($r === 'TEACHER'){
         $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id");
     }
-    echo json_encode(['success'=>true]);
+    $cntAll = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+    $attendeeCount = ($cntAll && ($ar = $cntAll->fetch_assoc())) ? intval($ar['c']) : 1;
+    echo json_encode(['success'=>true,'attendee_count'=>$attendeeCount,'position'=>$attendeeCount]);
     exit;
 }
 
@@ -345,7 +363,7 @@ if($action === 'get_peers'){
                                 COALESCE(is_audio_on, 1) AS is_audio_on
                          FROM live_peers
                          WHERE session_id=$session_id
-                           AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
+                           AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND)
                            AND user_code != '$uc'");
     $peerList = [];
     while($row = $res->fetch_assoc()) $peerList[] = $row;

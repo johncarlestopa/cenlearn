@@ -210,7 +210,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.2">
+  <link rel="stylesheet" href="dist/css/cenlearn-teacher-ui.css?v=2.8">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: hidden; }
@@ -772,7 +772,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -2656,6 +2656,58 @@ function deleteCqCard(idx) {
 
 function escapeCqHtml(str) { return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+function proctorViolationLabel(type) {
+  var map = {
+    tab_switch: 'Tab switch',
+    blur: 'Alt-Tab / focus lost',
+    alt_tab: 'Alt+Tab',
+    fullscreen_exit: 'Left fullscreen',
+    esc: 'Escape key',
+    screenshot: 'Screenshot',
+    devtools: 'Developer tools',
+    shortcut: 'Blocked shortcut',
+    reload: 'Reload attempt',
+    fullscreen: 'F11 fullscreen'
+  };
+  var t = (type || '').toLowerCase();
+  return map[t] || (t ? t.replace(/_/g, ' ') : 'Alert');
+}
+
+function renderProctorViolationLogHtml(logs, compact) {
+  var list = Array.isArray(logs) ? logs : [];
+  var ts = parseInt((arguments.length > 2 ? arguments[2] : 0), 10) || 0;
+  var sw = parseInt((arguments.length > 3 ? arguments[3] : 0), 10) || 0;
+  var fs = parseInt((arguments.length > 4 ? arguments[4] : 0), 10) || 0;
+  if (!list.length && (ts > 0 || sw > 0 || fs > 0)) {
+    var legacy = [];
+    for (var i = 0; i < sw; i++) legacy.push({ violation_type: 'tab_switch', reason: 'Tab switch / focus lost (legacy count)' });
+    for (var j = 0; j < fs; j++) legacy.push({ violation_type: 'fullscreen_exit', reason: 'Fullscreen exit (legacy count)' });
+    list = legacy;
+  }
+  if (!list.length) {
+    return compact
+      ? '<span style="color:#94a3b8;font-size:11px;font-weight:600;">None</span>'
+      : '';
+  }
+  if (compact) {
+    var chips = list.map(function(v, idx) {
+      var lbl = proctorViolationLabel(v.violation_type);
+      return '<span title="' + escapeCqHtml(v.reason || lbl) + '" style="display:inline-flex;align-items:center;gap:4px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700;margin:2px 4px 2px 0;white-space:nowrap;"><i class="fa fa-exclamation-circle"></i> ' + escapeCqHtml(lbl) + ' #' + (idx + 1) + '</span>';
+    }).join('');
+    return '<div style="max-width:220px;line-height:1.5;">' + chips + '</div>';
+  }
+  var rows = list.map(function(v, idx) {
+    var lbl = proctorViolationLabel(v.violation_type);
+    var when = v.created_at ? escapeCqHtml(String(v.created_at)) : '';
+    return '<li style="margin-bottom:8px;font-size:12.5px;color:#334155;line-height:1.45;"><strong style="color:#991b1b;">' + (idx + 1) + '. ' + escapeCqHtml(lbl) + '</strong>'
+      + (when ? ' <span style="color:#64748b;font-size:11px;">(' + when + ')</span>' : '')
+      + '<div style="color:#475569;margin-top:2px;">' + escapeCqHtml(v.reason || lbl) + '</div></li>';
+  }).join('');
+  return '<div style="background:#fff5f5;border:1px solid #fecaca;border-radius:10px;padding:12px 14px;margin-top:10px;text-align:left;">'
+    + '<div style="font-size:12px;font-weight:800;color:#991b1b;margin-bottom:8px;"><i class="fa fa-shield"></i> Anti-Cheat Log (' + list.length + ')</div>'
+    + '<ul style="margin:0;padding-left:18px;">' + rows + '</ul></div>';
+}
+
 function handleCqFileSelect(files) {
   const file = files[0];
   if(!file) return;
@@ -3155,6 +3207,7 @@ function viewSubmissions(quizId) {
                 <th style="padding:12px 10px;">Score</th>
                 <th style="padding:12px 10px;text-align:center;">Percentage</th>
                 <th style="padding:12px 10px;text-align:center;">Status</th>
+                <th style="padding:12px 10px;min-width:180px;">Anti-Cheat Log</th>
                 <th style="padding:12px 10px;">Submitted Date</th>
                 <th style="padding:12px 14px;text-align:right;">Actions</th>
               </tr>
@@ -3178,6 +3231,7 @@ function viewSubmissions(quizId) {
         var sendBtn = (!isSubReleased) 
           ? `<button type="button" class="btn btn-xs" onclick="releaseStudentScore('${quizId}','${escapeCqAttr(s.user_code || s.student_code)}')" style="background:#0284c7;color:#fff;border-radius:6px;font-weight:700;padding:5px 10px;border:none;" title="Verify and send score & feedback to this student"><i class="fa fa-paper-plane"></i> Send Score</button>`
           : '';
+        var proctorHtml = renderProctorViolationLogHtml(s.violation_log || [], true, 0, parseInt(s.tab_switches || 0, 10), parseInt(s.fullscreen_exits || 0, 10));
 
         subHtml += `
           <tr style="border-bottom:1px solid #f1f5f9;">
@@ -3192,6 +3246,7 @@ function viewSubmissions(quizId) {
             <td style="padding:12px 10px;text-align:center;">
               ${releaseBadge}
             </td>
+            <td style="padding:12px 10px;vertical-align:top;">${proctorHtml}</td>
             <td style="padding:12px 10px;color:#64748b;font-size:12px;">${escapeCqHtml(s.submitted_at)}</td>
             <td style="padding:12px 14px;text-align:right;">
               <div style="display:inline-flex;align-items:center;gap:6px;">
@@ -3236,9 +3291,11 @@ function viewStudentAnswers(quizId, studentCode) {
     else if(pct < 75) pctBadge = 'label-warning';
 
     let acAlert = '';
-    if(res.tab_switches > 0 || res.fullscreen_exits > 0) {
-      acAlert = `<span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-exclamation-triangle"></i> Alerts: ${res.tab_switches} tab switches, ${res.fullscreen_exits} fs exits</span>`;
+    if((res.violation_log && res.violation_log.length) || res.tab_switches > 0 || res.fullscreen_exits > 0) {
+      var logCount = (res.violation_log && res.violation_log.length) ? res.violation_log.length : (parseInt(res.tab_switches || 0, 10) + parseInt(res.fullscreen_exits || 0, 10));
+      acAlert = `<span style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;"><i class="fa fa-exclamation-triangle"></i> ${logCount} anti-cheat event(s)</span>`;
     }
+    var acLogBlock = renderProctorViolationLogHtml(res.violation_log || [], false, 0, parseInt(res.tab_switches || 0, 10), parseInt(res.fullscreen_exits || 0, 10));
 
     const qList = res.questions || [];
     let correctCount = 0, wrongCount = 0, manualCount = 0;
@@ -3276,6 +3333,7 @@ function viewStudentAnswers(quizId, studentCode) {
           <i class="fa fa-calendar"></i> ${res.submitted_at}
         </span>
       </div>
+      ${acLogBlock}
     `);
 
     // Helper functions for formatting answers

@@ -235,7 +235,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   <?php if(!$isTeacher): ?>
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-student-ui.css?v=1.2">
   <?php else: ?>
-  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=1.2">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.7">
   <?php endif; ?>
   <script src="<?php echo cenlearn_base_url(); ?>/plugins/chart.umd.min.js"></script>
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
@@ -1377,7 +1377,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <li><a href="assignments"><i class="fa fa-database"></i> Assignments</a></li>
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
-      <li><a href="subject_repository"><i class="fa fa-archive"></i> Past Subject Repository</a></li>
+      <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -1750,7 +1750,6 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:12px;color:#94a3b8;font-weight:500;"><?php echo count($assignments); ?> total</span>
         <?php if($isTeacher): ?>
-        <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="openModal('assignModal')"><i class="fa fa-plus"></i> Create Assignment</button>
         <?php endif; ?>
       </div>
     </div>
@@ -1761,7 +1760,6 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <h3>No assignments yet</h3>
       <p><?php echo $isTeacher ? 'Create your first assignment.' : 'No assignments have been posted yet.'; ?></p>
       <?php if($isTeacher): ?>
-      <button type="button" class="btn-accent btn-accent-sm" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:none;cursor:pointer;" onclick="openModal('assignModal')"><i class="fa fa-plus"></i> Create Assignment</button>
       <?php endif; ?>
     </div>
     <?php else: ?>
@@ -1832,7 +1830,6 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="font-size:12px;color:#64748b;font-weight:600;"><?php echo count($quizzes); ?> total</span>
         <?php if($isTeacher): ?>
-        <button type="button" class="btn-accent btn-accent-sm" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="openNewQuizModal()"><i class="fa fa-plus"></i> Create Quiz</button>
         <?php endif; ?>
       </div>
     </div>
@@ -1843,7 +1840,6 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <h3>No quizzes yet</h3>
       <p><?php echo $isTeacher ? 'Create your first quiz.' : 'No quizzes have been posted yet.'; ?></p>
       <?php if($isTeacher): ?>
-      <button type="button" class="btn-accent btn-accent-sm" style="margin-top:10px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:none;cursor:pointer;" onclick="openNewQuizModal()"><i class="fa fa-plus"></i> Create Quiz</button>
       <?php endif; ?>
     </div>
     <?php else: ?>

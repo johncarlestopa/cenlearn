@@ -45,6 +45,54 @@ function cenlearn_guard_practice_quiz($conn, $quizId, $userCode, $role, $require
     }
 }
 
+function cenlearn_quiz_proctor_default_reason($type) {
+    $type = strtolower(trim((string)$type));
+    $map = [
+        'tab_switch'      => 'Tab switch / left the quiz page',
+        'blur'            => 'Window focus lost (Alt-Tab or app switch)',
+        'alt_tab'         => 'Alt+Tab or Alt key blocked',
+        'fullscreen_exit' => 'Exited mandatory fullscreen mode',
+        'esc'             => 'Escape (ESC) key pressed',
+        'screenshot'      => 'Screenshot / Print Screen attempt',
+        'devtools'        => 'Developer tools shortcut blocked',
+        'shortcut'        => 'Blocked browser shortcut (copy, print, reload, etc.)',
+        'reload'          => 'Page reload attempt (F5)',
+        'fullscreen'      => 'Fullscreen toggle (F11) blocked',
+    ];
+    return $map[$type] ?? ucwords(str_replace('_', ' ', $type ?: 'proctoring violation'));
+}
+
+function cenlearn_quiz_fetch_proctor_logs_map($conn, $quizIdsCsv, $studentCodeFilter = null) {
+    $quizIdsCsv = preg_replace('/[^0-9,]/', '', (string)$quizIdsCsv);
+    if ($quizIdsCsv === '' || $quizIdsCsv === '0') {
+        return [];
+    }
+    $where = "quiz_id IN ($quizIdsCsv)";
+    if ($studentCodeFilter !== null && $studentCodeFilter !== '') {
+        $sc = $conn->real_escape_string($studentCodeFilter);
+        $where .= " AND student_code='$sc'";
+    }
+    $map = [];
+    $q = $conn->query("SELECT quiz_id, student_code, violation_type, reason, created_at
+                       FROM quiz_proctor_logs
+                       WHERE $where
+                       ORDER BY created_at ASC, id ASC");
+    if ($q) {
+        while ($row = $q->fetch_assoc()) {
+            $key = $row['student_code'];
+            if (!isset($map[$key])) {
+                $map[$key] = [];
+            }
+            $map[$key][] = [
+                'violation_type' => $row['violation_type'],
+                'reason'         => $row['reason'],
+                'created_at'     => $row['created_at'],
+            ];
+        }
+    }
+    return $map;
+}
+
 // ── Helper: Call Python ML Microservice (Fast Circuit-Breaker Protected) ────
 function callQuizMlApi($endpoint, $payload, $timeout = 2) {
     static $mlOffline = null;
@@ -1728,10 +1776,30 @@ if ($action === 'heartbeat' || $action === 'save_draft') {
 if ($action === 'log_violation') {
     $quiz_id = intval($_POST['quiz_id'] ?? 0);
     $type = trim($_POST['type'] ?? 'tab_switch');
+    $typeEsc = $conn->real_escape_string(substr(preg_replace('/[^a-zA-Z0-9_\-]/', '', $type) ?: 'tab_switch', 0, 64));
+    $reasonRaw = trim($_POST['reason'] ?? '');
+    if ($reasonRaw === '') {
+        $reasonRaw = cenlearn_quiz_proctor_default_reason($typeEsc);
+    }
+    $reasonEsc = $conn->real_escape_string(mb_substr($reasonRaw, 0, 2000));
     if ($type === 'fullscreen_exit') {
         $conn->query("UPDATE quiz_attempts SET fullscreen_exits = fullscreen_exits + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
     } else {
         $conn->query("UPDATE quiz_attempts SET tab_switches = tab_switches + 1 WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress'");
+    }
+    if ($quiz_id > 0) {
+        @$conn->query("CREATE TABLE IF NOT EXISTS `quiz_proctor_logs` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `quiz_id` int(11) NOT NULL,
+            `student_code` varchar(50) NOT NULL,
+            `violation_type` varchar(64) NOT NULL DEFAULT 'tab_switch',
+            `reason` text DEFAULT NULL,
+            `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_quiz_proctor_student` (`quiz_id`, `student_code`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $conn->query("INSERT INTO quiz_proctor_logs (quiz_id, student_code, violation_type, reason)
+                      VALUES ($quiz_id, '$uc', '$typeEsc', '$reasonEsc')");
     }
     $chk = $conn->query("SELECT tab_switches, fullscreen_exits FROM quiz_attempts WHERE quiz_id=$quiz_id AND student_code='$uc' AND status='in_progress' ORDER BY id DESC LIMIT 1");
     $sw = 0; $fs = 0;
@@ -2066,15 +2134,18 @@ if ($action === 'get_submissions') {
     $sumScore = 0;
     $violationCount = 0;
 
+    $proctorLogMap = cenlearn_quiz_fetch_proctor_logs_map($conn, $cleanIds);
+
     if ($subsQ) {
         while ($row = $subsQ->fetch_assoc()) {
             $row['first_name'] = $row['first_name'] ?: 'Student';
             $row['last_name']  = $row['last_name'] ?: $row['student_code'];
             $row['user_code']  = $row['student_code'];
+            $row['violation_log'] = $proctorLogMap[$row['student_code']] ?? [];
             $submissions[] = $row;
             if (floatval($row['score']) > $highScore) $highScore = floatval($row['score']);
             $sumScore += floatval($row['percentage']);
-            if (intval($row['tab_switches'] ?? 0) > 0 || intval($row['fullscreen_exits'] ?? 0) > 0) {
+            if (intval($row['tab_switches'] ?? 0) > 0 || intval($row['fullscreen_exits'] ?? 0) > 0 || !empty($row['violation_log'])) {
                 $violationCount++;
             }
         }
@@ -2286,6 +2357,7 @@ if ($action === 'get_student_answers') {
         'submitted_at'     => $sub['submitted_at'] ? date('M d, Y g:i A', strtotime($sub['submitted_at'])) : '—',
         'tab_switches'     => intval($sub['tab_switches'] ?? 0),
         'fullscreen_exits' => intval($sub['fullscreen_exits'] ?? 0),
+        'violation_log'    => cenlearn_quiz_fetch_proctor_logs_map($conn, (string)$quiz_id, $student_code)[$student_code] ?? [],
         'questions'        => $reviewQuestions
     ]);
     exit;
@@ -2334,6 +2406,7 @@ if (($action === 'allow_retake' || $action === 'reset_student_quiz') && $_isTeac
         $conn->query("DELETE FROM quiz_attempts WHERE quiz_id=$quiz_id AND student_code='$student_code'");
         $conn->query("DELETE crs FROM class_record_scores crs JOIN class_record_columns crc ON crs.column_id=crc.id WHERE crc.quiz_id=$quiz_id AND crs.student_code='$student_code'");
     }
+    $conn->query("DELETE FROM quiz_proctor_logs WHERE quiz_id=$quiz_id AND student_code='$student_code'");
 
     // Record retake permission so student can retake even if the quiz is expired
     $conn->query("CREATE TABLE IF NOT EXISTS `quiz_retake_permissions` (

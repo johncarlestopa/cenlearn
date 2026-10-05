@@ -247,14 +247,17 @@ body.tch-ui .sb-meta strong {
   font-size: 13px !important;
   font-weight: 800 !important;
   color: #ffffff !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   line-height: 1.25 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.2px !important;
   text-align: center !important;
-  word-wrap: break-word !important;
+  word-wrap: normal !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 body.tch-ui .sb-meta span {
   display: block !important;
@@ -262,10 +265,12 @@ body.tch-ui .sb-meta span {
   color: #6e9481 !important;
   font-weight: 500 !important;
   margin-top: 2px !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   text-align: center !important;
+  max-width: 100% !important;
+  width: 100% !important;
 }
 /* Center student names in gradebook & attendance (mobile + desktop) */
 body.tch-ui .cr-table td.col-name,
@@ -1607,4 +1612,145 @@ html body.tch-ui aside .sb-meta strong,
 html body.tch-ui aside .sb-meta span {
   text-align: center !important;
   width: 100% !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* ── Sidebar profile block (unified: centered name, role, Sign Out pill) ──
+   Overrides cenlearn.css row footer + per-page inline sidebar styles. v2.8 */
+html body.tch-ui aside.t-sidebar .sb-footer,
+html body.tch-ui aside.td-sidebar .sb-footer,
+html body.tch-ui aside.cl-sidebar .sb-footer,
+html body.tch-ui aside .sb-footer {
+  padding: 10px 10px 12px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin-top: auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+}
+html body.tch-ui aside .sb-user,
+html body.tch-ui aside .sidebar-user {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: none !important;
+  margin: 0 0 0 0 !important;
+  padding: 0 !important;
+  text-align: center !important;
+}
+html body.tch-ui aside .sb-av,
+html body.tch-ui aside .sidebar-av {
+  display: none !important;
+}
+html body.tch-ui aside .sb-meta,
+html body.tch-ui aside .sidebar-meta {
+  min-width: 0 !important;
+  flex: none !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html body.tch-ui aside .sb-meta strong,
+html body.tch-ui aside .sidebar-meta strong {
+  display: block !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.2px !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+html body.tch-ui aside .sb-meta span,
+html body.tch-ui aside .sidebar-meta span {
+  display: block !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: #6e9481 !important;
+  text-align: center !important;
+  margin-top: 2px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+html body.tch-ui aside a.sb-out,
+html body.tch-ui aside .sb-out {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  padding: 8px 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 36px !important;
+  box-sizing: border-box !important;
+  background: #17231c !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  color: #f87171 !important;
+  text-decoration: none !important;
+  transition: all 0.16s ease !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  transform: none !important;
+}
+html body.tch-ui aside a.sb-out i,
+html body.tch-ui aside .sb-out i {
+  color: #f87171 !important;
+  font-size: 14px !important;
+}
+html body.tch-ui aside a.sb-out span,
+html body.tch-ui aside .sb-out span {
+  display: none !important;
+}
+html body.tch-ui aside a.sb-out::after,
+html body.tch-ui aside .sb-out::after {
+  display: inline !important;
+  content: 'Sign Out' !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+  color: #f87171 !important;
+}
+html body.tch-ui aside a.sb-out:hover,
+html body.tch-ui aside .sb-out:hover {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+  color: #fca5a5 !important;
+  text-decoration: none !important;
+  transform: none !important;
+}
+html body.tch-ui aside a.sb-out:hover i,
+html body.tch-ui aside .sb-out:hover i,
+html body.tch-ui aside a.sb-out:hover::after,
+html body.tch-ui aside .sb-out:hover::after {
+  color: #fca5a5 !important;
 }

@@ -1007,8 +1007,81 @@ var _proctoringActive = false;
 var _lastViolationTime = 0;
 var _confirmModalOpen = false;
 var _isSubmitting = false;
+var _altTabReturnTimer = null;
+var _altTabReturnRetryInt = null;
+var _altTabAutoResumePending = false;
+var ALT_TAB_AUTO_RETURN_MS = 6000;
 var _studentName = <?php echo json_encode(trim($user['first_name'] . ' ' . $user['last_name'])); ?>;
 var _studentCode = <?php echo json_encode(trim($user['user_code'])); ?>;
+
+function _clearAltTabAutoReturn(){
+  if(_altTabReturnTimer){ clearTimeout(_altTabReturnTimer); _altTabReturnTimer = null; }
+  if(_altTabReturnRetryInt){ clearInterval(_altTabReturnRetryInt); _altTabReturnRetryInt = null; }
+}
+
+function _isQuizTabAway(){
+  return document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+}
+
+function _tryFocusQuizWindow(){
+  try { window.focus(); } catch(e){}
+  var modal = document.getElementById('takeQuizModal');
+  if(modal && modal.focus) try { modal.focus(); } catch(e2){}
+}
+
+function _attemptQuizAutoReturn(){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  _altTabAutoResumePending = true;
+  var msg = 'You were away from the exam for 6 seconds. Returning you to the quiz now — please stay on this tab.';
+  showBlurShield(msg, false);
+  _tryFocusQuizWindow();
+
+  if(!_isQuizTabAway()){
+    _altTabAutoResumePending = false;
+    _clearAltTabAutoReturn();
+    resumeQuizFromShield();
+    return;
+  }
+
+  var tries = 0;
+  if(_altTabReturnRetryInt){ clearInterval(_altTabReturnRetryInt); _altTabReturnRetryInt = null; }
+  _altTabReturnRetryInt = setInterval(function(){
+    if(!_proctoringActive || _isSubmitting || _confirmModalOpen){
+      _clearAltTabAutoReturn();
+      return;
+    }
+    tries++;
+    _tryFocusQuizWindow();
+    if(!_isQuizTabAway()){
+      _clearAltTabAutoReturn();
+      _altTabAutoResumePending = false;
+      resumeQuizFromShield();
+    } else if(tries >= 15){
+      _clearAltTabAutoReturn();
+    }
+  }, 2000);
+}
+
+function _scheduleAltTabAutoReturn(){
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  if(_altTabReturnTimer) return;
+  _altTabReturnTimer = setTimeout(function(){
+    _altTabReturnTimer = null;
+    if(_isQuizTabAway()) _attemptQuizAutoReturn();
+  }, ALT_TAB_AUTO_RETURN_MS);
+}
+
+function _onQuizTabVisibleAgain(){
+  _clearAltTabAutoReturn();
+  if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  if(!_altTabAutoResumePending) return;
+  var totalV = (_tabSwitches || 0) + (_fsExits || 0);
+  if(totalV >= 3) return;
+  _altTabAutoResumePending = false;
+  setTimeout(function(){
+    if(_proctoringActive && !_isSubmitting && !_confirmModalOpen) resumeQuizFromShield();
+  }, 250);
+}
 
 function clearClipboard(){
   try {
@@ -1102,7 +1175,8 @@ function recordViolation(reason, type){
   $.post(QUIZ_HANDLER_URL, {
     action: 'log_violation',
     quiz_id: _quizId,
-    type: type || 'tab_switch'
+    type: type || 'tab_switch',
+    reason: reason || ''
   }, function(res){
     if(res && res.limit_reached){
       showBlurShield('Maximum 3 violations reached! Your quiz is automatically being submitted.', true);
@@ -1119,14 +1193,19 @@ function _onVisibilityChange(){
     clearClipboard();
     showBlurShield('Tab switch, window minimization, or app switch detected! Navigating away is strictly prohibited.', false);
     recordViolation('Tab switch, window minimization, or app switch detected', 'tab_switch');
+    _scheduleAltTabAutoReturn();
+  } else {
+    _onQuizTabVisibleAgain();
   }
 }
 
 function _onWindowBlur(){
   if(!_proctoringActive || _isSubmitting || _confirmModalOpen) return;
+  if(document.hidden) return;
   clearClipboard();
   showBlurShield('Window focus lost! Alt-Tabbing, application switching, or screen capture tools are strictly prohibited.', false);
   recordViolation('Window focus lost! Alt-Tabbing, application switching, or screen capture tools are strictly prohibited', 'blur');
+  _scheduleAltTabAutoReturn();
 }
 
 function _onFsChange(){
@@ -1387,6 +1466,8 @@ function startQuizProctoring(initSwitches){
 
 function stopQuizProctoring(){
   _proctoringActive = false;
+  _altTabAutoResumePending = false;
+  _clearAltTabAutoReturn();
 
   document.body.classList.remove('proctoring-quiz');
   var modal = document.getElementById('takeQuizModal');
