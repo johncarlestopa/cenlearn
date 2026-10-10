@@ -969,6 +969,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
+      <li><a href="meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>

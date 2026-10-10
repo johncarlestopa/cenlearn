@@ -24,12 +24,133 @@ if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN'])) {
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
+// ── 0. Get distinct Academic Years with 1st-4th Year Level breakdown ───────────
+if ($action === 'get_academic_years') {
+    $q = $conn->query("
+        SELECT c.school_year, c.year_level, 
+               COUNT(DISTINCT c.id) AS subjects_count,
+               COUNT(DISTINCT cm.user_code) AS students_count
+        FROM classes c
+        LEFT JOIN class_members cm ON c.id = cm.class_id
+        WHERE c.school_year IS NOT NULL AND TRIM(c.school_year) != ''
+          AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+        GROUP BY c.school_year, c.year_level
+        ORDER BY c.school_year DESC, c.year_level ASC
+    ");
+    $yearsMap = [];
+    if ($q) {
+        while ($r = $q->fetch_assoc()) {
+            $sy = trim($r['school_year']);
+            $yl = intval($r['year_level']);
+            if (!isset($yearsMap[$sy])) {
+                $yearsMap[$sy] = [
+                    'school_year'    => $sy,
+                    'total_subjects' => 0,
+                    'total_students' => 0,
+                    'year_levels'    => [
+                        1 => ['subjects' => 0, 'students' => 0],
+                        2 => ['subjects' => 0, 'students' => 0],
+                        3 => ['subjects' => 0, 'students' => 0],
+                        4 => ['subjects' => 0, 'students' => 0],
+                    ]
+                ];
+            }
+            if ($yl >= 1 && $yl <= 4) {
+                $yearsMap[$sy]['year_levels'][$yl]['subjects'] = intval($r['subjects_count']);
+                $yearsMap[$sy]['year_levels'][$yl]['students'] = intval($r['students_count']);
+            }
+            $yearsMap[$sy]['total_subjects'] += intval($r['subjects_count']);
+        }
+    }
+
+    // Compute distinct total students per school year
+    foreach ($yearsMap as $sy => &$data) {
+        $syEsc = $conn->real_escape_string($sy);
+        $stTotQ = $conn->query("
+            SELECT COUNT(DISTINCT cm.user_code) AS total_students
+            FROM classes c
+            JOIN class_members cm ON c.id = cm.class_id
+            WHERE c.school_year = '$syEsc'
+              AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+        ");
+        $data['total_students'] = $stTotQ ? intval($stTotQ->fetch_assoc()['total_students'] ?? 0) : 0;
+    }
+    unset($data);
+
+    echo json_encode([
+        'success'        => true,
+        'academic_years' => array_values($yearsMap)
+    ]);
+    exit;
+}
+
+// ── 0b. Get enrolled students for a specific academic year and year level ───────
+if ($action === 'get_year_students') {
+    $schoolYear    = trim($_GET['school_year'] ?? '');
+    $yearLevel     = intval($_GET['year_level'] ?? 0);
+    $programFilter = trim($_GET['program_code'] ?? '');
+    $search        = trim($_GET['search'] ?? '');
+
+    $where = ["1=1"];
+    $where[] = "(c.is_subject_only = 0 OR c.is_subject_only IS NULL)";
+
+    if ($schoolYear !== '') {
+        $sy = $conn->real_escape_string($schoolYear);
+        $where[] = "c.school_year = '$sy'";
+    }
+    if ($yearLevel > 0) {
+        $where[] = "c.year_level = $yearLevel";
+    }
+    if ($programFilter !== '') {
+        $pf = $conn->real_escape_string($programFilter);
+        $where[] = "c.program_code = '$pf'";
+    }
+    if ($search !== '') {
+        $s = $conn->real_escape_string($search);
+        $where[] = "(u.first_name LIKE '%$s%' OR u.last_name LIKE '%$s%' OR u.user_code LIKE '%$s%' OR u.email_address LIKE '%$s%' OR c.class_name LIKE '%$s%' OR c.subject LIKE '%$s%')";
+    }
+
+    $whereSql = implode(' AND ', $where);
+
+    $sql = "
+        SELECT u.user_code, u.first_name, u.last_name, u.middle_name, u.email_address,
+               COALESCE(u.program_code, c.program_code, '') AS program_code,
+               COALESCE(u.section, c.section, '') AS section,
+               COALESCE(u.year_level, c.year_level, 0) AS student_year_level,
+               COUNT(DISTINCT c.id) AS enrolled_subjects_count,
+               GROUP_CONCAT(DISTINCT c.class_name ORDER BY c.class_name SEPARATOR ' • ') AS subjects_enrolled
+        FROM class_members cm
+        JOIN users u ON cm.user_code = u.user_code
+        JOIN classes c ON cm.class_id = c.id
+        WHERE $whereSql
+        GROUP BY u.user_code
+        ORDER BY u.last_name ASC, u.first_name ASC
+    ";
+
+    $res = $conn->query($sql);
+    $students = [];
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $students[] = $r;
+        }
+    }
+
+    echo json_encode([
+        'success'  => true,
+        'students' => $students,
+        'count'    => count($students)
+    ]);
+    exit;
+}
+
 // ── 1. Get all subjects across all teachers with filters ───────────────────────
 if ($action === 'get_subjects') {
-    $teacherFilter = trim($_GET['teacher_code'] ?? '');
-    $programFilter = trim($_GET['program_code'] ?? '');
-    $statusFilter  = trim($_GET['status'] ?? 'all'); // 'all', 'active', 'archived'
-    $search        = trim($_GET['search'] ?? '');
+    $teacherFilter    = trim($_GET['teacher_code'] ?? '');
+    $programFilter    = trim($_GET['program_code'] ?? '');
+    $statusFilter     = trim($_GET['status'] ?? 'all'); // 'all', 'active', 'archived'
+    $search           = trim($_GET['search'] ?? '');
+    $schoolYearFilter = trim($_GET['school_year'] ?? '');
+    $yearLevelFilter  = trim($_GET['year_level'] ?? '');
 
     $where = ["1=1"];
     $where[] = "(c.is_subject_only = 0 OR c.is_subject_only IS NULL)";
@@ -42,6 +163,16 @@ if ($action === 'get_subjects') {
     if ($programFilter !== '') {
         $pf = $conn->real_escape_string($programFilter);
         $where[] = "c.program_code = '$pf'";
+    }
+
+    if ($schoolYearFilter !== '') {
+        $sy = $conn->real_escape_string($schoolYearFilter);
+        $where[] = "c.school_year = '$sy'";
+    }
+
+    if ($yearLevelFilter !== '' && is_numeric($yearLevelFilter)) {
+        $yl = intval($yearLevelFilter);
+        $where[] = "c.year_level = $yl";
     }
 
     if ($statusFilter === 'active') {

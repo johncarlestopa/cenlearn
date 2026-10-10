@@ -157,7 +157,7 @@ function rate_limit_check($conn, string $identifier): bool {
     $conn->query("DELETE FROM login_attempts WHERE attempted_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
 
     $res = $conn->query("SELECT COUNT(*) AS cnt FROM login_attempts WHERE identifier='$id'");
-    $cnt = (int)($res->fetch_assoc()['cnt'] ?? 0);
+    $cnt = ($res && $res instanceof mysqli_result) ? (int)($res->fetch_assoc()['cnt'] ?? 0) : 0;
 
     return $cnt >= 5;
 }

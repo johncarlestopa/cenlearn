@@ -1853,6 +1853,7 @@ $iceServersJson = json_encode($iceServers);
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
+      <li><a href="meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -2389,9 +2390,9 @@ $iceServersJson = json_encode($iceServers);
           <i class="fa fa-book" style="color:<?php echo $accent;?>;font-size:11px;"></i>
           Class Record Term
         </label>
-        <select id="sessTerm" style="width:100%;padding:10px 12px;border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;font-family:inherit;background:#1e293b;color:#f1f5f9;cursor:pointer;outline:none;">
-          <option value="midterm">&#128337; Midterm Term</option>
-          <option value="final">&#128338; Final Term</option>
+        <select id="sessTerm" style="width:100%;padding:10px 12px;border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;font-family:inherit;background:#1e293b;color:#f1f5f9;cursor:pointer;outline:none;height:42px;min-height:42px;line-height:1.5;">
+          <option value="midterm">Midterm Term</option>
+          <option value="final">Final Term</option>
         </select>
       </div>
       <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>

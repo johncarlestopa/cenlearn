@@ -1378,6 +1378,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <li><a href="attendance"><i class="fa fa-calendar-check-o"></i> Attendance</a></li>
       <li><a href="class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
+      <li><a href="meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -3034,9 +3035,9 @@ Essay: (teacher grades)</pre>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
           <i class="fa fa-book" style="color:#10b981;"></i> Class Record Term
         </label>
-        <select id="newSessTerm" class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
-          <option value="midterm">&#128337; Midterm Term</option>
-          <option value="final">&#128338; Final Term</option>
+        <select id="newSessTerm" class="form-control" style="border-radius:8px;font-size:13px;padding:8px 12px;border:1.5px solid #cbd5e1;height:42px;min-height:42px;line-height:1.5;background-color:#fff;color:#1e293b;cursor:pointer;">
+          <option value="midterm">Midterm Term</option>
+          <option value="final">Final Term</option>
         </select>
       </div>
 
