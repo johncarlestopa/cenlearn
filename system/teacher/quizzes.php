@@ -749,6 +749,10 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     body.tch-ui #questionGuideModal.modal.in .modal-dialog { transform: none !important; }
     body.tch-ui #questionGuideModal .modal-dialog,
     body.tch-ui #questionGuideModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
+    body.tch-ui #cqQbModal.modal { z-index: 100040 !important; }
+    body.tch-ui #cqQbModal.modal.in .modal-dialog { transform: none !important; }
+    body.tch-ui #cqQbModal .modal-dialog,
+    body.tch-ui #cqQbModal .modal-content { pointer-events: auto; position: relative; z-index: 1; }
     body.tch-ui #assignedClassesModal.modal { z-index: 100020 !important; }
     body.tch-ui #assignedClassesModal.modal.in .modal-dialog { transform: none !important; }
     body.tch-ui #assignedClassesModal .modal-dialog,
@@ -1251,6 +1255,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <h2>Create New Quiz</h2>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="cq-fs-toggle-btn" title="Browse and copy questions from Question Bank" onclick="openCqQuestionBankModal()" style="background:#ecfdf5;color:#047857;border:1.5px solid #a7f3d0;font-weight:700;"><i class="fa fa-database"></i> Question Bank</button>
           <button type="button" class="cq-fs-toggle-btn" title="Swap Editor & Preview Panes" onclick="swapCqPanes()"><i class="fa fa-exchange"></i> Swap View</button>
           <button type="button" class="cq-fs-toggle-btn" title="Toggle Fullscreen / Windowed Mode" onclick="toggleCqFullscreenModal()"><i class="fa fa-compress" id="cqFsIcon"></i> Fullscreen</button>
           <button type="button" class="cq-close-btn" data-dismiss="modal">&times;</button>
@@ -1352,8 +1357,13 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
                 </button>
               </div>
 
-              <div class="cq-editor-label">
-                <i class="fa fa-keyboard-o" style="color:#7c3aed;"></i> Paste your questions here <span class="text-danger">*</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                <div class="cq-editor-label" style="margin-bottom:0;">
+                  <i class="fa fa-keyboard-o" style="color:#7c3aed;"></i> Paste your questions here <span class="text-danger">*</span>
+                </div>
+                <button type="button" class="btn btn-xs" onclick="openCqQuestionBankModal()" style="background:#047857;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:700;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px rgba(0,0,0,0.1);cursor:pointer;">
+                  <i class="fa fa-database"></i> Browse Question Bank
+                </button>
               </div>
 
               <div class="cq-editor-container">
@@ -1369,6 +1379,9 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
               <div class="cq-left-actions">
                 <button type="button" class="cq-btn-clear" onclick="clearCqArea()">
                   <i class="fa fa-trash-o"></i> Clear
+                </button>
+                <button type="button" class="cq-btn-parse" onclick="openCqQuestionBankModal()" style="background:#047857;color:#fff;border:none;">
+                  <i class="fa fa-database"></i> Question Bank
                 </button>
                 <button type="button" class="cq-btn-parse" onclick="parseAndPreviewCq()">
                   <i class="fa fa-magic"></i> Parse & Preview Questions
@@ -1439,12 +1452,100 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
   </div>
 </div>
 
+<!-- ── Question Bank Finder & Copier Modal ── -->
+<div class="modal fade" id="cqQbModal" tabindex="-1" role="dialog" data-backdrop="false">
+  <div class="modal-dialog" role="document" style="max-width: 960px; width: 94%; margin: 30px auto;">
+    <div class="modal-content" style="border-radius: 14px; border: 1.5px solid #cbd5e1; box-shadow: 0 25px 60px -10px rgba(0,0,0,0.3); background: #ffffff; overflow: hidden; display: flex; flex-direction: column; max-height: 88vh;">
+      
+      <!-- Header -->
+      <div class="modal-header" style="padding: 14px 20px; border-bottom: 1px solid #e2e8f0; background: linear-gradient(135deg, #064e3b, #059669); color: #ffffff; display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 16px;">
+            <i class="fa fa-database"></i>
+          </div>
+          <div>
+            <h4 class="modal-title" style="font-size: 15px; font-weight: 800; color: #fff; margin: 0; letter-spacing: -0.2px;">
+              Teacher's Question Bank &mdash; Find &amp; Copy Questions
+            </h4>
+            <div style="font-size: 11.5px; opacity: 0.9; margin-top: 2px;">
+              Search question bank, copy questions &amp; answers to clipboard, or insert them directly into your quiz.
+            </div>
+          </div>
+        </div>
+        <button type="button" class="close" data-dismiss="modal" style="font-size: 24px; color: #fff; opacity: 0.9; outline: none; border: none; background: none; line-height: 1;">&times;</button>
+      </div>
+
+      <!-- Filters Row -->
+      <div style="padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <div style="flex: 1; min-width: 220px; position: relative;">
+          <i class="fa fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 12px;"></i>
+          <input type="text" id="cqQbSearchInput" class="form-control input-sm" placeholder="Search by question text, topic, subject, or answer key..." style="padding-left: 32px; border-radius: 8px; border: 1.5px solid #cbd5e1; height: 34px; font-size: 12px;" oninput="handleCqQbFilter()">
+        </div>
+        <div style="width: 220px; min-width: 180px;">
+          <select id="cqQbClassFilter" class="form-control input-sm" style="border-radius: 8px; border: 1.5px solid #cbd5e1; height: 34px; font-size: 12px;" onchange="handleCqQbFilter()">
+            <option value="0">All Subjects &amp; Classes</option>
+          </select>
+        </div>
+        <div style="width: 160px; min-width: 140px;">
+          <select id="cqQbDiffFilter" class="form-control input-sm" style="border-radius: 8px; border: 1.5px solid #cbd5e1; height: 34px; font-size: 12px;" onchange="handleCqQbFilter()">
+            <option value="all">All Difficulties</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-default btn-sm" onclick="loadCqQuestionBank()" title="Refresh Question Bank" style="border-radius: 8px; height: 34px; border: 1.5px solid #cbd5e1; font-weight: 700;">
+          <i class="fa fa-refresh"></i>
+        </button>
+      </div>
+
+      <!-- Selection & Summary Bar -->
+      <div id="cqQbSelectionBar" style="padding: 8px 20px; background: #ecfdf5; border-bottom: 1px solid #a7f3d0; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #065f46;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <label style="cursor: pointer; margin: 0; display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+            <input type="checkbox" id="cqQbSelectAll" onchange="toggleCqQbSelectAll(this.checked)" style="accent-color: #059669; cursor: pointer;"> Select All
+          </label>
+          <span style="font-weight: 700;"><span id="cqQbSelectedCount">0</span> selected</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button type="button" class="btn btn-default btn-xs" onclick="copySelectedCqQbQuestions(this)" style="font-weight: 700; border-radius: 6px; padding: 4px 10px;">
+            <i class="fa fa-copy"></i> Copy Selected to Clipboard
+          </button>
+          <button type="button" class="btn btn-success btn-xs" onclick="insertSelectedCqQbQuestions(this)" style="font-weight: 700; border-radius: 6px; padding: 4px 12px; background: #059669; border-color: #059669;">
+            <i class="fa fa-plus-circle"></i> + Insert Selected into Quiz
+          </button>
+        </div>
+      </div>
+
+      <!-- Body / Questions List Container -->
+      <div class="modal-body" style="padding: 16px 20px; background: #f1f5f9; overflow-y: auto; flex: 1;">
+        <div id="cqQbQuestionsContainer" style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="text-align: center; padding: 40px; color: #94a3b8;">
+            <i class="fa fa-spinner fa-spin fa-2x"></i>
+            <p style="margin-top: 8px; font-size: 12.5px;">Loading question bank...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer" style="padding: 10px 20px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+        <div style="font-size: 12px; color: #64748b;">
+          Total questions in bank: <strong id="cqQbTotalCount">0</strong>
+        </div>
+        <button type="button" class="btn btn-default btn-sm" data-dismiss="modal" style="border-radius: 7px; font-weight: 600;">Close</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
 <script src="dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
 const CENLEARN_BASE_URL = '<?php echo cenlearn_base_url(); ?>';
 const QUIZ_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/quiz_handler.php') : '../shared/quiz_handler.php';
+const QB_HANDLER_URL = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL !== null) ? (CENLEARN_BASE_URL + '/system/shared/question_bank_handler.php') : '../shared/question_bank_handler.php';
 let questionCounter = 0;
 let pendingToggleId = null;
 
@@ -1859,6 +1960,353 @@ function clearCqArea() {
   cqQuestionsData = [];
   updateCqEditorStats();
   renderCqCards();
+}
+
+// ── Question Bank Browser & Copier for Create Quiz ──
+var cqQbAllQuestions = [];
+var cqQbSelectedIds = new Set();
+var cqQbClassesLoaded = false;
+
+function openCqQuestionBankModal() {
+  $('#cqQbModal').modal('show');
+  if (cqQbAllQuestions.length === 0) {
+    loadCqQuestionBank();
+  }
+}
+
+function loadCqQuestionBank() {
+  $('#cqQbQuestionsContainer').html('<div style="text-align:center;padding:40px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:8px;font-size:12.5px;">Loading question bank...</p></div>');
+  cqQbSelectedIds.clear();
+  updateCqQbSelectionUI();
+
+  $.get(QB_HANDLER_URL, { action: 'get_questions' }, function(res) {
+    if (!res || !res.success) {
+      $('#cqQbQuestionsContainer').html('<div style="text-align:center;padding:30px;color:#ef4444;"><i class="fa fa-exclamation-circle fa-2x"></i><p style="margin-top:8px;">Failed to load question bank.</p></div>');
+      return;
+    }
+
+    cqQbAllQuestions = res.questions || [];
+    $('#cqQbTotalCount').text(cqQbAllQuestions.length);
+
+    if (!cqQbClassesLoaded) {
+      var classMap = {};
+      cqQbAllQuestions.forEach(function(q) {
+        if (q.class_name && !classMap[q.class_name]) {
+          classMap[q.class_name] = q.class_id;
+        }
+      });
+      var select = $('#cqQbClassFilter');
+      select.find('option:not(:first)').remove();
+      Object.keys(classMap).sort().forEach(function(cName) {
+        select.append($('<option>').val(cName).text(cName));
+      });
+      cqQbClassesLoaded = true;
+    }
+
+    renderCqQbQuestions();
+  }, 'json').fail(function() {
+    $('#cqQbQuestionsContainer').html('<div style="text-align:center;padding:30px;color:#ef4444;"><i class="fa fa-wifi fa-2x"></i><p style="margin-top:8px;">Unable to connect to question bank endpoint.</p></div>');
+  });
+}
+
+function handleCqQbFilter() {
+  renderCqQbQuestions();
+}
+
+function renderCqQbQuestions() {
+  var search = ($('#cqQbSearchInput').val() || '').toLowerCase().trim();
+  var classFilter = $('#cqQbClassFilter').val() || '0';
+  var diffFilter = $('#cqQbDiffFilter').val() || 'all';
+
+  var filtered = cqQbAllQuestions.filter(function(q) {
+    if (classFilter !== '0' && q.class_name !== classFilter) return false;
+    if (diffFilter !== 'all' && q.ai_difficulty && q.ai_difficulty.level.toLowerCase() !== diffFilter) return false;
+    if (search) {
+      var haystack = ((q.question_text || '') + ' ' + (q.topic || '') + ' ' + (q.class_name || '') + ' ' + (q.correct_answer || '')).toLowerCase();
+      if (haystack.indexOf(search) === -1) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    $('#cqQbQuestionsContainer').html('<div style="text-align:center;padding:35px;color:#94a3b8;background:#fff;border-radius:10px;border:1.5px dashed #cbd5e1;"><i class="fa fa-search" style="font-size:26px;opacity:.5;margin-bottom:6px;"></i><p style="margin:0;font-size:13px;font-weight:600;">No matching questions found.</p></div>');
+    return;
+  }
+
+  var html = '';
+  filtered.forEach(function(q) {
+    var isChecked = cqQbSelectedIds.has(q.id);
+    var diffBadge = q.ai_difficulty ? '<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:6px;text-transform:uppercase;background:' + q.ai_difficulty.bg_color + ';color:' + q.ai_difficulty.color + ';border:1px solid ' + q.ai_difficulty.border + ';"><i class="fa fa-bolt"></i> ' + q.ai_difficulty.level + '</span>' : '';
+    var typeLabel = (q.question_type || 'multiple_choice').replace('_', ' ').toUpperCase();
+
+    var optionsHtml = '';
+    if (Array.isArray(q.options) && q.options.length > 0) {
+      optionsHtml += '<div style="margin:6px 0 8px;display:grid;gap:4px;">';
+      q.options.forEach(function(opt) {
+        var isCorrect = String(opt).trim().toLowerCase() === String(q.correct_answer).trim().toLowerCase();
+        optionsHtml += '<div style="font-size:11.5px;padding:4px 8px;border-radius:5px;background:' + (isCorrect ? '#ecfdf5' : '#fff') + ';border:1px solid ' + (isCorrect ? '#86efac' : '#e2e8f0') + ';color:' + (isCorrect ? '#166534' : '#334155') + ';display:flex;align-items:center;justify-content:space-between;">' +
+                         '<span>' + escapeCqHtml(opt) + '</span>' +
+                         (isCorrect ? '<span style="font-size:10px;font-weight:800;color:#166534;"><i class="fa fa-check"></i> Correct</span>' : '') +
+                       '</div>';
+      });
+      optionsHtml += '</div>';
+    } else if (q.correct_answer) {
+      optionsHtml = '<div style="font-size:11.5px;color:#166534;font-weight:700;margin:4px 0 8px;"><i class="fa fa-check-circle"></i> Correct Answer: ' + escapeCqHtml(q.correct_answer) + '</div>';
+    }
+
+    html += '<div style="background:#fff;border:1.5px solid ' + (isChecked ? '#10b981' : '#e2e8f0') + ';border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);transition:all .15s;" id="cqQbCard_' + q.id + '">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px;">' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                  '<input type="checkbox" class="cq-qb-cb" data-id="' + q.id + '" ' + (isChecked ? 'checked' : '') + ' onchange="toggleCqQbSelect(' + q.id + ', this.checked)" style="width:16px;height:16px;accent-color:#059669;cursor:pointer;">' +
+                  diffBadge +
+                  '<span style="background:#f1f5f9;color:#475569;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:5px;">' + typeLabel + '</span>' +
+                  '<span style="background:#eff6ff;color:#1d4ed8;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:5px;border:1px solid #dbeafe;">' + (q.points || 1) + ' Pt' + ((q.points || 1) === 1 ? '' : 's') + '</span>' +
+                '</div>' +
+                '<div style="font-size:11px;color:#047857;font-weight:700;">' +
+                  '<i class="fa fa-tag"></i> ' + escapeCqHtml(q.topic) +
+                '</div>' +
+              '</div>' +
+              '<div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.45;margin-bottom:6px;">' + escapeCqHtml(q.question_text) + '</div>' +
+              optionsHtml +
+              '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid #f1f5f9;flex-wrap:wrap;gap:8px;">' +
+                '<div style="font-size:11px;color:#64748b;font-weight:600;">' +
+                  '<span>Subject:</span> <span style="background:#ecfdf5;color:#047857;padding:1px 6px;border-radius:4px;border:1px solid #a7f3d0;font-weight:700;">' + escapeCqHtml(q.class_name) + '</span>' +
+                  (q.class_subject ? ' &bull; <span>' + escapeCqHtml(q.class_subject) + '</span>' : '') +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:6px;">' +
+                  '<button type="button" class="btn btn-default btn-xs" onclick="copySingleCqQbQuestion(' + q.id + ', this)" style="border-radius:5px;font-weight:700;padding:3px 9px;">' +
+                    '<i class="fa fa-copy"></i> Copy Question &amp; Answer' +
+                  '</button>' +
+                  '<button type="button" class="btn btn-success btn-xs" onclick="insertSingleCqQbQuestion(' + q.id + ', this)" style="border-radius:5px;font-weight:700;padding:3px 10px;background:#059669;border-color:#059669;">' +
+                    '<i class="fa fa-plus-circle"></i> + Add into Quiz' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+  });
+
+  $('#cqQbQuestionsContainer').html(html);
+}
+
+function toggleCqQbSelect(qid, checked) {
+  if (checked) {
+    cqQbSelectedIds.add(qid);
+    $('#cqQbCard_' + qid).css('border-color', '#10b981');
+  } else {
+    cqQbSelectedIds.delete(qid);
+    $('#cqQbCard_' + qid).css('border-color', '#e2e8f0');
+  }
+  updateCqQbSelectionUI();
+}
+
+function toggleCqQbSelectAll(checked) {
+  $('.cq-qb-cb').each(function() {
+    var id = parseInt($(this).data('id'));
+    $(this).prop('checked', checked);
+    if (checked) {
+      cqQbSelectedIds.add(id);
+      $('#cqQbCard_' + id).css('border-color', '#10b981');
+    } else {
+      cqQbSelectedIds.delete(id);
+      $('#cqQbCard_' + id).css('border-color', '#e2e8f0');
+    }
+  });
+  updateCqQbSelectionUI();
+}
+
+function updateCqQbSelectionUI() {
+  $('#cqQbSelectedCount').text(cqQbSelectedIds.size);
+}
+
+function formatCqQbQuestionText(q, num) {
+  var lines = [];
+  var prefix = (typeof num === 'number' && num > 0) ? num + '. ' : '';
+  lines.push(prefix + (q.question_text || '').trim());
+
+  var qType = (q.question_type || '').toLowerCase();
+  if (qType === 'true_false' || qType === 'tf' || qType === 'boolean') {
+    lines.push('True / False');
+  } else if (qType === 'modified_true_false' || qType === 'mtf') {
+    lines.push('Modified True or False');
+  } else if (qType === 'identification' || qType === 'id') {
+    lines.push('Identification');
+  } else if (qType === 'enumeration' || qType === 'enum') {
+    lines.push('Enumeration');
+  } else if (qType === 'matching' || qType === 'match') {
+    lines.push('Matching');
+  } else if (qType === 'essay') {
+    lines.push('Essay');
+  }
+
+  if (Array.isArray(q.options) && q.options.length > 0 && qType !== 'true_false' && qType !== 'modified_true_false') {
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+    q.options.forEach(function(opt, idx) {
+      var optStr = String(opt || '').trim();
+      if (!optStr) return;
+      if (/^[A-Za-z][\.\)]\s*/.test(optStr)) {
+        lines.push(optStr);
+      } else {
+        var letter = (idx < letters.length) ? letters[idx] : String(idx + 1);
+        lines.push(letter + '. ' + optStr);
+      }
+    });
+  }
+
+  if (q.correct_answer && String(q.correct_answer).trim() !== '') {
+    lines.push('Answer: ' + String(q.correct_answer).trim());
+  }
+
+  var pts = q.points ? parseInt(q.points) : 1;
+  lines.push('points: ' + (pts > 0 ? pts : 1));
+
+  if (q.explanation && String(q.explanation).trim() !== '') {
+    lines.push('explanation: ' + String(q.explanation).trim());
+  }
+
+  return lines.join('\n');
+}
+
+function copySingleCqQbQuestion(qid, btn) {
+  var q = cqQbAllQuestions.find(function(item){ return String(item.id) === String(qid); });
+  if (!q) return;
+
+  var text = formatCqQbQuestionText(q);
+  copyCqQbClipboard(text, function() {
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa fa-check"></i> Copied!';
+      btn.style.background = '#059669';
+      btn.style.color = '#fff';
+      setTimeout(function(){
+        btn.innerHTML = orig;
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 2000);
+    }
+  });
+}
+
+function insertSingleCqQbQuestion(qid, btn) {
+  var q = cqQbAllQuestions.find(function(item){ return String(item.id) === String(qid); });
+  if (!q) return;
+
+  var textarea = document.getElementById('cqPasteArea');
+  var currentVal = (textarea.value || '').trim();
+  var existingBlocks = currentVal ? currentVal.split(/\n\s*\n/).filter(function(b){ return b.trim() !== ''; }) : [];
+  var nextNum = existingBlocks.length + 1;
+
+  var qText = formatCqQbQuestionText(q, nextNum);
+  textarea.value = currentVal ? (currentVal + '\n\n' + qText) : qText;
+  updateCqEditorStats();
+  parseAndPreviewCq();
+
+  if (btn) {
+    var orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fa fa-check"></i> Added into Quiz!';
+    btn.style.background = '#059669';
+    btn.style.color = '#fff';
+    setTimeout(function(){
+      btn.innerHTML = orig;
+      btn.style.background = '';
+      btn.style.color = '';
+    }, 2000);
+  }
+}
+
+function copySelectedCqQbQuestions(btn) {
+  if (cqQbSelectedIds.size === 0) {
+    alert('Please select at least one question first.');
+    return;
+  }
+
+  var selectedList = [];
+  cqQbSelectedIds.forEach(function(qid) {
+    var found = cqQbAllQuestions.find(function(item){ return String(item.id) === String(qid); });
+    if (found) selectedList.push(found);
+  });
+
+  var textParts = selectedList.map(function(q, idx) {
+    return formatCqQbQuestionText(q, idx + 1);
+  });
+  var fullText = textParts.join('\n\n');
+
+  copyCqQbClipboard(fullText, function() {
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa fa-check"></i> Copied ' + selectedList.length + ' Questions!';
+      setTimeout(function(){ btn.innerHTML = orig; }, 2000);
+    }
+  });
+}
+
+function insertSelectedCqQbQuestions(btn) {
+  if (cqQbSelectedIds.size === 0) {
+    alert('Please select at least one question first.');
+    return;
+  }
+
+  var textarea = document.getElementById('cqPasteArea');
+  var currentVal = (textarea.value || '').trim();
+  var existingBlocks = currentVal ? currentVal.split(/\n\s*\n/).filter(function(b){ return b.trim() !== ''; }) : [];
+  var startNum = existingBlocks.length + 1;
+
+  var selectedList = [];
+  cqQbSelectedIds.forEach(function(qid) {
+    var found = cqQbAllQuestions.find(function(item){ return String(item.id) === String(qid); });
+    if (found) selectedList.push(found);
+  });
+
+  var textParts = selectedList.map(function(q, idx) {
+    return formatCqQbQuestionText(q, startNum + idx);
+  });
+  var newQuestionsText = textParts.join('\n\n');
+  textarea.value = currentVal ? (currentVal + '\n\n' + newQuestionsText) : newQuestionsText;
+
+  updateCqEditorStats();
+  parseAndPreviewCq();
+
+  $('#cqQbModal').modal('hide');
+}
+
+function copyCqQbClipboard(text, onSuccess) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function() {
+      if (typeof onSuccess === 'function') onSuccess();
+    }).catch(function() {
+      fallbackCqQbClipboard(text, onSuccess);
+    });
+  } else {
+    fallbackCqQbClipboard(text, onSuccess);
+  }
+}
+
+function fallbackCqQbClipboard(text, onSuccess) {
+  try {
+    var textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.width = "2em";
+    textArea.style.height = "2em";
+    textArea.style.padding = "0";
+    textArea.style.border = "none";
+    textArea.style.outline = "none";
+    textArea.style.boxShadow = "none";
+    textArea.style.background = "transparent";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    var success = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (success && typeof onSuccess === 'function') onSuccess();
+  } catch (err) {}
+}
+
+function escapeCqHtml(text) {
+  if (text === null || text === undefined) return '';
+  var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
 }
 
 function copyCqSampleData() {

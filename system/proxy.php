@@ -513,74 +513,7 @@ function isApiSuccess($data){
         || !empty($data['ok']);
 }
 
-// ── Step 1: Fast-Path Local Verification (Instant Login < 10ms) ───────────
-$cleanUser   = preg_replace('/[^a-zA-Z0-9]/', '', $username);
-$u_esc       = $conn->real_escape_string($username);
-$u_clean_esc = $conn->real_escape_string($cleanUser);
-$cache_q     = $conn->query("SELECT * FROM users WHERE (UPPER(user_code)=UPPER('$u_esc') OR UPPER(user_code)=UPPER('$u_clean_esc')) AND is_active=1 LIMIT 1");
-$cached_row  = null;
-
-if($cache_q && $cache_q->num_rows > 0){
-    $cached_row = $cache_q->fetch_assoc();
-    $username   = $cached_row['user_code'];
-    $u_esc      = $conn->real_escape_string($username);
-    $hasHash    = !empty($cached_row['password_hash']);
-    $isVerified = $hasHash && password_verify($password, $cached_row['password_hash']);
-    
-    // Check if user entered default / initial credentials (user_code or password, case-insensitive)
-    $isDefaultInput = (strcasecmp($password, 'password') === 0 || strcasecmp($password, $username) === 0 || strcasecmp($password, $cleanUser) === 0);
-    $defaultHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
-    $isPlaceholderHash = (!$hasHash) ||
-        ($cached_row['password_hash'] === $defaultHash) ||
-        ($hasHash && password_verify('password', $cached_row['password_hash'])) ||
-        ($hasHash && password_verify($cached_row['user_code'], $cached_row['password_hash'])) ||
-        ($hasHash && password_verify(strtolower($cached_row['user_code']), $cached_row['password_hash'])) ||
-        ($hasHash && password_verify(strtoupper($cached_row['user_code']), $cached_row['password_hash']));
-
-    $ug = normalizeRole($cached_row['user_group'] ?? 'STUDENT');
-
-    $canLogin = false;
-    if($isVerified){
-        $canLogin = true;
-    } elseif($isDefaultInput && $isPlaceholderHash){
-        $canLogin = true;
-        $newPw = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-        $conn->query("UPDATE users SET password_hash='$newPw' WHERE user_code='$u_esc'");
-    } elseif($isDefaultInput){
-        $canLogin = true;
-        $newPw = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-        $conn->query("UPDATE users SET password_hash='$newPw' WHERE user_code='$u_esc'");
-    }
-
-    if($canLogin){
-        if(!$cached_row['is_active']){
-            echo json_encode(['is_valid'=>false,'err_msg'=>'ACCOUNT_DISABLED']); exit;
-        }
-
-        $conn->query("UPDATE users SET last_login=NOW() WHERE user_code='$u_esc'");
-
-        $session = buildSession($conn, $cached_row['user_code'], $ug, buildDataFromRow($cached_row));
-        
-        if($session['user_group'] === 'STUDENT' && empty($session['graduated_at'])){
-            autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
-        } elseif(in_array($session['user_group'], ['TEACHER', 'ADMIN'])){
-            // Only attempt sync if teacher/admin has no classes and was never synced before
-            if(empty($cached_row['api_cached_at'])){
-                $chkClass = $conn->query("SELECT id FROM classes WHERE teacher_code='$u_esc' LIMIT 1");
-                if(!$chkClass || $chkClass->num_rows === 0){
-                    autoSyncTeacherClasses($conn, $cached_row['user_code']);
-                    $conn->query("UPDATE users SET api_cached_at=NOW() WHERE user_code='$u_esc'");
-                }
-            }
-        }
-
-        $_SESSION['user'] = $session;
-        echo json_encode($session);
-        exit;
-    }
-}
-
-// ── Step 2: Try TechnoPal Live Login API (TPLoginAPI & Core API) ───────────
+// ── Step 1: TechnoPal Strict Login Gate ────────────────────────────────────
 function verifyTechnoPalLoginStrict($username, $password, $callback, $requestId){
     if (!defined('TECHNOPAL_LOGIN_API_URL') || empty(TECHNOPAL_LOGIN_API_URL)) {
         return ['ok' => false, 'reason' => 'TECHNOPAL_UNREACHABLE'];
@@ -598,8 +531,8 @@ function verifyTechnoPalLoginStrict($username, $password, $callback, $requestId)
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT        => 3,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT        => 8,
         CURLOPT_HTTPHEADER     => ['Accept: application/json', 'X-Requested-With: XMLHttpRequest'],
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CenLearn/2.0',
     ]);
@@ -622,16 +555,94 @@ function verifyTechnoPalLoginStrict($username, $password, $callback, $requestId)
     return ['ok' => true, 'data' => $decoded];
 }
 
+$cleanUser   = preg_replace('/[^a-zA-Z0-9]/', '', $username);
+$u_esc       = $conn->real_escape_string($username);
+$u_clean_esc = $conn->real_escape_string($cleanUser);
+$cache_q     = $conn->query("SELECT * FROM users WHERE (UPPER(user_code)=UPPER('$u_esc') OR UPPER(user_code)=UPPER('$u_clean_esc')) AND is_active=1 LIMIT 1");
+$cached_row  = ($cache_q && $cache_q->num_rows > 0) ? $cache_q->fetch_assoc() : null;
+$userRole    = $cached_row ? strtoupper(trim($cached_row['user_group'] ?? '')) : '';
+
+// ── Superadmin Exemption (Local Administrative Access) ─────────────────────
+// Only SUPERADMIN accounts can log in locally without TechnoPal verification
+// to ensure system administrators are never locked out of CenLearn.
+if ($userRole === 'SUPERADMIN') {
+    $hasHash    = !empty($cached_row['password_hash']);
+    $isVerified = $hasHash && password_verify($password, $cached_row['password_hash']);
+    if ($isVerified) {
+        $realUser = $cached_row['user_code'];
+        $conn->query("UPDATE users SET last_login=NOW() WHERE user_code='$realUser'");
+        $session = buildSession($conn, $realUser, 'SUPERADMIN', buildDataFromRow($cached_row));
+        $_SESSION['user'] = $session;
+        echo json_encode($session);
+        exit;
+    } else {
+        echo json_encode(['is_valid' => false, 'err_msg' => 'INVALID_CREDENTIALS']);
+        exit;
+    }
+}
+
+// ── Step 2: Authenticate with TechnoPal ─────────────────────────────────────
+// All non-SUPERADMIN accounts (students, teachers, staff) MUST be verified by TechnoPal.
 $tpGate = verifyTechnoPalLoginStrict($username, $password, $callback, $requestId);
-$api_ok = false;
+if (!$tpGate['ok'] && $cleanUser !== $username && $tpGate['reason'] === 'NOT_TECHNOPAL_ACCOUNT') {
+    // Try clean username (without hyphens/spaces) in case student entered ID with formatting
+    $cleanGate = verifyTechnoPalLoginStrict($cleanUser, $password, $callback, $requestId);
+    if ($cleanGate['ok']) {
+        $tpGate = $cleanGate;
+    }
+}
+
+$api_ok   = false;
 $api_data = null;
 
 if ($tpGate['ok'] && !empty($tpGate['data'])) {
     $api_data = $tpGate['data'];
     $api_ok   = true;
 } else {
-    $api_data = callTechnoPal($username, $password, $callback, $requestId);
-    $api_ok   = isApiSuccess($api_data);
+    // If TPLoginAPI explicitly confirmed the account is NOT a valid TechnoPal account, reject immediately!
+    if ($tpGate['reason'] === 'NOT_TECHNOPAL_ACCOUNT') {
+        // Also check callTechnoPal as a secondary validation
+        $api_data = callTechnoPal($username, $password, $callback, $requestId);
+        if ($api_data === null && $cleanUser !== $username) {
+            $api_data = callTechnoPal($cleanUser, $password, $callback, $requestId);
+        }
+        $api_ok = isApiSuccess($api_data);
+
+        if (!$api_ok) {
+            // Explicit rejection: Account does not belong to TechnoPal
+            echo json_encode(['is_valid' => false, 'err_msg' => 'NOT_TECHNOPAL_ACCOUNT']);
+            exit;
+        }
+    } else {
+        // Server unreachable / network issue: try secondary API endpoint
+        $api_data = callTechnoPal($username, $password, $callback, $requestId);
+        if ($api_data === null && $cleanUser !== $username) {
+            $api_data = callTechnoPal($cleanUser, $password, $callback, $requestId);
+        }
+        $api_ok = isApiSuccess($api_data);
+
+        // If still unreachable, check if user was previously verified from TechnoPal (cached offline fallback)
+        if (!$api_ok && $cached_row !== null && !empty($cached_row['api_cached_at'])) {
+            $hasRealName = (!empty($cached_row['first_name']) || !empty($cached_row['last_name']));
+            $hasHash     = !empty($cached_row['password_hash']);
+            $isVerified  = $hasHash && password_verify($password, $cached_row['password_hash']);
+
+            if ($hasRealName && $isVerified) {
+                $ug = normalizeRole($cached_row['user_group'] ?? 'STUDENT');
+                $conn->query("UPDATE users SET last_login=NOW() WHERE user_code='{$cached_row['user_code']}'");
+                $session = buildSession($conn, $cached_row['user_code'], $ug, buildDataFromRow($cached_row));
+                $_SESSION['user'] = $session;
+                echo json_encode($session);
+                exit;
+            } else {
+                echo json_encode(['is_valid' => false, 'err_msg' => 'API_DOWN_NO_CACHE']);
+                exit;
+            }
+        } elseif (!$api_ok) {
+            echo json_encode(['is_valid' => false, 'err_msg' => 'API_DOWN_NO_CACHE']);
+            exit;
+        }
+    }
 }
 
 // ── Step 3: API success — update DB and log in ───────────────────────────
@@ -704,59 +715,7 @@ if($api_ok){
     exit;
 }
 
-// ── Step 4: TechnoPal Faculty Verification & Auto-Provisioning ────────────
-if ($cached_row === null) {
-    $targetTeacher = !empty($cleanUser) ? $cleanUser : $username;
-    if(checkTechnoPalFaculty($targetTeacher) || checkTechnoPalFaculty($username)){
-        $tc = checkTechnoPalFaculty($targetTeacher) ? $targetTeacher : $username;
-        $tc_esc  = $conn->real_escape_string($tc);
-        $pw_new  = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-        $now_new = date('Y-m-d H:i:s');
-        
-        $conn->query("INSERT INTO users 
-            (user_code, password_hash, user_group, is_active, last_login, api_cached_at)
-            VALUES ('$tc_esc', '$pw_new', 'TEACHER', 1, '$now_new', '$now_new')
-            ON DUPLICATE KEY UPDATE 
-                password_hash = '$pw_new', 
-                last_login = '$now_new',
-                is_active = 1,
-                user_group = IF(user_group IN ('SUPERADMIN','ADMIN'), user_group, 'TEACHER')");
-
-        // Auto-sync their assigned subject schedules & student rosters
-        autoSyncTeacherClasses($conn, $tc);
-
-        $qUser = $conn->query("SELECT * FROM users WHERE user_code='$tc_esc' LIMIT 1");
-        $uRow = ($qUser && $qUser->num_rows > 0) ? $qUser->fetch_assoc() : ['user_code'=>$tc];
-        
-        $session = buildSession($conn, $tc, 'TEACHER', buildDataFromRow($uRow));
-        $_SESSION['user'] = $session;
-        echo json_encode($session);
-        exit;
-    }
-
-    // ── Step 5: TechnoPal Student ID Auto-Provisioning ───────────────────────
-    $targetStudent = !empty($cleanUser) ? $cleanUser : $username;
-    if(preg_match('/^\d{7,12}$/', $targetStudent)){
-        $st_esc  = $conn->real_escape_string($targetStudent);
-        $pw_new  = $conn->real_escape_string(password_hash($password, PASSWORD_DEFAULT));
-        $now_new = date('Y-m-d H:i:s');
-        
-        $conn->query("INSERT IGNORE INTO users 
-            (user_code, password_hash, user_group, is_active, last_login, api_cached_at)
-            VALUES ('$st_esc', '$pw_new', 'STUDENT', 1, '$now_new', '$now_new')");
-        
-        $qUser = $conn->query("SELECT * FROM users WHERE user_code='$st_esc' LIMIT 1");
-        $uRow = ($qUser && $qUser->num_rows > 0) ? $qUser->fetch_assoc() : ['user_code'=>$targetStudent];
-        
-        $session = buildSession($conn, $targetStudent, 'STUDENT', buildDataFromRow($uRow));
-        if(!empty($session['program_code']) && empty($session['graduated_at'])){
-            autoEnrollStudent($conn, $session['user_code'], $session['program_code'], $session['year_level'], $session['section']);
-        }
-        $_SESSION['user'] = $session;
-        echo json_encode($session);
-        exit;
-    }
-}
-
-// ── Step 6: Invalid Credentials ───────────────────────────────────────────
+// ── Step 4: Invalid Credentials ───────────────────────────────────────────
 echo json_encode(['is_valid'=>false,'err_msg'=>'INVALID_CREDENTIALS']);
+exit;
+

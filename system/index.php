@@ -655,8 +655,12 @@ function login(){
       if(!res.is_valid){
         hideCenLoader();
         openLogin();
-        if(res.err_msg === 'API_DOWN_NO_CACHE'){
+        if(res.err_msg === 'API_DOWN_NO_CACHE' || res.err_msg === 'TECHNOPAL_UNREACHABLE'){
           showErr('⚠ Authentication server is offline. Please try again later or contact your administrator.');
+        } else if(res.err_msg === 'NOT_TECHNOPAL_ACCOUNT'){
+          showErr('⚠ Access Denied: This account is not registered in TechnoPal. Only official TechnoPal accounts can log in.');
+        } else if(res.err_msg === 'ACCOUNT_DISABLED'){
+          showErr('⚠ Your account has been deactivated. Please contact your administrator.');
         } else {
           showErr('Invalid username or password. Please try again.');
         }

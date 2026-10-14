@@ -234,38 +234,6 @@ if ($qQ) {
 
     .qbc-text { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.4; margin: 0 0 10px; }
 
-    /* Performance Progress Mini-bar */
-    .qbc-perf-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .qbc-perf-metrics { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; font-weight: 600; color: #475569; }
-    .qbc-perf-bar-wrap { width: 140px; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: flex; }
-    .qbc-perf-bar-fill { height: 100%; border-radius: 99px; }
-
-    /* Common Errors & AI Diagnostics */
-    .qbc-diagnostic-box {
-      background: #fff8f8;
-      border: 1px solid #fecaca;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 11.5px;
-      color: #991b1b;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .qbc-diagnostic-box i { color: #dc2626; font-size: 13px; margin-top: 2px; }
-
     /* Options Drawer */
     .qbc-options-list { margin: 8px 0 12px; display: grid; grid-template-columns: 1fr; gap: 5px; }
     .qbc-opt-item { font-size: 12px; padding: 6px 10px; border-radius: 6px; background: #fff; border: 1px solid #e2e8f0; color: #334155; display: flex; align-items: center; justify-content: space-between; }
@@ -279,6 +247,33 @@ if ($qQ) {
     .qbc-footer-actions { display: flex; align-items: center; gap: 6px; }
     .btn-qbc-reuse { background: #047857; color: #fff; font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 7px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all .15s; }
     .btn-qbc-reuse:hover { background: #065f46; color: #fff; }
+
+    /* Floating Copy Toast Notification */
+    .qb-toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: #064e3b;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 999999;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+    .qb-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
 
     /* AI Assessment Summary View */
     .ai-summary-card { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 24px; box-shadow: 0 4px 16px rgba(15,23,42,.03); margin-bottom: 24px; }
@@ -305,7 +300,7 @@ if ($qQ) {
 <body class="tch-ui">
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<!-- ══════════════ TEACHER SIDEBAR ══════════════ -->
+<!-- ============== TEACHER SIDEBAR ============== -->
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
     <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
@@ -348,20 +343,17 @@ if ($qQ) {
   </div>
 </aside>
 
-<!-- ══════════════ MAIN CONTENT ══════════════ -->
+<!-- ============== MAIN CONTENT ============== -->
 <div class="t-main">
   <header class="t-topbar">
     <div style="display:flex;align-items:center;gap:12px;min-width:0;">
       <button class="cl-hamburger" onclick="openSidebar()" aria-label="Menu"><i class="fa fa-bars"></i></button>
       <div style="min-width:0;">
         <h3 id="qbPageTitle">AI Question Bank</h3>
-        <p id="qbPageSubtitle">Store, classify, analyze, and reuse past questions by subject and quiz</p>
+        <p id="qbPageSubtitle">Store, classify, analyze, and copy past question bank questions and answers by subject and quiz</p>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <button type="button" class="btn-hero-ai" onclick="openInsertQuestionModal()" style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;box-shadow:0 2px 6px rgba(5,150,105,0.3);">
-        <i class="fa fa-plus-circle"></i> Insert Question
-      </button>
       <button type="button" class="btn-hero-ai" onclick="openAiSummaryTab()">
         <i class="fa fa-magic"></i> AI Assessment Summary
       </button>
@@ -377,56 +369,15 @@ if ($qQ) {
     <div class="qb-hero-banner">
       <div class="qb-hero-left">
         <h4><i class="fa fa-lightbulb-o"></i> Intelligent Question Repository &amp; Diagnostics</h4>
-        <p>Past questions are automatically cataloged across subjects and classified as <strong>Easy</strong>, <strong>Medium</strong>, or <strong>Hard</strong> based on student performance. Identify commonly missed questions and seamlessly reuse them for new assessments.</p>
+        <p>Past questions are automatically cataloged across subjects and classified as <strong>Easy</strong>, <strong>Medium</strong>, or <strong>Hard</strong> based on student performance. Identify commonly missed questions and seamlessly copy question bank question and answer for new assessments.</p>
       </div>
       <div class="qb-hero-actions">
-        <button type="button" class="btn-hero-ai" onclick="openInsertQuestionModal()" style="background:#fff;color:#065f46;border:1px solid #a7f3d0;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-          <i class="fa fa-plus-circle text-emerald-600"></i> Insert Question to Subject
-        </button>
-        <button type="button" class="btn-hero-ai" onclick="openReuseModalBatch()">
-          <i class="fa fa-clone"></i> Reuse Selected (<span id="bannerSelectedCount">0</span>)
+        <button type="button" class="btn-hero-ai" onclick="copyBatchQuestionsAndAnswers(this)">
+          <i class="fa fa-copy"></i> Copy Question Bank Question and Answer (<span id="bannerSelectedCount">0</span>)
         </button>
       </div>
     </div>
 
-    <!-- 5 Top Stats Cards -->
-    <div class="qb-stats-grid">
-      <div class="qb-stat-card">
-        <div class="qb-stat-icon" style="background:#f1f5f9;color:#0f172a;"><i class="fa fa-database"></i></div>
-        <div class="qb-stat-info">
-          <span>Total Questions</span>
-          <strong id="statTotalQ">0</strong>
-        </div>
-      </div>
-      <div class="qb-stat-card">
-        <div class="qb-stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fa fa-smile-o"></i></div>
-        <div class="qb-stat-info">
-          <span>Easy (&ge;72% Acc.)</span>
-          <strong id="statEasyQ" style="color:#059669;">0</strong>
-        </div>
-      </div>
-      <div class="qb-stat-card">
-        <div class="qb-stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fa fa-meh-o"></i></div>
-        <div class="qb-stat-info">
-          <span>Medium (42–71%)</span>
-          <strong id="statMediumQ" style="color:#d97706;">0</strong>
-        </div>
-      </div>
-      <div class="qb-stat-card">
-        <div class="qb-stat-icon" style="background:#fef2f2;color:#dc2626;"><i class="fa fa-frown-o"></i></div>
-        <div class="qb-stat-info">
-          <span>Hard (&lt;42% Acc.)</span>
-          <strong id="statHardQ" style="color:#dc2626;">0</strong>
-        </div>
-      </div>
-      <div class="qb-stat-card">
-        <div class="qb-stat-icon" style="background:#fff1f2;color:#e11d48;"><i class="fa fa-exclamation-circle"></i></div>
-        <div class="qb-stat-info">
-          <span>Commonly Missed</span>
-          <strong id="statMissedQ" style="color:#e11d48;">0</strong>
-        </div>
-      </div>
-    </div>
 
     <!-- Filters & Live Search Toolbar -->
     <div class="qb-toolbar-card">
@@ -491,9 +442,6 @@ if ($qQ) {
         </div>
 
         <div style="display:flex;align-items:center;gap:10px;">
-          <button type="button" class="btn-repo btn-repo-primary" onclick="openInsertQuestionModal()" style="font-size:11.5px;padding:6px 14px;border-radius:8px;background:#059669;color:#fff;border:none;cursor:pointer;font-weight:700;">
-            <i class="fa fa-plus-circle"></i> Insert Question
-          </button>
           <button type="button" class="btn-repo btn-repo-secondary" onclick="toggleSelectAll()" style="font-size:11.5px;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">
             <i class="fa fa-check-square-o"></i> <span id="selectAllBtnText">Select All</span>
           </button>
@@ -508,8 +456,8 @@ if ($qQ) {
         <span style="font-weight:700;font-size:13px;"><span id="selectedCountText">0</span> question(s) selected</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" class="btn-reuse-action" onclick="openReuseModalBatch()">
-          <i class="fa fa-clone"></i> Reuse Selected into Quiz
+        <button type="button" class="btn-reuse-action" onclick="copyBatchQuestionsAndAnswers(this)">
+          <i class="fa fa-copy"></i> Copy Question Bank Question and Answer
         </button>
         <button type="button" class="btn-repo btn-repo-secondary" onclick="clearSelectedQuestions()" style="padding:6px 12px;border-radius:7px;font-size:11.5px;color:#fff;background:rgba(255,255,255,.15);border:none;cursor:pointer;">
           Clear
@@ -517,7 +465,7 @@ if ($qQ) {
       </div>
     </div>
 
-    <!-- ══════════════ TAB 1 & 2: QUESTIONS LIST CONTAINER ══════════════ -->
+    <!-- ============== TAB 1 & 2: QUESTIONS LIST CONTAINER ============== -->
     <div id="questionsContainerView">
       <div id="questionsList">
         <div style="text-align:center;padding:50px;color:#94a3b8;">
@@ -527,7 +475,7 @@ if ($qQ) {
       </div>
     </div>
 
-    <!-- ══════════════ TAB 3: AI ASSESSMENT SUMMARY VIEW ══════════════ -->
+    <!-- ============== TAB 3: AI ASSESSMENT SUMMARY VIEW ============== -->
     <div id="aiSummaryView" style="display:none;">
       <div class="ai-summary-card">
         <div class="ai-summary-header">
@@ -555,272 +503,10 @@ if ($qQ) {
   </footer>
 </div>
 
-<!-- ══════════════ MODAL: REUSE QUESTION(S) ══════════════ -->
-<div class="modal fade" id="reuseModal" tabindex="-1" data-backdrop="false">
-  <div class="modal-dialog">
-    <div class="modal-content" style="border:none;border-radius:14px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.25);">
-      <div style="padding:12px 18px;background:linear-gradient(135deg,#064e3b,#059669);display:flex;align-items:center;justify-content:space-between;color:#fff;">
-        <h4 style="font-size:14px;font-weight:700;margin:0;color:#fff;"><i class="fa fa-clone"></i> Reuse Selected Questions</h4>
-        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;">&times;</button>
-      </div>
-      <div class="modal-body" style="padding:18px;">
-        <div style="background:#f0fdf4;border:1px solid #a7f3d0;border-radius:9px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#065f46;">
-          <i class="fa fa-check-circle text-emerald-600"></i> <strong id="reuseModalQuestionCount">0 questions</strong> selected for import.
-        </div>
-
-        <!-- Mode selection -->
-        <div style="margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:6px;">Choose Action:</label>
-          <div style="display:flex;gap:10px;">
-            <label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;">
-              <input type="radio" name="reuseMode" value="existing" checked onchange="toggleReuseMode(this.value)"> Add to an Existing Quiz
-            </label>
-            <label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600;">
-              <input type="radio" name="reuseMode" value="new" onchange="toggleReuseMode(this.value)"> Create a New Quiz
-            </label>
-          </div>
-        </div>
-
-        <!-- Option 1: Existing Quiz -->
-        <div id="reuseExistingSection">
-          <div style="margin-bottom:12px;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Select Destination Quiz <span style="color:#ef4444;">*</span>:</label>
-            <select id="reuseTargetQuizSelect" class="qb-select-sm" style="width:100%;">
-              <option value="">— Select an active quiz —</option>
-              <?php foreach ($teacherQuizzes as $q): ?>
-                <option value="<?php echo $q['id']; ?>">
-                  <?php echo htmlspecialchars($q['title'] . ' (' . ($q['class_name'] ?: 'Class #' . $q['class_id']) . ' • ' . ($q['term'] ?: 'Midterm') . ')'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-        </div>
-
-        <!-- Option 2: New Quiz -->
-        <div id="reuseNewSection" style="display:none;">
-          <div style="margin-bottom:10px;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Select Destination Class <span style="color:#ef4444;">*</span>:</label>
-            <select id="reuseNewTargetClassSelect" class="qb-select-sm" style="width:100%;">
-              <option value="">— Select class —</option>
-              <?php foreach ($teacherClasses as $c): ?>
-                <option value="<?php echo $c['id']; ?>">
-                  <?php echo htmlspecialchars(($c['class_name'] ?: $c['subject']) . ' (' . ($c['program_code'] ?: 'GEN') . ' Yr ' . ($c['year_level'] ?: '1') . ' Sec ' . ($c['section'] ?: 'A') . ')'); ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div style="margin-bottom:10px;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">New Quiz Title <span style="color:#ef4444;">*</span>:</label>
-            <input type="text" id="reuseNewQuizTitle" class="qb-search-input" style="padding-left:12px;" placeholder="e.g., Midterm Diagnostic Quiz 2">
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-            <div>
-              <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Term:</label>
-              <select id="reuseNewTerm" class="qb-select-sm" style="width:100%;">
-                <option value="Midterm">Midterm</option>
-                <option value="Final">Final</option>
-                <option value="Midterm Exam">Midterm Exam</option>
-                <option value="Final Exam">Final Exam</option>
-                <option value="None">Practice</option>
-              </select>
-            </div>
-            <div>
-              <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Time Limit (Mins):</label>
-              <input type="number" id="reuseNewTimeLimit" class="qb-search-input" style="padding-left:12px;" value="30" min="5" max="180">
-            </div>
-          </div>
-        </div>
-
-        <div id="reuseModalAlert" style="display:none;font-size:12px;padding:8px 12px;border-radius:7px;margin-top:10px;"></div>
-      </div>
-      <div class="modal-footer" style="padding:10px 16px;border-top:1px solid #f1f5f9;background:#fafbfc;">
-        <button type="button" class="btn-repo btn-repo-secondary" data-dismiss="modal" style="padding:6px 14px;border-radius:7px;font-size:12px;font-weight:600;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Cancel</button>
-        <button type="button" id="btnSubmitReuse" class="btn-reuse-action" onclick="submitReuseQuestions()">
-          <i class="fa fa-check"></i> Import Questions Now
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ══════════════ MODAL: INSERT QUESTION TO SUBJECT ══════════════ -->
-<div class="modal fade" id="insertQuestionModal" tabindex="-1" data-backdrop="false">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content" style="border:none;border-radius:14px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,0.25);">
-      <div style="padding:14px 20px;background:linear-gradient(135deg,#064e3b,#059669);display:flex;align-items:center;justify-content:space-between;color:#fff;">
-        <h4 style="font-size:15px;font-weight:700;margin:0;color:#fff;display:flex;align-items:center;gap:8px;">
-          <i class="fa fa-plus-circle text-emerald-300"></i> Insert Question into Specific Subject
-        </h4>
-        <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:.8;font-size:20px;">&times;</button>
-      </div>
-
-      <div class="modal-body" style="padding:20px;background:#f8fafc;max-height:calc(85vh - 120px);overflow-y:auto;">
-        
-        <!-- Target Subject Selection -->
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:800;color:#0f172a;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
-            <i class="fa fa-book text-emerald-600"></i> Target Subject Name &amp; Class <span style="color:#ef4444;">*</span>
-          </label>
-          <select id="iqSubjectClass" class="form-control" style="border-radius:8px;font-size:13px;height:40px;border-color:#cbd5e1;" onchange="handleInsertModalSubjectChange()">
-            <option value="">— Select Subject Name —</option>
-            <?php foreach ($teacherClasses as $c): ?>
-              <?php 
-                $sName = $c['class_name'] ?: $c['subject'];
-                $sCode = $c['subject'] ?: $c['class_code'];
-                $sMeta = ($c['program_code'] ?: 'GEN') . ' Yr ' . ($c['year_level'] ?: '1') . ' Sec ' . ($c['section'] ?: 'A') . ($c['school_year'] ? ' • AY ' . $c['school_year'] : '');
-              ?>
-              <option value="<?php echo $c['id']; ?>" data-subject-name="<?php echo htmlspecialchars($sName); ?>" data-subject-code="<?php echo htmlspecialchars($sCode); ?>">
-                <?php echo htmlspecialchars($sName . ' — ' . $sCode . ' (' . $sMeta . ')'); ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
-
-          <div id="iqSubjectSelectedBadge" style="margin-top:8px;display:none;background:#ecfdf5;border:1px solid #a7f3d0;padding:6px 12px;border-radius:6px;font-size:12px;color:#065f46;">
-            <i class="fa fa-check-circle text-emerald-600"></i> Selected Subject Name: <strong id="iqSubjectNameDisplay"></strong>
-          </div>
-        </div>
-
-        <!-- Target Quiz / Assessment in this Subject -->
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:14px;">
-          <label style="font-size:12px;font-weight:800;color:#0f172a;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
-            <i class="fa fa-question-circle text-emerald-600"></i> Assessment / Quiz in this Subject <span style="color:#ef4444;">*</span>
-          </label>
-          <select id="iqQuizSelect" class="form-control" style="border-radius:8px;font-size:13px;height:40px;border-color:#cbd5e1;" onchange="handleInsertModalQuizChange()">
-            <option value="auto_new">+ Create New Quiz / Question Bank Assessment for this Subject</option>
-          </select>
-
-          <!-- New Quiz info (shown if auto_new) -->
-          <div id="iqNewQuizGroup" style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;">
-            <div style="flex:2;min-width:200px;">
-              <label style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;display:block;">Quiz / Assessment Title:</label>
-              <input type="text" id="iqNewQuizTitle" class="form-control" style="border-radius:8px;font-size:12.5px;" placeholder="e.g. IT Security Fundamentals - Question Bank">
-            </div>
-            <div style="flex:1;min-width:110px;">
-              <label style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;display:block;">Grading Term:</label>
-              <select id="iqTerm" class="form-control" style="border-radius:8px;font-size:12.5px;">
-                <option value="Midterm">Midterm</option>
-                <option value="Final">Final</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Question Text & Topic -->
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:14px;">
-          <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-            <div style="flex:2;min-width:180px;">
-              <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Question Type <span style="color:#ef4444;">*</span>:</label>
-              <select id="iqQuestionType" class="form-control" style="border-radius:8px;font-size:12.5px;" onchange="handleInsertModalTypeChange(this.value)">
-                <option value="multiple_choice">Multiple Choice (4 Options)</option>
-                <option value="true_false">True / False</option>
-                <option value="identification">Identification / Fill in the Blank</option>
-                <option value="essay">Essay / Rubric Response</option>
-              </select>
-            </div>
-            <div style="flex:2;min-width:180px;">
-              <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Curriculum Topic / Unit (Optional):</label>
-              <input type="text" id="iqTopic" class="form-control" style="border-radius:8px;font-size:12.5px;" placeholder="e.g. Module 1: Core Concepts, Cryptography">
-            </div>
-          </div>
-
-          <div style="margin-bottom:12px;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Question Content / Prompt <span style="color:#ef4444;">*</span>:</label>
-            <textarea id="iqQuestionText" class="form-control" rows="3" style="border-radius:8px;font-size:13px;" placeholder="Enter your full question prompt or scenario here..."></textarea>
-          </div>
-
-          <!-- Multiple Choice Options -->
-          <div id="iqSectionMCQ" style="display:block;margin-top:14px;background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">
-            <div style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
-              <span>Multiple Choice Options:</span>
-              <span style="font-size:11px;font-weight:600;color:#059669;"><i class="fa fa-info-circle"></i> Select radio for the correct answer</span>
-            </div>
-
-            <div style="display:grid;gap:8px;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <input type="radio" name="iq_mcq_correct" value="0" checked style="cursor:pointer;" title="Mark Option A as correct">
-                <span style="font-weight:700;font-size:12px;color:#475569;width:20px;">A:</span>
-                <input type="text" id="iq_mcq_opt_0" class="form-control input-sm" style="border-radius:6px;" placeholder="Choice A text">
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <input type="radio" name="iq_mcq_correct" value="1" style="cursor:pointer;" title="Mark Option B as correct">
-                <span style="font-weight:700;font-size:12px;color:#475569;width:20px;">B:</span>
-                <input type="text" id="iq_mcq_opt_1" class="form-control input-sm" style="border-radius:6px;" placeholder="Choice B text">
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <input type="radio" name="iq_mcq_correct" value="2" style="cursor:pointer;" title="Mark Option C as correct">
-                <span style="font-weight:700;font-size:12px;color:#475569;width:20px;">C:</span>
-                <input type="text" id="iq_mcq_opt_2" class="form-control input-sm" style="border-radius:6px;" placeholder="Choice C text">
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <input type="radio" name="iq_mcq_correct" value="3" style="cursor:pointer;" title="Mark Option D as correct">
-                <span style="font-weight:700;font-size:12px;color:#475569;width:20px;">D:</span>
-                <input type="text" id="iq_mcq_opt_3" class="form-control input-sm" style="border-radius:6px;" placeholder="Choice D text">
-              </div>
-            </div>
-          </div>
-
-          <!-- True / False Options -->
-          <div id="iqSectionTF" style="display:none;margin-top:14px;background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:8px;display:block;">Correct True / False Key <span style="color:#ef4444;">*</span>:</label>
-            <div style="display:flex;gap:20px;">
-              <label style="font-size:13px;font-weight:600;color:#065f46;cursor:pointer;display:flex;align-items:center;gap:6px;">
-                <input type="radio" name="iq_tf_correct" value="True" checked> <i class="fa fa-check text-green-600"></i> True
-              </label>
-              <label style="font-size:13px;font-weight:600;color:#991b1b;cursor:pointer;display:flex;align-items:center;gap:6px;">
-                <input type="radio" name="iq_tf_correct" value="False"> <i class="fa fa-times text-rose-600"></i> False
-              </label>
-            </div>
-          </div>
-
-          <!-- Identification Answer -->
-          <div id="iqSectionIdent" style="display:none;margin-top:14px;background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Correct Identification Key <span style="color:#ef4444;">*</span>:</label>
-            <input type="text" id="iq_ident_answer" class="form-control" style="border-radius:6px;font-size:12.5px;" placeholder="Enter expected exact student answer...">
-          </div>
-
-          <!-- Essay Rubric -->
-          <div id="iqSectionEssay" style="display:none;margin-top:14px;background:#f8fafc;padding:12px 14px;border-radius:8px;border:1px solid #e2e8f0;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Rubric &amp; Key Concepts Expected:</label>
-            <textarea id="iq_essay_rubric" class="form-control" rows="2" style="border-radius:6px;font-size:12.5px;" placeholder="Outline expected arguments, keywords, or scoring criteria..."></textarea>
-          </div>
-        </div>
-
-        <!-- Points, Difficulty & Explanation -->
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;">
-          <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-            <div style="flex:1;min-width:130px;">
-              <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Point Value:</label>
-              <input type="number" id="iqPoints" class="form-control" style="border-radius:8px;font-size:12.5px;" value="1" min="1" max="100">
-            </div>
-            <div style="flex:1;min-width:160px;">
-              <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Difficulty Classification:</label>
-              <select id="iqDifficulty" class="form-control" style="border-radius:8px;font-size:12.5px;">
-                <option value="auto">✨ Auto-Classify (AI Bloom's Taxonomy)</option>
-                <option value="easy">Easy (&ge;72% typical accuracy)</option>
-                <option value="medium">Medium (42–71% typical accuracy)</option>
-                <option value="hard">Hard (&lt;42% typical accuracy)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label style="font-size:11.5px;font-weight:700;color:#334155;margin-bottom:4px;display:block;">Answer Explanation / Pedagogical Rationale (Optional):</label>
-            <textarea id="iqExplanation" class="form-control" rows="2" style="border-radius:8px;font-size:12.5px;" placeholder="Provide clarification or reference note explaining why the answer is correct..."></textarea>
-          </div>
-        </div>
-
-        <div id="iqModalAlert" style="display:none;margin-top:14px;padding:10px 14px;border-radius:8px;font-size:12px;"></div>
-
-      </div>
-
-      <div class="modal-footer" style="padding:12px 20px;border-top:1px solid #f1f5f9;background:#fafbfc;display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" class="btn-repo btn-repo-secondary" data-dismiss="modal" style="padding:7px 16px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Cancel</button>
-        <button type="button" id="btnSubmitInsertQ" class="btn-hero-ai" onclick="submitInsertQuestion()" style="padding:8px 18px;font-size:12.5px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;">
-          <i class="fa fa-save"></i> Insert Question into Subject
-        </button>
-      </div>
-    </div>
-  </div>
+<!-- Floating Copy Toast Notification -->
+<div id="qbToast" class="qb-toast">
+  <i id="qbToastIcon" class="fa fa-check-circle" style="font-size:16px;color:#34d399;"></i>
+  <span id="qbToastMsg">Question and answer copied to clipboard!</span>
 </div>
 
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
@@ -874,12 +560,6 @@ function loadQuestionBankData(){
     allQuestions = res.questions || [];
     var sum = res.summary || {};
 
-    // Update Top Stat Cards
-    $('#statTotalQ').text(Number(sum.total || 0).toLocaleString());
-    $('#statEasyQ').text(Number(sum.easy || 0).toLocaleString());
-    $('#statMediumQ').text(Number(sum.medium || 0).toLocaleString());
-    $('#statHardQ').text(Number(sum.hard || 0).toLocaleString());
-    $('#statMissedQ').text(Number(sum.missed || 0).toLocaleString());
 
     // Update Pill Badges
     $('#tabBadgeAll').text(sum.total || 0);
@@ -914,39 +594,6 @@ function renderQuestionsList(list){
     var diffBadge = '<span class="qbc-diff-badge ' + q.ai_difficulty.badge_class + '"><i class="fa fa-bolt"></i> ' + q.ai_difficulty.level + '</span>';
     var typeLbl = escapeHtml((q.question_type || 'multiple_choice').replace('_', ' '));
 
-    // Performance bar
-    var perfHtml = '';
-    if(q.total_attempts > 0){
-      var acc = q.accuracy_rate !== null ? q.accuracy_rate : 0;
-      var barColor = acc >= 72 ? '#10b981' : (acc >= 42 ? '#f59e0b' : '#ef4444');
-      perfHtml = '<div class="qbc-perf-box">' +
-                   '<div class="qbc-perf-metrics">' +
-                     '<span><i class="fa fa-users text-emerald-600"></i> <strong>' + q.total_attempts + '</strong> Student Attempt' + (q.total_attempts === 1 ? '' : 's') + '</span>' +
-                     '<span><i class="fa fa-check text-green-600"></i> ' + q.correct_count + ' Correct (' + acc + '%)</span>' +
-                     '<span><i class="fa fa-times text-rose-500"></i> ' + q.miss_count + ' Missed (' + q.miss_rate + '%)</span>' +
-                   '</div>' +
-                   '<div style="display:flex;align-items:center;gap:8px;">' +
-                     '<span style="font-size:11px;font-weight:700;color:' + barColor + ';">' + acc + '% Success</span>' +
-                     '<div class="qbc-perf-bar-wrap">' +
-                       '<div class="qbc-perf-bar-fill" style="width:' + acc + '%;background:' + barColor + ';"></div>' +
-                     '</div>' +
-                   '</div>' +
-                 '</div>';
-    } else {
-      perfHtml = '<div class="qbc-perf-box" style="padding:6px 12px;background:#fbfcfe;">' +
-                   '<span style="font-size:11px;color:#94a3b8;font-style:italic;"><i class="fa fa-info-circle"></i> Unattempted &bull; ' + escapeHtml(q.ai_difficulty.source) + '</span>' +
-                 '</div>';
-    }
-
-    // Diagnostic box if commonly missed
-    var diagHtml = '';
-    if(q.is_commonly_missed && q.ai_diagnostic){
-      diagHtml = '<div class="qbc-diagnostic-box">' +
-                   '<i class="fa fa-exclamation-triangle"></i>' +
-                   '<div><strong>AI Diagnostic:</strong> ' + escapeHtml(q.ai_diagnostic) + '</div>' +
-                 '</div>';
-    }
-
     // Options breakdown
     var optsHtml = '';
     if(q.options && q.options.length > 0){
@@ -980,9 +627,7 @@ function renderQuestionsList(list){
                 '</div>' +
               '</div>' +
               '<h5 class="qbc-text">' + escapeHtml(q.question_text) + '</h5>' +
-              diagHtml +
               optsHtml +
-              perfHtml +
               '<div class="qbc-footer">' +
                 '<div class="qbc-footer-meta">' +
                   '<span>Subject:</span> <span class="tag-class">' + escapeHtml(q.class_name) + '</span>' +
@@ -990,7 +635,7 @@ function renderQuestionsList(list){
                   '<span>&bull; ' + escapeHtml(q.school_year) + '</span>' +
                 '</div>' +
                 '<div class="qbc-footer-actions">' +
-                  '<button type="button" class="btn-qbc-reuse" onclick="openReuseModalSingle(' + q.id + ')"><i class="fa fa-clone"></i> Reuse</button>' +
+                  '<button type="button" class="btn-qbc-reuse" onclick="copyQuestionAndAnswer(' + q.id + ', this)"><i class="fa fa-copy"></i> Copy Question Bank Question and Answer</button>' +
                 '</div>' +
               '</div>' +
             '</div>';
@@ -1176,16 +821,18 @@ function loadAiAssessmentSummary(){
     // Top Missed Questions
     html += '<h5 style="font-size:14px;font-weight:800;color:#0f172a;margin:20px 0 10px;"><i class="fa fa-exclamation-triangle text-rose-500"></i> Top Missed Questions (Immediate Attention Needed)</h5>' +
             '<div style="display:grid;gap:8px;margin-bottom:24px;">';
+    window.topMissedQuestionsMap = {};
     if(missed.length === 0){
       html += '<p style="font-size:12px;color:#64748b;font-style:italic;">No critical high-miss questions identified in this evaluation.</p>';
     } else {
       missed.forEach(function(mq, idx){
+        window.topMissedQuestionsMap[mq.question_id] = mq;
         html += '<div style="background:#fff;border:1px solid #fecaca;border-left:4px solid #ef4444;border-radius:8px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
                   '<div style="flex:1;min-width:240px;">' +
                     '<span style="font-size:11px;font-weight:800;color:#ef4444;">#' + (idx+1) + ' &bull; ' + mq.miss_rate + '% Miss Rate (' + mq.miss_count + '/' + mq.attempts + ' students)</span>' +
                     '<div style="font-size:12.5px;font-weight:700;color:#0f172a;margin-top:2px;">' + escapeHtml(mq.question_text) + '</div>' +
                   '</div>' +
-                  '<button type="button" class="btn-qbc-reuse" onclick="openReuseModalSingle(' + mq.question_id + ')"><i class="fa fa-clone"></i> Reuse for Remediation</button>' +
+                  '<button type="button" class="btn-qbc-reuse" onclick="copyQuestionAndAnswer(' + mq.question_id + ', this)"><i class="fa fa-copy"></i> Copy Question Bank Question and Answer</button>' +
                 '</div>';
       });
     }
@@ -1209,91 +856,176 @@ function loadAiAssessmentSummary(){
   });
 }
 
-// ── Reuse Modals & Submission ──
-var currentReuseTargetIds = [];
+// -- Clipboard Copy System (Direct Question & Answer Copy) --
 
+function copyTextToClipboard(text, onSuccess, onError){
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function(){
+      if (typeof onSuccess === 'function') onSuccess();
+    }).catch(function(){
+      fallbackCopyText(text, onSuccess, onError);
+    });
+  } else {
+    fallbackCopyText(text, onSuccess, onError);
+  }
+}
+
+function fallbackCopyText(text, onSuccess, onError){
+  try {
+    var textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.width = "2em";
+    textArea.style.height = "2em";
+    textArea.style.padding = "0";
+    textArea.style.border = "none";
+    textArea.style.outline = "none";
+    textArea.style.boxShadow = "none";
+    textArea.style.background = "transparent";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    var success = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (success) {
+      if (typeof onSuccess === 'function') onSuccess();
+    } else {
+      if (typeof onError === 'function') onError();
+    }
+  } catch (err) {
+    if (typeof onError === 'function') onError(err);
+  }
+}
+
+function showQbToast(msg, isSuccess){
+  var toast = $('#qbToast');
+  if(!toast.length){
+    $('body').append('<div id="qbToast" class="qb-toast"><i id="qbToastIcon" class="fa fa-check-circle" style="font-size:16px;"></i> <span id="qbToastMsg"></span></div>');
+    toast = $('#qbToast');
+  }
+  var icon = isSuccess === false ? 'fa-exclamation-circle' : 'fa-check-circle';
+  var iconColor = isSuccess === false ? '#f87171' : '#34d399';
+  $('#qbToastIcon').attr('class', 'fa ' + icon).css('color', iconColor);
+  $('#qbToastMsg').text(msg);
+  toast.addClass('show');
+
+  if(window._qbToastTimer) clearTimeout(window._qbToastTimer);
+  window._qbToastTimer = setTimeout(function(){
+    toast.removeClass('show');
+  }, 2800);
+}
+
+function formatQuestionForClipboard(q, num){
+  var lines = [];
+  var qNum = (typeof num === 'number' && num > 0) ? num + '. ' : '';
+  lines.push(qNum + 'Question: ' + (q.question_text || '').trim());
+
+  if (Array.isArray(q.options) && q.options.length > 0) {
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+    q.options.forEach(function(opt, idx){
+      var optStr = String(opt || '').trim();
+      if (!optStr) return;
+      if (/^[A-Za-z][\.\)]\s*/.test(optStr)) {
+        lines.push('   ' + optStr);
+      } else {
+        var letter = (idx < letters.length) ? letters[idx] : String(idx + 1);
+        lines.push('   ' + letter + '. ' + optStr);
+      }
+    });
+  }
+
+  if (q.correct_answer && String(q.correct_answer).trim() !== '') {
+    lines.push('Answer: ' + String(q.correct_answer).trim());
+  }
+
+  if (q.explanation && String(q.explanation).trim() !== '') {
+    lines.push('Explanation: ' + String(q.explanation).trim());
+  }
+
+  return lines.join('\n');
+}
+
+function copyQuestionAndAnswer(qid, btn){
+  var q = allQuestions.find(function(item){ return String(item.id) === String(qid); });
+  if(!q && window.topMissedQuestionsMap && window.topMissedQuestionsMap[qid]){
+    q = window.topMissedQuestionsMap[qid];
+  }
+  if(!q){
+    showQbToast('Question data not found.', false);
+    return;
+  }
+
+  var formattedText = formatQuestionForClipboard(q);
+
+  copyTextToClipboard(formattedText, function(){
+    if(btn){
+      var origHtml = btn.innerHTML;
+      btn.innerHTML = '<i class="fa fa-check"></i> Copied!';
+      btn.style.background = '#059669';
+      btn.style.color = '#fff';
+      setTimeout(function(){
+        btn.innerHTML = origHtml;
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 2000);
+    }
+    showQbToast('Question and answer copied to clipboard! You can now paste (Ctrl+V) it anywhere.');
+  }, function(){
+    showQbToast('Failed to copy. Please allow clipboard permissions.', false);
+  });
+}
+
+function copyBatchQuestionsAndAnswers(btn){
+  if(selectedQuestionIds.size === 0){
+    showQbToast('Please select at least one question using the checkboxes first.', false);
+    return;
+  }
+
+  var selectedList = [];
+  selectedQuestionIds.forEach(function(qid){
+    var found = allQuestions.find(function(item){ return String(item.id) === String(qid); });
+    if(found) selectedList.push(found);
+  });
+
+  if(selectedList.length === 0){
+    showQbToast('No selected questions found.', false);
+    return;
+  }
+
+  var textParts = selectedList.map(function(q, idx){
+    return formatQuestionForClipboard(q, idx + 1);
+  });
+
+  var fullText = textParts.join('\n\n');
+
+  copyTextToClipboard(fullText, function(){
+    if(btn){
+      var origHtml = btn.innerHTML;
+      btn.innerHTML = '<i class="fa fa-check"></i> Copied ' + selectedList.length + ' Questions!';
+      btn.style.background = '#059669';
+      btn.style.color = '#fff';
+      setTimeout(function(){
+        btn.innerHTML = origHtml;
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 2000);
+    }
+    showQbToast('Copied ' + selectedList.length + ' question(s) & answers to clipboard! You can now paste (Ctrl+V) them.');
+  }, function(){
+    showQbToast('Failed to copy. Please allow clipboard permissions.', false);
+  });
+}
+
+// Aliases for compatibility
 function openReuseModalSingle(qid){
-  currentReuseTargetIds = [qid];
-  $('#reuseModalQuestionCount').text('1 question');
-  $('#reuseModalAlert').hide();
-  $('#reuseModal').modal('show');
+  copyQuestionAndAnswer(qid);
 }
 
 function openReuseModalBatch(){
-  if(selectedQuestionIds.size === 0){
-    alert('Please select at least one question using the checkboxes first.');
-    return;
-  }
-  currentReuseTargetIds = Array.from(selectedQuestionIds);
-  $('#reuseModalQuestionCount').text(currentReuseTargetIds.length + ' questions');
-  $('#reuseModalAlert').hide();
-  $('#reuseModal').modal('show');
-}
-
-function toggleReuseMode(mode){
-  if(mode === 'existing'){
-    $('#reuseExistingSection').show();
-    $('#reuseNewSection').hide();
-  } else {
-    $('#reuseExistingSection').hide();
-    $('#reuseNewSection').show();
-  }
-}
-
-function submitReuseQuestions(){
-  if(currentReuseTargetIds.length === 0){
-    alert('No questions selected.');
-    return;
-  }
-
-  var mode = $('input[name="reuseMode"]:checked').val();
-  var postData = {
-    action: 'reuse_questions',
-    question_ids: currentReuseTargetIds.join(','),
-    create_new_quiz: (mode === 'new' ? 1 : 0)
-  };
-
-  if(mode === 'existing'){
-    var targetQuizId = $('#reuseTargetQuizSelect').val();
-    if(!targetQuizId){
-      $('#reuseModalAlert').attr('class', 'alert alert-danger').text('Please select a destination quiz.').show();
-      return;
-    }
-    postData.target_quiz_id = targetQuizId;
-  } else {
-    var targetClassId = $('#reuseNewTargetClassSelect').val();
-    var newTitle = $('#reuseNewQuizTitle').val().trim();
-    if(!targetClassId){
-      $('#reuseModalAlert').attr('class', 'alert alert-danger').text('Please select a destination class.').show();
-      return;
-    }
-    if(!newTitle){
-      $('#reuseModalAlert').attr('class', 'alert alert-danger').text('Please enter a title for the new quiz.').show();
-      return;
-    }
-    postData.target_class_id = targetClassId;
-    postData.new_quiz_title = newTitle;
-    postData.term = $('#reuseNewTerm').val();
-    postData.time_limit = $('#reuseNewTimeLimit').val();
-  }
-
-  $('#btnSubmitReuse').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Importing...');
-
-  $.post(QB_HANDLER_URL, postData, function(res){
-    $('#btnSubmitReuse').prop('disabled', false).html('<i class="fa fa-check"></i> Import Questions Now');
-    if(res && res.success){
-      $('#reuseModalAlert').attr('class', 'alert alert-success').html('<i class="fa fa-check-circle"></i> ' + escapeHtml(res.msg)).show();
-      setTimeout(function(){
-        $('#reuseModal').modal('hide');
-        clearSelectedQuestions();
-      }, 1800);
-    } else {
-      $('#reuseModalAlert').attr('class', 'alert alert-danger').text((res && res.msg) ? res.msg : 'Failed to reuse questions.').show();
-    }
-  }, 'json').fail(function(){
-    $('#btnSubmitReuse').prop('disabled', false).html('<i class="fa fa-check"></i> Import Questions Now');
-    $('#reuseModalAlert').attr('class', 'alert alert-danger').text('Connection error. Please try again.').show();
-  });
+  copyBatchQuestionsAndAnswers();
 }
 
 function escapeHtml(text) {
@@ -1302,168 +1034,6 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
 }
 
-// ── Insert Question to Specific Subject ──
-function openInsertQuestionModal(){
-  $('#iqModalAlert').hide().removeClass('alert-success alert-danger');
-  $('#btnSubmitInsertQ').prop('disabled', false).html('<i class="fa fa-save"></i> Insert Question into Subject');
-
-  // Pre-select current filter class if chosen
-  var currentClassFilter = $('#qbClassFilter').val();
-  if(currentClassFilter && currentClassFilter !== '0'){
-    $('#iqSubjectClass').val(currentClassFilter);
-  }
-
-  handleInsertModalSubjectChange();
-  handleInsertModalTypeChange($('#iqQuestionType').val());
-  $('#insertQuestionModal').modal('show');
-}
-
-function handleInsertModalSubjectChange(){
-  var sel = $('#iqSubjectClass');
-  var classId = parseInt(sel.val() || 0, 10);
-  var opt = sel.find('option:selected');
-  var subjName = opt.data('subject-name') || '';
-
-  if(classId > 0 && subjName){
-    $('#iqSubjectNameDisplay').text(subjName);
-    $('#iqSubjectSelectedBadge').show();
-    $('#iqNewQuizTitle').val(subjName + ' Question Bank Assessment');
-
-    // Fetch existing quizzes for this specific subject
-    $.get(QB_HANDLER_URL, { action: 'get_subject_quizzes', class_id: classId }, function(res){
-      var qzSelect = $('#iqQuizSelect');
-      qzSelect.empty();
-      qzSelect.append('<option value="auto_new">+ Create New Quiz / Question Bank Assessment for this Subject</option>');
-
-      if(res && res.success && res.quizzes && res.quizzes.length > 0){
-        res.quizzes.forEach(function(qz){
-          qzSelect.append('<option value="' + qz.id + '">' + escapeHtml(qz.title) + ' (' + (qz.term || 'Midterm') + ')</option>');
-        });
-      }
-      handleInsertModalQuizChange();
-    }, 'json');
-  } else {
-    $('#iqSubjectSelectedBadge').hide();
-    $('#iqQuizSelect').html('<option value="auto_new">+ Create New Quiz / Question Bank Assessment for this Subject</option>');
-    $('#iqNewQuizGroup').show();
-  }
-}
-
-function handleInsertModalQuizChange(){
-  var val = $('#iqQuizSelect').val();
-  if(val === 'auto_new'){
-    $('#iqNewQuizGroup').show();
-  } else {
-    $('#iqNewQuizGroup').hide();
-  }
-}
-
-function handleInsertModalTypeChange(type){
-  $('#iqSectionMCQ, #iqSectionTF, #iqSectionIdent, #iqSectionEssay').hide();
-  if(type === 'multiple_choice'){
-    $('#iqSectionMCQ').show();
-  } else if(type === 'true_false'){
-    $('#iqSectionTF').show();
-  } else if(type === 'identification'){
-    $('#iqSectionIdent').show();
-  } else if(type === 'essay'){
-    $('#iqSectionEssay').show();
-  }
-}
-
-function submitInsertQuestion(){
-  var classId = parseInt($('#iqSubjectClass').val() || 0, 10);
-  if(classId <= 0){
-    $('#iqModalAlert').attr('class', 'alert alert-danger').text('Please select a specific Subject Name / Class.').show();
-    $('#iqSubjectClass').focus();
-    return;
-  }
-
-  var qText = $('#iqQuestionText').val().trim();
-  if(!qText){
-    $('#iqModalAlert').attr('class', 'alert alert-danger').text('Please enter the Question Content / Prompt.').show();
-    $('#iqQuestionText').focus();
-    return;
-  }
-
-  var qType = $('#iqQuestionType').val();
-  var postData = {
-    action: 'insert_question',
-    class_id: classId,
-    quiz_id: $('#iqQuizSelect').val() || 'auto_new',
-    new_quiz_title: $('#iqNewQuizTitle').val().trim(),
-    term: $('#iqTerm').val() || 'Midterm',
-    topic: $('#iqTopic').val().trim(),
-    question_text: qText,
-    question_type: qType,
-    points: parseInt($('#iqPoints').val() || 1, 10),
-    difficulty: $('#iqDifficulty').val() || 'auto',
-    explanation: $('#iqExplanation').val().trim()
-  };
-
-  if(qType === 'multiple_choice'){
-    var mcqOpts = [
-      $('#iq_mcq_opt_0').val().trim(),
-      $('#iq_mcq_opt_1').val().trim(),
-      $('#iq_mcq_opt_2').val().trim(),
-      $('#iq_mcq_opt_3').val().trim()
-    ].filter(function(v){ return v !== ''; });
-
-    if(mcqOpts.length < 2){
-      $('#iqModalAlert').attr('class', 'alert alert-danger').text('Please enter at least 2 choices for Multiple Choice.').show();
-      return;
-    }
-    postData.mcq_options = mcqOpts;
-    postData.mcq_correct = parseInt($('input[name="iq_mcq_correct"]:checked').val() || 0, 10);
-  } else if(qType === 'true_false'){
-    postData.tf_correct = $('input[name="iq_tf_correct"]:checked').val() || 'True';
-  } else if(qType === 'identification'){
-    var ident = $('#iq_ident_answer').val().trim();
-    if(!ident){
-      $('#iqModalAlert').attr('class', 'alert alert-danger').text('Please enter the Correct Answer Key for Identification.').show();
-      $('#iq_ident_answer').focus();
-      return;
-    }
-    postData.ident_answer = ident;
-  } else if(qType === 'essay'){
-    postData.essay_rubric = $('#iq_essay_rubric').val().trim();
-  }
-
-  $('#btnSubmitInsertQ').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Inserting Question...');
-  $('#iqModalAlert').hide();
-
-  $.post(QB_HANDLER_URL, postData, function(res){
-    $('#btnSubmitInsertQ').prop('disabled', false).html('<i class="fa fa-save"></i> Insert Question into Subject');
-
-    if(res && res.success){
-      $('#iqModalAlert').attr('class', 'alert alert-success').html('<i class="fa fa-check-circle"></i> ' + escapeHtml(res.msg)).show();
-      
-      // Auto-set the subject filter to the subject we just added to, so the user sees it immediately
-      $('#qbClassFilter').val(classId);
-      handleClassFilterChange();
-
-      setTimeout(function(){
-        $('#insertQuestionModal').modal('hide');
-        // Clear inputs
-        $('#iqQuestionText').val('');
-        $('#iqTopic').val('');
-        $('#iq_mcq_opt_0').val('');
-        $('#iq_mcq_opt_1').val('');
-        $('#iq_mcq_opt_2').val('');
-        $('#iq_mcq_opt_3').val('');
-        $('#iq_ident_answer').val('');
-        $('#iq_essay_rubric').val('');
-        $('#iqExplanation').val('');
-        loadQuestionBankData();
-      }, 1200);
-    } else {
-      $('#iqModalAlert').attr('class', 'alert alert-danger').text((res && res.msg) ? res.msg : 'Failed to insert question.').show();
-    }
-  }, 'json').fail(function(){
-    $('#btnSubmitInsertQ').prop('disabled', false).html('<i class="fa fa-save"></i> Insert Question into Subject');
-    $('#iqModalAlert').attr('class', 'alert alert-danger').text('Connection error. Please try again.').show();
-  });
-}
 </script>
 </body>
 </html>

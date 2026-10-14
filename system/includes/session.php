@@ -102,7 +102,7 @@ if (php_sapi_name() !== 'cli' && !headers_sent()) {
     ob_start(function($buffer) {
         // Only inject into full HTML documents (avoid modifying JSON, XML, or file streams)
         if (stripos($buffer, '</head>') !== false && stripos($buffer, 'cenlearn-responsive.css') === false) {
-            $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.2';
+            $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.4';
             $buffer = preg_replace('~</head>~i', '<link rel="stylesheet" href="' . $cssHref . '">' . "\n</head>", $buffer, 1);
         }
         if (stripos($buffer, '</body>') !== false && stripos($buffer, 'cenlearn-network.js') === false) {

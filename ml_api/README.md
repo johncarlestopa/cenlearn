@@ -39,7 +39,7 @@ DB_CONFIG = {
     "host":     "localhost",
     "user":     "root",
     "password": "",           # blank for default XAMPP
-    "database": "cenlearn_db",
+    "database": "cenlearn",
 }
 ```
 

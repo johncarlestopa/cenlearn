@@ -103,7 +103,7 @@ if (!defined('DB_HOST')) {
         define('DB_HOST', 'localhost');
         define('DB_USER', 'root');
         define('DB_PASS', '');
-        define('DB_NAME', 'cenlearn_db');
+        define('DB_NAME', 'cenlearn');
     } else {
         // Production fallback (Hostinger / cPanel / Cloud)
         define('DB_HOST', getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? ($_SERVER['DB_HOST'] ?? 'localhost')));

@@ -78,10 +78,10 @@ if($action === 'save_attendance'){
     if(is_array($records)){
         foreach($records as $rec){
             $stuCode = $conn->real_escape_string($rec['student_code'] ?? '');
-            $status  = strtolower($rec['status'] ?? 'present');
+            $status  = strtolower($rec['status'] ?? 'absent');
             $recRem  = $conn->real_escape_string($rec['remarks'] ?? '');
 
-            if(!in_array($status, ['present','late','absent','excused'])) $status = 'present';
+            if(!in_array($status, ['present','late','absent','excused'])) $status = 'absent';
             if(!$stuCode) continue;
 
             $conn->query("INSERT INTO class_attendance_records (session_id, class_id, student_code, status, remarks)

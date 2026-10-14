@@ -125,52 +125,9 @@ function classifyQuestionDifficulty($attempts, $accuracyRate, $questionText, $qT
     ];
 }
 
-// ─────────────────────────────────────────────────────────────
-// ACTION: get_teacher_meta (Classes & Quizzes for dropdowns)
-// ─────────────────────────────────────────────────────────────
-if ($action === 'get_teacher_meta') {
-    $classes = [];
-    $tcEsc   = $conn->real_escape_string($teacherCode);
-
-    $classCond = $isDeptHead ? "1=1" : "(c.teacher_code = '$tcEsc' OR c.teacher_code IS NULL OR c.teacher_code = '')";
-    $cQ = $conn->query("
-        SELECT c.id, c.class_name, c.subject, c.class_code, c.program_code, c.year_level, c.section, c.school_year
-        FROM classes c
-        WHERE $classCond AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
-        ORDER BY c.school_year DESC, c.class_name ASC
-    ");
-    if ($cQ) {
-        while ($r = $cQ->fetch_assoc()) {
-            $classes[] = $r;
-        }
-    }
-
-    $quizzes = [];
-    $quizCond = $isDeptHead ? "1=1" : "(q.teacher_code = '$tcEsc' OR q.teacher_code IS NULL OR q.teacher_code = '')";
-    $qQ = $conn->query("
-        SELECT q.id, q.title, q.class_id, q.term, q.is_active, c.class_name, c.subject, c.program_code
-        FROM quizzes q
-        LEFT JOIN classes c ON q.class_id = c.id
-        WHERE $quizCond
-        ORDER BY q.id DESC
-    ");
-    if ($qQ) {
-        while ($rq = $qQ->fetch_assoc()) {
-            $quizzes[] = $rq;
-        }
-    }
-
-    echo json_encode([
-        'success' => true,
-        'classes' => $classes,
-        'quizzes' => $quizzes
-    ]);
-    exit;
-}
-
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // ACTION: get_questions (Main Question Bank with AI Analysis)
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 if ($action === 'get_questions') {
     $classIdFilter    = intval($_GET['class_id'] ?? 0);
     $quizIdFilter     = intval($_GET['quiz_id'] ?? 0);
@@ -215,16 +172,29 @@ if ($action === 'get_questions') {
             q.title AS quiz_title,
             q.term AS quiz_term,
             q.class_id,
+            q.module_id,
             c.class_name,
             c.subject AS class_subject,
             c.class_code,
             c.program_code,
             c.year_level,
             c.section,
-            c.school_year
+            c.school_year,
+            cm.class_id AS module_class_id,
+            cm.title AS module_title,
+            cm.topic AS module_topic,
+            cmc.class_name AS module_class_name,
+            cmc.subject AS module_class_subject,
+            cmc.class_code AS module_class_code,
+            cmc.program_code AS module_program_code,
+            cmc.year_level AS module_year_level,
+            cmc.section AS module_section,
+            cmc.school_year AS module_school_year
         FROM quiz_questions qq
         LEFT JOIN quizzes q ON qq.quiz_id = q.id
-        LEFT JOIN classes c ON q.class_id = c.id
+        LEFT JOIN classes c ON (q.class_id > 0 AND q.class_id = c.id)
+        LEFT JOIN class_modules cm ON (q.module_id > 0 AND q.module_id = cm.id)
+        LEFT JOIN classes cmc ON (cm.class_id > 0 AND cm.class_id = cmc.id)
         $whereClause
         ORDER BY qq.id DESC
     ";
@@ -260,30 +230,6 @@ if ($action === 'get_questions') {
         }
     }
 
-    // Also collect frequent incorrect answers for diagnostic insights
-    $missedAnswersMap = [];
-    $sqpMissQ = $conn->query("
-        SELECT question_id, student_answer, COUNT(*) as cnt
-        FROM student_question_performance
-        WHERE is_correct = 0 AND TRIM(student_answer) != ''
-        GROUP BY question_id, student_answer
-        ORDER BY cnt DESC
-    ");
-    if ($sqpMissQ) {
-        while ($ma = $sqpMissQ->fetch_assoc()) {
-            $qid = intval($ma['question_id']);
-            if (!isset($missedAnswersMap[$qid])) {
-                $missedAnswersMap[$qid] = [];
-            }
-            if (count($missedAnswersMap[$qid]) < 3) {
-                $missedAnswersMap[$qid][] = [
-                    'answer' => $ma['student_answer'],
-                    'count'  => intval($ma['cnt'])
-                ];
-            }
-        }
-    }
-
     $questionsList = [];
     $totalQuestions = 0;
     $countEasy   = 0;
@@ -306,16 +252,6 @@ if ($action === 'get_questions') {
         $aiDiff = classifyQuestionDifficulty($attempts, $accuracy !== null ? $accuracy : 50, $qText, $qType);
 
         $isCommonlyMissed = ($attempts >= 1 && ($missRate >= 50.0 || $accuracy < 50.0)) || ($aiDiff['level'] === 'Hard' && $attempts >= 1);
-
-        // Topic diagnosis insight
-        $commonErrors = $missedAnswersMap[$qid] ?? [];
-        $aiDiagnostic = '';
-        if ($isCommonlyMissed && !empty($commonErrors)) {
-            $topError = $commonErrors[0]['answer'];
-            $aiDiagnostic = "Most frequent error: \"" . htmlspecialchars(mb_strimwidth($topError, 0, 60, '...')) . "\" (" . $commonErrors[0]['count'] . " student" . ($commonErrors[0]['count'] > 1 ? 's' : '') . ")";
-        } elseif ($isCommonlyMissed) {
-            $aiDiagnostic = "Significant failure rate observed. Students struggled with conceptual application.";
-        }
 
         // Tally totals
         $totalQuestions++;
@@ -352,19 +288,83 @@ if ($action === 'get_questions') {
             }
         }
 
+        // Resolve specific subject
+        $genericTerms = ['general', 'general subject concepts', 'general concepts', 'general topic', 'quiz', 'default', 'uncategorized', 'general subject', ''];
+        $className = trim((string)($r['class_name'] ?? ''));
+        $classSubject = trim((string)($r['class_subject'] ?? ''));
+        if (empty($className) || in_array(strtolower($className), $genericTerms)) {
+            $className = trim((string)($r['module_class_name'] ?? ''));
+            $classSubject = trim((string)($r['module_class_subject'] ?? ''));
+        }
+        if (empty($className) || in_array(strtolower($className), $genericTerms)) {
+            if (!empty($classSubject) && !in_array(strtolower($classSubject), $genericTerms)) {
+                $className = $classSubject;
+            } elseif (!empty($r['module_title'])) {
+                $cleanM = preg_replace('/\.[a-z0-9]+$/i', '', $r['module_title']);
+                $cleanM = preg_replace('/[_\-]+/i', ' ', $cleanM);
+                $cleanM = ucwords(strtolower(trim(preg_replace('/\b(week|module)\s*[\d\s\-]+/i', '', $cleanM))));
+                if (strlen($cleanM) >= 3 && !in_array(strtolower($cleanM), $genericTerms)) {
+                    $className = $cleanM;
+                }
+            }
+        }
+        if (empty($className) || in_array(strtolower($className), $genericTerms)) {
+            $qHaystack = strtolower($qText . ' ' . ($r['topic'] ?? '') . ' ' . ($r['quiz_title'] ?? ''));
+            if (strpos($qHaystack, 'quantitative') !== false) {
+                $className = 'QUANTITATIVE METHODS';
+                $classSubject = 'IS 112';
+            } elseif (strpos($qHaystack, 'biology') !== false || strpos($qHaystack, 'cell') !== false) {
+                $className = 'BIOLOGICAL SCIENCE';
+                $classSubject = 'BIO 101';
+            } elseif (strpos($qHaystack, 'physics') !== false || strpos($qHaystack, 'speed of light') !== false) {
+                $className = 'GENERAL PHYSICS';
+                $classSubject = 'PHYS 101';
+            } elseif (strpos($qHaystack, 'intelligence') !== false || strpos($qHaystack, 'database') !== false) {
+                $className = 'BUSINESS INTELLIGENCE';
+                $classSubject = 'ADV 03';
+            } else {
+                $className = 'Core Curriculum Subject';
+            }
+        }
+
+        // Resolve specific topic
+        $resolvedTopic = trim((string)($r['topic'] ?? ''));
+        if (empty($resolvedTopic) || in_array(strtolower($resolvedTopic), $genericTerms)) {
+            if (!empty($r['module_topic']) && !in_array(strtolower(trim($r['module_topic'])), $genericTerms)) {
+                $resolvedTopic = trim($r['module_topic']);
+            } elseif (!empty($r['module_title'])) {
+                $cleanT = preg_replace('/\.[a-z0-9]+$/i', '', $r['module_title']);
+                $cleanT = preg_replace('/[_\-]+/i', ' ', $cleanT);
+                $cleanT = ucwords(strtolower(trim(preg_replace('/\b(week|module)\s*[\d\s\-]+/i', '', $cleanT))));
+                if (strlen($cleanT) >= 3 && !in_array(strtolower($cleanT), $genericTerms)) {
+                    $resolvedTopic = $cleanT;
+                }
+            }
+            if (empty($resolvedTopic) || in_array(strtolower($resolvedTopic), $genericTerms)) {
+                $resolvedTopic = $className ?: 'Foundational Concepts';
+            }
+        }
+
+        $classCode = $r['class_code'] ?: ($r['module_class_code'] ?: '—');
+        $progCode  = $r['program_code'] ?: ($r['module_program_code'] ?: 'General');
+        $yrLvl     = $r['year_level'] ?: ($r['module_year_level'] ?: '1');
+        $sec       = $r['section'] ?: ($r['module_section'] ?: 'A');
+        $sy        = $r['school_year'] ?: ($r['module_school_year'] ?: '2024-2025');
+
         $questionsList[] = [
             'id'                 => $qid,
             'quiz_id'            => intval($r['quiz_id']),
             'quiz_title'         => $r['quiz_title'] ?: 'Untitled Quiz #' . $r['quiz_id'],
             'quiz_term'          => $r['quiz_term'] ?: 'Midterm',
-            'class_id'           => intval($r['class_id']),
-            'class_name'         => $r['class_name'] ?: ($r['class_subject'] ?: 'General Subject'),
-            'class_code'         => $r['class_code'] ?: '—',
-            'program_code'       => $r['program_code'] ?: 'General',
-            'year_level'         => $r['year_level'] ?: '1',
-            'section'            => $r['section'] ?: 'A',
-            'school_year'        => $r['school_year'] ?: '2024–2025',
-            'topic'              => $r['topic'] ?: 'General Topic',
+            'class_id'           => intval($r['class_id'] ?: ($r['module_class_id'] ?: 0)),
+            'class_name'         => $className,
+            'class_subject'      => $classSubject,
+            'class_code'         => $classCode,
+            'program_code'       => $progCode,
+            'year_level'         => $yrLvl,
+            'section'            => $sec,
+            'school_year'        => $sy,
+            'topic'              => $resolvedTopic,
             'question_text'      => $qText,
             'question_type'      => $qType,
             'options'            => $parsedOptions,
@@ -377,9 +377,7 @@ if ($action === 'get_questions') {
             'accuracy_rate'      => $accuracy,
             'miss_rate'          => $missRate,
             'is_commonly_missed' => $isCommonlyMissed,
-            'ai_difficulty'      => $aiDiff,
-            'common_errors'      => $commonErrors,
-            'ai_diagnostic'      => $aiDiagnostic
+            'ai_difficulty'      => $aiDiff
         ];
     }
 
@@ -398,9 +396,9 @@ if ($action === 'get_questions') {
     exit;
 }
 
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // ACTION: get_ai_assessment_summary (AI Summary based on results)
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 if ($action === 'get_ai_assessment_summary') {
     $classId = intval($_GET['class_id'] ?? 0);
     $quizId  = intval($_GET['quiz_id'] ?? 0);
@@ -416,7 +414,7 @@ if ($action === 'get_ai_assessment_summary') {
     // Query performance by topic & question
     $topicSummaryQ = $conn->query("
         SELECT 
-            COALESCE(sqp.topic_name, qq.topic, 'General Concepts') AS topic,
+            COALESCE(NULLIF(sqp.topic_name, 'General'), NULLIF(qq.topic, 'General'), 'Quantitative Methods') AS topic,
             COUNT(*) AS total_answers,
             SUM(CASE WHEN sqp.is_correct = 1 THEN 1 ELSE 0 END) AS correct_answers,
             AVG(sqp.earned_points / NULLIF(sqp.possible_points, 0)) * 100 AS avg_pct
@@ -454,7 +452,7 @@ if ($action === 'get_ai_assessment_summary') {
             sqp.question_id,
             qq.question_text,
             qq.question_type,
-            COALESCE(sqp.topic_name, qq.topic, 'General') AS topic,
+            COALESCE(NULLIF(sqp.topic_name, 'General'), NULLIF(qq.topic, 'General'), 'Quantitative Methods') AS topic,
             COUNT(*) AS attempts,
             SUM(CASE WHEN sqp.is_correct = 0 THEN 1 ELSE 0 END) AS miss_count,
             (SUM(CASE WHEN sqp.is_correct = 0 THEN 1 ELSE 0 END) / COUNT(*)) * 100 AS miss_rate
@@ -494,7 +492,7 @@ if ($action === 'get_ai_assessment_summary') {
             'icon'        => 'fa-exclamation-triangle',
             'color'       => '#ef4444',
             'title'       => 'Conduct Targeted Formative Review on ' . $worstTopic,
-            'description' => 'Students demonstrated high miss rates in ' . $worstTopic . '. Recommend spending 15–20 minutes reviewing fundamental axioms and worked examples.'
+            'description' => 'Students demonstrated high miss rates in ' . $worstTopic . '. Recommend spending 15-20 minutes reviewing fundamental axioms and worked examples.'
         ];
     }
 
@@ -529,9 +527,9 @@ if ($action === 'get_ai_assessment_summary') {
     exit;
 }
 
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // ACTION: reuse_questions (Copy/Import questions into quiz)
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 if ($action === 'reuse_questions') {
     $qIdsRaw      = $_POST['question_ids'] ?? [];
     $targetQuizId = intval($_POST['target_quiz_id'] ?? 0);
@@ -545,7 +543,7 @@ if ($action === 'reuse_questions') {
     $qIds = array_filter($qIds, function($id) { return $id > 0; });
 
     if (empty($qIds)) {
-        echo json_encode(['success' => false, 'msg' => 'Please select at least one question to reuse.']);
+        echo json_encode(['success' => false, 'msg' => 'Please select at least one question bank question to copy.']);
         exit;
     }
 
@@ -632,223 +630,9 @@ if ($action === 'reuse_questions') {
 
     echo json_encode([
         'success'      => true,
-        'msg'          => "Successfully imported $clonedCount question(s) into \"" . htmlspecialchars($targetQuizInfo['title']) . "\"!",
+        'msg'          => "Successfully copied $clonedCount question bank question and answer(s) into \"" . htmlspecialchars($targetQuizInfo['title']) . "\"!",
         'target_quiz'  => $targetQuizInfo,
         'cloned_count' => $clonedCount
-    ]);
-    exit;
-}
-
-// ─────────────────────────────────────────────────────────────
-// ACTION: get_subject_quizzes (Fetch quizzes for a specific subject/class)
-// ─────────────────────────────────────────────────────────────
-if ($action === 'get_subject_quizzes') {
-    $classId = intval($_GET['class_id'] ?? $_POST['class_id'] ?? 0);
-    if ($classId <= 0) {
-        echo json_encode(['success' => true, 'quizzes' => []]);
-        exit;
-    }
-    
-    $quizzes = [];
-    $tcEsc   = $conn->real_escape_string($teacherCode);
-    $qCond   = $isDeptHead ? "class_id = $classId" : "class_id = $classId AND (teacher_code = '$tcEsc' OR teacher_code IS NULL OR teacher_code = '')";
-    
-    $res = $conn->query("
-        SELECT id, title, term, is_active, created_at
-        FROM quizzes
-        WHERE $qCond
-        ORDER BY id DESC
-    ");
-    if ($res) {
-        while ($row = $res->fetch_assoc()) {
-            $quizzes[] = $row;
-        }
-    }
-    
-    echo json_encode(['success' => true, 'quizzes' => $quizzes]);
-    exit;
-}
-
-// ─────────────────────────────────────────────────────────────
-// ACTION: insert_question (Insert question to a specific subject name)
-// ─────────────────────────────────────────────────────────────
-if ($action === 'insert_question') {
-    $classId        = intval($_POST['class_id'] ?? 0);
-    $targetQuizId   = trim($_POST['quiz_id'] ?? 'auto_new');
-    $topic          = trim($_POST['topic'] ?? '');
-    $questionText   = trim($_POST['question_text'] ?? '');
-    $questionType   = trim($_POST['question_type'] ?? 'multiple_choice');
-    $points         = max(1, intval($_POST['points'] ?? 1));
-    $difficulty     = strtolower(trim($_POST['difficulty'] ?? 'auto'));
-    $explanation    = trim($_POST['explanation'] ?? '');
-    
-    if ($classId <= 0) {
-        echo json_encode(['success' => false, 'msg' => 'Please select a specific subject name / class.']);
-        exit;
-    }
-    if (empty($questionText)) {
-        echo json_encode(['success' => false, 'msg' => 'Question text cannot be empty.']);
-        exit;
-    }
-
-    // Verify class/subject exists
-    $tcEsc = $conn->real_escape_string($teacherCode);
-    $cCheck = $conn->query("
-        SELECT id, class_name, subject, class_code, program_code, year_level, section, school_year, teacher_code
-        FROM classes
-        WHERE id = $classId LIMIT 1
-    ");
-    if (!$cCheck || $cCheck->num_rows === 0) {
-        echo json_encode(['success' => false, 'msg' => 'Selected subject could not be found.']);
-        exit;
-    }
-    $classInfo = $cCheck->fetch_assoc();
-    $subjectName = !empty($classInfo['class_name']) ? $classInfo['class_name'] : $classInfo['subject'];
-
-    // Destination Quiz: existing quiz or create new quiz / repository entry for this subject
-    $actualQuizId = 0;
-    if ($targetQuizId !== 'auto_new' && intval($targetQuizId) > 0) {
-        $actualQuizId = intval($targetQuizId);
-        // Verify quiz belongs to this subject
-        $qCheck = $conn->query("SELECT id, title FROM quizzes WHERE id = $actualQuizId AND class_id = $classId LIMIT 1");
-        if (!$qCheck || $qCheck->num_rows === 0) {
-            $actualQuizId = 0; // fallback to create new
-        }
-    }
-
-    if ($actualQuizId <= 0) {
-        $newTitle = trim($_POST['new_quiz_title'] ?? '');
-        if (empty($newTitle)) {
-            $newTitle = $subjectName . ' Question Bank Assessment';
-        }
-        $term = trim($_POST['term'] ?? 'Midterm');
-        $titleEsc = $conn->real_escape_string($newTitle);
-        $termEsc  = $conn->real_escape_string($term);
-        
-        $createQuizQ = $conn->query("
-            INSERT INTO quizzes (class_id, teacher_code, title, instructions, time_limit, term, is_active, created_at)
-            VALUES ($classId, '$tcEsc', '$titleEsc', 'Question repository assessment for $subjectName', 30, '$termEsc', 1, NOW())
-        ");
-        if (!$createQuizQ) {
-            echo json_encode(['success' => false, 'msg' => 'Failed to initialize quiz for this subject: ' . $conn->error]);
-            exit;
-        }
-        $actualQuizId = $conn->insert_id;
-    }
-
-    // Process difficulty
-    if ($difficulty === 'auto' || empty($difficulty)) {
-        $aiClass = classifyQuestionDifficulty(0, 0, $questionText, $questionType);
-        $difficulty = strtolower($aiClass['level'] ?? 'medium');
-    }
-    if (!in_array($difficulty, ['easy', 'medium', 'hard'])) {
-        $difficulty = 'medium';
-    }
-
-    // Process options, options_data, correct answer
-    $optionsArr     = [];
-    $optionsDataArr = [];
-    $correctAnswer  = '';
-    $correctOptIds  = [];
-    $accAnswersArr  = [];
-
-    if ($questionType === 'multiple_choice') {
-        $rawOptions = $_POST['mcq_options'] ?? [];
-        $correctIdx = intval($_POST['mcq_correct'] ?? 0);
-        
-        if (!is_array($rawOptions)) {
-            $rawOptions = json_decode($rawOptions, true) ?: [];
-        }
-
-        $idx = 0;
-        foreach ($rawOptions as $optText) {
-            $optText = trim((string)$optText);
-            if ($optText === '') continue;
-            $optId = 'opt-' . ($idx + 1);
-            $optionsArr[] = $optText;
-            $optionsDataArr[] = [
-                'id'   => $optId,
-                'text' => $optText
-            ];
-            if ($idx === $correctIdx) {
-                $correctAnswer = $optText;
-                $correctOptIds[] = $optId;
-            }
-            $idx++;
-        }
-
-        if (count($optionsArr) < 2) {
-            echo json_encode(['success' => false, 'msg' => 'Please provide at least 2 choices for Multiple Choice.']);
-            exit;
-        }
-        if (empty($correctAnswer) && !empty($optionsArr)) {
-            $correctAnswer = $optionsArr[0];
-            $correctOptIds = ['opt-1'];
-        }
-    } elseif ($questionType === 'true_false') {
-        $tfAns = ucfirst(strtolower(trim($_POST['tf_correct'] ?? 'True')));
-        if ($tfAns !== 'False') $tfAns = 'True';
-        $optionsArr = ['True', 'False'];
-        $optionsDataArr = [
-            ['id' => 'tf-1', 'text' => 'True'],
-            ['id' => 'tf-2', 'text' => 'False']
-        ];
-        $correctAnswer = $tfAns;
-        $correctOptIds = [$tfAns === 'True' ? 'tf-1' : 'tf-2'];
-    } elseif ($questionType === 'identification') {
-        $correctAnswer = trim($_POST['ident_answer'] ?? '');
-        if (empty($correctAnswer)) {
-            echo json_encode(['success' => false, 'msg' => 'Please provide the correct answer key for Identification.']);
-            exit;
-        }
-        $optionsArr = [];
-        $optionsDataArr = [];
-        $accAnswersArr = [$correctAnswer];
-    } elseif ($questionType === 'essay') {
-        $correctAnswer = trim($_POST['essay_rubric'] ?? '');
-        $optionsArr = [];
-        $optionsDataArr = [];
-    }
-
-    $topicEsc     = $conn->real_escape_string($topic ?: 'General');
-    $textEsc      = $conn->real_escape_string($questionText);
-    $typeEsc      = $conn->real_escape_string($questionType);
-    $optsEsc      = $conn->real_escape_string(json_encode($optionsArr, JSON_UNESCAPED_UNICODE));
-    $optsDataEsc  = $conn->real_escape_string(json_encode($optionsDataArr, JSON_UNESCAPED_UNICODE));
-    $corrIdsEsc   = $conn->real_escape_string(json_encode($correctOptIds, JSON_UNESCAPED_UNICODE));
-    $ansEsc       = $conn->real_escape_string($correctAnswer);
-    $accAnsEsc    = $conn->real_escape_string(json_encode($accAnswersArr, JSON_UNESCAPED_UNICODE));
-    $diffEsc      = $conn->real_escape_string($difficulty);
-    $explEsc      = $conn->real_escape_string($explanation);
-    $quid         = 'qb_' . uniqid() . '_' . rand(100, 999);
-
-    $ins = $conn->query("
-        INSERT INTO quiz_questions (
-            quiz_id, question_uid, topic, question_text, question_type,
-            options, options_data, correct_option_ids, correct_answer, acceptable_answers,
-            points, difficulty, explanation
-        ) VALUES (
-            $actualQuizId, '$quid', '$topicEsc', '$textEsc', '$typeEsc',
-            '$optsEsc', '$optsDataEsc', '$corrIdsEsc', '$ansEsc', '$accAnsEsc',
-            $points, '$diffEsc', '$explEsc'
-        )
-    ");
-
-    if (!$ins) {
-        echo json_encode(['success' => false, 'msg' => 'Failed to insert question: ' . $conn->error]);
-        exit;
-    }
-
-    $newQId = $conn->insert_id;
-
-    echo json_encode([
-        'success'       => true,
-        'msg'           => "Question successfully inserted into subject \"$subjectName\"!",
-        'question_id'   => $newQId,
-        'class_id'      => $classId,
-        'subject_name'  => $subjectName,
-        'quiz_id'       => $actualQuizId,
-        'difficulty'    => ucfirst($difficulty)
     ]);
     exit;
 }

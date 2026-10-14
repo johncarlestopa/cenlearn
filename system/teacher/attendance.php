@@ -1079,8 +1079,13 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
         <input type="date" id="attModalDate" value="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d'); ?>" onchange="onModalDateChange(this.value)" style="padding:6px 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;color:#0f172a;background:#ffffff;outline:none;font-family:'Inter',sans-serif;">
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;flex-wrap:wrap;gap:8px;">
         <strong style="font-size:14px;color:#0f172a;"><i class="fa fa-users" style="color:#10b981;"></i> Enrolled Student Roster (<?php echo count($studentRows); ?>)</strong>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn-outline" style="font-size:11.5px;padding:3px 8px;border-radius:6px;" onclick="markAllRoster('present')"><i class="fa fa-check" style="color:#10b981;"></i> All Present</button>
+          <button type="button" class="btn-outline" style="font-size:11.5px;padding:3px 8px;border-radius:6px;" onclick="markAllRoster('absent')"><i class="fa fa-times" style="color:#ef4444;"></i> All Absent</button>
+          <button type="button" class="btn-outline" style="font-size:11.5px;padding:3px 8px;border-radius:6px;" onclick="clearAllRoster()"><i class="fa fa-eraser" style="color:#64748b;"></i> Clear</button>
+        </div>
       </div>
 
       <!-- Single 1-Column Full-Width Roster Layout -->
@@ -1655,7 +1660,7 @@ function submitAttendanceSession(){
 
   var records = [];
   STUDENTS.forEach(function(code){
-    var selectedVal = 'present';
+    var selectedVal = 'absent';
     var radios = document.getElementsByName('roster_status_' + code);
     for(var i=0; i<radios.length; i++){
       if(radios[i].checked){

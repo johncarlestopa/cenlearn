@@ -1,7 +1,7 @@
 /**
  * CenLearn Responsive Auto-Fit Layer
- * Mobile/tablet-only safety rules. Layout rules live inside a max-width media
- * query so desktop layouts are unaffected.
+ * Injected on every authenticated page. Extra rules only tighten overflow,
+ * wrapping, and small-screen layout. Desktop page logic is unchanged.
  */
 
 html {
@@ -9,39 +9,124 @@ html {
   text-size-adjust: 100%;
 }
 
-@media (max-width: 768px) {
-  /* Never let a stray element create sideways page scrolling.
-     `clip` (unlike `hidden`) keeps position: sticky headers working. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+video,
+iframe,
+embed,
+object,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+}
+
+pre,
+code,
+a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Flex/grid children can shrink instead of forcing sideways scroll */
+.t-main,
+.td-main,
+.cl-main,
+.cr-wrap,
+.an-main,
+.repo-main,
+.plan-main,
+.stu-main,
+.t-content,
+.td-content,
+.t-topbar,
+.td-topbar {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .qb-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 900px) {
   html, body {
     max-width: 100%;
     overflow-x: clip;
   }
 
-  /* Media scales down to its container */
-  img, video, iframe, embed, object {
+  .modal-dialog {
+    max-width: calc(100vw - 20px);
+    margin: 10px auto;
+  }
+
+  .table-responsive,
+  .table-responsive-wrap,
+  table {
     max-width: 100%;
   }
 
-  /* Long code / URLs wrap instead of pushing the layout wider */
-  pre {
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-
-  /* Bootstrap modals always fit the phone screen */
-  .modal-dialog {
-    max-width: calc(100vw - 20px);
-  }
-
-  /* Wide tables scroll inside their own wrapper */
   .table-responsive,
   .table-responsive-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Teacher analytics: class selector shrinks to the screen.
-     A wrapping column flexbox sizes children to the widest <option>, so keep it single-line. */
+  .qb-hero-banner,
+  .qb-toolbar-card,
+  .qb-question-card,
+  .qb-nav-tabs-wrap,
+  .qbc-header,
+  .qbc-footer {
+    flex-wrap: wrap;
+  }
+
+  .qb-search-wrap,
+  .qb-select-sm,
+  .qb-search-input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  img, video, iframe, embed, object {
+    max-width: 100%;
+    height: auto;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .modal-dialog {
+    max-width: calc(100vw - 20px);
+  }
+
+  .table-responsive,
+  .table-responsive-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .class-selector-card {
     flex-wrap: nowrap;
   }
@@ -55,5 +140,36 @@ html {
     min-width: 0;
     max-width: 100%;
     width: 100%;
+  }
+
+  .qb-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .qb-filter-row,
+  .qb-hero-actions,
+  .qb-view-pills {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 620px) {
+  .qb-stats-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .t-topbar,
+  .td-topbar {
+    flex-wrap: wrap;
+    height: auto !important;
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .modal-dialog {
+    max-width: calc(100vw - 12px);
+    margin: 6px auto;
   }
 }
