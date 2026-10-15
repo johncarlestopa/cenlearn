@@ -113,7 +113,8 @@ file_put_contents(dirname(__DIR__, 2) . '/debug-ad624f.log', json_encode([
     'timestamp' => (int)round(microtime(true) * 1000),
 ], JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND);
 // #endregion
-$totalStudents = (int)($conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)")->fetch_assoc()['c'] ?? 0);
+$tsQ = $conn->query("SELECT COUNT(DISTINCT cm.user_code) AS c FROM class_members cm JOIN classes c ON cm.class_id=c.id JOIN users u ON cm.user_code=u.user_code WHERE c.teacher_code='$tc' AND u.user_group='STUDENT' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL)");
+$totalStudents = ($tsQ && ($tsRow = $tsQ->fetch_assoc())) ? (int)($tsRow['c'] ?? 0) : 0;
 
 // Archived classes
 $archived = $conn->query("

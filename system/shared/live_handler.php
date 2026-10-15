@@ -95,9 +95,23 @@ if($action === 'start' && $_isTeacherRole){
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false,'msg'=>'Session not found or unauthorized']); exit;
     }
-    // Get the class_id and room_id for this session
-    $sr = $conn->query("SELECT class_id, room_id FROM live_sessions WHERE id=$session_id LIMIT 1");
-    $sRow = $sr->fetch_assoc();
+    // Get the class_id, room_id and scheduled_at for this session
+    $sr = $conn->query("SELECT class_id, room_id, scheduled_at FROM live_sessions WHERE id=$session_id LIMIT 1");
+    $sRow = $sr ? $sr->fetch_assoc() : null;
+    if(!$sRow){
+        echo json_encode(['success'=>false,'msg'=>'Session not found']); exit;
+    }
+    // STRICT SCHEDULE ENFORCEMENT: Cannot start online class before scheduled time
+    if(!empty($sRow['scheduled_at'])){
+        $schedTs = strtotime($sRow['scheduled_at']);
+        if($schedTs > time()){
+            echo json_encode([
+                'success'=>false,
+                'msg'=>'Cannot start online class before the scheduled time (' . date('M d, Y • g:i A', $schedTs) . ').'
+            ]);
+            exit;
+        }
+    }
     $class_id_for_session = intval($sRow['class_id']);
     $room_id = $sRow['room_id'];
     // End any currently live session for this class
@@ -110,6 +124,35 @@ if($action === 'start' && $_isTeacherRole){
 }
 
 require_once __DIR__ . '/live_attendance_bridge.php';
+
+// ── Automatic End Call Helper if Inside Online Class is Empty ──────────────
+function cenlearn_auto_end_empty_live_sessions($conn, $target_session_id = 0) {
+    // 1. Purge disconnected peers inactive for more than 35 seconds
+    $conn->query("DELETE FROM live_peers WHERE last_seen < DATE_SUB(NOW(), INTERVAL 35 SECOND)");
+
+    // 2. Identify active live sessions with 0 participants (grace period 35s from start)
+    $cond = ($target_session_id > 0) ? "AND s.id = " . intval($target_session_id) : "";
+    $sql = "SELECT s.id FROM live_sessions s 
+            WHERE s.status = 'live' 
+              AND s.started_at < DATE_SUB(NOW(), INTERVAL 35 SECOND)
+              $cond
+              AND NOT EXISTS (
+                  SELECT 1 FROM live_peers p WHERE p.session_id = s.id
+              )";
+    $res = $conn->query($sql);
+    if ($res && $res->num_rows > 0) {
+        while ($row = $res->fetch_assoc()) {
+            $sid = intval($row['id']);
+            $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW() WHERE id=$sid");
+            $conn->query("UPDATE live_admission SET status='denied' WHERE session_id=$sid AND status='waiting'");
+            $conn->query("UPDATE live_attendance SET left_at=NOW() WHERE session_id=$sid AND left_at IS NULL");
+            $conn->query("DELETE FROM live_peers WHERE session_id=$sid");
+            if (function_exists('calculateSessionParticipation')) {
+                calculateSessionParticipation($conn, $sid);
+            }
+        }
+    }
+}
 
 // ── Teacher / Dept Head: End session ──────────────────────────────────────
 if($action === 'end' && $_isTeacherRole){
@@ -222,10 +265,24 @@ if($action === 'record_attendance' && $role === 'STUDENT'){
 
 // ── Get session status (polling) ──────────────────────────────────────────
 if($action === 'session_status'){
-    $class_id = intval($_GET['class_id'] ?? 0);
-    // Add HTTP cache headers — browsers/proxies can cache for 5s
-    // This dramatically reduces DB load when 30 students poll simultaneously
-    header('Cache-Control: private, max-age=5');
+    $class_id = intval($_GET['class_id'] ?? ($_POST['class_id'] ?? 0));
+    $session_id = intval($_GET['session_id'] ?? ($_POST['session_id'] ?? 0));
+    header('Cache-Control: private, max-age=2');
+
+    // Run empty room auto-end check
+    cenlearn_auto_end_empty_live_sessions($conn, $session_id);
+
+    if($session_id > 0){
+        $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
+                            FROM live_sessions WHERE id=$session_id LIMIT 1");
+        if($sq && $sq->num_rows > 0){
+            $s = $sq->fetch_assoc();
+            echo json_encode(['status'=>$s['status'],'session_id'=>$s['id'],'title'=>$s['title'],
+                              'scheduled_at'=>$s['scheduled_at'],'started_at'=>$s['started_at'],'room_id'=>$s['room_id']]);
+            exit;
+        }
+    }
+
     $sq = $conn->query("SELECT id, status, title, scheduled_at, started_at, room_id
                         FROM live_sessions WHERE class_id=$class_id AND status IN ('live','scheduled')
                         ORDER BY FIELD(status,'live','scheduled'), scheduled_at ASC LIMIT 1");
@@ -304,13 +361,19 @@ if($action === 'get_sessions'){
     exit;
 }
 
-// ── Student: Leave (record left_at) ──────────────────────────────────────
-if($action === 'leave' && $role === 'STUDENT'){
+// ── Student / Teacher: Leave (record left_at & clean peer) ────────────────
+if($action === 'leave'){
     $session_id = intval($_POST['session_id'] ?? 0);
-    $conn->query("UPDATE live_attendance SET left_at=NOW()
-                  WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
-    $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
-    calculateSessionParticipation($conn, $session_id, $uc);
+    if($session_id){
+        if($role === 'STUDENT'){
+            $conn->query("UPDATE live_attendance SET left_at=NOW()
+                          WHERE session_id=$session_id AND student_code='$uc' AND left_at IS NULL");
+            calculateSessionParticipation($conn, $session_id, $uc);
+        }
+        $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
+        // Check if room is now empty
+        cenlearn_auto_end_empty_live_sessions($conn, $session_id);
+    }
     echo json_encode(['success'=>true]);
     exit;
 }
@@ -357,13 +420,15 @@ if($action === 'register_peer'){
 if($action === 'get_peers'){
     $session_id = intval($_GET['session_id'] ?? 0);
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
+    // Check if session became empty
+    cenlearn_auto_end_empty_live_sessions($conn, $session_id);
     $res = $conn->query("SELECT peer_id, name, role, user_code,
                                 COALESCE(is_screen_on, 0) AS is_screen_on,
                                 COALESCE(is_video_on, 1) AS is_video_on,
                                 COALESCE(is_audio_on, 1) AS is_audio_on
                          FROM live_peers
                          WHERE session_id=$session_id
-                           AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND)
+                           AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
                            AND user_code != '$uc'");
     $peerList = [];
     while($row = $res->fetch_assoc()) $peerList[] = $row;
@@ -442,7 +507,12 @@ if($action === 'sessions_list'){
             $roomIdAttr = htmlspecialchars(addslashes($s['room_id'] ?? ''));
             if($isTeacher){
                 if($s['status']==='scheduled'){
-                    $html .= '<button class="btn-lc accent sm" onclick="startSession('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-play"></i> Start</button>';
+                    $isFuture = (!empty($s['scheduled_at']) && strtotime($s['scheduled_at']) > time());
+                    if($isFuture){
+                        $html .= '<button class="btn-lc ghost sm" disabled style="opacity:0.6;cursor:not-allowed;" title="Cannot start online class before scheduled time"><i class="fa fa-clock-o"></i> Starts '.date('g:i A', strtotime($s['scheduled_at'])).'</button>';
+                    } else {
+                        $html .= '<button class="btn-lc accent sm" onclick="startSession('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-play"></i> Start</button>';
+                    }
                 } elseif($s['status']==='live'){
                     $html .= '<button class="btn-lc accent sm" onclick="joinCall('.$s['id'].',\''.$roomIdAttr.'\')"><i class="fa fa-video-camera"></i> Join</button>';
                     $html .= '<button class="btn-lc red sm" onclick="endSession('.$s['id'].')"><i class="fa fa-stop"></i> End</button>';

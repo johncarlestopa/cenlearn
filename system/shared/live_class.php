@@ -53,6 +53,11 @@ if ($isTeacher) {
     if ($reqStartId) {
         foreach ($sessions as $s) {
             if (intval($s['id']) === $reqStartId) {
+                // STRICT SCHEDULE CHECK: Cannot start before scheduled time
+                if (!empty($s['scheduled_at']) && strtotime($s['scheduled_at']) > time()) {
+                    header('Location: ' . cenlearn_base_url() . '/class_view?id=' . $class_id . '&tab=online&err=not_time&time=' . urlencode(date('M d, Y • g:i A', strtotime($s['scheduled_at']))));
+                    exit;
+                }
                 $teacherAutoSession = $s;
                 $teacherAutoAction  = 'start';
                 break;
@@ -77,9 +82,12 @@ if ($isTeacher) {
         if (!$teacherAutoSession) {
             foreach ($sessions as $s) {
                 if (($s['status'] ?? '') === 'scheduled') {
-                    $teacherAutoSession = $s;
-                    $teacherAutoAction  = 'start';
-                    break;
+                    // Only auto-pick scheduled sessions whose scheduled time has arrived
+                    if (empty($s['scheduled_at']) || strtotime($s['scheduled_at']) <= time()) {
+                        $teacherAutoSession = $s;
+                        $teacherAutoAction  = 'start';
+                        break;
+                    }
                 }
             }
         }
@@ -4077,7 +4085,12 @@ function _stopSpeechDetector(){
 function setPeerCamState(tileId, isOn){
   var tile = document.getElementById('tile_' + tileId);
   if(!tile) return;
-  var isScreen = tile.classList.contains('screen-tile');
+  var isScreen = tile.classList.contains('screen-tile') ||
+                 tile.classList.contains('presenter-tile') ||
+                 tile.id === 'tile_ppt' ||
+                 tile.id === 'tile_screen' ||
+                 (tile.parentElement && tile.parentElement.id === 'screenStageWrap') ||
+                 (typeof currentPresenter !== 'undefined' && currentPresenter && currentPresenter.peerId === tileId);
   var vid = tile.querySelector('video');
   var av  = document.getElementById('avatar_' + tileId);
 
@@ -6712,11 +6725,18 @@ function _watchCameraTrack(stream){
         var localVid = document.querySelector('#tile_local video');
         if(localVid){ localVid.srcObject = myStream; localVid.play().catch(function(){}); }
         setPeerCamState('local', true);
+        var isPresenting = (typeof isCurrentUserPresenter === 'function' && isCurrentUserPresenter()) ||
+                           (screenOn && screenStream) ||
+                           (pptState && pptState.active && pptState.isPresenter);
         Object.values(peers).forEach(function(call){
           if(!call || !call.peerConnection) return;
           try {
-            var vs = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-            if(vs) vs.replaceTrack(newTrack).catch(function(){});
+            if(!isPresenting){
+              var vs = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
+              if(vs) vs.replaceTrack(newTrack).catch(function(){});
+            } else {
+              _applyScreenTrackToPeer(call);
+            }
           } catch(e){}
         });
       }).catch(function(){
@@ -6823,6 +6843,10 @@ function toggleCam(){
   camOn = !camOn;
   var vTracks = myStream.getVideoTracks();
 
+  var isPresenting = (typeof isCurrentUserPresenter === 'function' && isCurrentUserPresenter()) ||
+                     (screenOn && screenStream) ||
+                     (pptState && pptState.active && pptState.isPresenter);
+
   if(camOn && vTracks.length === 0){
     // Dynamic camera request if stream was audio-only
     navigator.mediaDevices.getUserMedia({
@@ -6837,19 +6861,27 @@ function toggleCam(){
           localVid.srcObject = myStream;
           localVid.play().catch(function(){});
         }
-        Object.values(peers).forEach(function(call){
-          if(call && call.peerConnection){
-            try {
-              var senders = call.peerConnection.getSenders();
-              var vs = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
-              if(vs){
-                vs.replaceTrack(newTrack).catch(function(){});
-              } else if(call.peerConnection.addTrack){
-                call.peerConnection.addTrack(newTrack, myStream);
-              }
-            } catch(e){}
-          }
-        });
+        if(!isPresenting){
+          Object.values(peers).forEach(function(call){
+            if(call && call.peerConnection){
+              try {
+                var senders = call.peerConnection.getSenders();
+                var vs = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
+                if(vs){
+                  vs.replaceTrack(newTrack).catch(function(){});
+                } else if(call.peerConnection.addTrack){
+                  call.peerConnection.addTrack(newTrack, myStream);
+                }
+              } catch(e){}
+            }
+          });
+        } else {
+          // If presenting, keep presentation track on WebRTC senders
+          Object.values(peers).forEach(function(call){
+            _applyScreenTrackToPeer(call);
+          });
+          if(typeof _pumpPptStreamFrames === 'function') _pumpPptStreamFrames(5);
+        }
         _updateLocalCamUI();
       }
     }).catch(function(err){
@@ -6861,18 +6893,32 @@ function toggleCam(){
     vTracks.forEach(function(t){ t.enabled = camOn; });
     if(camOn && vTracks.length > 0){
       var activeTrack = vTracks[0];
-      // Wake up encoder and push immediate keyframes across all peer connections
+      if(!isPresenting){
+        // Wake up encoder and push immediate keyframes across all peer connections
+        Object.values(peers).forEach(function(call){
+          if(call && call.peerConnection){
+            try {
+              var senders = call.peerConnection.getSenders();
+              var vs = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
+              if(vs){
+                vs.replaceTrack(activeTrack).catch(function(){});
+              }
+            } catch(e){}
+          }
+        });
+      } else {
+        // While presenting, keep the presentation track on peer senders
+        Object.values(peers).forEach(function(call){
+          _applyScreenTrackToPeer(call);
+        });
+        if(typeof _pumpPptStreamFrames === 'function') _pumpPptStreamFrames(5);
+      }
+    } else if(!camOn && isPresenting){
+      // When camera turned OFF during presentation, ensure presentation track is still pumping
       Object.values(peers).forEach(function(call){
-        if(call && call.peerConnection){
-          try {
-            var senders = call.peerConnection.getSenders();
-            var vs = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
-            if(vs){
-              vs.replaceTrack(activeTrack).catch(function(){});
-            }
-          } catch(e){}
-        }
+        _applyScreenTrackToPeer(call);
       });
+      if(typeof _pumpPptStreamFrames === 'function') _pumpPptStreamFrames(5);
     }
     _updateLocalCamUI();
   }
@@ -7170,6 +7216,10 @@ function _applyScreenTrackToPeer(call){
     sender.replaceTrack(trackToSend).then(function(){
       if(typeof _applyQualityToPeer === 'function') _applyQualityToPeer(pc, null, true);
     }).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
+  } else if(!sender && pc.addTrack){
+    try {
+      pc.addTrack(trackToSend, (screenStream || pptCanvasStream));
+    } catch(e){}
   }
 }
 

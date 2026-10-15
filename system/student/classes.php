@@ -633,6 +633,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
     <ul>
       <li><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li class="active"><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
@@ -791,7 +792,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
                 <?php elseif ($hasSched): 
                   $sc = $schedSessionsMap[$cid][0];
                 ?>
-                  <a href="live_class?id=<?php echo $cid; ?>" style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
+                  <a href="class_view?id=<?php echo $cid; ?>&tab=online" style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-decoration:none;">
                     <i class="fa fa-video-camera" style="color:#0284c7;"></i> Upcoming Class: <?php echo date('M d, g:i A', strtotime($sc['scheduled_at'])); ?>
                   </a>
                 <?php endif; ?>

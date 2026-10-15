@@ -1910,6 +1910,15 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     if ($stuSessQ) while ($sr = $stuSessQ->fetch_assoc()) $stuSessions[] = $sr;
     $stuSessCount = count($stuSessions);
     ?>
+    <?php if(isset($_GET['err']) && $_GET['err'] === 'not_time'): ?>
+    <div class="alert alert-warning" style="border-radius:10px;background:#fef3c7;color:#92400e;border:1.5px solid #fde68a;padding:12px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px;">
+      <i class="fa fa-clock-o" style="font-size:22px;color:#d97706;"></i>
+      <div>
+        <strong>Schedule Restricted:</strong> This online class is scheduled for <strong><?php echo htmlspecialchars($_GET['time'] ?? 'a future time'); ?></strong>. You cannot start or join this class before the scheduled time.
+      </div>
+    </div>
+    <?php endif; ?>
+
     <?php if ($isTeacher): ?>
     <div class="tch-online-hdr">
       <h2><i class="fa fa-video-camera"></i> Online Classes</h2>
@@ -1953,7 +1962,16 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
           <?php if ($ssStatus === 'live'): ?>
             <a href="live_class?id=<?php echo $class_id; ?>&join=<?php echo $ss['id']; ?>" class="btn-green-action" style="background:linear-gradient(135deg,#ef4444,#dc2626);"><i class="fa fa-video-camera"></i> Join Live Room</a>
           <?php elseif ($ssStatus === 'scheduled'): ?>
-            <a href="live_class?id=<?php echo $class_id; ?>&start=<?php echo $ss['id']; ?>" class="btn-green-action"><i class="fa fa-play"></i> Start Class</a>
+            <?php 
+              $isFuture = (!empty($ss['scheduled_at']) && strtotime($ss['scheduled_at']) > time());
+            ?>
+            <?php if ($isFuture): ?>
+              <button type="button" class="btn-green-action" disabled style="background:#94a3b8;cursor:not-allowed;opacity:0.75;" title="Cannot start online class before the scheduled time">
+                <i class="fa fa-clock-o"></i> Starts <?php echo date('g:i A', strtotime($ss['scheduled_at'])); ?>
+              </button>
+            <?php else: ?>
+              <a href="live_class?id=<?php echo $class_id; ?>&start=<?php echo $ss['id']; ?>" class="btn-green-action"><i class="fa fa-play"></i> Start Class</a>
+            <?php endif; ?>
             <button type="button" class="btn-action-icon" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:7px 11px;cursor:pointer;" onclick="deleteOnlineSession(<?php echo $ss['id']; ?>)" title="Delete Session"><i class="fa fa-trash"></i></button>
           <?php else: ?>
             <button type="button" class="btn-action-icon" style="background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="viewOnlineAttendance(<?php echo $ss['id']; ?>, '<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $ss['title'] ?: 'Online Class'))); ?>')"><i class="fa fa-list"></i> Attendance</button>

@@ -3,19 +3,19 @@ include '../includes/session.php';
 include '../includes/conn.php';
 include_once '../includes/programs.php';
 
-// STRICT SECURITY CHECK: Only teachers, department heads, and admins can access this page.
-// Students are completely blocked and redirected away.
+// STRICT SECURITY CHECK: Teachers, department heads, admins, and students can access the meeting room.
 $role = strtoupper($user['user_group'] ?? '');
-if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD'])) {
+if (!in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD', 'STUDENT'])) {
     header('Location: ' . cenlearn_base_url() . '/dashboard');
     exit;
 }
+$isStudent = ($role === 'STUDENT');
 
 $tc = $conn->real_escape_string($user['user_code'] ?? '');
 $isDeptHead = in_array($role, ['ADMIN', 'SUPERADMIN', 'HEAD', 'DEPT_HEAD']);
-$userDept = $conn->real_escape_string($user['department'] ?? '');
-$initials = $user['initials'] ?? (strtoupper(substr($user['first_name'] ?? 'T',0,1).substr($user['last_name'] ?? 'U',0,1)) ?: 'TC');
-$displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: 'Teacher');
+$userDept = $conn->real_escape_string($user['department'] ?? ($user['program_code'] ?? ($isStudent ? 'Student' : 'Faculty')));
+$initials = $user['initials'] ?? (strtoupper(substr($user['first_name'] ?? ($isStudent ? 'S' : 'T'),0,1).substr($user['last_name'] ?? 'U',0,1)) ?: ($isStudent ? 'ST' : 'TC'));
+$displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ($isStudent ? 'Student' : 'Teacher'));
 
 // Auto-create teacher_meetings table if it does not exist (Self-healing & non-intrusive)
 @$conn->query("
@@ -94,8 +94,8 @@ if (isset($_GET['api'])) {
     $apiAction = $_GET['api'];
 
     if ($apiAction === 'create_instant') {
-        $title = trim($_POST['title'] ?? '') ?: 'Faculty Meeting - ' . date('M j, Y g:i A');
-        $dept = trim($_POST['department'] ?? '') ?: ($user['department'] ?? 'General Faculty');
+        $title = trim($_POST['title'] ?? '') ?: (($isStudent ? 'Study Session - ' : 'Faculty Meeting - ') . date('M j, Y g:i A'));
+        $dept = trim($_POST['department'] ?? '') ?: ($userDept ?: ($isStudent ? 'Student' : 'General Faculty'));
 
         // Pick an unused 6-digit numeric code
         $code = '';
@@ -163,6 +163,11 @@ if (isset($_GET['api'])) {
         if (empty($sched) && $status === 'scheduled') {
             echo json_encode(['success' => false, 'msg' => 'Please select both a scheduled date and time.']);
             exit;
+        }
+
+        // Strict schedule: If scheduled time is in the future, status MUST be 'scheduled'
+        if (!empty($sched) && strtotime($sched) > time()) {
+            $status = 'scheduled';
         }
 
         // Strict 6-digit validation
@@ -256,20 +261,20 @@ if (isset($_GET['api'])) {
         $code = $conn->real_escape_string(trim($_GET['meeting_code'] ?? ''));
         $myPeerId = $conn->real_escape_string(trim($_GET['peer_id'] ?? ''));
         if ($code) {
-            // Purge peers inactive for more than 60 seconds (prevents premature dropout during brief lag/tab switching)
-            $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 60 SECOND)");
+            // Purge peers inactive for more than 35 seconds
+            $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 35 SECOND)");
 
-            // Auto-end meeting ONLY after 2 hours of complete inactivity
+            // Auto-end meeting if no active peers remain (0 participants, 35s grace period)
             $conn->query("
                 UPDATE teacher_meetings tm 
                 SET tm.status = 'ended' 
                 WHERE tm.meeting_code = '$code' 
                   AND tm.status = 'active' 
-                  AND tm.created_at < (NOW() - INTERVAL 2 HOUR) 
+                  AND tm.created_at < (NOW() - INTERVAL 35 SECOND) 
                   AND NOT EXISTS (
                       SELECT 1 FROM teacher_meeting_peers tmp 
                       WHERE tmp.meeting_code = tm.meeting_code 
-                        AND tmp.last_seen >= (NOW() - INTERVAL 60 SECOND)
+                        AND tmp.last_seen >= (NOW() - INTERVAL 35 SECOND)
                   )
             ");
 
@@ -330,6 +335,14 @@ if (isset($_GET['api'])) {
         if ($code) {
             $cond = $myPeerId ? "meeting_code='$code' AND peer_id='$myPeerId'" : "meeting_code='$code' AND user_code='$tc'";
             $conn->query("DELETE FROM teacher_meeting_peers WHERE $cond");
+            // Purge stale peers
+            $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 35 SECOND)");
+            // If no active peers remain in this room, automatically end the meeting immediately
+            $chkRemain = $conn->query("SELECT COUNT(*) AS c FROM teacher_meeting_peers WHERE meeting_code='$code'");
+            $remRow = $chkRemain ? $chkRemain->fetch_assoc() : null;
+            if (!$remRow || intval($remRow['c']) === 0) {
+                $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='$code'");
+            }
         }
         echo json_encode(['success' => true]);
         exit;
@@ -404,7 +417,15 @@ if (!empty($currentRoomCode)) {
     $q = $conn->query("SELECT * FROM teacher_meetings WHERE meeting_code='$escCode' AND status IN ('active','scheduled') LIMIT 1");
     if ($q && $q->num_rows > 0) {
         $activeMeeting = $q->fetch_assoc();
-        // If scheduled, any participating faculty member joining activates the room
+        // Strict schedule check: If scheduled for future time, cannot start or join before schedule
+        if (!empty($activeMeeting['scheduled_at'])) {
+            $schedTs = strtotime($activeMeeting['scheduled_at']);
+            if ($schedTs > time()) {
+                header("Location: " . cenlearn_base_url() . "/meeting_room?err=early&sched=" . urlencode(date('M d, Y • g:i A', $schedTs)) . "&title=" . urlencode($activeMeeting['title']));
+                exit;
+            }
+        }
+        // If scheduled and scheduled time has arrived, activating the room
         if ($activeMeeting['status'] === 'scheduled') {
             $conn->query("UPDATE teacher_meetings SET status='active' WHERE id=" . intval($activeMeeting['id']));
             $activeMeeting['status'] = 'active';
@@ -412,23 +433,16 @@ if (!empty($currentRoomCode)) {
     } else {
         $endedQ = $conn->query("SELECT * FROM teacher_meetings WHERE meeting_code='$escCode' AND status='ended' LIMIT 1");
         if ($endedQ && $endedQ->num_rows > 0) {
-            $endedRow = $endedQ->fetch_assoc();
-            // Automatically reactivate ended meeting when faculty re-enters
-            $conn->query("UPDATE teacher_meetings SET status='active' WHERE id=" . intval($endedRow['id']));
-            $endedRow['status'] = 'active';
-            $activeMeeting = $endedRow;
+            header("Location: " . cenlearn_base_url() . "/meeting_room?ended=1");
+            exit;
         } else {
-            if (!$isDeptHead) {
-                header("Location: " . cenlearn_base_url() . "/meeting_room?notfound=" . urlencode($currentRoomCode));
-                exit;
-            }
             if (!preg_match('/^\d{6}$/', $currentRoomCode)) {
                 header("Location: " . cenlearn_base_url() . "/meeting_room?invalid=1");
                 exit;
             }
             $conn->query("DELETE FROM teacher_meetings WHERE meeting_code='$escCode' AND status='ended'");
-            $autoTitle = 'Faculty Room (' . htmlspecialchars($currentRoomCode) . ')';
-            $autoDept = $user['department'] ?? 'General Faculty';
+            $autoTitle = ($isStudent ? 'Meeting Room (' : 'Faculty Room (') . htmlspecialchars($currentRoomCode) . ')';
+            $autoDept = $userDept ?: ($isStudent ? 'Student' : 'General Faculty');
             $stmt = $conn->prepare("INSERT INTO teacher_meetings (meeting_code, title, host_teacher_code, host_name, department, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', NOW())");
             if ($stmt) {
                 $stmt->bind_param("sssss", $escCode, $autoTitle, $tc, $displayName, $autoDept);
@@ -467,16 +481,22 @@ $liveMeetings = [];
 $scheduledMeetings = [];
 $recentMeetings = [];
 
-// Auto-end stale abandoned meetings only after 2 hours of complete inactivity
+// 1. Any active meeting with future scheduled_at must stay 'scheduled'
+@$conn->query("UPDATE teacher_meetings SET status='scheduled' WHERE status='active' AND scheduled_at IS NOT NULL AND scheduled_at > NOW()");
+
+// 2. Purge peers inactive for more than 35 seconds
+@$conn->query("DELETE FROM teacher_meeting_peers WHERE last_seen < (NOW() - INTERVAL 35 SECOND)");
+
+// 3. Auto-end active meetings if no one is inside (0 active peers, grace period 35s after start)
 @$conn->query("
     UPDATE teacher_meetings tm 
     SET tm.status = 'ended' 
     WHERE tm.status = 'active' 
-      AND tm.created_at < (NOW() - INTERVAL 2 HOUR) 
+      AND tm.created_at < (NOW() - INTERVAL 35 SECOND) 
       AND NOT EXISTS (
           SELECT 1 FROM teacher_meeting_peers tmp 
           WHERE tmp.meeting_code = tm.meeting_code 
-            AND tmp.last_seen >= (NOW() - INTERVAL 60 SECOND)
+            AND tmp.last_seen >= (NOW() - INTERVAL 35 SECOND)
       )
 ");
 
@@ -1007,15 +1027,22 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       image-rendering: high-quality;
       transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
+    /* All camera videos (local self-view and all remote participants) are automatically mirrored for a natural, consistent selfie mirror perspective like Live Class */
+    .video-tile:not(.screen-tile) video,
     #localVideo {
       transform: scaleX(-1) translateZ(0) !important;
       -webkit-transform: scaleX(-1) translateZ(0) !important;
+      transition: transform 0.2s ease;
     }
+    /* Presentation, screen shares, and PowerPoint slides MUST NEVER be mirrored so text and slides remain 100% readable */
     #videoGrid.screen-mode .video-tile.screen-tile video,
     #localTile.screen-tile #localVideo,
     #localVideo.is-screen,
     .video-tile.screen-tile video,
-    .screen-stage-wrap video {
+    .screen-stage-wrap video,
+    .ppt-canvas-wrap canvas,
+    #pptCanvas,
+    #pptStreamingCanvas {
       transform: none !important;
       -webkit-transform: none !important;
       object-fit: contain !important;
@@ -1531,19 +1558,19 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       <div id="drawerChatPane" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
         <div class="lc-chat-banner">
           <i class="fa fa-lock"></i>
-          <span>Faculty Only: Messages are private to teachers in this session.</span>
+          <span>Meeting Chat: Messages are visible to participants in this session.</span>
         </div>
         <div class="lc-chat-messages" id="chatMessagesContainer">
           <div class="lc-chat-empty" id="chatEmptyState">
             <div class="lc-chat-empty-icon"><i class="fa fa-commenting-o"></i></div>
             <h4>No messages yet</h4>
-            <p>Send a message to collaborate with fellow teachers!</p>
+            <p>Send a message to collaborate with participants!</p>
           </div>
         </div>
         <div class="lc-chat-footer">
           <form id="chatForm" onsubmit="submitChatMessage(event)" style="display:flex;gap:8px;align-items:flex-end;width:100%;margin:0;">
             <div class="lc-chat-input-wrap">
-              <textarea id="chatInput" rows="1" placeholder="Send a message to faculty..." onkeydown="handleChatKeyDown(event)"></textarea>
+              <textarea id="chatInput" rows="1" placeholder="Send a message to meeting..." onkeydown="handleChatKeyDown(event)"></textarea>
             </div>
             <button type="submit" class="lc-chat-send-btn" id="btnSendChat" title="Send message">
               <i class="fa fa-paper-plane"></i>
@@ -1809,6 +1836,29 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     var safeId = (peerId === 'local' || peerId === MY_PEER_ID) ? 'localTile' : ('tile_' + peerId.replace(/[^a-zA-Z0-9_-]/g, '_'));
     var tile = document.getElementById(safeId);
     if(!tile) return;
+
+    var isPresentingStage = tile.classList.contains('screen-tile') ||
+                            tile.classList.contains('presenter-tile') ||
+                            (safeId === 'localTile' && ((activePptDeck && activePptDeck.active) || isSharingScreen)) ||
+                            (activePresenterPeerId && (activePresenterPeerId === peerId || ('tile_' + String(activePresenterPeerId).replace(/[^a-zA-Z0-9_-]/g, '_')) === safeId));
+
+    if(isPresentingStage){
+      tile.classList.remove('cam-off-state');
+      var av = tile.querySelector('.tile-avatar');
+      if(av) av.style.display = 'none';
+      var vid = tile.querySelector('video');
+      if(vid){
+        vid.style.display = 'block';
+        vid.style.visibility = 'visible';
+        vid.style.opacity = '1';
+        vid.style.pointerEvents = 'auto';
+        if(vid.srcObject && vid.paused){
+          vid.play().catch(function(){});
+        }
+      }
+      return;
+    }
+
     tile.classList.toggle('cam-off-state', !isOn);
     var vid = tile.querySelector('video');
     var av  = tile.querySelector('.tile-avatar');
@@ -2528,7 +2578,22 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     localStream.getVideoTracks().forEach(function(t){ t.enabled = isCamOn; });
 
     var btn = $('#btnCam');
-    setPeerCamState('local', isCamOn);
+    var isPresenting = !!((activePptDeck && activePptDeck.active) || isSharingScreen);
+
+    if(!isPresenting){
+      setPeerCamState('local', isCamOn);
+    } else {
+      var lVid = document.getElementById('localVideo');
+      if(lVid){
+        lVid.style.display = 'block';
+        lVid.style.visibility = 'visible';
+        lVid.style.opacity = '1';
+        if(lVid.srcObject && lVid.paused) lVid.play().catch(function(){});
+      }
+      var lAv = document.querySelector('#localTile .tile-avatar');
+      if(lAv) lAv.style.display = 'none';
+      if(typeof _pumpPptStreamFrames === 'function') _pumpPptStreamFrames(5);
+    }
 
     if(isCamOn){
       btn.removeClass('danger-off').addClass('on');
@@ -2862,11 +2927,17 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       if(localVid){
         localVid.srcObject = stream;
         localVid.classList.add('is-screen');
+        localVid.style.display = 'block';
+        localVid.style.visibility = 'visible';
+        localVid.style.opacity = '1';
+        if(localVid.paused) localVid.play().catch(function(){});
       }
     }
     _startPptKeepalive();
 
     $('#localTile').removeClass('cam-off-state').addClass('screen-tile presenter-tile');
+    var localAv = document.querySelector('#localTile .tile-avatar');
+    if(localAv) localAv.style.display = 'none';
     $('#btnScreen').addClass('on').attr('title', 'Stop PowerPoint Presentation');
 
     setScreenShareMode(true, 'local', MY_NAME);
@@ -3473,7 +3544,15 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
         presenterTile.classList.add('screen-tile', 'presenter-tile');
         presenterTile.classList.remove('cam-off-state');
         var pVid = presenterTile.querySelector('video');
-        if(pVid) pVid.classList.add('is-screen');
+        if(pVid){
+          pVid.classList.add('is-screen');
+          pVid.style.display = 'block';
+          pVid.style.visibility = 'visible';
+          pVid.style.opacity = '1';
+          if(pVid.srcObject && pVid.paused) pVid.play().catch(function(){});
+        }
+        var pAv = presenterTile.querySelector('.tile-avatar');
+        if(pAv) pAv.style.display = 'none';
         if(presenterTile.parentElement !== stageWrap){
           stageWrap.appendChild(presenterTile);
         }
@@ -4160,8 +4239,16 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     <p>Learning Management System</p>
   </div>
   <nav class="sb-nav">
-    <div class="sb-section">Teacher Menu</div>
+    <div class="sb-section"><?php echo $isStudent ? 'Student Menu' : 'Teacher Menu'; ?></div>
     <ul>
+      <?php if($isStudent): ?>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li class="active"><a href="<?php echo cenlearn_base_url(); ?>/meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
+      <li><a href="<?php echo cenlearn_base_url(); ?>/grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
+      <?php else: ?>
       <li><a href="<?php echo cenlearn_base_url(); ?>/dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="<?php echo cenlearn_base_url(); ?>/classes"><i class="fa fa-book"></i> Classes</a></li>
       <li><a href="<?php echo cenlearn_base_url(); ?>/quizzes"><i class="fa fa-question-circle"></i> Quizzes</a></li>
@@ -4171,6 +4258,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       <li><a href="<?php echo cenlearn_base_url(); ?>/class_record"><i class="fa fa-table"></i> Class Record</a></li>
       <li><a href="<?php echo cenlearn_base_url(); ?>/subject_repository"><i class="fa fa-archive"></i> Subject Repository</a></li>
       <li class="active"><a href="<?php echo cenlearn_base_url(); ?>/meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
+      <?php endif; ?>
     </ul>
     <?php if(strtoupper($user['user_group'] ?? '') === 'ADMIN'): ?>
     <div class="sb-section" style="margin-top:16px;color:#fcd34d;"><i class="fa fa-shield"></i> Department Head</div>
@@ -4188,7 +4276,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       <div class="sb-av"><?php echo htmlspecialchars($initials); ?></div>
       <div class="sb-meta">
         <strong><?php echo htmlspecialchars($displayName); ?></strong>
-        <span><?php echo (strtoupper($user['user_group'] ?? '') === 'ADMIN') ? 'Department Head' : 'Teacher'; ?></span>
+        <span><?php echo $isStudent ? 'Student' : ((strtoupper($user['user_group'] ?? '') === 'ADMIN') ? 'Department Head' : 'Teacher'); ?></span>
       </div>
     </div>
     <a href="<?php echo cenlearn_base_url(); ?>/logout" class="sb-out" title="Sign Out"><i class="fa fa-sign-out"></i></a>
@@ -4204,13 +4292,13 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
         <i class="fa fa-bars"></i>
       </button>
       <div class="td-topbar-title">
-        <h3><i class="fa fa-video-camera text-success"></i> Faculty Meeting Room</h3>
-        <p>Private virtual conference space — Teachers &amp; Faculty Staff only</p>
+        <h3><i class="fa fa-video-camera text-success"></i> <?php echo $isStudent ? 'Student Meeting Room' : 'Faculty Meeting Room'; ?></h3>
+        <p><?php echo $isStudent ? 'Virtual collaboration and study room session — No AI, pure meeting space' : 'Private virtual conference space — Teachers &amp; Faculty Staff only'; ?></p>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span class="badge" style="background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:5px 10px;border-radius:99px;">
-        <i class="fa fa-lock"></i> Faculty Only • No Students
+        <i class="fa fa-video-camera"></i> <?php echo $isStudent ? 'Meeting Room • Direct Session' : 'Faculty Only • No Students'; ?>
       </span>
       <button type="button" class="btn-green-sm" onclick="startInstantMeeting()">
         <i class="fa fa-bolt"></i> Instant Meeting
@@ -4220,6 +4308,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
   <div class="td-content">
 
+    <?php if($isStudent): ?>
+    <div class="fm-privacy-notice" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;">
+      <i class="fa fa-users" style="color:#16a34a;"></i>
+      <div>
+        <strong>Virtual Meeting Room Session:</strong> Create an instant room or enter a 6-digit meeting code to collaborate with your classmates and teachers. This session is pure video, audio, screen share, and PowerPoint with <strong>zero AI detection</strong>.
+      </div>
+    </div>
+    <?php else: ?>
     <!-- Security Isolation Notice -->
     <div class="fm-privacy-notice">
       <i class="fa fa-shield"></i>
@@ -4227,6 +4323,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
         <strong>Private Faculty Collaboration Area:</strong> This meeting room is exclusive to teachers, instructors, and department heads. Students cannot see this page, receive invitations, or join any meeting hosted here.
       </div>
     </div>
+    <?php endif; ?>
 
     <?php 
     $endedParam = trim($_GET['ended'] ?? '');
@@ -4259,6 +4356,15 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     </div>
     <?php endif; ?>
 
+    <?php if(isset($_GET['err']) && $_GET['err'] === 'early'): ?>
+    <div class="alert alert-warning" style="border-radius:10px;background:#fef3c7;color:#92400e;border:1.5px solid #fde68a;padding:12px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px;">
+      <i class="fa fa-clock-o" style="font-size:22px;color:#d97706;"></i>
+      <div>
+        <strong>Schedule Restricted:</strong> This session is scheduled for <strong><?php echo htmlspecialchars($_GET['sched'] ?? 'a future time'); ?></strong><?php if(!empty($_GET['title'])): ?> (<em><?php echo htmlspecialchars($_GET['title']); ?></em>)<?php endif; ?>. You cannot start or join this meeting before the scheduled time.
+      </div>
+    </div>
+    <?php endif; ?>
+
     <?php if(isset($_GET['invalid'])): ?>
     <div class="alert alert-danger" style="border-radius:10px;background:#fee2e2;color:#dc2626;border:1px solid #fecaca;padding:12px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px;">
       <i class="fa fa-exclamation-triangle" style="font-size:20px;"></i>
@@ -4271,9 +4377,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     <!-- Hero Card -->
     <div class="fm-hero">
       <i class="fa fa-video-camera fm-hero-bg"></i>
-      <div class="fm-hero-badge"><i class="fa fa-lock"></i> Faculty &amp; Staff Only</div>
-      <h2>Faculty Video Conference &amp; Lounge</h2>
-      <p>Host instant video meetings with fellow educators, hold department planning sessions, or collaborate on curriculum without student interruptions.</p>
+      <div class="fm-hero-badge"><i class="fa fa-users"></i> <?php echo $isStudent ? 'Student Collaboration &amp; Study' : 'Faculty &amp; Staff Only'; ?></div>
+      <h2><?php echo $isStudent ? 'Student Meeting Room &amp; Study Lounge' : 'Faculty Video Conference &amp; Lounge'; ?></h2>
+      <p><?php echo $isStudent ? 'Start an instant video meeting with classmates, practice presentations, hold study groups, or join scheduled sessions with zero AI surveillance.' : 'Host instant video meetings with fellow educators, hold department planning sessions, or collaborate on curriculum without student interruptions.'; ?></p>
       
       <div class="fm-hero-actions">
         <button type="button" class="btn-fm-primary" onclick="startInstantMeeting()">
@@ -4397,23 +4503,38 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             <?php endif; ?>
           </div>
           <div class="fm-card-actions">
+            <?php 
+              $isFuture = (!empty($sm['scheduled_at']) && strtotime($sm['scheduled_at']) > time());
+            ?>
             <?php if($isMyMeeting): ?>
-            <a href="<?php echo cenlearn_base_url(); ?>/meeting_room?code=<?php echo urlencode($sm['meeting_code']); ?>" class="btn-join-room">
-              <i class="fa fa-play"></i> Start Session
-            </a>
-            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingCode('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Code" style="padding:7px 11px;">
-              <i class="fa fa-clone"></i>
-            </button>
-            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
-              <i class="fa fa-link"></i>
-            </button>
-            <button class="btn btn-default btn-sm text-danger" onclick="deleteThisMeeting('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Cancel / Delete" style="padding:7px 11px;">
-              <i class="fa fa-trash"></i>
-            </button>
+              <?php if($isFuture): ?>
+              <button type="button" class="btn btn-default btn-sm" disabled style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;cursor:not-allowed;font-weight:700;padding:8px 14px;" title="Cannot start before scheduled time">
+                <i class="fa fa-lock text-muted"></i> Starts <?php echo date('g:i A', strtotime($sm['scheduled_at'])); ?>
+              </button>
+              <?php else: ?>
+              <a href="<?php echo cenlearn_base_url(); ?>/meeting_room?code=<?php echo urlencode($sm['meeting_code']); ?>" class="btn-join-room">
+                <i class="fa fa-play"></i> Start Session
+              </a>
+              <?php endif; ?>
+              <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingCode('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Code" style="padding:7px 11px;">
+                <i class="fa fa-clone"></i>
+              </button>
+              <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
+                <i class="fa fa-link"></i>
+              </button>
+              <button class="btn btn-default btn-sm text-danger" onclick="deleteThisMeeting('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Cancel / Delete" style="padding:7px 11px;">
+                <i class="fa fa-trash"></i>
+              </button>
             <?php else: ?>
-            <button type="button" class="btn-join-room" style="background:linear-gradient(135deg,#0284c7,#0369a1);" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($sm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($sm['host_name'])); ?>', '<?php echo htmlspecialchars($sm['meeting_code']); ?>')">
-              <i class="fa fa-key"></i> Enter Code to Join
-            </button>
+              <?php if($isFuture): ?>
+              <button type="button" class="btn btn-default btn-sm" disabled style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;cursor:not-allowed;font-weight:700;padding:8px 14px;" title="Cannot join before scheduled time">
+                <i class="fa fa-lock text-muted"></i> Starts <?php echo date('g:i A', strtotime($sm['scheduled_at'])); ?>
+              </button>
+              <?php else: ?>
+              <button type="button" class="btn-join-room" style="background:linear-gradient(135deg,#0284c7,#0369a1);" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($sm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($sm['host_name'])); ?>', '<?php echo htmlspecialchars($sm['meeting_code']); ?>')">
+                <i class="fa fa-key"></i> Enter Code to Join
+              </button>
+              <?php endif; ?>
             <?php endif; ?>
           </div>
         </div>
@@ -4710,6 +4831,16 @@ function submitFacultySchedule(startImmediately){
       'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca', 'display': 'block'
     }).text('Please select both a scheduled date and time.').show();
     return;
+  }
+
+  if(startImmediately){
+    var schedMs = new Date(dayVal + 'T' + timeVal).getTime();
+    if(schedMs > (Date.now() + 60000)){
+      $('#schedMeetingAlert').removeClass('alert-success').addClass('alert-danger').css({
+        'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca', 'display': 'block'
+      }).text('This meeting is scheduled for a future time. Sessions cannot be started before the scheduled time. Please click "Save Schedule" instead.').show();
+      return;
+    }
   }
 
   var selectedTeachers = [];

@@ -139,7 +139,9 @@ $sharedRoutes = [
     'student_record_data'     => 'system/shared/student_record_data.php',
     'topic_analytics_handler' => 'system/shared/topic_analytics_handler.php',
     'analytics_engine'        => 'system/shared/analytics_engine.php',
-    'question_bank_handler'   => 'system/shared/question_bank_handler.php'
+    'question_bank_handler'   => 'system/shared/question_bank_handler.php',
+    'meeting_room'            => 'system/teacher/meeting_room.php',
+    'teacher_meeting'         => 'system/teacher/meeting_room.php'
 ];
 
 if (isset($sharedRoutes[$cleanPath])) {
@@ -206,9 +208,7 @@ $teacherOnlyRoutes = [
     'question_bank'      => 'system/teacher/question_bank.php',
     'sync_subjects'      => 'system/teacher/sync_subjects.php',
     'technopal_refresh'  => 'system/teacher/technopal_refresh.php',
-    'student_study_plan' => 'system/teacher/student_study_plan.php',
-    'meeting_room'       => 'system/teacher/meeting_room.php',
-    'teacher_meeting'    => 'system/teacher/meeting_room.php'
+    'student_study_plan' => 'system/teacher/student_study_plan.php'
 ];
 
 if (isset($teacherOnlyRoutes[$cleanPath])) {

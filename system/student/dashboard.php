@@ -528,6 +528,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
     <ul>
       <li class="active"><a href="dashboard"><i class="fa fa-th-large"></i> Dashboard</a></li>
       <li><a href="classes"><i class="fa fa-book"></i> My Classes</a></li>
+      <li><a href="meeting_room"><i class="fa fa-video-camera"></i> Meeting Room</a></li>
       <li><a href="quizzes"><i class="fa fa-question-circle"></i> My Quizzes</a></li>
       <li><a href="study_plan_history"><i class="fa fa-history"></i> Study Plan History</a></li>
       <li><a href="grades"><i class="fa fa-bar-chart"></i> Grades</a></li>
@@ -659,7 +660,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             <div style="font-weight:800;font-size:13.5px;color:#0f172a;"><?php echo htmlspecialchars($us['title'] ?: 'Live Class'); ?></div>
             <div style="font-size:11.5px;color:#64748b;margin-top:2px;"><i class="fa fa-book"></i> <?php echo htmlspecialchars($us['class_name']); ?></div>
           </div>
-          <a href="live_class?id=<?php echo $us['class_id']; ?>" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+          <a href="class_view?id=<?php echo $us['class_id']; ?>&tab=online" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
             <i class="fa fa-calendar-check-o"></i> View
           </a>
         </div>
