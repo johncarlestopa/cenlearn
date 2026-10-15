@@ -94,10 +94,6 @@ if (isset($_GET['api'])) {
     $apiAction = $_GET['api'];
 
     if ($apiAction === 'create_instant') {
-        if (!$isDeptHead) {
-            echo json_encode(['success' => false, 'msg' => 'Teachers cannot start meeting sessions. Only Department Heads can start meetings.']);
-            exit;
-        }
         $title = trim($_POST['title'] ?? '') ?: 'Faculty Meeting - ' . date('M j, Y g:i A');
         $dept = trim($_POST['department'] ?? '') ?: ($user['department'] ?? 'General Faculty');
 
@@ -144,11 +140,6 @@ if (isset($_GET['api'])) {
             exit;
         }
 
-        // Regular teachers cannot start immediately with status='active'
-        if (!$isDeptHead && (isset($_POST['status']) && $_POST['status'] === 'active')) {
-            echo json_encode(['success' => false, 'msg' => 'Teachers cannot start meeting sessions immediately. Teachers can only schedule meetings for later.']);
-            exit;
-        }
         $title = trim($_POST['title'] ?? '');
         $desc = trim($_POST['description'] ?? '');
         $dept = trim($_POST['department'] ?? '') ?: ($user['department'] ?? 'General Faculty');
@@ -265,15 +256,22 @@ if (isset($_GET['api'])) {
         $code = $conn->real_escape_string(trim($_GET['meeting_code'] ?? ''));
         $myPeerId = $conn->real_escape_string(trim($_GET['peer_id'] ?? ''));
         if ($code) {
-            // Purge peers inactive for more than 15 seconds
-            $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 15 SECOND)");
+            // Purge peers inactive for more than 60 seconds (prevents premature dropout during brief lag/tab switching)
+            $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 60 SECOND)");
 
-            // Auto-end meeting if no active teachers remain in meeting (after initial 25s grace period)
-            $remQ = $conn->query("SELECT COUNT(*) AS c FROM teacher_meeting_peers WHERE meeting_code='$code'");
-            $remC = ($remQ) ? intval($remQ->fetch_assoc()['c'] ?? 0) : 0;
-            if ($remC === 0) {
-                $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='$code' AND status='active' AND created_at < (NOW() - INTERVAL 25 SECOND)");
-            }
+            // Auto-end meeting ONLY after 2 hours of complete inactivity
+            $conn->query("
+                UPDATE teacher_meetings tm 
+                SET tm.status = 'ended' 
+                WHERE tm.meeting_code = '$code' 
+                  AND tm.status = 'active' 
+                  AND tm.created_at < (NOW() - INTERVAL 2 HOUR) 
+                  AND NOT EXISTS (
+                      SELECT 1 FROM teacher_meeting_peers tmp 
+                      WHERE tmp.meeting_code = tm.meeting_code 
+                        AND tmp.last_seen >= (NOW() - INTERVAL 60 SECOND)
+                  )
+            ");
 
             $mChk = $conn->query("SELECT status FROM teacher_meetings WHERE meeting_code='$code' LIMIT 1");
             $mRow = $mChk ? $mChk->fetch_assoc() : null;
@@ -314,13 +312,6 @@ if (isset($_GET['api'])) {
             $cond = $myPeerId ? "meeting_code='$code' AND peer_id='$myPeerId'" : "meeting_code='$code' AND user_code='$tc'";
             $conn->query("UPDATE teacher_meeting_peers SET " . implode(', ', $sets) . " WHERE $cond");
 
-            // Auto-end meeting if no active teachers remain in meeting (after initial 25s grace period)
-            $remQ = $conn->query("SELECT COUNT(*) AS c FROM teacher_meeting_peers WHERE meeting_code='$code'");
-            $remC = ($remQ) ? intval($remQ->fetch_assoc()['c'] ?? 0) : 0;
-            if ($remC === 0) {
-                $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='$code' AND status='active' AND created_at < (NOW() - INTERVAL 25 SECOND)");
-            }
-
             $mChk = $conn->query("SELECT status FROM teacher_meetings WHERE meeting_code='$code' LIMIT 1");
             $mRow = $mChk ? $mChk->fetch_assoc() : null;
             $isEnded = ($mRow && $mRow['status'] === 'ended');
@@ -339,13 +330,6 @@ if (isset($_GET['api'])) {
         if ($code) {
             $cond = $myPeerId ? "meeting_code='$code' AND peer_id='$myPeerId'" : "meeting_code='$code' AND user_code='$tc'";
             $conn->query("DELETE FROM teacher_meeting_peers WHERE $cond");
-
-            // Auto-end meeting immediately if all teachers have left the session
-            $remQ = $conn->query("SELECT COUNT(*) AS c FROM teacher_meeting_peers WHERE meeting_code='$code'");
-            $remC = ($remQ) ? intval($remQ->fetch_assoc()['c'] ?? 0) : 0;
-            if ($remC === 0) {
-                $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='$code' AND status='active'");
-            }
         }
         echo json_encode(['success' => true]);
         exit;
@@ -360,8 +344,9 @@ if (isset($_GET['api'])) {
             if ($stmt) {
                 $stmt->bind_param("ssss", $code, $tc, $displayName, $msg);
                 $stmt->execute();
+                $insertedId = $stmt->insert_id;
                 $stmt->close();
-                echo json_encode(['success' => true]);
+                echo json_encode(['success' => true, 'id' => $insertedId]);
             } else {
                 echo json_encode(['success' => false, 'msg' => 'Could not save message']);
             }
@@ -389,9 +374,19 @@ if (isset($_GET['api'])) {
         exit;
     }
 
-    // ── WebRTC: Dynamic STUN / TURN ICE Servers ──
+    // ── WebRTC: Dynamic STUN / TURN ICE Servers with Cross-Network Relays ──
     if ($apiAction === 'get_ice_servers') {
-        $ice = cenlearn_get_live_ice_servers();
+        $ice = cenlearn_get_live_ice_servers() ?: [];
+        $ice[] = [
+            'urls' => [
+                'turn:openrelay.metered.ca:80',
+                'turn:openrelay.metered.ca:443',
+                'turn:openrelay.metered.ca:443?transport=tcp',
+                'turns:openrelay.metered.ca:443?transport=tcp'
+            ],
+            'username' => 'openrelay',
+            'credential' => 'openrelay'
+        ];
         echo json_encode(['success' => true, 'iceServers' => $ice]);
         exit;
     }
@@ -409,20 +404,19 @@ if (!empty($currentRoomCode)) {
     $q = $conn->query("SELECT * FROM teacher_meetings WHERE meeting_code='$escCode' AND status IN ('active','scheduled') LIMIT 1");
     if ($q && $q->num_rows > 0) {
         $activeMeeting = $q->fetch_assoc();
+        // If scheduled, any participating faculty member joining activates the room
         if ($activeMeeting['status'] === 'scheduled') {
-            if ($isDeptHead || strcasecmp($activeMeeting['host_teacher_code'] ?? '', $tc) === 0) {
-                $conn->query("UPDATE teacher_meetings SET status='active' WHERE id=" . intval($activeMeeting['id']));
-                $activeMeeting['status'] = 'active';
-            } else {
-                header("Location: " . cenlearn_base_url() . "/meeting_room?notstarted=" . urlencode($currentRoomCode));
-                exit;
-            }
+            $conn->query("UPDATE teacher_meetings SET status='active' WHERE id=" . intval($activeMeeting['id']));
+            $activeMeeting['status'] = 'active';
         }
     } else {
         $endedQ = $conn->query("SELECT * FROM teacher_meetings WHERE meeting_code='$escCode' AND status='ended' LIMIT 1");
         if ($endedQ && $endedQ->num_rows > 0) {
-            header("Location: " . cenlearn_base_url() . "/meeting_room?ended=" . urlencode($currentRoomCode));
-            exit;
+            $endedRow = $endedQ->fetch_assoc();
+            // Automatically reactivate ended meeting when faculty re-enters
+            $conn->query("UPDATE teacher_meetings SET status='active' WHERE id=" . intval($endedRow['id']));
+            $endedRow['status'] = 'active';
+            $activeMeeting = $endedRow;
         } else {
             if (!$isDeptHead) {
                 header("Location: " . cenlearn_base_url() . "/meeting_room?notfound=" . urlencode($currentRoomCode));
@@ -473,16 +467,16 @@ $liveMeetings = [];
 $scheduledMeetings = [];
 $recentMeetings = [];
 
-// Auto-end active meetings if no teachers remain connected (grace period 25s)
+// Auto-end stale abandoned meetings only after 2 hours of complete inactivity
 @$conn->query("
     UPDATE teacher_meetings tm 
     SET tm.status = 'ended' 
     WHERE tm.status = 'active' 
-      AND tm.created_at < (NOW() - INTERVAL 25 SECOND) 
+      AND tm.created_at < (NOW() - INTERVAL 2 HOUR) 
       AND NOT EXISTS (
           SELECT 1 FROM teacher_meeting_peers tmp 
           WHERE tmp.meeting_code = tm.meeting_code 
-            AND tmp.last_seen >= (NOW() - INTERVAL 15 SECOND)
+            AND tmp.last_seen >= (NOW() - INTERVAL 60 SECOND)
       )
 ");
 
@@ -593,50 +587,383 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       margin: 0 auto; width: 100%;
     }
 
-    /* Screen Share Mode */
+    /* ── Screen share / PowerPoint presentation mode layout (Online Class Style) ── */
     #videoGrid.screen-mode {
       display: flex !important;
       flex-direction: row !important;
-      gap: 10px !important;
-      padding: 12px !important;
+      gap: 12px !important;
+      padding: 12px 14px !important;
+      overflow: hidden !important;
       align-items: stretch !important;
       justify-content: stretch !important;
+      width: 100% !important;
+      height: calc(100vh - 56px) !important;
+      max-width: 100% !important;
     }
+    
+    /* Screen / PowerPoint Main Stage Container */
     .screen-stage-wrap {
-      flex: 1 1 76%; height: 100%; display: flex; flex-direction: column;
-      position: relative; min-width: 300px;
+      flex: 1 1 0% !important;
+      height: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      position: relative !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      border-radius: 14px !important;
+      transition: flex 0.25s cubic-bezier(0.25, 1, 0.5, 1), width 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+      touch-action: pan-y pinch-zoom;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    .screen-stage-wrap .video-tile.screen-tile {
-      width: 100% !important; height: 100% !important;
-      border-color: #10b981 !important; border-radius: 14px;
-      box-shadow: 0 8px 30px rgba(0,0,0,.6); flex: 1;
+
+    /* Floating Expand / Theater Mode Button at Top-Center (Matches Picture 1!) */
+    .stage-theater-btn {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
+    .stage-theater-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #38bdf8;
+      transform: translateX(-50%) scale(1.08);
+    }
+    .stage-theater-btn:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+
+    /* Smooth swipe cue indicator (Centered, never blocking buttons) */
+    .swipe-indicator-cue {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      padding: 7px 20px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .swipe-indicator-cue.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Theater Mode: full stage 100% */
+    #videoGrid.screen-mode.theater-mode .screen-students-wrap {
+      display: none !important;
+      width: 0 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #videoGrid.screen-mode.theater-mode .screen-stage-wrap {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    
+    /* Screen tile styling inside stage wrapper - Fixed sleek subtle border for PowerPoint presentation */
+    #videoGrid.screen-mode .screen-tile,
+    .screen-stage-wrap .video-tile.screen-tile,
+    .video-tile.screen-tile {
+      width: 100% !important;
+      height: 100% !important;
+      max-height: 100% !important;
+      aspect-ratio: auto !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important; /* Clean subtle border, NO bright green outline */
+      background: #060a14 !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65) !important;
+      border-radius: 14px !important;
+      flex: 1 1 100% !important;
+      position: relative !important;
+      overflow: hidden !important;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    /* Presentation streams preserve full 16:9 slide without cropping */
+    #videoGrid.screen-mode .video-tile.screen-tile video,
+    .screen-stage-wrap .video-tile.screen-tile video,
+    #localTile.screen-tile #localVideo,
+    #localVideo.is-screen,
+    .video-tile.screen-tile video,
     .screen-stage-wrap video {
-      object-fit: contain !important; background: #050811 !important;
-      transform: none !important; -webkit-transform: none !important;
+      transform: none !important;
+      -webkit-transform: none !important;
+      object-fit: contain !important;
+      background: #050811 !important;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 12px !important;
+      pointer-events: auto !important;
     }
+    
+    /* Faculty Participant Videos Side Column (Supports 50+ Teachers Seamlessly) */
     .screen-students-wrap {
-      flex: 0 0 240px; height: 100%; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 10px;
+      flex: 0 0 240px !important;
+      width: 240px !important;
+      height: 100% !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 10px !important;
+      padding-right: 4px !important;
+      min-width: 180px !important;
+      transition: all 0.2s ease;
+    }
+    .screen-students-wrap::-webkit-scrollbar {
+      width: 6px;
+    }
+    .screen-students-wrap::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 4px;
+    }
+    .screen-students-wrap::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    .screen-students-wrap::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.5);
+    }
+    .screen-students-wrap:empty {
+      display: none !important;
+      width: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
     }
     .screen-students-wrap .video-tile {
-      width: 100% !important; height: auto !important;
-      aspect-ratio: 16/9 !important; flex-shrink: 0;
+      width: 100% !important;
+      height: 135px !important;
+      min-height: 135px !important;
+      aspect-ratio: 16 / 9 !important;
+      flex-shrink: 0 !important;
+      border-radius: 10px !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      background: #0b1120 !important;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
+    .screen-students-wrap .video-tile:hover {
+      border-color: rgba(56, 189, 248, 0.4) !important;
+      transform: translateY(-1px);
+    }
+
+    /* Presentation header badges and controls - screen presenter badge erased so only slide counter is shown */
     .screen-badge {
-      position: absolute; top: 10px; left: 12px; z-index: 5;
-      background: rgba(16,185,129,.9); color: #fff;
-      padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(6px);
+      display: none !important;
     }
     .screen-stop-btn {
-      position: absolute; top: 10px; right: 12px; z-index: 5;
-      background: rgba(239,68,68,.9); color: #fff;
-      padding: 4px 11px; border-radius: 99px; font-size: 11px; font-weight: 700;
-      border: none; cursor: pointer; display: flex; align-items: center; gap: 5px;
-      backdrop-filter: blur(6px); transition: background .15s;
+      position: absolute; top: 12px; right: 14px; z-index: 10;
+      background: rgba(239, 68, 68, 0.92); color: #fff;
+      padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      backdrop-filter: blur(8px); transition: all .15s;
+      box-shadow: 0 4px 14px rgba(0,0,0,.45);
     }
-    .screen-stop-btn:hover { background: #ef4444; }
+    .screen-stop-btn:hover { background: #dc2626; transform: scale(1.04); }
+
+    /* Presenter Slide Navigation Arrows (Only active and visible for the presenter) */
+    .stage-slide-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 35 !important;
+      background: rgba(15, 23, 42, 0.85) !important;
+      backdrop-filter: blur(14px) !important;
+      -webkit-backdrop-filter: blur(14px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      color: #38bdf8 !important;
+      width: 48px !important;
+      height: 74px !important;
+      border-radius: 14px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      cursor: pointer !important;
+      font-size: 22px !important;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65) !important;
+      opacity: 0.88 !important;
+      pointer-events: auto !important;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    .stage-slide-nav-btn:hover {
+      opacity: 1 !important;
+      background: rgba(2, 132, 199, 0.95) !important;
+      border-color: #38bdf8 !important;
+      color: #ffffff !important;
+      transform: translateY(-50%) scale(1.1) !important;
+      box-shadow: 0 8px 28px rgba(56, 189, 248, 0.5) !important;
+    }
+    .stage-slide-nav-btn:active {
+      transform: translateY(-50%) scale(0.95) !important;
+    }
+    .stage-slide-nav-btn.nav-prev { left: 16px !important; }
+    .stage-slide-nav-btn.nav-next { right: 16px !important; }
+
+    /* Stage PowerPoint Controls & Slide Counter (Open PowerPoint hidden per user request) */
+    .stage-ppt-open-btn {
+      display: none !important;
+    }
+    .stage-slide-counter {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      z-index: 36 !important;
+      background: rgba(15, 23, 42, 0.9) !important;
+      border: 1px solid rgba(56, 189, 248, 0.45) !important;
+      color: #38bdf8 !important;
+      padding: 6px 14px !important;
+      border-radius: 99px !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      display: none !important;
+      align-items: center !important;
+      gap: 6px !important;
+      backdrop-filter: blur(10px) !important;
+      box-shadow: 0 4px 14px rgba(0,0,0,.45) !important;
+      user-select: none !important;
+    }
+    .stage-slide-counter.show {
+      display: flex !important;
+    }
+    .stage-ppt-prompt {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 40 !important;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(249, 115, 22, 0.5);
+      color: #fed7aa;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      backdrop-filter: blur(12px);
+      pointer-events: auto;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stage-ppt-prompt.show {
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    .ppt-interactive-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      display: none;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-color: #050811;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ppt-interactive-layer.active {
+      display: block;
+    }
+
+
+    /* Locked Screen Share Button when another faculty member is presenting */
+    #btnScreen.locked-by-peer {
+      opacity: 0.45 !important;
+      cursor: not-allowed !important;
+      position: relative;
+    }
+    #btnScreen.locked-by-peer::after {
+      content: '\f023';
+      font-family: FontAwesome;
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      background: #f59e0b;
+      color: #0f172a;
+      font-size: 9px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+
+    /* Hide any floating meeting code / Faculty Room badge when in screen share mode */
+    body.in-call .floating-meeting-code.screen-hidden,
+    #videoGrid.screen-mode ~ .floating-meeting-code {
+      display: none !important;
+    }
+
+    /* Responsive Mobile & Tablet (< 900px) */
+    @media (max-width: 900px) {
+      #videoGrid.screen-mode {
+        flex-direction: column !important;
+        gap: 8px !important;
+        padding: 8px !important;
+      }
+      .screen-stage-wrap {
+        flex: 1 1 72% !important;
+        width: 100% !important;
+        min-height: 220px !important;
+      }
+      .screen-students-wrap {
+        flex: 0 0 95px !important;
+        width: 100% !important;
+        height: 95px !important;
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        padding-right: 0 !important;
+        min-width: 0 !important;
+      }
+      .screen-students-wrap .video-tile {
+        width: 145px !important;
+        height: 100% !important;
+        flex-shrink: 0 !important;
+      }
+    }
 
     /* Video Tile */
     .video-tile {
@@ -684,11 +1011,15 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       transform: scaleX(-1) translateZ(0) !important;
       -webkit-transform: scaleX(-1) translateZ(0) !important;
     }
+    #videoGrid.screen-mode .video-tile.screen-tile video,
+    #localTile.screen-tile #localVideo,
+    #localVideo.is-screen,
     .video-tile.screen-tile video,
     .screen-stage-wrap video {
       transform: none !important;
       -webkit-transform: none !important;
       object-fit: contain !important;
+      background: #050811 !important;
     }
 
     /* Highly Accurate Speaking Indicator (Cyan Glowing Border & Pulse) */
@@ -723,6 +1054,8 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
     .video-tile.cam-off-state .tile-avatar { display: flex !important; }
     .video-tile.cam-off-state video { display: none !important; opacity: 0; pointer-events: none; }
+    /* Automatically hide bottom name badge (picture 2) when camera is off for teachers and students */
+    .video-tile.cam-off-state .tile-label { display: none !important; }
     .tile-avatar .av-ring {
       width: 72px; height: 72px; border-radius: 50%;
       background: linear-gradient(135deg, #10b981, #059669);
@@ -1112,11 +1445,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
   <div id="lcToast"></div>
 
   <!-- Floating Meeting Code Pill for Teachers to Join & Copy (Top-Left) -->
-  <div class="floating-meeting-code" onclick="copyMeetingCode('<?php echo htmlspecialchars($activeMeeting['meeting_code']); ?>')" title="Click to copy 6-digit meeting code">
+  <?php $isHostOrHead = ($isDeptHead || strcasecmp($activeMeeting['host_teacher_code'] ?? '', $tc) === 0); ?>
+  <?php if($isHostOrHead): ?>
+  <div class="floating-meeting-code" id="floatingMeetingCodePill" onclick="copyMeetingCode('<?php echo htmlspecialchars($activeMeeting['meeting_code']); ?>')" title="Click to copy 6-digit meeting code">
     <i class="fa fa-key"></i>
     <span class="code-num"><?php echo htmlspecialchars($activeMeeting['meeting_code']); ?></span>
     <span class="code-copy-btn"><i class="fa fa-clone"></i> Copy Code</span>
   </div>
+  <?php endif; ?>
 
   <!-- In-Call Main Area (Full Viewport Height) -->
   <div class="lc-main" id="lcMain">
@@ -1139,15 +1475,6 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       </div>
     </div>
 
-    <!-- Screen Share Stage Structure (Used in screen-mode) -->
-    <div id="screenStageWrap" class="screen-stage-wrap" style="display:none;">
-      <div class="video-tile screen-tile" id="screenTile">
-        <video id="screenVideo" autoplay playsinline></video>
-        <div class="screen-badge"><i class="fa fa-desktop"></i> Screen Share</div>
-        <button type="button" class="screen-stop-btn" onclick="stopScreenShare()"><i class="fa fa-stop"></i> Stop Share</button>
-      </div>
-    </div>
-    <div id="screenParticipantsWrap" class="screen-students-wrap" style="display:none;"></div>
 
     <!-- Bottom Controls Dock Bar -->
     <div id="lcControls" class="show">
@@ -1169,9 +1496,11 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           <i class="fa fa-users" style="color:#34d399;"></i>
           <span id="rosterCountBadge" style="position:absolute;top:-4px;right:-4px;background:#059669;color:#fff;font-size:9px;font-weight:800;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:10px;padding:0 3px;">1</span>
         </button>
+        <?php if($isHostOrHead): ?>
         <button type="button" class="ctrl-btn" id="btnCopyCode" onclick="copyMeetingLink('<?php echo htmlspecialchars($activeMeeting['meeting_code']); ?>')" title="Copy Meeting Link">
           <i class="fa fa-link" style="color:#a78bfa;"></i>
         </button>
+        <?php endif; ?>
         <button type="button" class="ctrl-btn end" id="btnLeave" onclick="leaveFacultyMeeting()" title="Leave Meeting">
           <i class="fa fa-phone" style="font-size:15px;"></i>
         </button>
@@ -1237,8 +1566,64 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
   </div><!-- /.lc-main -->
 
+  <!-- PowerPoint / Presentation Share Chooser Modal -->
+  <div class="modal fade" id="presentationChoiceModal" tabindex="-1" role="dialog" style="z-index: 10005;">
+    <div class="modal-dialog" style="max-width: 480px; margin-top: 12vh;">
+      <div class="modal-content" style="background: #0f172a; border: 1px solid #334155; border-radius: 16px; color: #f8fafc; overflow: hidden; box-shadow: 0 20px 45px rgba(0,0,0,0.85);">
+        <div class="modal-header" style="border-bottom: 1px solid #1e293b; padding: 16px 20px; display:flex; align-items:center; justify-content:space-between;">
+          <h5 class="modal-title" style="font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0; display:flex; align-items:center; gap: 8px;">
+            <i class="fa fa-television" style="color: #38bdf8;"></i> Present in Faculty Room
+          </h5>
+          <button type="button" class="close" data-dismiss="modal" style="color: #94a3b8; font-size: 22px; opacity: 0.8; outline:none; background:none; border:none; cursor:pointer;">&times;</button>
+        </div>
+        <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
+          <!-- Option 1: PowerPoint Slides File (Interactive) -->
+          <div onclick="$('#presentationChoiceModal').modal('hide'); openPresentationFilePicker();" style="background: linear-gradient(135deg, rgba(234,88,12,0.14), rgba(249,115,22,0.08)); border: 1.5px solid rgba(249,115,22,0.45); border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.borderColor='#f97316'; this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='rgba(249,115,22,0.45)'; this.style.transform='none'">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(249,115,22,0.25); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;">
+                <i class="fa fa-file-powerpoint-o"></i>
+              </div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 13.5px; font-weight: 700; color: #fed7aa; display:flex; align-items:center; gap:6px;">
+                  Open PowerPoint (.pptx / .pdf) <span style="font-size: 9.5px; background: #ea580c; color:#fff; padding: 1px 6px; border-radius: 4px; font-weight:800;">INTERACTIVE</span>
+                </div>
+                <div style="font-size: 11px; color: #cbd5e1; margin-top: 3px; line-height: 1.4;">
+                  Direct slide control: Click Next/Previous, swipe slides, and move smoothly with 100% responsiveness!
+                </div>
+              </div>
+              <i class="fa fa-chevron-right" style="color: #ea580c; font-size: 14px;"></i>
+            </div>
+          </div>
+
+          <!-- Option 2: Live Screen / Window Share -->
+          <div onclick="$('#presentationChoiceModal').modal('hide'); startLiveScreenShare();" style="background: rgba(30, 41, 59, 0.7); border: 1.5px solid #334155; border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.borderColor='#38bdf8'; this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='#334155'; this.style.transform='none'">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <div style="width: 44px; height: 44px; border-radius: 10px; background: rgba(56,189,248,0.15); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;">
+                <i class="fa fa-desktop"></i>
+              </div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 13.5px; font-weight: 700; color: #e0f2fe;">Share Screen or Window</div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.4;">
+                  Stream your entire desktop monitor, application window, or browser tab.
+                </div>
+              </div>
+              <i class="fa fa-chevron-right" style="color: #64748b; font-size: 14px;"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Presentation File Input -->
+  <input type="file" id="meetingPptInput" accept=".pptx,.ppt,.pdf" style="display:none;" onchange="handlePresentationFileSelected(this)">
+
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/jquery/dist/jquery.min.js"></script>
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
+  <!-- JSZip for Native PowerPoint (.pptx) Parsing & Slide Rendering -->
+  <script src="<?php echo cenlearn_base_url(); ?>/plugins/doc_viewer/jszip.min.js"></script>
+  <!-- PDF.js for Slide Presentation Support -->
+  <script src="<?php echo cenlearn_base_url(); ?>/plugins/pdf.min.js"></script>
   <!-- PeerJS for WebRTC Teacher Video Conferencing (Self-hosted WebRTC, No MediaPipe AI) -->
   <script src="<?php echo cenlearn_base_url(); ?>/bower_components/peerjs/peerjs.min.js"></script>
   <script>
@@ -1260,11 +1645,35 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
   var MY_INITIALS = <?php echo json_encode($initials); ?>;
   var IS_HOST = (MY_TC.toUpperCase() === HOST_TEACHER_CODE.toUpperCase());
 
-  var ICE_SERVERS = <?php echo json_encode(cenlearn_get_live_ice_servers() ?: []); ?>;
+  var ICE_SERVERS = <?php 
+    $liveIce = cenlearn_get_live_ice_servers() ?: [];
+    // Inject high-availability TURN relay servers for cross-network (different ISP / 4G / 5G / NAT) traversal
+    $liveIce[] = [
+      'urls' => [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+        'turns:openrelay.metered.ca:443?transport=tcp'
+      ],
+      'username' => 'openrelay',
+      'credential' => 'openrelay'
+    ];
+    echo json_encode($liveIce);
+  ?>;
   if(!ICE_SERVERS || !ICE_SERVERS.length){
     ICE_SERVERS = [
-      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
-      { urls: ['stun:stun.cloudflare.com:3478'] }
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302'] },
+      { urls: ['stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478'] },
+      {
+        urls: [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:443',
+          'turn:openrelay.metered.ca:443?transport=tcp',
+          'turns:openrelay.metered.ca:443?transport=tcp'
+        ],
+        username: 'openrelay',
+        credential: 'openrelay'
+      }
     ];
   }
 
@@ -1287,6 +1696,8 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
   var lastMessageId = 0;
   var unreadChatCount = 0;
   var currentDrawerMode = 'chat';
+  var renderedMsgKeys = {};
+  var activePresenterPeerId = null;
 
   // Toast notification
   function showToast(msg, type){
@@ -1425,33 +1836,36 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
   }
 
-  // WebRTC Bitrate and Media Track Optimizer (Clear Opus Voice + HD 720p/1080p Video)
+  // WebRTC Bitrate and Media Track Optimizer (Crisp Opus Voice + Adaptive HD Video for Any Network)
   function optimizePeerCall(call){
     if(!call || !call.peerConnection) return;
     var pc = call.peerConnection;
-    if(pc.getSenders){
-      pc.getSenders().forEach(function(sender){
-        if(sender.track && sender.track.kind === 'video'){
-          try {
-            var params = sender.getParameters();
-            if(!params.encodings) params.encodings = [{}];
-            params.encodings[0].maxBitrate = 2500000; // 2.5 Mbps pristine HD video
-            params.encodings[0].networkPriority = 'high';
-            params.encodings[0].degradationPreference = 'maintain-resolution';
-            sender.setParameters(params).catch(function(){});
-          } catch(e){}
-        } else if(sender.track && sender.track.kind === 'audio'){
-          try {
-            var params = sender.getParameters();
-            if(!params.encodings) params.encodings = [{}];
-            params.encodings[0].maxBitrate = 64000; // 64 kbps studio Opus speech
-            params.encodings[0].priority = 'high';
-            params.encodings[0].networkPriority = 'high';
-            sender.setParameters(params).catch(function(){});
-          } catch(e){}
-        }
-      });
-    }
+    try {
+      if(pc.getSenders){
+        pc.getSenders().forEach(function(sender){
+          if(sender.track && sender.track.kind === 'video'){
+            try {
+              var params = sender.getParameters();
+              if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+              // 950 kbps adaptive HD: crystal-clear resolution without network buffer-bloat across different ISPs
+              params.encodings[0].maxBitrate = 950000;
+              params.encodings[0].networkPriority = 'high';
+              params.encodings[0].degradationPreference = 'balanced';
+              sender.setParameters(params).catch(function(){});
+            } catch(e){}
+          } else if(sender.track && sender.track.kind === 'audio'){
+            try {
+              var params = sender.getParameters();
+              if(!params.encodings || !params.encodings.length) params.encodings = [{}];
+              params.encodings[0].maxBitrate = 48000; // 48 kbps clear studio Opus speech
+              params.encodings[0].priority = 'high';
+              params.encodings[0].networkPriority = 'high';
+              sender.setParameters(params).catch(function(){});
+            } catch(e){}
+          }
+        });
+      }
+    } catch(e){}
   }
 
   // Setup direct RTC DataChannel on call connection for instant 0ms state transmission
@@ -1466,8 +1880,17 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       dc.onmessage = function(e){
         try {
           var data = (typeof e.data === 'string') ? JSON.parse(e.data) : e.data;
-          if(data && (data.type === 'media_state' || data.type === 'sync_media')){
+          if(!data) return;
+          if(data.type === 'media_state' || data.type === 'sync_media'){
             handleRemoteMediaState(data);
+          } else if(data.type === 'screen_share_state'){
+            setScreenShareMode((data.is_screen_on === 1 || data.is_screen_on === true), data.presenter_peer_id, data.presenter_name);
+          } else if(data.type === 'slide_nav'){
+            handleRemoteSlideNav(data.direction);
+          } else if(data.type === 'ppt_slide_nav'){
+            handleRemotePptSlideNav(data);
+          } else if(data.type === 'chat_msg'){
+            appendChatMessage(data, data.user_code === MY_TC);
           }
         } catch(err){}
       };
@@ -1481,6 +1904,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
               is_audio_on: isMicOn ? 1 : 0,
               is_screen_on: isSharingScreen ? 1 : 0
             }));
+            if(isSharingScreen){
+              dc.send(JSON.stringify({
+                type: 'screen_share_state',
+                is_screen_on: 1,
+                presenter_peer_id: MY_PEER_ID,
+                presenter_name: MY_NAME
+              }));
+            }
           }
         } catch(err){}
       };
@@ -1502,7 +1933,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
   }
 
-  // Real-time Peer DataConnection setup for 0ms instantaneous camera/mic state sync
+  // Real-time Peer DataConnection setup for 0ms instantaneous camera/mic/chat/screen sync
   function setupDataConnection(conn){
     var pid = conn.peer;
     dataConnections[pid] = conn;
@@ -1517,6 +1948,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             is_audio_on: isMicOn ? 1 : 0,
             is_screen_on: isSharingScreen ? 1 : 0
           });
+          if(isSharingScreen){
+            conn.send({
+              type: 'screen_share_state',
+              is_screen_on: 1,
+              presenter_peer_id: MY_PEER_ID,
+              presenter_name: MY_NAME
+            });
+          }
         }
       } catch(e){}
     };
@@ -1525,9 +1964,23 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     if(conn.open) sendInitial();
 
     conn.on('data', function(data){
-      if(data && (data.type === 'media_state' || data.type === 'sync_media')){
-        handleRemoteMediaState(data);
-      }
+      try {
+        if(!data) return;
+        if(typeof data === 'string' && (data.charAt(0) === '{' || data.charAt(0) === '[')){
+          try { data = JSON.parse(data); } catch(e){}
+        }
+        if(data.type === 'media_state' || data.type === 'sync_media'){
+          handleRemoteMediaState(data);
+        } else if(data.type === 'screen_share_state'){
+          setScreenShareMode((data.is_screen_on === 1 || data.is_screen_on === true), data.presenter_peer_id, data.presenter_name);
+        } else if(data.type === 'slide_nav'){
+          handleRemoteSlideNav(data.direction);
+        } else if(data.type === 'ppt_slide_nav'){
+          handleRemotePptSlideNav(data);
+        } else if(data.type === 'chat_msg'){
+          appendChatMessage(data, data.user_code === MY_TC);
+        }
+      } catch(err){}
     });
 
     conn.on('close', function(){
@@ -1562,6 +2015,57 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
   }
 
+  // Instant broadcast of screen sharing state across all peer data channels
+  function broadcastScreenState(isOn, presenterId, presenterName){
+    var payload = {
+      type: 'screen_share_state',
+      is_screen_on: isOn ? 1 : 0,
+      presenter_peer_id: presenterId,
+      presenter_name: presenterName
+    };
+    var jsonStr = JSON.stringify(payload);
+    for(var pid in dataConnections){
+      try {
+        var c = dataConnections[pid];
+        if(!c) continue;
+        if(c.readyState === 'open'){
+          c.send(jsonStr);
+        } else if(c.open && typeof c.send === 'function'){
+          c.send(payload);
+        }
+      } catch(e){}
+    }
+  }
+
+  // Instant 0ms broadcast of chat message to all connected faculty peers
+  function broadcastChatMessage(msgObj){
+    var jsonStr = JSON.stringify(msgObj);
+    for(var pid in dataConnections){
+      try {
+        var c = dataConnections[pid];
+        if(!c) continue;
+        if(c.readyState === 'open'){
+          c.send(jsonStr);
+        } else if(c.open && typeof c.send === 'function'){
+          c.send(msgObj);
+        }
+      } catch(e){}
+    }
+  }
+
+  // Get active outbound stream (camera stream or screen share + voice)
+  function getActiveOutboundStream(){
+    if(isSharingScreen && screenStream && screenStream.getVideoTracks().length > 0){
+      var combined = new MediaStream();
+      combined.addTrack(screenStream.getVideoTracks()[0]);
+      if(localStream && localStream.getAudioTracks().length > 0){
+        combined.addTrack(localStream.getAudioTracks()[0]);
+      }
+      return combined;
+    }
+    return localStream;
+  }
+
   function handleRemoteMediaState(data){
     if(!data || !data.peer_id) return;
     var pid = data.peer_id;
@@ -1571,6 +2075,17 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     _peerMediaStates[pid] = _peerMediaStates[pid] || {};
     _peerMediaStates[pid].cam = isCamActive;
     _peerMediaStates[pid].mic = isMicActive;
+
+    if(typeof data.is_screen_on !== 'undefined'){
+      var isScreenActive = (data.is_screen_on === 1 || data.is_screen_on === true);
+      _peerMediaStates[pid].screen = isScreenActive;
+      if(isScreenActive){
+        var pMeta = knownPeers[pid] || {};
+        setScreenShareMode(true, pid, pMeta.name || 'Faculty Member');
+      } else if(activePresenterPeerId === pid){
+        setScreenShareMode(false, pid);
+      }
+    }
 
     setPeerCamState(pid, isCamActive);
 
@@ -1664,12 +2179,13 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     if(!existingTile){
       var grid = document.getElementById('videoGrid');
       if(!grid) return;
+      var isPresenter = (activePresenterPeerId === peerId || (peerMeta && (peerMeta.is_screen_on == 1 || peerMeta.is_screen_on === true)));
       var tile = document.createElement('div');
-      tile.className = 'video-tile tile-entering' + (isCamActive ? '' : ' cam-off-state');
+      tile.className = 'video-tile tile-entering' + (isPresenter ? ' screen-tile presenter-tile' : (isCamActive ? '' : ' cam-off-state'));
       tile.id = safeId;
       tile.setAttribute('data-peer', peerId);
 
-      tile.innerHTML = '<video autoplay playsinline></video>' +
+      tile.innerHTML = '<video autoplay playsinline' + (isPresenter ? ' class="is-screen"' : '') + '></video>' +
         '<div class="tile-avatar">' +
           '<div class="av-ring">' + initials + '</div>' +
           '<div class="av-name">' + name + '</div>' +
@@ -1690,7 +2206,11 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       if(peerStreams[peerId]){
         attachRemoteStream(peerId, peerStreams[peerId]);
       }
-      updateGridDimensions();
+      if(grid.classList.contains('screen-mode') || isPresenter){
+        _updateScreenLayout();
+      } else {
+        updateGridDimensions();
+      }
     } else {
       var uname = existingTile.querySelector('.user-name');
       if(uname && uname.textContent !== name) uname.textContent = name;
@@ -1760,8 +2280,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
       call.peerConnection.oniceconnectionstatechange = function(){
         var state = call.peerConnection.iceConnectionState;
-        if(state === 'failed' || state === 'disconnected' || state === 'closed'){
-          delete activeCalls[remotePeerId];
+        if(state === 'failed' || state === 'closed'){
+          setTimeout(function(){
+            var cur = activeCalls[remotePeerId];
+            if(cur && cur.peerConnection && cur.peerConnection.iceConnectionState === 'failed'){
+              try { cur.close(); } catch(e){}
+              delete activeCalls[remotePeerId];
+            }
+          }, 3500);
         }
       };
     }
@@ -1787,13 +2313,21 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
   // Remove Remote Peer Tile
   function removeRemotePeerTile(peerId){
+    if(activePresenterPeerId === peerId){
+      setScreenShareMode(false, peerId);
+    }
     var safeId = 'tile_' + peerId.replace(/[^a-zA-Z0-9_-]/g, '_');
     var tile = document.getElementById(safeId);
     if(tile){
       tile.classList.add('tile-leaving');
       setTimeout(function(){
         tile.remove();
-        updateGridDimensions();
+        var grid = document.getElementById('videoGrid');
+        if(grid && grid.classList.contains('screen-mode')){
+          _updateScreenLayout();
+        } else {
+          updateGridDimensions();
+        }
       }, 300);
     }
     delete _peerMediaStates[peerId];
@@ -1847,6 +2381,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           var initials = (p.name || 'TC').split(' ').map(function(w){ return w.charAt(0); }).join('').substring(0, 2).toUpperCase();
           var isCamActive = (parseInt(p.is_video_on, 10) === 1 || p.is_video_on === 1 || p.is_video_on === true);
           var isMicActive = (parseInt(p.is_audio_on, 10) === 1 || p.is_audio_on === 1 || p.is_audio_on === true);
+          var isScreenActive = (parseInt(p.is_screen_on, 10) === 1 || p.is_screen_on === 1 || p.is_screen_on === true);
 
           rosterHtml += '<div class="roster-card">' +
             '<div class="roster-card-left">' +
@@ -1863,9 +2398,16 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           _peerMediaStates[p.peer_id] = _peerMediaStates[p.peer_id] || {};
           _peerMediaStates[p.peer_id].cam = isCamActive;
           _peerMediaStates[p.peer_id].mic = isMicActive;
+          _peerMediaStates[p.peer_id].screen = isScreenActive;
 
-          // GUARANTEE the tile is rendered in videoGrid immediately!
+          // GUARANTEE the tile is rendered in videoGrid immediately BEFORE screen mode calculations!
           ensureRemotePeerTile(p);
+
+          if(isScreenActive && !activePresenterPeerId){
+            setScreenShareMode(true, p.peer_id, p.name);
+          } else if(!isScreenActive && activePresenterPeerId === p.peer_id){
+            setScreenShareMode(false, p.peer_id);
+          }
 
           // Deterministic mesh calling with auto-retry fallback
           var existingCall = activeCalls[p.peer_id];
@@ -1877,29 +2419,31 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             } else {
               if(!peerFirstSeen[p.peer_id]){
                 peerFirstSeen[p.peer_id] = Date.now();
-              } else if(Date.now() - peerFirstSeen[p.peer_id] > 3500){
-                // Fallback: If lower peer has waited > 3.5s without incoming call, initiate call
+              } else if(Date.now() - peerFirstSeen[p.peer_id] > 4000){
+                // Fallback: If lower peer has waited > 4s without incoming call, initiate call
                 shouldCall = true;
               }
             }
           } else {
             var pc = existingCall.peerConnection;
-            if(pc && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'closed')){
+            if(pc && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed')){
               try { existingCall.close(); } catch(e){}
               delete activeCalls[p.peer_id];
               shouldCall = true;
             }
           }
 
-          if(shouldCall && MY_PEER_ID && peer && !peer.destroyed){
+          if(shouldCall && MY_PEER_ID && peer && !peer.destroyed && !peer.disconnected){
             try {
-              var call = peer.call(p.peer_id, localStream, {
+              var outboundStream = getActiveOutboundStream();
+              var call = peer.call(p.peer_id, outboundStream, {
                 metadata: {
                   user_code: MY_TC,
                   name: MY_NAME,
                   department: MY_DEPT,
                   is_video_on: isCamOn ? 1 : 0,
-                  is_audio_on: isMicOn ? 1 : 0
+                  is_audio_on: isMicOn ? 1 : 0,
+                  is_screen_on: isSharingScreen ? 1 : 0
                 }
               });
               if(call) setupPeerCall(call);
@@ -2001,70 +2545,1219 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     sendHeartbeat();
   }
 
-  // Toggle Screen Share
-  function toggleScreenShare(){
-    if(!isSharingScreen){
-      if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
-        alert('Screen sharing is not supported on this browser/device.');
-        return;
-      }
-      navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false }).then(function(stream){
-        screenStream = stream;
-        isSharingScreen = true;
-        var screenTrack = stream.getVideoTracks()[0];
+  // ── ACTIVE PRESENTATION DECK STATE & INTERACTIVE SLIDE CONTROLLER ──
+  var activePptDeck = {
+    active: false,
+    title: '',
+    slides: [],
+    currentIndex: 0,
+    totalSlides: 0,
+    ratio: 16 / 9,
+    canvasStream: null,
+    pdfDoc: null
+  };
 
-        // Replace track in active peer calls
+  function isCurrentUserPresenter(){
+    return (activePresenterPeerId === 'local' || activePresenterPeerId === MY_PEER_ID || (isSharingScreen && !!screenStream) || (activePptDeck && activePptDeck.active));
+  }
+
+  // Open file picker for presentation files (.pptx, .ppt, .pdf)
+  function openPresentationFilePicker(){
+    // Strict check: if another teacher is presenting, reject
+    if(activePresenterPeerId && activePresenterPeerId !== 'local' && activePresenterPeerId !== MY_PEER_ID){
+      var curPresenterName = (knownPeers[activePresenterPeerId] ? knownPeers[activePresenterPeerId].name : 'Another faculty member');
+      showToast(curPresenterName + ' is currently presenting. Only one presentation can run at a time.', 'red');
+      return;
+    }
+    var input = document.getElementById('meetingPptInput');
+    if(input){
+      input.value = '';
+      input.click();
+    }
+  }
+
+  // Handle selected presentation file (.pptx or .pdf)
+  function handlePresentationFileSelected(input){
+    if(!input || !input.files || !input.files.length) return;
+    var file = input.files[0];
+    var fileName = file.name.toLowerCase();
+
+    showToast('Loading presentation: ' + file.name + '...', 'blue');
+
+    if(fileName.endsWith('.pdf')){
+      loadPdfPresentationFile(file);
+    } else {
+      loadPptxPresentationFile(file);
+    }
+  }
+
+  // Parse and load PowerPoint (.pptx) file via JSZip
+  function loadPptxPresentationFile(file){
+    if(typeof JSZip === 'undefined'){
+      console.warn('JSZip not loaded, falling back to screen share');
+      startLiveScreenShare();
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var ab = e.target.result;
+      JSZip.loadAsync(ab).then(async function(zip){
+        // 1. Determine slide aspect ratio
+        var slideW = 18288000, slideH = 10287000;
+        try {
+          var presXml = await zip.file('ppt/presentation.xml')?.async('string');
+          if(presXml){
+            var szM = presXml.match(/<p:sldSz[^>]+cx="(\d+)"[^>]+cy="(\d+)"/);
+            if(szM){
+              slideW = parseInt(szM[1]);
+              slideH = parseInt(szM[2]);
+            }
+          }
+        } catch(err){}
+        var slideRatio = (slideW && slideH) ? (slideW / slideH) : (16 / 9);
+
+        // 2. Extract media/images
+        var mediaMap = {};
+        var mediaPromises = [];
+        zip.forEach(function(path, entry){
+          if(path.startsWith('ppt/media/')){
+            var baseName = path.replace('ppt/media/', '');
+            var ext = baseName.split('.').pop().toLowerCase();
+            var mime = (ext === 'png') ? 'image/png' : ((ext === 'svg') ? 'image/svg+xml' : 'image/jpeg');
+            mediaPromises.push(
+              entry.async('base64').then(function(b64){
+                mediaMap[baseName] = 'data:' + mime + ';base64,' + b64;
+              }).catch(function(){})
+            );
+          }
+        });
+        await Promise.all(mediaPromises);
+
+        // 3. Find all slide XML files sorted by number
+        var slidePaths = [];
+        zip.forEach(function(path){
+          if(path.match(/^ppt\/slides\/slide\d+\.xml$/i)){
+            slidePaths.push(path);
+          }
+        });
+        slidePaths.sort(function(a, b){
+          var na = parseInt((a.match(/\d+/) || [0])[0]);
+          var nb = parseInt((b.match(/\d+/) || [0])[0]);
+          return na - nb;
+        });
+
+        if(!slidePaths.length){
+          throw new Error('No slides found in PowerPoint presentation.');
+        }
+
+        // 4. Parse each slide
+        var parsedSlides = [];
+        for(var i = 0; i < slidePaths.length; i++){
+          var sPath = slidePaths[i];
+          var sNum = i + 1;
+          var xmlStr = await zip.file(sPath).async('string');
+          var relsPath = sPath.replace('ppt/slides/', 'ppt/slides/_rels/') + '.rels';
+          var relsFile = zip.file(relsPath);
+          var relsStr = relsFile ? await relsFile.async('string') : null;
+
+          var relMap = {};
+          if(relsStr){
+            try {
+              var rDoc = new DOMParser().parseFromString(relsStr, 'application/xml');
+              var relNodes = rDoc.getElementsByTagName('Relationship');
+              for(var r = 0; r < relNodes.length; r++){
+                var rel = relNodes[r];
+                var rId = rel.getAttribute('Id');
+                var target = rel.getAttribute('Target') || '';
+                var tFile = target.split('/').pop();
+                if(mediaMap[tFile]) relMap[rId] = mediaMap[tFile];
+              }
+            } catch(e){}
+          }
+
+          var sDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+          var bgImage = null;
+          var elements = [];
+
+          // Background check via <p:bg>
+          var bgNode = sDoc.getElementsByTagName('p:bg')[0];
+          if(bgNode){
+            var bgBlip = bgNode.getElementsByTagName('a:blip')[0];
+            if(bgBlip){
+              var embedId = bgBlip.getAttribute('r:embed');
+              if(embedId && relMap[embedId]) bgImage = relMap[embedId];
+            }
+          }
+
+          // Parse shapes
+          var shapes = Array.from(sDoc.getElementsByTagName('p:sp')).concat(Array.from(sDoc.getElementsByTagName('p:pic')));
+          shapes.forEach(function(sp){
+            var off = sp.getElementsByTagName('a:off')[0];
+            var extEl = sp.getElementsByTagName('a:ext')[0];
+            var blip = sp.getElementsByTagName('a:blip')[0];
+
+            var x = off ? parseInt(off.getAttribute('x') || '0') : 0;
+            var y = off ? parseInt(off.getAttribute('y') || '0') : 0;
+            var cx = extEl ? parseInt(extEl.getAttribute('cx') || '0') : 0;
+            var cy = extEl ? parseInt(extEl.getAttribute('cy') || '0') : 0;
+
+            var leftPct = (x / slideW) * 100;
+            var topPct = (y / slideH) * 100;
+            var widthPct = (cx / slideW) * 100;
+            var heightPct = (cy / slideH) * 100;
+
+            if(blip){
+              var bEmbedId = blip.getAttribute('r:embed');
+              var imgSrc = relMap[bEmbedId];
+              if(imgSrc){
+                if((cx >= slideW * 0.65 && cy >= slideH * 0.65) && !bgImage){
+                  bgImage = imgSrc;
+                } else {
+                  elements.push({ type: 'image', src: imgSrc, left: leftPct, top: topPct, width: widthPct, height: heightPct });
+                }
+              }
+            }
+
+            var pNodes = Array.from(sp.getElementsByTagName('a:p'));
+            var paragraphs = [];
+            pNodes.forEach(function(p){
+              var pPr = p.getElementsByTagName('a:pPr')[0];
+              var align = 'left';
+              if(pPr){
+                var algn = pPr.getAttribute('algn');
+                if(algn === 'ctr') align = 'center';
+                else if(algn === 'r') align = 'right';
+              }
+              var rNodes = Array.from(p.getElementsByTagName('a:r'));
+              var runs = [];
+              rNodes.forEach(function(r){
+                var tNode = r.getElementsByTagName('a:t')[0];
+                if(!tNode || !tNode.textContent) return;
+                var rPr = r.getElementsByTagName('a:rPr')[0];
+                var color = null;
+                if(rPr){
+                  var clrNode = rPr.getElementsByTagName('a:srgbClr')[0];
+                  if(clrNode && clrNode.getAttribute('val')) color = '#' + clrNode.getAttribute('val');
+                }
+                runs.push({ text: tNode.textContent, color: color });
+              });
+              if(runs.length) paragraphs.push({ align: align, runs: runs });
+            });
+            if(paragraphs.length){
+              elements.push({ type: 'text', left: leftPct, top: topPct, width: widthPct, height: heightPct, paragraphs: paragraphs });
+            }
+          });
+
+          // Fallback background image if first element is a prominent image
+          if(!bgImage && elements.length > 0 && elements[0].type === 'image'){
+            bgImage = elements[0].src;
+          }
+
+          parsedSlides.push({
+            num: sNum,
+            bgImage: bgImage,
+            elements: elements
+          });
+        }
+
+        startPptPresentationDeck(file.name, parsedSlides, slideRatio);
+      }).catch(function(err){
+        console.error('PPTX parse error:', err);
+        showToast('Could not parse PowerPoint file directly. Opening screen share...', 'red');
+        startLiveScreenShare();
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // Parse and load PDF presentation file via PDF.js
+  function loadPdfPresentationFile(file){
+    if(typeof pdfjsLib === 'undefined'){
+      console.warn('PDF.js not available, falling back to screen share');
+      startLiveScreenShare();
+      return;
+    }
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = BASE_URL + '/plugins/pdf.worker.min.js';
+    } catch(e){}
+    var url = URL.createObjectURL(file);
+    pdfjsLib.getDocument(url).promise.then(function(pdfDoc){
+      activePptDeck.pdfDoc = pdfDoc;
+      var total = pdfDoc.numPages;
+      var slides = [];
+      for(var i = 1; i <= total; i++){
+        slides.push({ num: i, isPdf: true });
+      }
+      startPptPresentationDeck(file.name, slides, 16 / 9);
+    }).catch(function(err){
+      console.error('PDF error:', err);
+      startLiveScreenShare();
+    });
+  }
+
+  // Start PowerPoint presentation deck with live WebRTC canvas streaming
+  function startPptPresentationDeck(title, slides, ratio){
+    activePptDeck.active = true;
+    activePptDeck.title = title || 'PowerPoint Presentation';
+    activePptDeck.slides = slides;
+    activePptDeck.currentIndex = 0;
+    activePptDeck.totalSlides = slides.length;
+    activePptDeck.ratio = ratio || (16 / 9);
+
+    isSharingScreen = true;
+
+    // Create or reuse hidden HD streaming canvas (1920x1080)
+    var canvas = document.getElementById('pptStreamingCanvas');
+    if(!canvas){
+      canvas = document.createElement('canvas');
+      canvas.id = 'pptStreamingCanvas';
+      canvas.width = 1920;
+      canvas.height = 1080;
+      canvas.style.position = 'fixed';
+      canvas.style.left = '-9999px';
+      canvas.style.top = '-9999px';
+      canvas.style.width = '1280px';
+      canvas.style.height = '720px';
+      canvas.style.opacity = '0.001';
+      canvas.style.pointerEvents = 'none';
+      canvas.style.zIndex = '-9999';
+      document.body.appendChild(canvas);
+    } else {
+      canvas.style.position = 'fixed';
+      canvas.style.left = '-9999px';
+      canvas.style.top = '-9999px';
+      canvas.style.width = '1280px';
+      canvas.style.height = '720px';
+      canvas.style.opacity = '0.001';
+      canvas.style.pointerEvents = 'none';
+      canvas.style.zIndex = '-9999';
+      canvas.style.display = '';
+    }
+
+    if(canvas.captureStream){
+      var stream = canvas.captureStream(30);
+      screenStream = stream;
+      activePptDeck.canvasStream = stream;
+      var track = stream.getVideoTracks()[0];
+      if(track){
         for(var pid in activeCalls){
           var pc = activeCalls[pid].peerConnection;
           if(pc && pc.getSenders){
             var sender = pc.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-            if(sender) sender.replaceTrack(screenTrack);
+            if(!sender){
+              sender = pc.getSenders().find(function(s){ return !s.track || s.track.kind !== 'audio'; });
+            }
+            if(!sender && pc.getTransceivers){
+              var trans = pc.getTransceivers().find(function(t){
+                return (t.sender && t.sender.track && t.sender.track.kind === 'video') ||
+                       (t.receiver && t.receiver.track && t.receiver.track.kind === 'video');
+              });
+              if(trans && trans.sender) sender = trans.sender;
+            }
+            if(sender) sender.replaceTrack(track).catch(function(){});
           }
         }
-
-        var localVid = document.getElementById('localVideo');
-        if(localVid) localVid.srcObject = stream;
-        $('#localTile').removeClass('cam-off-state');
-        $('#btnScreen').addClass('on');
-
-        screenTrack.onended = function(){ stopScreenShare(); };
-        broadcastMediaState();
-        sendHeartbeat();
-        showToast('Screen sharing started', 'green');
-      }).catch(function(err){
-        console.log('Screen sharing cancelled', err);
-      });
-    } else {
-      stopScreenShare();
+      }
+      var localVid = document.getElementById('localVideo');
+      if(localVid){
+        localVid.srcObject = stream;
+        localVid.classList.add('is-screen');
+      }
     }
+    _startPptKeepalive();
+
+    $('#localTile').removeClass('cam-off-state').addClass('screen-tile presenter-tile');
+    $('#btnScreen').addClass('on').attr('title', 'Stop PowerPoint Presentation');
+
+    setScreenShareMode(true, 'local', MY_NAME);
+    renderPptSlideToStage(0, 'next');
+
+    broadcastScreenState(true, MY_PEER_ID, MY_NAME);
+    broadcastPptSlideChange(0, slides.length, 'next');
+    broadcastMediaState();
+    sendHeartbeat();
+
+    showToast('PowerPoint presentation started: ' + slides.length + ' slides loaded!', 'green');
+  }
+
+  var _pptKeepaliveInterval = null;
+  function _pumpPptStreamFrames(count){
+    var c = count || 10;
+    var interval = setInterval(function(){
+      var sCanvas = document.getElementById('pptStreamingCanvas');
+      var stream = (typeof activePptDeck !== 'undefined' && activePptDeck && activePptDeck.canvasStream) || (typeof screenStream !== 'undefined' && screenStream);
+      if(!stream || !sCanvas){
+        clearInterval(interval);
+        return;
+      }
+      var track = stream.getVideoTracks()[0];
+      if(track && track.requestFrame){
+        try { track.requestFrame(); } catch(e){}
+      }
+      try {
+        var ctx = sCanvas.getContext('2d');
+        var px = ctx.getImageData(0, 0, 1, 1);
+        ctx.putImageData(px, 0, 0);
+      } catch(e){}
+      c--;
+      if(c <= 0) clearInterval(interval);
+    }, 40);
+  }
+
+  function _startPptKeepalive(){
+    if(_pptKeepaliveInterval) clearInterval(_pptKeepaliveInterval);
+    _pptKeepaliveInterval = setInterval(function(){
+      if(!activePptDeck || !activePptDeck.active || !activePptDeck.canvasStream){
+        clearInterval(_pptKeepaliveInterval);
+        _pptKeepaliveInterval = null;
+        return;
+      }
+      var track = activePptDeck.canvasStream.getVideoTracks()[0];
+      if(track && track.requestFrame){
+        try { track.requestFrame(); } catch(e){}
+      }
+    }, 180);
+  }
+
+  // Draw slide content onto streaming canvas with full image preloading
+  function drawSlideToCanvas(slide, canvas, callback){
+    if(!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var cw = canvas.width, ch = canvas.height;
+    ctx.fillStyle = '#050811';
+    ctx.fillRect(0, 0, cw, ch);
+
+    if(slide.isPdf && activePptDeck.pdfDoc){
+      activePptDeck.pdfDoc.getPage(slide.num).then(function(page){
+        var vp = page.getViewport({ scale: 1.0 });
+        var scale = Math.min(cw / vp.width, ch / vp.height);
+        var scaledVp = page.getViewport({ scale: scale });
+        var renderX = Math.round((cw - scaledVp.width) / 2);
+        var renderY = Math.round((ch - scaledVp.height) / 2);
+        ctx.save();
+        ctx.translate(renderX, renderY);
+        page.render({ canvasContext: ctx, viewport: scaledVp }).promise.then(function(){
+          ctx.restore();
+          if(callback) callback();
+        }).catch(function(){ ctx.restore(); if(callback) callback(); });
+      }).catch(function(){ if(callback) callback(); });
+      return;
+    }
+
+    var pendingImages = [];
+    var bgImg = null;
+    if(slide.bgImage){
+      var b = new Image();
+      pendingImages.push(new Promise(function(resolve){
+        b.onload = function(){ bgImg = b; resolve(); };
+        b.onerror = function(){ resolve(); };
+        b.src = slide.bgImage;
+      }));
+    }
+
+    var elementImages = {};
+    if(slide.elements && slide.elements.length){
+      slide.elements.forEach(function(el, idx){
+        if(el.type === 'image' && el.src){
+          var img = new Image();
+          pendingImages.push(new Promise(function(resolve){
+            img.onload = function(){ elementImages[idx] = img; resolve(); };
+            img.onerror = function(){ resolve(); };
+            img.src = el.src;
+          }));
+        }
+      });
+    }
+
+    Promise.all(pendingImages).then(function(){
+      if(bgImg){
+        try { ctx.drawImage(bgImg, 0, 0, cw, ch); } catch(e){}
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+      }
+
+      if(slide.elements && slide.elements.length){
+        slide.elements.forEach(function(el, idx){
+          var x = (el.left / 100) * cw;
+          var y = (el.top / 100) * ch;
+          var w = (el.width / 100) * cw;
+          var h = (el.height / 100) * ch;
+
+          if(el.type === 'image' && elementImages[idx]){
+            try { ctx.drawImage(elementImages[idx], x, y, w, h); } catch(e){}
+          } else if(el.type === 'text' && el.paragraphs){
+            var curY = y;
+            el.paragraphs.forEach(function(p){
+              var line = '';
+              p.runs.forEach(function(r){ line += (r.text || ''); });
+              if(line.trim()){
+                ctx.fillStyle = (p.runs[0] && p.runs[0].color) ? p.runs[0].color : '#1e293b';
+                ctx.font = 'bold ' + Math.max(16, Math.round(ch * 0.038)) + 'px sans-serif';
+                ctx.textAlign = p.align === 'center' ? 'center' : (p.align === 'right' ? 'right' : 'left');
+                var drawX = (p.align === 'center') ? (x + w / 2) : ((p.align === 'right') ? (x + w) : x);
+                ctx.fillText(line.trim(), drawX, curY + 28);
+                curY += 34;
+              }
+            });
+          }
+        });
+      }
+
+      if(callback) callback();
+    });
+  }
+
+  // Render current slide to local stage & streaming canvas with smooth transitions
+  function renderPptSlideToStage(index, dir){
+    if(!activePptDeck || !activePptDeck.active) return;
+    if(index < 0 || index >= activePptDeck.totalSlides) return;
+    activePptDeck.currentIndex = index;
+
+    var slide = activePptDeck.slides[index];
+    var isNext = (dir === 'next' || dir === undefined || dir > 0);
+
+    // Update slide counter
+    var counterText = 'Slide ' + (index + 1) + ' / ' + activePptDeck.totalSlides;
+    $('.stage-slide-counter').text(counterText).addClass('show');
+
+    // Update streaming canvas
+    var canvas = document.getElementById('pptStreamingCanvas');
+    if(canvas){
+      drawSlideToCanvas(slide, canvas, function(){
+        if(canvas.captureStream && activePptDeck.canvasStream){
+          var track = activePptDeck.canvasStream.getVideoTracks()[0];
+          if(track && track.requestFrame) track.requestFrame();
+        }
+        _pumpPptStreamFrames(10);
+      });
+    }
+
+    // Update DOM layer in presenter tile
+    var presenterTile = document.getElementById('localTile') || document.querySelector('.presenter-tile');
+    if(presenterTile){
+      var layer = presenterTile.querySelector('.ppt-interactive-layer');
+      if(!layer){
+        layer = document.createElement('div');
+        layer.className = 'ppt-interactive-layer active';
+        layer.id = 'pptInteractiveLayer';
+        presenterTile.appendChild(layer);
+        layer.onclick = function(e){
+          e.stopPropagation();
+          var rect = layer.getBoundingClientRect();
+          var clickX = e.clientX - rect.left;
+          if(clickX > rect.width * 0.35){
+            advancePresentationSlide(1);
+          } else {
+            advancePresentationSlide(-1);
+          }
+        };
+      }
+      layer.classList.add('active');
+      if(slide.bgImage){
+        layer.style.backgroundImage = "url('" + slide.bgImage + "')";
+        layer.style.backgroundColor = '#050811';
+      } else {
+        layer.style.backgroundImage = 'none';
+        layer.style.backgroundColor = '#ffffff';
+      }
+
+      // Smooth horizontal slide transition animation
+      var outOffset = isNext ? 45 : -45;
+      layer.style.transition = 'none';
+      layer.style.transform = 'translate3d(' + outOffset + 'px, 0, 0)';
+      layer.style.opacity = '0.65';
+      void layer.offsetWidth;
+      layer.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+      layer.style.transform = 'translate3d(0, 0, 0)';
+      layer.style.opacity = '1';
+    }
+
+    showSwipeCue(isNext ? 'next' : 'prev');
+    broadcastSlideNav(isNext ? 'next' : 'prev');
+    broadcastPptSlideChange(index, activePptDeck.totalSlides, isNext ? 'next' : 'prev');
+  }
+
+  // Advance presentation slide forward (+1) or backward (-1)
+  function advancePresentationSlide(direction){
+    if(!isCurrentUserPresenter()) return;
+
+    if(activePptDeck && activePptDeck.active && activePptDeck.slides.length > 0){
+      var newIdx = activePptDeck.currentIndex + direction;
+      if(newIdx >= 0 && newIdx < activePptDeck.totalSlides){
+        renderPptSlideToStage(newIdx, direction > 0 ? 'next' : 'prev');
+      } else {
+        showToast(direction > 0 ? 'Last slide reached' : 'First slide reached', 'blue');
+      }
+      return;
+    }
+
+    // In live screen share mode without loaded presentation file
+    var isNext = (direction > 0);
+    triggerPresenterSlideMove(isNext ? 'next' : 'prev');
+    showPptFilePrompt();
+  }
+
+  function broadcastPptSlideChange(index, total, dir){
+    var payload = { type: 'ppt_slide_nav', slideIndex: index, total: total, dir: dir };
+    var jsonStr = JSON.stringify(payload);
+    for(var pid in dataConnections){
+      try {
+        var c = dataConnections[pid];
+        if(!c) continue;
+        if(c.readyState === 'open'){ c.send(jsonStr); }
+        else if(c.open && typeof c.send === 'function'){ c.send(payload); }
+      } catch(e){}
+    }
+  }
+
+  function handleRemotePptSlideNav(data){
+    var counter = document.querySelector('.stage-slide-counter');
+    if(counter && data.slideIndex !== undefined && data.total){
+      counter.textContent = 'Slide ' + (data.slideIndex + 1) + ' / ' + data.total;
+      counter.classList.add('show');
+    }
+    handleRemoteSlideNav(data.dir || 'next');
+  }
+
+  function showPptFilePrompt(){
+    var stage = document.getElementById('screenStageWrap');
+    if(!stage) return;
+    var promptEl = stage.querySelector('.stage-ppt-prompt');
+    if(!promptEl){
+      promptEl = document.createElement('div');
+      promptEl.className = 'stage-ppt-prompt';
+      promptEl.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><i class="fa fa-file-powerpoint-o" style="color:#f97316;font-size:16px;"></i><span>Open PowerPoint (.pptx / .pdf) for direct on-screen slide clicks &amp; swipes</span><button type="button" class="btn btn-xs btn-warning" onclick="openPresentationFilePicker()" style="font-weight:700;border-radius:6px;padding:3px 9px;margin-left:4px;">Select File</button></div>';
+      stage.appendChild(promptEl);
+    }
+    promptEl.classList.add('show');
+    clearTimeout(promptEl._timer);
+    promptEl._timer = setTimeout(function(){
+      promptEl.classList.remove('show');
+    }, 4500);
+  }
+
+  // Trigger presenter slide move with smooth transition animation & peer sync
+  function triggerPresenterSlideMove(direction){
+    if(!isCurrentUserPresenter()) return;
+    var stageWrap = document.getElementById('screenStageWrap');
+    if(!stageWrap) return;
+
+    var tile = stageWrap.querySelector('.video-tile.screen-tile') || stageWrap;
+    var slide = tile.querySelector('video') || tile;
+
+    var isNext = (direction === 'next' || direction === 'right');
+    showSwipeCue(isNext ? 'next' : 'prev');
+
+    // Smooth PowerPoint slide transition on the slide content (no frame shaking)
+    var outOffset = isNext ? -65 : 65;
+    var inOffset = isNext ? 55 : -55;
+
+    slide.style.transition = 'transform 0.15s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.15s ease';
+    slide.style.transform = 'translate3d(' + outOffset + 'px, 0, 0)';
+    slide.style.opacity = '0.55';
+
+    setTimeout(function(){
+      slide.style.transition = 'none';
+      slide.style.transform = 'translate3d(' + inOffset + 'px, 0, 0)';
+      void slide.offsetWidth; // Force reflow
+      slide.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease';
+      slide.style.transform = 'translate3d(0, 0, 0)';
+      slide.style.opacity = '1';
+    }, 150);
+
+    broadcastSlideNav(isNext ? 'next' : 'prev');
+  }
+
+  function broadcastSlideNav(direction){
+    var payload = { type: 'slide_nav', direction: direction };
+    var jsonStr = JSON.stringify(payload);
+    for(var pid in dataConnections){
+      try {
+        var c = dataConnections[pid];
+        if(!c) continue;
+        if(c.readyState === 'open'){ c.send(jsonStr); }
+        else if(c.open && typeof c.send === 'function'){ c.send(payload); }
+      } catch(e){}
+    }
+  }
+
+  function handleRemoteSlideNav(direction){
+    var stageWrap = document.getElementById('screenStageWrap');
+    if(!stageWrap) return;
+    var tile = stageWrap.querySelector('.video-tile.screen-tile') || stageWrap;
+    var slide = tile.querySelector('video') || tile;
+    var isNext = (direction === 'next' || direction === 'right');
+    showSwipeCue(isNext ? 'next' : 'prev');
+
+    var inOffset = isNext ? 30 : -30;
+    slide.style.transition = 'transform 0.14s ease-out, opacity 0.14s ease';
+    slide.style.transform = 'translate3d(' + (-inOffset) + 'px, 0, 0)';
+    slide.style.opacity = '0.7';
+
+    setTimeout(function(){
+      slide.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+      slide.style.transform = 'translate3d(0, 0, 0)';
+      slide.style.opacity = '1';
+    }, 140);
+  }
+
+  // Touch & Swipe Gestures on presentation stage — ONLY the presenter can swipe/move, NOT viewers!
+  function attachStageTouchGestures(stageWrap){
+    if(!stageWrap || stageWrap._hasTouchGestures) return;
+    stageWrap._hasTouchGestures = true;
+
+    var startX = 0;
+    var startY = 0;
+    var currentX = 0;
+    var isDragging = false;
+    var lastTapTime = 0;
+
+    var getSlideEl = function(){
+      var tile = stageWrap.querySelector('.video-tile.screen-tile');
+      return (tile && (tile.querySelector('.ppt-interactive-layer') || tile.querySelector('video'))) || tile || stageWrap;
+    };
+
+    stageWrap.addEventListener('touchstart', function(e){
+      // Don't drag slide if tapping control buttons (Next, Prev, Theater, Stop Share, Open PPT)
+      if(e.target.closest('.stage-slide-nav-btn') || e.target.closest('.stage-theater-btn') || e.target.closest('.screen-stop-btn') || e.target.closest('.stage-ppt-open-btn')){
+        return;
+      }
+      // STRICT: ONLY the user presenting PowerPoint can swipe/move, NOT viewers!
+      if(!isCurrentUserPresenter()) return;
+
+      if(e.touches.length === 1){
+        var touch = e.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+        currentX = touch.clientX;
+        isDragging = true;
+        var slide = getSlideEl();
+        if(slide) slide.style.transition = 'none'; // Instant 0ms response during finger drag
+      }
+    }, { passive: true });
+
+    stageWrap.addEventListener('touchmove', function(e){
+      if(!isDragging || !isCurrentUserPresenter() || e.touches.length !== 1) return;
+      var touch = e.touches[0];
+      var diffX = touch.clientX - startX;
+      var diffY = touch.clientY - startY;
+
+      // Handle horizontal swipe if horizontal motion exceeds vertical
+      if(Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 8){
+        currentX = touch.clientX;
+        var slide = getSlideEl();
+        if(slide){
+          var damp = diffX * 0.45; // Smooth responsive finger drag
+          slide.style.transform = 'translate3d(' + damp + 'px, 0, 0)';
+        }
+      }
+    }, { passive: true });
+
+    var onTouchEnd = function(){
+      if(!isDragging || !isCurrentUserPresenter()) return;
+      isDragging = false;
+      var slide = getSlideEl();
+      var diffX = currentX - startX;
+
+      if(slide){
+        slide.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
+        slide.style.transform = 'translate3d(0, 0, 0)';
+      }
+
+      // Detect swipe gesture threshold (> 40px) to move presentation slide
+      if(Math.abs(diffX) > 40){
+        var dir = (diffX < 0) ? 1 : -1; // Swiping left advances to next slide (+1)
+        advancePresentationSlide(dir);
+      }
+
+      // Responsive double-tap detection to toggle Theater Mode (< 320ms)
+      var now = Date.now();
+      if(now - lastTapTime < 320 && Math.abs(diffX) < 15){
+        toggleTheaterMode();
+      }
+      lastTapTime = now;
+    };
+
+    stageWrap.addEventListener('touchend', onTouchEnd, { passive: true });
+    stageWrap.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    // Presenter Keyboard Navigation (Left/Right arrow keys, PageUp/PageDown, Space)
+    if(!window._hasPresenterKeyNav){
+      window._hasPresenterKeyNav = true;
+      window.addEventListener('keydown', function(e){
+        if(!isCurrentUserPresenter()) return;
+        var tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toLowerCase() : '';
+        if(tag === 'input' || tag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable)){
+          return; // Do not intercept typing in chat
+        }
+        if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' '){
+          e.preventDefault();
+          advancePresentationSlide(1);
+        } else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){
+          e.preventDefault();
+          advancePresentationSlide(-1);
+        }
+      });
+    }
+  }
+
+  function showSwipeCue(dir){
+    var stage = document.getElementById('screenStageWrap');
+    if(!stage) return;
+    var cue = stage.querySelector('.swipe-indicator-cue');
+    if(!cue){
+      cue = document.createElement('div');
+      cue.className = 'swipe-indicator-cue';
+      stage.appendChild(cue);
+    }
+    var isNext = (dir === 'next' || dir === 'right' || dir > 0);
+    cue.className = 'swipe-indicator-cue show';
+    cue.innerHTML = isNext ? 'Next Slide &nbsp;<i class="fa fa-chevron-right"></i>' : '<i class="fa fa-chevron-left"></i>&nbsp; Previous Slide';
+    clearTimeout(cue._timer);
+    cue._timer = setTimeout(function(){
+      cue.classList.remove('show');
+    }, 600);
+  }
+
+  function toggleTheaterMode(){
+    var grid = document.getElementById('videoGrid');
+    if(!grid || !grid.classList.contains('screen-mode')) return;
+    var isTheater = grid.classList.toggle('theater-mode');
+    var btn = document.querySelector('.stage-theater-btn');
+    if(btn){
+      btn.innerHTML = isTheater ? '<i class="fa fa-compress"></i>' : '<i class="fa fa-expand"></i>';
+      btn.title = isTheater ? 'Exit Full Stage' : 'Expand Full Stage';
+    }
+    _updateScreenLayout();
+  }
+
+  // Dynamic Screen Share Stage & Participant Sidebar Layout (Online Class Style)
+  function _updateScreenLayout(){
+    var grid = document.getElementById('videoGrid');
+    if(!grid) return;
+
+    var hasActiveShare = !!(isSharingScreen || (activePptDeck && activePptDeck.active) || activePresenterPeerId || grid.querySelector('.screen-tile'));
+    if(grid.classList.contains('screen-mode') && !hasActiveShare){
+      grid.classList.remove('screen-mode', 'theater-mode');
+    }
+
+    var isScreen = grid.classList.contains('screen-mode');
+    if(isScreen){
+      grid.style.gridTemplateColumns = '';
+      grid.style.gridAutoRows = '';
+      grid.style.justifyContent = '';
+      grid.style.alignContent = '';
+      grid.style.overflowY = 'hidden';
+
+      var stageWrap = document.getElementById('screenStageWrap');
+      if(!stageWrap){
+        stageWrap = document.createElement('div');
+        stageWrap.className = 'screen-stage-wrap';
+        stageWrap.id = 'screenStageWrap';
+        grid.appendChild(stageWrap);
+        attachStageTouchGestures(stageWrap);
+      } else {
+        attachStageTouchGestures(stageWrap);
+      }
+
+      // Add top-center floating expand / theater toggle button (Matches Picture 1!)
+      var theaterBtn = stageWrap.querySelector('.stage-theater-btn');
+      if(!theaterBtn){
+        theaterBtn = document.createElement('button');
+        theaterBtn.type = 'button';
+        theaterBtn.className = 'stage-theater-btn';
+        theaterBtn.title = 'Toggle Full Stage View';
+        theaterBtn.innerHTML = grid.classList.contains('theater-mode') ? '<i class="fa fa-compress"></i>' : '<i class="fa fa-expand"></i>';
+        theaterBtn.onclick = function(e){
+          e.stopPropagation();
+          toggleTheaterMode();
+        };
+        stageWrap.appendChild(theaterBtn);
+      }
+
+      // Identify the presenter tile (whether local teacher or remote teacher presenting)
+      var isLocalPresenter = (activePresenterPeerId === 'local' || activePresenterPeerId === MY_PEER_ID || (isSharingScreen && screenStream) || (activePptDeck && activePptDeck.active));
+
+      // Slide Counter Badge (top-left on stage)
+      var slideCounter = stageWrap.querySelector('.stage-slide-counter');
+      if(!slideCounter){
+        slideCounter = document.createElement('div');
+        slideCounter.className = 'stage-slide-counter';
+        stageWrap.appendChild(slideCounter);
+      }
+      if(activePptDeck && activePptDeck.active){
+        slideCounter.textContent = 'Slide ' + (activePptDeck.currentIndex + 1) + ' / ' + activePptDeck.totalSlides;
+        slideCounter.classList.add('show');
+      } else {
+        slideCounter.classList.remove('show');
+      }
+
+      // Open PowerPoint button hidden per user request
+      var openPptBtn = stageWrap.querySelector('.stage-ppt-open-btn');
+      if(openPptBtn) openPptBtn.remove();
+
+      // Presenter Slide Navigation Arrows (ONLY visible and usable for the presenter!)
+      var prevBtn = stageWrap.querySelector('.stage-slide-nav-btn.nav-prev');
+      var nextBtn = stageWrap.querySelector('.stage-slide-nav-btn.nav-next');
+      if(isLocalPresenter){
+        if(!prevBtn){
+          prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.className = 'stage-slide-nav-btn nav-prev';
+          prevBtn.title = 'Previous Slide (Left Arrow)';
+          prevBtn.innerHTML = '<i class="fa fa-chevron-left"></i>';
+          prevBtn.onclick = function(e){
+            e.preventDefault();
+            e.stopPropagation();
+            advancePresentationSlide(-1);
+          };
+          stageWrap.appendChild(prevBtn);
+        } else {
+          prevBtn.onclick = function(e){
+            e.preventDefault();
+            e.stopPropagation();
+            advancePresentationSlide(-1);
+          };
+        }
+        if(!nextBtn){
+          nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'stage-slide-nav-btn nav-next';
+          nextBtn.title = 'Next Slide (Right Arrow)';
+          nextBtn.innerHTML = '<i class="fa fa-chevron-right"></i>';
+          nextBtn.onclick = function(e){
+            e.preventDefault();
+            e.stopPropagation();
+            advancePresentationSlide(1);
+          };
+          stageWrap.appendChild(nextBtn);
+        } else {
+          nextBtn.onclick = function(e){
+            e.preventDefault();
+            e.stopPropagation();
+            advancePresentationSlide(1);
+          };
+        }
+        prevBtn.style.display = 'flex';
+        nextBtn.style.display = 'flex';
+      } else {
+        if(prevBtn) prevBtn.style.display = 'none';
+        if(nextBtn) nextBtn.style.display = 'none';
+      }
+
+      var studentsWrap = document.getElementById('screenStudentsWrap');
+      if(!studentsWrap){
+        studentsWrap = document.createElement('div');
+        studentsWrap.className = 'screen-students-wrap';
+        studentsWrap.id = 'screenStudentsWrap';
+        grid.appendChild(studentsWrap);
+      }
+
+      var presenterTile = null;
+
+      if(isLocalPresenter){
+        presenterTile = document.getElementById('localTile');
+      } else if(activePresenterPeerId){
+        var safePid = String(activePresenterPeerId).replace(/[^a-zA-Z0-9_-]/g, '_');
+        presenterTile = document.getElementById('tile_' + safePid) || document.querySelector('[data-peer="' + activePresenterPeerId + '"]');
+        if(!presenterTile){
+          ensureRemotePeerTile(knownPeers[activePresenterPeerId] || { peer_id: activePresenterPeerId, is_screen_on: 1 });
+          presenterTile = document.getElementById('tile_' + safePid);
+        }
+      } else {
+        presenterTile = grid.querySelector('.screen-tile');
+      }
+
+      if(presenterTile){
+        presenterTile.classList.add('screen-tile', 'presenter-tile');
+        presenterTile.classList.remove('cam-off-state');
+        var pVid = presenterTile.querySelector('video');
+        if(pVid) pVid.classList.add('is-screen');
+        if(presenterTile.parentElement !== stageWrap){
+          stageWrap.appendChild(presenterTile);
+        }
+        // Always guarantee stage controls (nav buttons, counter, open PPT, theater button) stay in front of the presentation tile
+        if(slideCounter && slideCounter.parentElement === stageWrap) stageWrap.appendChild(slideCounter);
+        if(openPptBtn && openPptBtn.parentElement === stageWrap) stageWrap.appendChild(openPptBtn);
+        if(prevBtn && prevBtn.parentElement === stageWrap) stageWrap.appendChild(prevBtn);
+        if(nextBtn && nextBtn.parentElement === stageWrap) stageWrap.appendChild(nextBtn);
+        if(theaterBtn && theaterBtn.parentElement === stageWrap) stageWrap.appendChild(theaterBtn);
+        presenterTile.style.width = '100%';
+        presenterTile.style.height = '100%';
+      }
+
+      // Move ALL OTHER TILES into studentsWrap (including #localTile when viewer, and all remote teachers)
+      var allTiles = grid.querySelectorAll('.video-tile');
+      allTiles.forEach(function(tile){
+        if(tile === presenterTile) return;
+        tile.classList.remove('screen-tile', 'presenter-tile');
+        var tVid = tile.querySelector('video');
+        if(tVid) tVid.classList.remove('is-screen');
+        if(tile.parentElement !== studentsWrap){
+          studentsWrap.appendChild(tile);
+        }
+        tile.style.width = '';
+        tile.style.height = '';
+      });
+
+      // Also clean up any tiles remaining direct children of grid
+      Array.from(grid.children).forEach(function(child){
+        if(child !== stageWrap && child !== studentsWrap && child.classList && child.classList.contains('video-tile')){
+          if(child === presenterTile){
+            stageWrap.appendChild(child);
+          } else {
+            studentsWrap.appendChild(child);
+          }
+        }
+      });
+
+      // Update sidebar visibility and stage width
+      var sideCount = studentsWrap.querySelectorAll('.video-tile').length;
+      if(sideCount === 0 || grid.classList.contains('theater-mode')){
+        studentsWrap.style.display = 'none';
+        stageWrap.style.flex = '1 1 100%';
+        stageWrap.style.width = '100%';
+      } else {
+        studentsWrap.style.display = 'flex';
+        stageWrap.style.flex = '1 1 calc(100% - 252px)';
+        stageWrap.style.width = '';
+      }
+    } else {
+      // Exiting screen mode: unpack tiles back to main videoGrid
+      var sWrap = document.getElementById('screenStageWrap');
+      var stWrap = document.getElementById('screenStudentsWrap');
+
+      if(stWrap){
+        Array.from(stWrap.children).forEach(function(tile){
+          grid.appendChild(tile);
+          tile.style.width = '';
+          tile.style.height = '';
+        });
+        stWrap.remove();
+      }
+      if(sWrap){
+        Array.from(sWrap.children).forEach(function(tile){
+          if(tile.classList && tile.classList.contains('video-tile')){
+            grid.appendChild(tile);
+            tile.style.width = '';
+            tile.style.height = '';
+          }
+        });
+        sWrap.remove();
+      }
+      grid.classList.remove('theater-mode');
+      updateGridDimensions();
+    }
+  }
+
+  // Spotlight Screen Share Presentation Mode (Online Class Style)
+  function setScreenShareMode(isOn, presenterId, presenterName){
+    var grid = document.getElementById('videoGrid');
+    if(!grid) return;
+
+    if(isOn){
+      activePresenterPeerId = presenterId;
+      grid.classList.add('screen-mode');
+      $('.floating-meeting-code').addClass('screen-hidden');
+
+      // Clear previous presenter markings
+      $('.video-tile').removeClass('screen-tile presenter-tile');
+      $('.video-tile video').removeClass('is-screen');
+      $('.screen-badge').remove();
+      $('.screen-stop-btn').remove();
+
+      var isLocal = (presenterId === 'local' || presenterId === MY_PEER_ID);
+      var targetTileId = isLocal ? 'localTile' : ('tile_' + String(presenterId).replace(/[^a-zA-Z0-9_-]/g, '_'));
+      var targetTile = document.getElementById(targetTileId);
+
+      // If remote presenter tile does not exist yet in DOM, render it immediately!
+      if(!targetTile && !isLocal && presenterId){
+        var meta = knownPeers[presenterId] || { peer_id: presenterId, name: presenterName, is_screen_on: 1 };
+        ensureRemotePeerTile(meta);
+        targetTile = document.getElementById(targetTileId);
+      }
+
+      var dName = isLocal ? 'You are' : (presenterName || (knownPeers[presenterId] ? knownPeers[presenterId].name : 'Faculty'));
+
+      // If another teacher is presenting, lock the screen share button for everyone else!
+      if(!isLocal){
+        $('#btnScreen').addClass('locked-by-peer').attr('title', dName + ' is currently presenting. Wait until share ends.');
+      } else {
+        $('#btnScreen').removeClass('locked-by-peer');
+      }
+
+      if(targetTile){
+        targetTile.classList.add('screen-tile', 'presenter-tile');
+        targetTile.classList.remove('cam-off-state');
+        var vid = targetTile.querySelector('video');
+        if(vid) vid.classList.add('is-screen');
+
+        // Presenter name badge erased per user request - only slide counter is shown!
+
+        if(isLocal){
+          var stopBtn = document.createElement('button');
+          stopBtn.type = 'button';
+          stopBtn.className = 'screen-stop-btn';
+          stopBtn.innerHTML = '<i class="fa fa-stop"></i> Stop Share';
+          stopBtn.onclick = function(e){ e.stopPropagation(); stopScreenShare(); };
+          targetTile.appendChild(stopBtn);
+        }
+      }
+      _updateScreenLayout();
+    } else {
+      if(activePresenterPeerId === presenterId || !presenterId || presenterId === 'local' || presenterId === MY_PEER_ID){
+        activePresenterPeerId = null;
+        grid.classList.remove('screen-mode', 'theater-mode');
+        $('.floating-meeting-code').removeClass('screen-hidden');
+        $('#btnScreen').removeClass('locked-by-peer on').attr('title', 'Share Screen');
+        $('.video-tile').removeClass('screen-tile presenter-tile');
+        $('.video-tile video').removeClass('is-screen');
+        $('.screen-badge').remove();
+        $('.screen-stop-btn').remove();
+        _updateScreenLayout();
+      }
+    }
+  }
+
+  // Toggle Presentation / Screen Share
+  function toggleScreenShare(){
+    if(isSharingScreen || (activePptDeck && activePptDeck.active)){
+      stopScreenShare();
+      return;
+    }
+    // STRICT CHECK: Only ONE teacher can use screen share / PowerPoint presentation at a time!
+    if(activePresenterPeerId && activePresenterPeerId !== 'local' && activePresenterPeerId !== MY_PEER_ID){
+      var curPresenterName = (knownPeers[activePresenterPeerId] ? knownPeers[activePresenterPeerId].name : 'Another faculty member');
+      showToast(curPresenterName + ' is currently presenting. Only one presentation can run at a time.', 'red');
+      return;
+    }
+
+    // Open choice modal (PowerPoint File or Live Screen)
+    if($('#presentationChoiceModal').length){
+      $('#presentationChoiceModal').modal('show');
+    } else {
+      startLiveScreenShare();
+    }
+  }
+
+  // Start live screen / application window capture
+  function startLiveScreenShare(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
+      alert('Screen sharing is not supported on this browser or device.');
+      return;
+    }
+
+    var startSharing = function(stream){
+      screenStream = stream;
+      isSharingScreen = true;
+      var screenTrack = stream.getVideoTracks()[0];
+
+      // Replace video track in all active peer calls
+      for(var pid in activeCalls){
+        var pc = activeCalls[pid].peerConnection;
+        if(pc && pc.getSenders){
+          var senders = pc.getSenders();
+          var sender = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
+          if(sender){
+            sender.replaceTrack(screenTrack).catch(function(e){ console.warn('replaceTrack err:', e); });
+          }
+        }
+      }
+
+      var localVid = document.getElementById('localVideo');
+      if(localVid){
+        localVid.srcObject = stream;
+        localVid.classList.add('is-screen');
+      }
+      $('#localTile').removeClass('cam-off-state').addClass('screen-tile presenter-tile');
+      $('#btnScreen').addClass('on').attr('title', 'Stop Sharing Screen');
+
+      setScreenShareMode(true, 'local', MY_NAME);
+
+      screenTrack.onended = function(){ stopScreenShare(); };
+      broadcastScreenState(true, MY_PEER_ID, MY_NAME);
+      broadcastMediaState();
+      sendHeartbeat();
+      showToast('Screen sharing started', 'green');
+    };
+
+    // Attempt with audio first; if rejected/unsupported, fall back to video-only
+    navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: true })
+      .then(startSharing)
+      .catch(function(err){
+        if(err && err.name === 'NotAllowedError'){
+          return;
+        }
+        navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false })
+          .then(startSharing)
+          .catch(function(err2){
+            if(err2 && err2.name !== 'NotAllowedError'){
+              console.warn('Screen share error:', err2);
+              alert('Could not start screen sharing: ' + (err2.message || 'Permission denied'));
+            }
+          });
+      });
   }
 
   function stopScreenShare(){
     if(screenStream){
-      screenStream.getTracks().forEach(function(t){ t.stop(); });
+      try {
+        screenStream.getTracks().forEach(function(t){ t.stop(); });
+      } catch(e){}
       screenStream = null;
     }
-    isSharingScreen = false;
-    $('#btnScreen').removeClass('on');
 
-    var camTrack = localStream ? localStream.getVideoTracks()[0] : null;
+    // Teardown active PPT deck if running
+    if(activePptDeck && activePptDeck.active){
+      activePptDeck.active = false;
+      activePptDeck.slides = [];
+      activePptDeck.currentIndex = 0;
+      activePptDeck.totalSlides = 0;
+      if(_pptKeepaliveInterval){
+        clearInterval(_pptKeepaliveInterval);
+        _pptKeepaliveInterval = null;
+      }
+      if(activePptDeck.canvasStream){
+        try {
+          activePptDeck.canvasStream.getTracks().forEach(function(t){ t.stop(); });
+        } catch(e){}
+        activePptDeck.canvasStream = null;
+      }
+      $('.ppt-interactive-layer').removeClass('active').empty();
+      $('.stage-slide-counter').removeClass('show');
+    }
+
+    isSharingScreen = false;
+    $('#btnScreen').removeClass('on').attr('title', 'Share Screen');
+
+    var camTrack = (localStream && localStream.getVideoTracks().length > 0) ? localStream.getVideoTracks()[0] : null;
     if(camTrack){
       for(var pid in activeCalls){
         var pc = activeCalls[pid].peerConnection;
         if(pc && pc.getSenders){
-          var sender = pc.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-          if(sender) sender.replaceTrack(camTrack);
+          var senders = pc.getSenders();
+          var sender = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
+          if(sender){
+            sender.replaceTrack(camTrack).catch(function(e){ console.warn('revert replaceTrack err:', e); });
+          }
         }
       }
     }
 
     var localVid = document.getElementById('localVideo');
-    if(localVid) localVid.srcObject = localStream;
+    if(localVid){
+      localVid.classList.remove('is-screen');
+      localVid.srcObject = localStream;
+    }
+    $('#localTile').removeClass('screen-tile presenter-tile');
     if(!isCamOn) $('#localTile').addClass('cam-off-state');
 
+    setScreenShareMode(false, 'local');
+    broadcastScreenState(false, MY_PEER_ID, MY_NAME);
     broadcastMediaState();
     sendHeartbeat();
-    showToast('Screen sharing stopped', 'green');
+    showToast('Presentation stopped', 'green');
   }
 
   // Drawer Controls
@@ -2113,7 +3806,63 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     $('#lcChatDrawer').removeClass('open');
   }
 
-  // Chat message submission
+  // Append Chat Message with 0ms Optimistic Rendering and De-duplication
+  function appendChatMessage(m, isMine){
+    if(!m || !m.message) return;
+    var dbId = m.id ? parseInt(m.id, 10) : 0;
+    if(dbId > 0 && dbId > lastMessageId){
+      lastMessageId = dbId;
+    }
+
+    // Deduplication check
+    if(dbId > 0 && renderedMsgKeys['db_' + dbId]) return;
+    if(m.temp_id && renderedMsgKeys['temp_' + m.temp_id]) return;
+
+    var fpKey = 'fp_' + (m.user_code || '') + '_' + String(m.message).trim() + '_' + (m.msg_time || '');
+    if(renderedMsgKeys[fpKey]) return;
+
+    if(dbId > 0) renderedMsgKeys['db_' + dbId] = true;
+    if(m.temp_id) renderedMsgKeys['temp_' + m.temp_id] = true;
+    renderedMsgKeys[fpKey] = true;
+
+    $('#chatEmptyState').hide();
+    var container = document.getElementById('chatMessagesContainer');
+    if(!container) return;
+
+    var wasNearBottom = (container.scrollHeight - container.scrollTop - container.clientHeight < 70);
+
+    var row = document.createElement('div');
+    row.className = 'lc-msg-row ' + (isMine ? 'self' : 'other');
+
+    var senderDiv = document.createElement('div');
+    senderDiv.className = 'lc-msg-sender';
+    senderDiv.textContent = isMine ? 'You' : (m.sender_name || 'Faculty Member');
+
+    var bubble = document.createElement('div');
+    bubble.className = 'lc-msg-bubble';
+    bubble.textContent = m.message;
+
+    var timeDiv = document.createElement('div');
+    timeDiv.className = 'lc-msg-time';
+    timeDiv.textContent = m.msg_time || '';
+
+    row.appendChild(senderDiv);
+    row.appendChild(bubble);
+    row.appendChild(timeDiv);
+
+    container.appendChild(row);
+
+    if(!isMine && !$('#lcChatDrawer').hasClass('open')){
+      unreadChatCount++;
+      $('#chatUnreadBadge').text(unreadChatCount).show();
+    }
+
+    if(wasNearBottom || isMine || $('#lcChatDrawer').hasClass('open')){
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+
+  // Instant Chat Message Submission (0ms delivery via WebRTC + optimistic render + async DB backup)
   function submitChatMessage(e){
     if(e) e.preventDefault();
     var input = document.getElementById('chatInput');
@@ -2121,13 +3870,37 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     if(!text) return;
     input.value = '';
 
+    var now = new Date();
+    var timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+    var tempId = 'cmsg_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+
+    var msgObj = {
+      type: 'chat_msg',
+      temp_id: tempId,
+      meeting_code: MEETING_CODE,
+      user_code: MY_TC,
+      sender_name: MY_NAME,
+      message: text,
+      msg_time: timeStr
+    };
+
+    // 1. Instant local render (0ms feedback!)
+    appendChatMessage(msgObj, true);
+
+    // 2. Instant WebRTC DataChannel delivery to all connected teachers (0ms delivery!)
+    broadcastChatMessage(msgObj);
+
+    // 3. Asynchronous DB persistence in background
     $.ajax({
       url: BASE_URL + '/meeting_room?api=send_message',
       method: 'POST',
       data: { meeting_code: MEETING_CODE, message: text },
       dataType: 'json',
       success: function(res){
-        if(res.success){ pollChatMessages(); }
+        if(res && res.id){
+          renderedMsgKeys['db_' + res.id] = true;
+          if(res.id > lastMessageId) lastMessageId = res.id;
+        }
       }
     });
   }
@@ -2139,7 +3912,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
   }
 
-  // Poll Chat Messages
+  // Poll Chat Messages (Background sync for message history and late arrivals)
   function pollChatMessages(){
     $.ajax({
       url: BASE_URL + '/meeting_room?api=get_messages&meeting_code=' + encodeURIComponent(MEETING_CODE) + '&last_id=' + lastMessageId,
@@ -2147,44 +3920,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       dataType: 'json',
       success: function(res){
         if(res.success && res.messages && res.messages.length > 0){
-          $('#chatEmptyState').hide();
-          var container = document.getElementById('chatMessagesContainer');
-          var wasNearBottom = (container.scrollHeight - container.scrollTop - container.clientHeight < 60);
-
           res.messages.forEach(function(m){
-            if(m.id > lastMessageId) lastMessageId = m.id;
-            var isMine = (m.user_code === MY_TC);
-
-            var row = document.createElement('div');
-            row.className = 'lc-msg-row ' + (isMine ? 'self' : 'other');
-
-            var senderDiv = document.createElement('div');
-            senderDiv.className = 'lc-msg-sender';
-            senderDiv.textContent = isMine ? 'You' : m.sender_name;
-
-            var bubble = document.createElement('div');
-            bubble.className = 'lc-msg-bubble';
-            bubble.textContent = m.message;
-
-            var timeDiv = document.createElement('div');
-            timeDiv.className = 'lc-msg-time';
-            timeDiv.textContent = m.msg_time || '';
-
-            row.appendChild(senderDiv);
-            row.appendChild(bubble);
-            row.appendChild(timeDiv);
-
-            container.appendChild(row);
-
-            if(!isMine && !$('#lcChatDrawer').hasClass('open')){
-              unreadChatCount++;
-              $('#chatUnreadBadge').text(unreadChatCount).show();
-            }
+            appendChatMessage(m, m.user_code === MY_TC);
           });
-
-          if(wasNearBottom || $('#lcChatDrawer').hasClass('open')){
-            container.scrollTop = container.scrollHeight;
-          }
         }
       }
     });
@@ -2234,20 +3972,38 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     });
   }
 
-  // Initialize Session: HD Video + Studio Clear Voice
+  // Initialize Session: Adaptive HD Video + Studio Clear Voice for Any Hardware & Connection
   $(document).ready(function(){
+    // Unlock autoplay audio on any user interaction in document
+    var unlockAutoplay = function(){
+      $('video').each(function(){
+        if(this.srcObject && this.paused){
+          this.play().catch(function(){});
+        }
+      });
+      document.removeEventListener('click', unlockAutoplay);
+      document.removeEventListener('touchstart', unlockAutoplay);
+    };
+    document.addEventListener('click', unlockAutoplay, { once: true });
+    document.addEventListener('touchstart', unlockAutoplay, { once: true });
+
     navigator.mediaDevices.getUserMedia({
       video: {
-        width: { ideal: 1280, min: 1024 },
-        height: { ideal: 720, min: 576 },
-        frameRate: { ideal: 30, min: 24 }
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30, max: 30 }
       },
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true,
         channelCount: 1,
-        sampleRate: 48000
+        sampleRate: 48000,
+        googEchoCancellation: true,
+        googNoiseSuppression: true,
+        googHighpassFilter: false,
+        googAutoGainControl: true,
+        googAutoGainControl2: true
       }
     }).then(function(stream){
       localStream = stream;
@@ -2256,22 +4012,42 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       setupSpeakingDetection(stream, 'localTile');
       initPeerJS();
     }).catch(function(err){
-      console.warn('Fallback stream used (cam/mic denied):', err);
-      localStream = createFallbackStream();
-      var vid = document.getElementById('localVideo');
-      if(vid){ vid.srcObject = localStream; }
-      $('#localTile').addClass('cam-off-state');
-      isCamOn = false;
-      $('#btnCam').removeClass('on').addClass('danger-off');
-      initPeerJS();
+      console.warn('Standard constraints failed, trying relaxed getUserMedia fallback:', err);
+      navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+      .then(function(stream){
+        localStream = stream;
+        var vid = document.getElementById('localVideo');
+        if(vid){ vid.srcObject = stream; vid.play().catch(function(){}); }
+        setupSpeakingDetection(stream, 'localTile');
+        initPeerJS();
+      }).catch(function(err2){
+        console.warn('Camera/mic access failed, using fallback stream:', err2);
+        localStream = createFallbackStream();
+        var vid = document.getElementById('localVideo');
+        if(vid){ vid.srcObject = localStream; }
+        $('#localTile').addClass('cam-off-state');
+        isCamOn = false;
+        $('#btnCam').removeClass('on').addClass('danger-off');
+        initPeerJS();
+      });
     });
 
     function initPeerJS(){
+      if(peer){
+        try { peer.destroy(); } catch(e){}
+        peer = null;
+      }
       MY_PEER_ID = 'CL-' + MEETING_CODE + '-' + MY_TC.replace(/[^a-zA-Z0-9]/g, '') + '-' + Math.floor(100 + Math.random() * 900);
       try {
         peer = new Peer(MY_PEER_ID, {
           debug: 0,
-          config: { iceServers: ICE_SERVERS, iceTransportPolicy: 'all', bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' }
+          config: {
+            iceServers: ICE_SERVERS,
+            iceTransportPolicy: 'all',
+            iceCandidatePoolSize: 2,
+            bundlePolicy: 'max-bundle',
+            rtcpMuxPolicy: 'require'
+          }
         });
       } catch(err){
         console.error('Peer init error:', err);
@@ -2295,17 +4071,17 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           dataType: 'json',
           success: function(){
             pollActivePeers();
-            peerDiscoveryTimer = setInterval(pollActivePeers, 1500);
-            heartbeatTimer = setInterval(sendHeartbeat, 3000);
+            if(!peerDiscoveryTimer) peerDiscoveryTimer = setInterval(pollActivePeers, 1500);
+            if(!heartbeatTimer) heartbeatTimer = setInterval(sendHeartbeat, 3000);
             pollChatMessages();
-            chatPollTimer = setInterval(pollChatMessages, 2500);
+            if(!chatPollTimer) chatPollTimer = setInterval(pollChatMessages, 1500);
           }
         });
       });
 
       peer.on('call', function(call){
+        var pid = call.peer;
         if(call.metadata){
-          var pid = call.peer;
           knownPeers[pid] = knownPeers[pid] || {};
           if(call.metadata.name) knownPeers[pid].name = call.metadata.name;
           if(call.metadata.department) knownPeers[pid].department = call.metadata.department;
@@ -2321,8 +4097,22 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             _peerMediaStates[pid] = _peerMediaStates[pid] || {};
             _peerMediaStates[pid].mic = micState;
           }
+          if(typeof call.metadata.is_screen_on !== 'undefined'){
+            var scrState = (parseInt(call.metadata.is_screen_on, 10) === 1 || call.metadata.is_screen_on === 1 || call.metadata.is_screen_on === true);
+            if(scrState){
+              setScreenShareMode(true, pid, call.metadata.name || 'Faculty Member');
+            }
+          }
         }
-        call.answer(localStream);
+
+        // Clean up superseded call to same peer
+        if(activeCalls[pid] && activeCalls[pid] !== call){
+          try { activeCalls[pid].close(); } catch(e){}
+          delete activeCalls[pid];
+        }
+
+        var outboundStream = getActiveOutboundStream();
+        call.answer(outboundStream);
         setupPeerCall(call);
       });
 
@@ -2330,8 +4120,22 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
         setupDataConnection(conn);
       });
 
+      peer.on('disconnected', function(){
+        console.warn('Signaling disconnected, reconnecting...');
+        if(peer && !peer.destroyed){
+          try { peer.reconnect(); } catch(e){}
+        }
+      });
+
       peer.on('error', function(err){
         console.warn('Peer error:', err);
+        if(err.type === 'unavailable-id'){
+          setTimeout(initPeerJS, 600);
+        } else if(err.type === 'disconnected' || err.type === 'network' || err.type === 'server-error'){
+          if(peer && !peer.destroyed){
+            try { peer.reconnect(); } catch(e){}
+          }
+        }
       });
     }
 
@@ -2408,11 +4212,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       <span class="badge" style="background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:5px 10px;border-radius:99px;">
         <i class="fa fa-lock"></i> Faculty Only • No Students
       </span>
-      <?php if($isDeptHead): ?>
       <button type="button" class="btn-green-sm" onclick="startInstantMeeting()">
         <i class="fa fa-bolt"></i> Instant Meeting
       </button>
-      <?php endif; ?>
     </div>
   </header>
 
@@ -2474,11 +4276,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       <p>Host instant video meetings with fellow educators, hold department planning sessions, or collaborate on curriculum without student interruptions.</p>
       
       <div class="fm-hero-actions">
-        <?php if($isDeptHead): ?>
         <button type="button" class="btn-fm-primary" onclick="startInstantMeeting()">
           <i class="fa fa-bolt"></i> Start Instant Meeting
         </button>
-        <?php endif; ?>
 
         <?php if($hasMyScheduled): ?>
         <button type="button" class="btn-fm-outline" onclick="alertAlreadyScheduled()" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;" title="You already have an active scheduled meeting. You must delete or end it before scheduling a new one.">
@@ -2520,7 +4320,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           <div class="fm-card-top">
             <span class="fm-live-pill"><span class="fm-live-dot"></span> LIVE NOW</span>
             <?php if($isMyMeeting): ?>
-            <span class="fm-card-code"><?php echo htmlspecialchars($lm['meeting_code']); ?></span>
+            <span class="fm-card-code" title="Host Meeting Code"><i class="fa fa-key"></i> <?php echo htmlspecialchars($lm['meeting_code']); ?></span>
+            <?php else: ?>
+            <span class="fm-card-code" style="color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;" title="Passcode required to join"><i class="fa fa-lock text-warning"></i> Code Protected</span>
             <?php endif; ?>
           </div>
           <h4 class="fm-card-title"><?php echo htmlspecialchars($lm['title']); ?></h4>
@@ -2533,15 +4335,22 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             <?php endif; ?>
           </div>
           <div class="fm-card-actions">
-            <button type="button" class="btn-join-room" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($lm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($lm['host_name'])); ?>')">
-              <i class="fa fa-key"></i> Enter Code to Join
-            </button>
             <?php if($isMyMeeting): ?>
-            <button class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
-              <i class="fa fa-copy"></i>
+            <a href="<?php echo cenlearn_base_url(); ?>/meeting_room?code=<?php echo urlencode($lm['meeting_code']); ?>" class="btn-join-room">
+              <i class="fa fa-video-camera"></i> Join Meeting
+            </a>
+            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingCode('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="Copy Code" style="padding:7px 11px;">
+              <i class="fa fa-clone"></i>
+            </button>
+            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
+              <i class="fa fa-link"></i>
             </button>
             <button class="btn-end-room" onclick="endThisMeeting('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="End meeting for all participants">
               <i class="fa fa-stop-circle"></i> End
+            </button>
+            <?php else: ?>
+            <button type="button" class="btn-join-room" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($lm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($lm['host_name'])); ?>', '<?php echo htmlspecialchars($lm['meeting_code']); ?>')">
+              <i class="fa fa-key"></i> Enter Code to Join
             </button>
             <?php endif; ?>
           </div>
@@ -2573,7 +4382,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
           <div class="fm-card-top">
             <span class="fm-sched-pill"><i class="fa fa-clock-o"></i> <?php echo $schedTimeStr; ?></span>
             <?php if($isMyMeeting): ?>
-            <span class="fm-card-code"><?php echo htmlspecialchars($sm['meeting_code']); ?></span>
+            <span class="fm-card-code" title="Host Meeting Code"><i class="fa fa-key"></i> <?php echo htmlspecialchars($sm['meeting_code']); ?></span>
+            <?php else: ?>
+            <span class="fm-card-code" style="color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;" title="Passcode required to join"><i class="fa fa-lock text-warning"></i> Code Protected</span>
             <?php endif; ?>
           </div>
           <h4 class="fm-card-title"><?php echo htmlspecialchars($sm['title']); ?></h4>
@@ -2590,15 +4401,18 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             <a href="<?php echo cenlearn_base_url(); ?>/meeting_room?code=<?php echo urlencode($sm['meeting_code']); ?>" class="btn-join-room">
               <i class="fa fa-play"></i> Start Session
             </a>
-            <button class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
-              <i class="fa fa-copy"></i>
+            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingCode('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Code" style="padding:7px 11px;">
+              <i class="fa fa-clone"></i>
+            </button>
+            <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
+              <i class="fa fa-link"></i>
             </button>
             <button class="btn btn-default btn-sm text-danger" onclick="deleteThisMeeting('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Cancel / Delete" style="padding:7px 11px;">
               <i class="fa fa-trash"></i>
             </button>
             <?php else: ?>
-            <button type="button" class="btn btn-sm btn-default disabled" style="cursor:not-allowed;color:#64748b;background:#f1f5f9;border-color:#e2e8f0;padding:8px 14px;border-radius:8px;font-weight:600;" title="Waiting for Department Head or host to start this session">
-              <i class="fa fa-clock-o"></i> Waiting for Host to Start
+            <button type="button" class="btn-join-room" style="background:linear-gradient(135deg,#0284c7,#0369a1);" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($sm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($sm['host_name'])); ?>', '<?php echo htmlspecialchars($sm['meeting_code']); ?>')">
+              <i class="fa fa-key"></i> Enter Code to Join
             </button>
             <?php endif; ?>
           </div>
@@ -2789,7 +4603,10 @@ function startInstantMeeting(){
   });
 }
 
-function openJoinCodeModal(title, hostName){
+var _expectedMeetingCode = '';
+
+function openJoinCodeModal(title, hostName, expectedCode){
+  _expectedMeetingCode = expectedCode ? String(expectedCode).trim() : '';
   $('#joinModalTitle').text(title || 'Faculty Meeting');
   $('#joinModalHost').html('<i class="fa fa-user"></i> Host: ' + (hostName || 'Faculty Host'));
   $('#modalInputCode').val('');
@@ -2802,6 +4619,11 @@ function submitJoinModal(){
   var entered = $('#modalInputCode').val().trim();
   if(!entered || !/^\d{6}$/.test(entered)){
     $('#joinModalAlert').text('Please enter a valid 6-digit meeting code.').show();
+    $('#modalInputCode').focus();
+    return;
+  }
+  if(_expectedMeetingCode && entered !== _expectedMeetingCode){
+    $('#joinModalAlert').text('Incorrect meeting code for this session. Please enter the valid 6-digit code provided by the meeting host.').show();
     $('#modalInputCode').focus();
     return;
   }

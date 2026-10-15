@@ -626,13 +626,22 @@ $iceServersJson = json_encode($iceServers);
     .video-tile.screen-tile { aspect-ratio: unset; border-color: rgba(<?php echo $accentRgb; ?>,.4); }
     /* Presentation streams must preserve the full 16:9 slide instead of cropping. */
     .video-tile.screen-tile video,
+    .video-tile.screen-tile.cam-off-state video,
     .screen-stage-wrap video,
     #tile_screen video,
     #tile_ppt video {
+      display: block !important;
+      opacity: 1 !important;
+      visibility: visible !important;
       object-fit: contain !important;
       background: #050811 !important;
       width: 100% !important;
       height: 100% !important;
+      pointer-events: auto !important;
+    }
+    .video-tile.screen-tile .tile-avatar,
+    .video-tile.screen-tile.cam-off-state .tile-avatar {
+      display: none !important;
     }
     .video-tile video {
       position: absolute; inset: 0; width: 100%; height: 100%;
@@ -725,6 +734,8 @@ $iceServersJson = json_encode($iceServers);
       background: rgba(127,29,29,.55); padding: 3px 10px; border-radius: 99px;
     }
     .video-tile.cam-off-state .av-camoff { display: block !important; }
+    /* Automatically hide bottom name badge (picture 2) when camera is off for teachers and students */
+    .video-tile.cam-off-state .tile-label { display: none !important; }
 
     /* ── Google Meet Style Active Speaker Indicator ── */
     .video-tile.speaking {
@@ -847,12 +858,9 @@ $iceServersJson = json_encode($iceServers);
     .video-tile.tile-sm .tile-mic-off .mic-lbl-text {
       display: none;
     }
+    /* Presentation header badges and controls - screen presenter badge erased so only slide counter is shown */
     .screen-badge {
-      position: absolute; top: 10px; left: 12px; z-index: 3;
-      background: rgba(<?php echo $accentRgb; ?>,.9); color: #fff;
-      padding: 5px 12px; border-radius: 99px; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; gap: 6px;
-      backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,.3);
+      display: none !important;
     }
     .screen-stop-btn {
       position: absolute; top: 10px; right: 12px; z-index: 3;
@@ -863,13 +871,190 @@ $iceServersJson = json_encode($iceServers);
       transition: background .15s;
     }
     .screen-stop-btn:hover { background: rgba(239,68,68,1); }
+
+    /* Presenter Slide Navigation Arrows (Only active and visible for the presenter) */
+    .stage-slide-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 35 !important;
+      background: rgba(15, 23, 42, 0.85) !important;
+      backdrop-filter: blur(14px) !important;
+      -webkit-backdrop-filter: blur(14px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      color: #38bdf8 !important;
+      width: 48px !important;
+      height: 74px !important;
+      border-radius: 14px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      cursor: pointer !important;
+      font-size: 22px !important;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65) !important;
+      opacity: 0.88 !important;
+      pointer-events: auto !important;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    .stage-slide-nav-btn:hover {
+      opacity: 1 !important;
+      background: rgba(2, 132, 199, 0.95) !important;
+      border-color: #38bdf8 !important;
+      color: #ffffff !important;
+      transform: translateY(-50%) scale(1.1) !important;
+      box-shadow: 0 8px 28px rgba(56, 189, 248, 0.5) !important;
+    }
+    .stage-slide-nav-btn:active {
+      transform: translateY(-50%) scale(0.95) !important;
+    }
+    .stage-slide-nav-btn.nav-prev { left: 16px !important; }
+    .stage-slide-nav-btn.nav-next { right: 16px !important; }
+
+    /* Stage PowerPoint Controls & Slide Counter (Open PowerPoint hidden per user request) */
+    .stage-ppt-open-btn {
+      display: none !important;
+    }
+    .stage-slide-counter {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      z-index: 36 !important;
+      background: rgba(15, 23, 42, 0.9) !important;
+      border: 1px solid rgba(56, 189, 248, 0.45) !important;
+      color: #38bdf8 !important;
+      padding: 6px 14px !important;
+      border-radius: 99px !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      display: none !important;
+      align-items: center !important;
+      gap: 6px !important;
+      backdrop-filter: blur(10px) !important;
+      box-shadow: 0 4px 14px rgba(0,0,0,.45) !important;
+      user-select: none !important;
+    }
+    .stage-slide-counter.show {
+      display: flex !important;
+    }
+    .stage-theater-btn {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .stage-theater-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #38bdf8;
+      transform: translateX(-50%) scale(1.08);
+    }
+    .stage-theater-btn:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+    .stage-ppt-prompt {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 40 !important;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(249, 115, 22, 0.5);
+      color: #fed7aa;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      backdrop-filter: blur(12px);
+      pointer-events: auto;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stage-ppt-prompt.show {
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    .ppt-interactive-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      display: none;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-color: #050811;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ppt-interactive-layer.active {
+      display: block;
+    }
+    .swipe-indicator-cue {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #38bdf8;
+      padding: 10px 22px;
+      border-radius: 99px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      backdrop-filter: blur(12px);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .swipe-indicator-cue.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    #videoGrid.theater-mode .screen-students-wrap,
+    #videoGrid.theater-mode .lc-resize-divider {
+      display: none !important;
+    }
+    #videoGrid.theater-mode .screen-stage-wrap {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
     /* ── Floating Screen Share Badge Icon ── */
     .sharing-floating-badge {
       position: fixed; top: 70px; right: 20px; z-index: 999999;
-      background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(56, 189, 248, 0.45);
-      color: #fff; padding: 7px 16px; border-radius: 99px; font-size: 12px; font-weight: 700;
-      display: flex; align-items: center; gap: 8px; cursor: pointer;
-      backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(239, 68, 68, 0.45);
+      color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+      display: flex; align-items: center; gap: 7px; cursor: pointer;
+      backdrop-filter: blur(14px); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); animation: slideInRight 0.3s ease-out;
     }
     @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
@@ -1930,10 +2115,10 @@ $iceServersJson = json_encode($iceServers);
       <span id="connLabel">--</span>
     </div>
     <?php if($isTeacher): ?>
-    <button type="button" class="btn-lc blue sm" onclick="openAttendanceModal()" title="View Online Class Attendance" style="margin:0;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;font-size:11.5px;border-radius:8px;font-weight:600;">
+    <button type="button" class="btn-lc blue sm" onclick="openAttendanceModal()" title="View Online Class Attendance" style="display:none !important;margin:0;align-items:center;gap:6px;height:30px;padding:0 11px;font-size:11.5px;border-radius:8px;font-weight:600;">
       <i class="fa fa-list-alt"></i> Attendance
     </button>
-    <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
+    <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none !important;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
       <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
       <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Est. Engagement: --%</span>
     </div>
@@ -2517,6 +2702,7 @@ $iceServersJson = json_encode($iceServers);
 <script src="<?php echo cenlearn_base_url(); ?>/bower_components/peerjs/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js" crossorigin="anonymous"></script>
+<script src="<?php echo cenlearn_base_url(); ?>/plugins/doc_viewer/jszip.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/plugins/pdf.min.js"></script>
 <script src="<?php echo cenlearn_base_url(); ?>/dist/js/cenlearn-dialog.js?v=2.6"></script>
 <script>
@@ -2683,18 +2869,21 @@ function _getInitialVideoConstraints(){
   };
 }
 
-// High-fidelity, ultra-low-latency microphone audio constraints (crystal clear voice, no echo or noise)
+// Studio-grade, clear, clean, and soft voice microphone audio constraints
 var AUDIO_CONSTRAINTS = {
   echoCancellation: true,
   noiseSuppression: true,
   autoGainControl: true,
-  channelCount: { ideal: 1 }, // Mono voice stream: cuts packet processing overhead and eliminates phase delay
+  channelCount: 1, // Mono stream: eliminates phase cancellation for warm, natural voice
   sampleRate: { ideal: 48000 }, // 48kHz HD voice
-  latency: { ideal: 0 }, // Request direct zero-latency hardware buffer from operating system
+  sampleSize: { ideal: 16 },
   googEchoCancellation: true,
   googNoiseSuppression: true,
-  googHighpassFilter: true,
-  googTypingNoiseDetection: true
+  googHighpassFilter: false, // Disables harsh digital high-pass cutoff to keep voice warm, full-bodied, and soft
+  googAutoGainControl: true,
+  googAutoGainControl2: true, // Smooth modern gain compressor for balanced, non-distorted soft speech
+  googTypingNoiseDetection: true,
+  googAudioMirroring: false
 };
 
 // Current quality tier: 0=low, 1=medium, 2=high
@@ -2889,7 +3078,7 @@ async function _applyQualityToPeer(pc, tier, force){
         try {
           enc.priority = 'high';
           enc.networkPriority = 'high';
-          enc.maxBitrate = Math.max(abr, (tier === 0 ? 32000 : 48000));
+          enc.maxBitrate = Math.max(abr, (tier === 0 ? 40000 : 64000));
         } catch(e){}
       }
       try { await sender.setParameters(params); } catch(e){}
@@ -3888,9 +4077,27 @@ function _stopSpeechDetector(){
 function setPeerCamState(tileId, isOn){
   var tile = document.getElementById('tile_' + tileId);
   if(!tile) return;
-  tile.classList.toggle('cam-off-state', !isOn);
+  var isScreen = tile.classList.contains('screen-tile');
   var vid = tile.querySelector('video');
   var av  = document.getElementById('avatar_' + tileId);
+
+  if(isScreen){
+    // Presentation & screen tiles must ALWAYS show video stream, never hide
+    tile.classList.remove('cam-off-state');
+    if(av) av.style.display = 'none';
+    if(vid){
+      vid.style.display = 'block';
+      vid.style.visibility = 'visible';
+      vid.style.opacity = '1';
+      vid.style.pointerEvents = 'auto';
+      if(vid.srcObject && vid.paused){
+        vid.play().catch(function(){});
+      }
+    }
+    return;
+  }
+
+  tile.classList.toggle('cam-off-state', !isOn);
   if(isOn){
     if(av) av.style.display = 'none';
     if(vid){
@@ -3999,6 +4206,11 @@ function addTile(stream, name, isLocal, tileId, studentCode){
     var isPresentation = tile.classList.contains('screen-tile');
     if(isPresentation){
       video.classList.remove('portrait');
+      avatar.style.display = 'none';
+      video.style.display  = 'block';
+      video.style.visibility = 'visible';
+      video.style.opacity  = '1';
+      tile.classList.remove('cam-off-state');
       return;
     }
     if(video.videoWidth > 0 && video.videoHeight > video.videoWidth){
@@ -4255,6 +4467,57 @@ function unpinManualTile(){
 }
 
 /* ── Grid layout with auto-fit, auto-resizing & responsive matrix calculation ── */
+function _unpackScreenGrid(grid){
+  if(!grid) grid = document.getElementById('videoGrid');
+  if(!grid) return;
+
+  var stWrap = document.getElementById('screenStudentsWrap');
+  if(stWrap) {
+    Array.from(stWrap.children).forEach(function(child) {
+      if(child.classList && child.classList.contains('video-tile')){
+        grid.appendChild(child);
+        child.style.width = '';
+        child.style.height = '';
+      }
+    });
+    stWrap.remove();
+  }
+
+  var sWrap = document.getElementById('screenStageWrap');
+  if(sWrap) {
+    Array.from(sWrap.children).forEach(function(child) {
+      if(child.classList && child.classList.contains('video-tile') && !child.classList.contains('screen-tile') && child.id !== 'tile_ppt' && child.id !== 'tile_screen'){
+        grid.appendChild(child);
+        child.style.width = '';
+        child.style.height = '';
+      }
+    });
+    sWrap.remove();
+  }
+
+  var sDivider = document.getElementById('lcResizeDivider');
+  if(sDivider) sDivider.remove();
+
+  var pptTile = document.getElementById('tile_ppt');
+  if(pptTile) pptTile.remove();
+
+  var screenTile = document.getElementById('tile_screen');
+  if(screenTile) screenTile.remove();
+
+  grid.querySelectorAll('.video-tile').forEach(function(t){
+    t.classList.remove('screen-tile', 'presenter-tile');
+    var v = t.querySelector('video');
+    if(v) v.classList.remove('portrait');
+  });
+
+  grid.classList.remove('screen-mode', 'theater-mode');
+  grid.style.gridTemplateColumns = '';
+  grid.style.gridAutoRows = '';
+  grid.style.justifyContent = '';
+  grid.style.alignContent = '';
+  grid.style.overflowY = '';
+}
+
 var _gridRafTimer = null;
 function updateGrid(){
   if(_gridRafTimer) cancelAnimationFrame(_gridRafTimer);
@@ -4265,6 +4528,13 @@ function _doUpdateGrid(){
   var grid = document.getElementById('videoGrid');
   if(!grid) return;
   
+  // Guard: if grid has screen-mode class but no presentation is active and no screen tiles exist, unpack immediately
+  var screenTiles = Array.from(grid.querySelectorAll('.screen-tile:not(.tile-leaving)'));
+  var hasActivePresentation = !!(screenOn || (pptState && pptState.active) || manualPinnedPeerId || screenTiles.length > 0);
+  if (grid.classList.contains('screen-mode') && !hasActivePresentation) {
+    _unpackScreenGrid(grid);
+  }
+
   var isScreenMode = grid.classList.contains('screen-mode');
   
   // Count active human video tiles, ignoring leaving animations
@@ -4313,7 +4583,104 @@ function _doUpdateGrid(){
     var screenTiles = grid.querySelectorAll('.screen-tile');
     screenTiles.forEach(function(tile) {
       if(tile.parentElement !== stageWrap) stageWrap.appendChild(tile);
+      tile.classList.remove('cam-off-state');
+      var v = tile.querySelector('video');
+      if(v){
+        v.style.display = 'block';
+        v.style.visibility = 'visible';
+        v.style.opacity = '1';
+        v.classList.remove('portrait');
+        if(v.srcObject && v.paused) v.play().catch(function(){});
+      }
+      var av = tile.querySelector('.tile-avatar');
+      if(av) av.style.display = 'none';
     });
+
+    // Floating expand / theater mode toggle button
+    var theaterBtn = stageWrap.querySelector('.stage-theater-btn');
+    if(!theaterBtn){
+      theaterBtn = document.createElement('button');
+      theaterBtn.type = 'button';
+      theaterBtn.className = 'stage-theater-btn';
+      theaterBtn.title = 'Toggle Full Stage View';
+      theaterBtn.innerHTML = grid.classList.contains('theater-mode') ? '<i class="fa fa-compress"></i>' : '<i class="fa fa-expand"></i>';
+      theaterBtn.onclick = function(e){
+        e.stopPropagation();
+        toggleTheaterMode();
+      };
+      stageWrap.appendChild(theaterBtn);
+    }
+
+    var isLocalPresenter = (typeof isCurrentUserPresenter === 'function') ? isCurrentUserPresenter() : (screenOn || (pptState && pptState.active && pptState.isPresenter));
+
+    // Slide Counter Badge (top-left on stage)
+    var slideCounter = stageWrap.querySelector('.stage-slide-counter');
+    if(!slideCounter){
+      slideCounter = document.createElement('div');
+      slideCounter.className = 'stage-slide-counter';
+      stageWrap.appendChild(slideCounter);
+    }
+    if(pptState && pptState.active && pptState.totalSlides > 0){
+      slideCounter.textContent = 'Slide ' + (pptState.currentSlide || 1) + ' / ' + pptState.totalSlides;
+      slideCounter.classList.add('show');
+    }
+
+    // Open PowerPoint button hidden per user request
+    var openPptBtn = stageWrap.querySelector('.stage-ppt-open-btn');
+    if(openPptBtn) openPptBtn.remove();
+
+    // Presenter Slide Navigation Arrows (ONLY visible and usable for the presenter!)
+    var prevBtn = stageWrap.querySelector('.stage-slide-nav-btn.nav-prev');
+    var nextBtn = stageWrap.querySelector('.stage-slide-nav-btn.nav-next');
+    if(isLocalPresenter){
+      if(!prevBtn){
+        prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'stage-slide-nav-btn nav-prev';
+        prevBtn.title = 'Previous Slide (Left Arrow)';
+        prevBtn.innerHTML = '<i class="fa fa-chevron-left"></i>';
+        prevBtn.onclick = function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          advancePresentationSlide(-1);
+        };
+        stageWrap.appendChild(prevBtn);
+      } else {
+        prevBtn.onclick = function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          advancePresentationSlide(-1);
+        };
+      }
+      if(!nextBtn){
+        nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'stage-slide-nav-btn nav-next';
+        nextBtn.title = 'Next Slide (Right Arrow)';
+        nextBtn.innerHTML = '<i class="fa fa-chevron-right"></i>';
+        nextBtn.onclick = function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          advancePresentationSlide(1);
+        };
+        stageWrap.appendChild(nextBtn);
+      } else {
+        nextBtn.onclick = function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          advancePresentationSlide(1);
+        };
+      }
+      prevBtn.style.display = 'flex';
+      nextBtn.style.display = 'flex';
+    } else {
+      if(prevBtn) prevBtn.style.display = 'none';
+      if(nextBtn) nextBtn.style.display = 'none';
+    }
+
+    if(typeof attachStageTouchGestures === 'function'){
+      attachStageTouchGestures(stageWrap);
+    }
 
     // Move camera tiles to studentsWrap
     var cameraTiles = grid.querySelectorAll('.video-tile:not(.screen-tile)');
@@ -4325,23 +4692,7 @@ function _doUpdateGrid(){
     return;
   } else {
     // If exiting screen mode, unpack tiles back to main grid
-    var sWrap = document.getElementById('screenStageWrap');
-    var sDivider = document.getElementById('lcResizeDivider');
-    var stWrap = document.getElementById('screenStudentsWrap');
-
-    if(stWrap) {
-      Array.from(stWrap.children).forEach(function(tile) {
-        grid.appendChild(tile);
-      });
-      stWrap.remove();
-    }
-    if(sWrap) {
-      Array.from(sWrap.children).forEach(function(tile) {
-        grid.appendChild(tile);
-      });
-      sWrap.remove();
-    }
-    if(sDivider) sDivider.remove();
+    _unpackScreenGrid(grid);
   }
   
   var isMobile = window.innerWidth <= 600;
@@ -4664,6 +5015,7 @@ function joinCall(sessionId, roomId){
           if(typeof call.metadata.micOn !== 'undefined') _peerMediaStates[call.peer].mic = !!call.metadata.micOn;
         }
         call.answer(myStream);
+        _applyScreenTrackToPeer(call);
 
         var callSuperseded = false;
 
@@ -4802,6 +5154,7 @@ function _teacherCallExistingStudents(sessionId){
         var call = peer.call(p.peer_id, myStream, {metadata:{name:MY_NAME, code:MY_CODE, role:'TEACHER', camOn:camOn, micOn:micOn}});
         if(call){
           peers[p.peer_id] = call;
+          _applyScreenTrackToPeer(call);
           call.on('stream', function(rs){
             var existingById = document.getElementById('tile_' + call.peer);
             if(existingById){
@@ -5573,7 +5926,7 @@ function handleDataMsg(raw, peerId){
           if(badge) badge.remove();
           
           if(grid.querySelectorAll('.screen-tile').length === 0){
-            grid.classList.remove('screen-mode');
+            _unpackScreenGrid(grid);
           }
         }
         updateGrid();
@@ -5586,23 +5939,50 @@ function handleDataMsg(raw, peerId){
       if(peerTile && grid){
         if(data.sharing){
           peerTile.classList.add('screen-tile');
-          var badge = peerTile.querySelector('.screen-badge');
-          if(!badge) {
-            badge = document.createElement('div');
-            badge.className = 'screen-badge';
-            peerTile.appendChild(badge);
+          peerTile.classList.remove('cam-off-state');
+          var v = peerTile.querySelector('video');
+          if(v){
+            v.style.display = 'block';
+            v.style.visibility = 'visible';
+            v.style.opacity = '1';
+            v.classList.remove('portrait');
+            if(v.srcObject && v.paused) v.play().catch(function(){});
           }
-          badge.innerHTML = '<i class="fa fa-file-powerpoint-o" style="color:#f97316;"></i> ' + escHtml(data.name || 'Presenter') + ' — Slide ' + data.slide + ' of ' + data.total;
+          var av = peerTile.querySelector('.tile-avatar');
+          if(av) av.style.display = 'none';
+
+          var counter = document.querySelector('.stage-slide-counter');
+          if(counter && data.slide && data.total){
+            counter.textContent = 'Slide ' + data.slide + ' / ' + data.total;
+            counter.classList.add('show');
+          }
           grid.classList.add('screen-mode');
         } else {
-          peerTile.classList.remove('screen-tile');
-          var badge = peerTile.querySelector('.screen-badge');
-          if(badge) badge.remove();
+          peerTile.classList.remove('screen-tile', 'presenter-tile');
+          var counter = document.querySelector('.stage-slide-counter');
+          if(counter) counter.classList.remove('show');
           if(grid.querySelectorAll('.screen-tile').length === 0){
-            grid.classList.remove('screen-mode');
+            _unpackScreenGrid(grid);
           }
         }
         updateGrid();
+      }
+    }
+
+    if(data.type === 'ppt_slide_nav'){
+      var counter = document.querySelector('.stage-slide-counter');
+      if(counter && data.slideIndex !== undefined && data.total){
+        counter.textContent = 'Slide ' + (data.slideIndex + 1) + ' / ' + data.total;
+        counter.classList.add('show');
+      }
+      if(typeof handleRemoteSlideNav === 'function'){
+        handleRemoteSlideNav(data.dir || 'next');
+      }
+    }
+
+    if(data.type === 'slide_nav'){
+      if(typeof handleRemoteSlideNav === 'function'){
+        handleRemoteSlideNav(data.direction || 'next');
       }
     }
   } catch(err){}
@@ -5794,7 +6174,7 @@ function updateTeacherAttentionSummary(){
     if(btnBadge) btnBadge.style.display = 'none';
     return;
   }
-  if(pill) pill.style.display = 'inline-flex';
+  if(pill) pill.style.display = 'none';
 
   var sum = 0;
   var focusedCount = 0;
@@ -6293,6 +6673,7 @@ function _watchMicrophoneTrack(stream){
   if(!stream) return;
   var tracks = stream.getAudioTracks();
   tracks.forEach(function(track){
+    try { track.contentHint = 'speech'; } catch(e){}
     track.addEventListener('ended', function(){
       micOn = false;
       var icon = document.getElementById('micIcon');
@@ -6564,13 +6945,16 @@ function showSharingBadge(title) {
   var badge = document.createElement('div');
   badge.id = 'sharingFloatingBadge';
   badge.className = 'sharing-floating-badge';
-  badge.title = 'Click to Stop Sharing and return to Live Class view';
+  badge.title = 'Click to Stop Presenting (' + escHtml(title || 'Sharing') + ')';
   badge.innerHTML = '<span class="pulse-dot"></span>'
-                  + '<i class="fa ' + (title && title.indexOf('PowerPoint') !== -1 ? 'fa-file-powerpoint-o' : 'fa-desktop') + '" style="color:' + (title && title.indexOf('PowerPoint') !== -1 ? '#f97316' : '#38bdf8') + ';"></i>'
-                  + '<span>' + escHtml(title || 'Sharing Screen') + '</span>'
-                  + '<span class="stop-btn-tag"><i class="fa fa-stop"></i> Stop</span>';
+                  + '<i class="fa fa-stop" style="color:#ef4444;font-size:11px;"></i>'
+                  + '<span>Stop</span>';
   badge.onclick = function() {
-    stopScreen();
+    if(pptState && pptState.active){
+      stopPptPresentation();
+    } else {
+      stopScreen();
+    }
   };
   document.body.appendChild(badge);
 }
@@ -6693,18 +7077,33 @@ function stopScreen(){
   var wasPpt = !!(pptState.active || pptCanvasStream);
   pptState.active = false;
   pptState.pdfDoc = null;
-  _pptTeardownStream();
+  pptState.slides = [];
+  pptState.isPresenter = false;
+  if(_pptKeepaliveInterval){
+    clearInterval(_pptKeepaliveInterval);
+    _pptKeepaliveInterval = null;
+  }
+  if(pptCanvasStream){
+    try { pptCanvasStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+    pptCanvasStream = null;
+  }
   if(window._pptKeyHandler){
     document.removeEventListener('keydown', window._pptKeyHandler);
     window._pptKeyHandler = null;
   }
   if(window._pptResizeObs){
-    window._pptResizeObs.disconnect();
+    try { window._pptResizeObs.disconnect(); } catch(e){}
     window._pptResizeObs = null;
   }
+  if(window._pptResizeTimer){
+    clearTimeout(window._pptResizeTimer);
+    window._pptResizeTimer = null;
+  }
+  var sCanvas = document.getElementById('pptStreamingCanvas');
+  if(sCanvas) sCanvas.remove();
 
   var grid = document.getElementById('videoGrid');
-  if(grid) grid.classList.remove('screen-mode');
+  if(grid) _unpackScreenGrid(grid);
 
   if(myStream){
     var camTrack = myStream.getVideoTracks()[0];
@@ -6739,9 +7138,10 @@ function stopScreen(){
   showToast('Returned to Live Class view', 'green');
 }
 
-/* ── BUG 11 FIX: when a new peer joins while screen share is active,
-   send them the screen track immediately instead of the camera track ── */
+/* ── BUG 11 FIX: when a new peer joins while screen share or presentation is active,
+   send them the presentation / screen track immediately instead of the camera track ── */
 function _applyScreenTrackToPeer(call){
+  if(!call || !call.peerConnection) return;
   var trackToSend = null;
   if(screenOn && screenStream && screenStream.getVideoTracks().length > 0){
     trackToSend = screenStream.getVideoTracks()[0];
@@ -6749,11 +7149,27 @@ function _applyScreenTrackToPeer(call){
     trackToSend = pptCanvasStream.getVideoTracks()[0];
   }
   if(!trackToSend) return;
-  var sender = call.peerConnection.getSenders().find(function(s){
-    return s.track && s.track.kind === 'video';
-  });
+
+  var pc = call.peerConnection;
+  var sender = null;
+  if(pc.getSenders){
+    var senders = pc.getSenders();
+    sender = senders.find(function(s){ return s.track && s.track.kind === 'video'; });
+    if(!sender){
+      sender = senders.find(function(s){ return !s.track || s.track.kind !== 'audio'; });
+    }
+  }
+  if(!sender && pc.getTransceivers){
+    var trans = pc.getTransceivers().find(function(t){
+      return (t.sender && t.sender.track && t.sender.track.kind === 'video') ||
+             (t.receiver && t.receiver.track && t.receiver.track.kind === 'video');
+    });
+    if(trans && trans.sender) sender = trans.sender;
+  }
   if(sender && sender.track !== trackToSend){
-    sender.replaceTrack(trackToSend).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
+    sender.replaceTrack(trackToSend).then(function(){
+      if(typeof _applyQualityToPeer === 'function') _applyQualityToPeer(pc, null, true);
+    }).catch(function(e){ console.warn('[_applyScreenTrackToPeer]', e); });
   }
 }
 
@@ -7006,6 +7422,25 @@ function launchPowerPointScreenShare() {
   }
 }
 
+function isCurrentUserPresenter() {
+  if (screenOn && screenStream) return true;
+  if (pptState && pptState.active && pptState.isPresenter) return true;
+  if (currentPresenter && currentPresenter.peerId === MY_PEER_ID) return true;
+  return false;
+}
+
+function openPresentationFilePicker() {
+  if (currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER) {
+    showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Only one presentation can run at a time.', 'blue');
+    return;
+  }
+  var input = document.getElementById('pptFileInput');
+  if(input){
+    input.value = '';
+    input.click();
+  }
+}
+
 function handleLocalPptSelect(input) {
   if(!input.files || !input.files.length) return;
   if(currentPresenter && currentPresenter.peerId !== MY_PEER_ID && !IS_TEACHER){
@@ -7014,12 +7449,219 @@ function handleLocalPptSelect(input) {
   }
   var file = input.files[0];
   closeModal('pptModal');
-  if(file.name.toLowerCase().endsWith('.pdf')) {
-    var url = URL.createObjectURL(file);
-    startPptFromUrl(url, file.name);
+  var fileName = file.name.toLowerCase();
+
+  showToast('Loading presentation: ' + file.name + '...', 'blue');
+
+  if(fileName.endsWith('.pdf')) {
+    loadPdfPresentationFile(file);
   } else {
-    launchPowerPointScreenShare();
+    loadPptxPresentationFile(file);
   }
+}
+
+// Parse and load PowerPoint (.pptx) file via JSZip (Identical to Teacher Meeting Room)
+function loadPptxPresentationFile(file){
+  if(typeof JSZip === 'undefined'){
+    console.warn('JSZip not loaded, falling back to screen share');
+    launchPowerPointScreenShare();
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(e){
+    var ab = e.target.result;
+    JSZip.loadAsync(ab).then(async function(zip){
+      // 1. Determine slide aspect ratio
+      var slideW = 18288000, slideH = 10287000;
+      try {
+        var presXml = await zip.file('ppt/presentation.xml')?.async('string');
+        if(presXml){
+          var szM = presXml.match(/<p:sldSz[^>]+cx="(\d+)"[^>]+cy="(\d+)"/);
+          if(szM){
+            slideW = parseInt(szM[1]);
+            slideH = parseInt(szM[2]);
+          }
+        }
+      } catch(err){}
+      var slideRatio = (slideW && slideH) ? (slideW / slideH) : (16 / 9);
+
+      // 2. Extract media/images
+      var mediaMap = {};
+      var mediaPromises = [];
+      zip.forEach(function(path, entry){
+        if(path.startsWith('ppt/media/')){
+          var baseName = path.replace('ppt/media/', '');
+          var ext = baseName.split('.').pop().toLowerCase();
+          var mime = (ext === 'png') ? 'image/png' : ((ext === 'svg') ? 'image/svg+xml' : 'image/jpeg');
+          mediaPromises.push(
+            entry.async('base64').then(function(b64){
+              mediaMap[baseName] = 'data:' + mime + ';base64,' + b64;
+            }).catch(function(){})
+          );
+        }
+      });
+      await Promise.all(mediaPromises);
+
+      // 3. Find all slide XML files sorted by number
+      var slidePaths = [];
+      zip.forEach(function(path){
+        if(path.match(/^ppt\/slides\/slide\d+\.xml$/i)){
+          slidePaths.push(path);
+        }
+      });
+      slidePaths.sort(function(a, b){
+        var na = parseInt((a.match(/\d+/) || [0])[0]);
+        var nb = parseInt((b.match(/\d+/) || [0])[0]);
+        return na - nb;
+      });
+
+      if(!slidePaths.length){
+        throw new Error('No slides found in PowerPoint presentation.');
+      }
+
+      // 4. Parse each slide
+      var parsedSlides = [];
+      for(var i = 0; i < slidePaths.length; i++){
+        var sPath = slidePaths[i];
+        var sNum = i + 1;
+        var xmlStr = await zip.file(sPath).async('string');
+        var relsPath = sPath.replace('ppt/slides/', 'ppt/slides/_rels/') + '.rels';
+        var relsFile = zip.file(relsPath);
+        var relsStr = relsFile ? await relsFile.async('string') : null;
+
+        var relMap = {};
+        if(relsStr){
+          try {
+            var rDoc = new DOMParser().parseFromString(relsStr, 'application/xml');
+            var relNodes = rDoc.getElementsByTagName('Relationship');
+            for(var r = 0; r < relNodes.length; r++){
+              var rel = relNodes[r];
+              var rId = rel.getAttribute('Id');
+              var target = rel.getAttribute('Target') || '';
+              var tFile = target.split('/').pop();
+              if(mediaMap[tFile]) relMap[rId] = mediaMap[tFile];
+            }
+          } catch(e){}
+        }
+
+        var sDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+        var bgImage = null;
+        var elements = [];
+
+        // Background check via <p:bg>
+        var bgNode = sDoc.getElementsByTagName('p:bg')[0];
+        if(bgNode){
+          var bgBlip = bgNode.getElementsByTagName('a:blip')[0];
+          if(bgBlip){
+            var embedId = bgBlip.getAttribute('r:embed');
+            if(embedId && relMap[embedId]) bgImage = relMap[embedId];
+          }
+        }
+
+        // Parse shapes
+        var shapes = Array.from(sDoc.getElementsByTagName('p:sp')).concat(Array.from(sDoc.getElementsByTagName('p:pic')));
+        shapes.forEach(function(sp){
+          var off = sp.getElementsByTagName('a:off')[0];
+          var extEl = sp.getElementsByTagName('a:ext')[0];
+          var blip = sp.getElementsByTagName('a:blip')[0];
+
+          var x = off ? parseInt(off.getAttribute('x') || '0') : 0;
+          var y = off ? parseInt(off.getAttribute('y') || '0') : 0;
+          var cx = extEl ? parseInt(extEl.getAttribute('cx') || '0') : 0;
+          var cy = extEl ? parseInt(extEl.getAttribute('cy') || '0') : 0;
+
+          var leftPct = (x / slideW) * 100;
+          var topPct = (y / slideH) * 100;
+          var widthPct = (cx / slideW) * 100;
+          var heightPct = (cy / slideH) * 100;
+
+          if(blip){
+            var bEmbedId = blip.getAttribute('r:embed');
+            var imgSrc = relMap[bEmbedId];
+            if(imgSrc){
+              if((cx >= slideW * 0.65 && cy >= slideH * 0.65) && !bgImage){
+                bgImage = imgSrc;
+              } else {
+                elements.push({ type: 'image', src: imgSrc, left: leftPct, top: topPct, width: widthPct, height: heightPct });
+              }
+            }
+          }
+
+          var pNodes = Array.from(sp.getElementsByTagName('a:p'));
+          var paragraphs = [];
+          pNodes.forEach(function(p){
+            var pPr = p.getElementsByTagName('a:pPr')[0];
+            var align = 'left';
+            if(pPr){
+              var algn = pPr.getAttribute('algn');
+              if(algn === 'ctr') align = 'center';
+              else if(algn === 'r') align = 'right';
+            }
+            var rNodes = Array.from(p.getElementsByTagName('a:r'));
+            var runs = [];
+            rNodes.forEach(function(r){
+              var tNode = r.getElementsByTagName('a:t')[0];
+              if(!tNode || !tNode.textContent) return;
+              var rPr = r.getElementsByTagName('a:rPr')[0];
+              var color = null;
+              if(rPr){
+                var clrNode = rPr.getElementsByTagName('a:srgbClr')[0];
+                if(clrNode && clrNode.getAttribute('val')) color = '#' + clrNode.getAttribute('val');
+              }
+              runs.push({ text: tNode.textContent, color: color });
+            });
+            if(runs.length) paragraphs.push({ align: align, runs: runs });
+          });
+          if(paragraphs.length){
+            elements.push({ type: 'text', left: leftPct, top: topPct, width: widthPct, height: heightPct, paragraphs: paragraphs });
+          }
+        });
+
+        // Fallback background image if first element is a prominent image
+        if(!bgImage && elements.length > 0 && elements[0].type === 'image'){
+          bgImage = elements[0].src;
+        }
+
+        parsedSlides.push({
+          num: sNum,
+          bgImage: bgImage,
+          elements: elements
+        });
+      }
+
+      startPptPresentationDeck(file.name, parsedSlides, slideRatio);
+    }).catch(function(err){
+      console.error('PPTX parse error:', err);
+      showToast('Could not parse PowerPoint file directly. Opening screen share...', 'red');
+      launchPowerPointScreenShare();
+    });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Parse and load PDF presentation file via PDF.js
+function loadPdfPresentationFile(file){
+  if(typeof pdfjsLib === 'undefined'){
+    console.warn('PDF.js not available, falling back to screen share');
+    launchPowerPointScreenShare();
+    return;
+  }
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '<?php echo cenlearn_base_url(); ?>/plugins/pdf.worker.min.js';
+  } catch(e){}
+  var url = URL.createObjectURL(file);
+  pdfjsLib.getDocument(url).promise.then(function(pdfDoc){
+    pptState.pdfDoc = pdfDoc;
+    var total = pdfDoc.numPages;
+    var slides = [];
+    for(var i = 1; i <= total; i++){
+      slides.push({ num: i, isPdf: true });
+    }
+    startPptPresentationDeck(file.name, slides, 16 / 9);
+  }).catch(function(err){
+    console.error('PDF error:', err);
+    launchPowerPointScreenShare();
+  });
 }
 
 function startPptFromUrl(url, title) {
@@ -7027,32 +7669,99 @@ function startPptFromUrl(url, title) {
     showToast('🔒 ' + currentPresenter.name + ' is currently presenting. Please wait until they finish.', 'blue');
     return;
   }
+  if(url.toLowerCase().indexOf('.pdf') !== -1){
+    if (typeof pdfjsLib !== 'undefined') {
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '<?php echo cenlearn_base_url(); ?>/plugins/pdf.worker.min.js';
+      } catch(e) {}
+      pdfjsLib.getDocument(url).promise.then(function(pdfDoc) {
+        pptState.pdfDoc = pdfDoc;
+        var total = pdfDoc.numPages;
+        var slides = [];
+        for(var i = 1; i <= total; i++){
+          slides.push({ num: i, isPdf: true });
+        }
+        startPptPresentationDeck(title, slides, 16 / 9);
+      }).catch(function() {
+        launchPowerPointScreenShare();
+      });
+    } else {
+      launchPowerPointScreenShare();
+    }
+  } else {
+    showToast('Loading PowerPoint: ' + (title || 'Presentation') + '...', 'blue');
+    fetch(url).then(function(res){ return res.blob(); }).then(function(blob){
+      loadPptxPresentationFile(blob);
+    }).catch(function(){
+      launchPowerPointScreenShare();
+    });
+  }
+}
 
+// Start PowerPoint presentation deck with live WebRTC canvas streaming & interactive slide navigation
+function startPptPresentationDeck(title, slides, ratio){
   pptState.active = true;
-  pptState.title = title || 'Presentation';
+  pptState.title = title || 'PowerPoint Presentation';
+  pptState.slides = slides;
+  pptState.currentIndex = 0;
   pptState.currentSlide = 1;
+  pptState.totalSlides = slides.length;
+  pptState.ratio = ratio || (16 / 9);
   pptState.isPresenter = true;
 
   _broadcastPresenterLock(true, pptState.title);
   showSharingBadge('Presenting: ' + pptState.title);
 
-  if (typeof pdfjsLib !== 'undefined') {
-    try {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = '../plugins/pdf.worker.min.js';
-    } catch(e) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
-    pdfjsLib.getDocument(url).promise.then(function(pdfDoc) {
-      pptState.pdfDoc = pdfDoc;
-      pptState.totalSlides = pdfDoc.numPages;
-      renderPptTile();
-      renderPptSlide(1);
-    }).catch(function() {
-      launchPowerPointScreenShare();
-    });
+  // Off-screen HD streaming canvas (1920x1080) for WebRTC streaming to peers
+  var canvas = document.getElementById('pptStreamingCanvas');
+  if(!canvas){
+    canvas = document.createElement('canvas');
+    canvas.id = 'pptStreamingCanvas';
+    canvas.width = 1920;
+    canvas.height = 1080;
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-9999px';
+    canvas.style.top = '-9999px';
+    canvas.style.width = '1280px';
+    canvas.style.height = '720px';
+    canvas.style.opacity = '0.001';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '-9999';
+    document.body.appendChild(canvas);
   } else {
-    launchPowerPointScreenShare();
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-9999px';
+    canvas.style.top = '-9999px';
+    canvas.style.width = '1280px';
+    canvas.style.height = '720px';
+    canvas.style.opacity = '0.001';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '-9999';
+    canvas.style.display = '';
   }
+
+  if(canvas.captureStream){
+    var stream = canvas.captureStream(30);
+    pptCanvasStream = stream;
+    var track = stream.getVideoTracks()[0];
+    if(track){
+      try { track.contentHint = 'detail'; } catch(e){}
+      Object.values(peers).forEach(function(call){
+        _applyScreenTrackToPeer(call);
+      });
+    }
+  }
+  _startPptKeepalive();
+
+  renderPptTile();
+  var grid = document.getElementById('videoGrid');
+  if(grid) grid.classList.add('screen-mode');
+  updateGrid();
+
+  renderPptSlideToStage(0, 'next');
+
+  broadcastPptSlideChange(0, slides.length, 'next');
+  showToast('PowerPoint presentation started: ' + slides.length + ' slides loaded!', 'green');
 }
 
 function renderPptTile() {
@@ -7061,396 +7770,555 @@ function renderPptTile() {
   if(existing) existing.remove();
 
   var tile = document.createElement('div');
-  tile.className = 'video-tile screen-tile';
+  tile.className = 'video-tile screen-tile presenter-tile';
   tile.id = 'tile_ppt';
 
-  // Progress rail
-  var progressRail = document.createElement('div');
-  progressRail.className = 'ppt-progress-rail';
-  var progressBar = document.createElement('div');
-  progressBar.className = 'ppt-progress-bar';
-  progressBar.id = 'pptProgressBar';
-  progressBar.style.width = '0%';
-  progressRail.appendChild(progressBar);
-  tile.appendChild(progressRail);
-
-  // Canvas wrap (holds canvas + loading overlay)
+  // Canvas wrap (holds canvas + interactive layer)
   var canvasWrap = document.createElement('div');
   canvasWrap.className = 'ppt-canvas-wrap';
 
   var canvas = document.createElement('canvas');
   canvas.id = 'pptCanvas';
-  canvas.style.opacity = '0';
+  canvas.width = 1920;
+  canvas.height = 1080;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.objectFit = 'contain';
   canvasWrap.appendChild(canvas);
 
-  // Loading overlay
-  var overlay = document.createElement('div');
-  overlay.className = 'ppt-slide-overlay';
-  overlay.id = 'pptSlideOverlay';
-  var spinner = document.createElement('div');
-  spinner.className = 'ppt-spinner';
-  overlay.appendChild(spinner);
-  canvasWrap.appendChild(overlay);
+  // Interactive Layer with click to advance (left 35% -> previous, right 65% -> next)
+  var layer = document.createElement('div');
+  layer.className = 'ppt-interactive-layer active';
+  layer.id = 'pptInteractiveLayer';
+  layer.onclick = function(e){
+    e.stopPropagation();
+    if(!isCurrentUserPresenter()) return;
+    var rect = layer.getBoundingClientRect();
+    var clickX = e.clientX - rect.left;
+    if(clickX > rect.width * 0.35){
+      advancePresentationSlide(1);
+    } else {
+      advancePresentationSlide(-1);
+    }
+  };
+  canvasWrap.appendChild(layer);
 
   tile.appendChild(canvasWrap);
 
-  // Control bar
-  var bar = document.createElement('div');
-  bar.className = 'ppt-ctrl-bar';
-  bar.innerHTML =
-    '<div class="ppt-nav-group">'
-    + '<button class="ppt-nav-btn" id="pptBtnPrev" onclick="prevPptSlide()" title="Previous Slide (← Arrow)"><i class="fa fa-chevron-left"></i></button>'
-    + '<span class="ppt-slide-lbl" id="pptSlideBadge">Slide 1 / ' + pptState.totalSlides + '</span>'
-    + '<button class="ppt-nav-btn" id="pptBtnNext" onclick="nextPptSlide()" title="Next Slide (→ Arrow)"><i class="fa fa-chevron-right"></i></button>'
-    + '</div>'
-    + '<span class="ppt-title-lbl"><i class="fa fa-file-powerpoint-o" style="color:#f97316;margin-right:4px;"></i>' + escHtml(pptState.title) + '</span>'
-    + '<div style="display:flex;align-items:center;gap:5px;">'
-    + '<button class="ppt-stop-btn" onclick="stopPptPresentation()"><i class="fa fa-stop"></i> Stop</button>'
-    + '</div>';
-  tile.appendChild(bar);
+  // Stop button (top-right on tile)
+  var stopBtn = document.createElement('button');
+  stopBtn.type = 'button';
+  stopBtn.className = 'screen-stop-btn';
+  stopBtn.innerHTML = '<i class="fa fa-stop"></i> Stop';
+  stopBtn.title = 'Stop PowerPoint Presentation';
+  stopBtn.onclick = function(e){
+    e.stopPropagation();
+    stopPptPresentation();
+  };
+  tile.appendChild(stopBtn);
 
   grid.insertBefore(tile, grid.firstChild);
-  grid.classList.add('screen-mode');
-  updateGrid();
-
-  // Keyboard navigation
-  if(!window._pptKeyHandler) {
-    window._pptKeyHandler = function(e) {
-      if(!pptState.active || !pptState.isPresenter) return;
-      if(e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); nextPptSlide(); }
-      if(e.key === 'ArrowLeft'  || e.key === 'PageUp')   { e.preventDefault(); prevPptSlide(); }
-    };
-    document.addEventListener('keydown', window._pptKeyHandler);
-  }
-
-  initializePresentationObserver();
 }
 
-function initializePresentationObserver() {
-  if (window.ResizeObserver && !window._pptResizeObs) {
-    window._pptResizeObs = new ResizeObserver(function() {
-      if (pptState.active && pptState.pdfDoc) {
-        if (_isDraggingDivider) {
-          calculateSlideFit();
-        } else {
-          clearTimeout(window._pptResizeTimer);
-          window._pptResizeTimer = setTimeout(function() {
-            renderPptSlide(pptState.currentSlide);
-          }, 60);
-        }
-      }
-    });
-
-    var tile = document.getElementById('tile_ppt');
-    var canvasWrap = document.querySelector('.ppt-canvas-wrap');
-    if (tile) window._pptResizeObs.observe(tile);
-    if (canvasWrap) window._pptResizeObs.observe(canvasWrap);
-  }
+var _pptKeepaliveInterval = null;
+function _pumpPptStreamFrames(count){
+  var c = count || 10;
+  var interval = setInterval(function(){
+    var sCanvas = document.getElementById('pptStreamingCanvas');
+    var stream = (typeof pptCanvasStream !== 'undefined' && pptCanvasStream) || (typeof screenStream !== 'undefined' && screenStream);
+    if(!stream || !sCanvas){
+      clearInterval(interval);
+      return;
+    }
+    var track = stream.getVideoTracks()[0];
+    if(track && track.requestFrame){
+      try { track.requestFrame(); } catch(e){}
+    }
+    try {
+      var ctx = sCanvas.getContext('2d');
+      var px = ctx.getImageData(0, 0, 1, 1);
+      ctx.putImageData(px, 0, 0);
+    } catch(e){}
+    c--;
+    if(c <= 0) clearInterval(interval);
+  }, 40);
 }
 
-function calculateSlideFit() {
-  var canvas = document.getElementById('pptCanvas');
-  var canvasWrap = document.querySelector('.ppt-canvas-wrap');
-  if (!canvas || !canvasWrap || !pptState._currentRenderPage) return;
-
-  var rect = canvasWrap.getBoundingClientRect();
-  var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  var availW = Math.max(rect.width - 20, 160);
-  var availH = Math.max(rect.height - 20, 120);
-
-  var viewport1 = pptState._currentRenderPage.getViewport({ scale: 1.0 });
-  var scaleW = availW / viewport1.width;
-  var scaleH = availH / viewport1.height;
-  var fitScale = Math.min(scaleW, scaleH);
-  fitScale = Math.max(0.4, Math.min(fitScale, 4.0));
-
-  var cssW = Math.floor(viewport1.width * fitScale);
-  var cssH = Math.floor(viewport1.height * fitScale);
-
-  canvas.style.width  = cssW + 'px';
-  canvas.style.height = cssH + 'px';
+function _startPptKeepalive(){
+  if(_pptKeepaliveInterval) clearInterval(_pptKeepaliveInterval);
+  _pptKeepaliveInterval = setInterval(function(){
+    if(!pptState || !pptState.active || !pptCanvasStream){
+      clearInterval(_pptKeepaliveInterval);
+      _pptKeepaliveInterval = null;
+      return;
+    }
+    var track = pptCanvasStream.getVideoTracks()[0];
+    if(track && track.requestFrame){
+      try { track.requestFrame(); } catch(e){}
+    }
+  }, 180);
 }
 
-var PPT_STREAM_W = 1280, PPT_STREAM_H = 720, PPT_CACHE_MAX = 8, PPT_FADE_MS = 220;
-
-function _pptDisplayBox(){
-  var canvasWrap = document.querySelector('.ppt-canvas-wrap');
-  var rect = canvasWrap ? canvasWrap.getBoundingClientRect() : null;
-  var tileEl = document.getElementById('tile_ppt');
-  var containerW = (rect && rect.width) ? rect.width : (tileEl ? tileEl.clientWidth : 800);
-  var containerH = (rect && rect.height) ? rect.height : (tileEl ? tileEl.clientHeight : 500);
-  return { w: Math.max(containerW - 24, 200), h: Math.max(containerH - 24, 150) };
-}
-
-/* Render a slide once into an off-screen buffer big enough for both the local view and the 1280x720 stream */
-function _pptRenderBuffer(num){
-  if(!pptState.pdfDoc) return Promise.reject(new Error('no pdf'));
-  var cache = pptState._slideCache || (pptState._slideCache = {});
-  var doc = pptState.pdfDoc;
-  return doc.getPage(num).then(function(page){
-    var vp1 = page.getViewport({ scale: 1.0 });
-    var box = _pptDisplayBox();
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    var displayScale = Math.max(0.4, Math.min(Math.min(box.w / vp1.width, box.h / vp1.height), 4.0)) * dpr;
-    var streamScale  = Math.min(PPT_STREAM_W / vp1.width, PPT_STREAM_H / vp1.height);
-    var needScale = Math.min(Math.max(displayScale, streamScale), 4.0);
-    var hit = cache[num];
-    if(hit && hit.doc === doc && hit.scale >= needScale * 0.98) return { page: page, entry: hit };
-    if(hit && hit.pending && hit.doc === doc && hit.pendingScale >= needScale * 0.98) return hit.pending.then(function(e){ return { page: page, entry: e }; });
-
-    var buf = document.createElement('canvas');
-    var vp = page.getViewport({ scale: needScale });
-    buf.width  = Math.max(1, Math.floor(vp.width));
-    buf.height = Math.max(1, Math.floor(vp.height));
-    var bctx = buf.getContext('2d');
-    bctx.fillStyle = '#ffffff';
-    bctx.fillRect(0, 0, buf.width, buf.height);
-    var pending = page.render({ canvasContext: bctx, viewport: vp }).promise.then(function(){
-      var entry = { canvas: buf, scale: needScale, doc: doc };
-      if(pptState.pdfDoc === doc){
-        cache[num] = entry;
-        _pptTrimCache();
-      }
-      return entry;
-    });
-    cache[num] = { pending: pending, pendingScale: needScale, doc: doc, scale: 0 };
-    return pending.then(function(entry){ return { page: page, entry: entry }; }, function(err){
-      if(cache[num] && cache[num].pending === pending) delete cache[num];
-      throw err;
-    });
-  });
-}
-
-function _pptTrimCache(){
-  var cache = pptState._slideCache;
-  if(!cache) return;
-  var keys = Object.keys(cache).filter(function(k){ return cache[k] && cache[k].canvas; });
-  if(keys.length <= PPT_CACHE_MAX) return;
-  var cur = pptState.currentSlide || 1;
-  keys.sort(function(a, b){ return Math.abs(b - cur) - Math.abs(a - cur); });
-  for(var i = 0; i < keys.length - PPT_CACHE_MAX; i++) delete cache[keys[i]];
-}
-
-function _pptPrefetch(num){
-  if(!pptState.pdfDoc || num < 1 || num > pptState.totalSlides) return;
-  var hit = pptState._slideCache && pptState._slideCache[num];
-  if(hit) return;
-  var run = function(){ _pptRenderBuffer(num).catch(function(){}); };
-  if(window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 800 }); else setTimeout(run, 120);
-}
-
-function _pptStreamCanvas(){
-  if(!pptState._streamCanvas){
-    var c = document.createElement('canvas');
-    c.width = PPT_STREAM_W; c.height = PPT_STREAM_H;
-    var ctx = c.getContext('2d');
-    ctx.fillStyle = '#050811';
-    ctx.fillRect(0, 0, c.width, c.height);
-    pptState._streamCanvas = c;
-  }
-  return pptState._streamCanvas;
-}
-
-function _pptDrawFit(ctx, src, alpha){
-  if(!src) return;
-  var cw = ctx.canvas.width, ch = ctx.canvas.height;
-  var s = Math.min(cw / src.width, ch / src.height);
-  var w = Math.round(src.width * s), h = Math.round(src.height * s);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(src, Math.round((cw - w) / 2), Math.round((ch - h) / 2), w, h);
-  ctx.globalAlpha = 1;
-}
-
-function _pptPaintStream(prev, next, t){
-  var sc = _pptStreamCanvas();
-  var ctx = sc.getContext('2d');
-  ctx.imageSmoothingEnabled = true;
-  try { ctx.imageSmoothingQuality = 'high'; } catch(e){}
-  ctx.globalAlpha = 1;
+// Draw slide content onto streaming canvas with full image preloading
+function drawSlideToCanvas(slide, canvas, callback){
+  if(!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var cw = canvas.width, ch = canvas.height;
   ctx.fillStyle = '#050811';
-  ctx.fillRect(0, 0, sc.width, sc.height);
-  if(prev && t < 1) _pptDrawFit(ctx, prev, 1);
-  _pptDrawFit(ctx, next, t);
-}
+  ctx.fillRect(0, 0, cw, ch);
 
-/* Crossfade the streamed frame to the new slide (direct draw when the tab is hidden) */
-function _pptPushStreamFrame(src){
-  var prev = pptState._streamSrc;
-  pptState._streamSrc = src;
-  if(pptState._fadeRaf){ cancelAnimationFrame(pptState._fadeRaf); pptState._fadeRaf = null; }
-  if(!prev || prev === src || document.hidden || !window.requestAnimationFrame){
-    _pptPaintStream(null, src, 1);
+  if(slide.isPdf && pptState.pdfDoc){
+    pptState.pdfDoc.getPage(slide.num).then(function(page){
+      var vp = page.getViewport({ scale: 1.0 });
+      var scale = Math.min(cw / vp.width, ch / vp.height);
+      var scaledVp = page.getViewport({ scale: scale });
+      var renderX = Math.round((cw - scaledVp.width) / 2);
+      var renderY = Math.round((ch - scaledVp.height) / 2);
+      ctx.save();
+      ctx.translate(renderX, renderY);
+      page.render({ canvasContext: ctx, viewport: scaledVp }).promise.then(function(){
+        ctx.restore();
+        if(callback) callback();
+      }).catch(function(){ ctx.restore(); if(callback) callback(); });
+    }).catch(function(){ if(callback) callback(); });
     return;
   }
-  var start = performance.now();
-  var step = function(now){
-    var t = Math.min(1, (now - start) / PPT_FADE_MS);
-    _pptPaintStream(prev, src, t);
-    pptState._fadeRaf = (t < 1) ? requestAnimationFrame(step) : null;
-  };
-  pptState._fadeRaf = requestAnimationFrame(step);
-}
 
-function _pptEnsureStream(){
-  var sc = _pptStreamCanvas();
-  if(!sc.captureStream) return;
-  var live = pptCanvasStream && pptCanvasStream.getVideoTracks().some(function(t){ return t.readyState === 'live'; });
-  if(!live){
-    pptCanvasStream = sc.captureStream(30);
-    var pptTrack = pptCanvasStream.getVideoTracks()[0];
-    if(pptTrack){
-      try { pptTrack.contentHint = 'detail'; } catch(e){}
-      Object.values(peers).forEach(function(call){
-        if(!call || !call.peerConnection) return;
-        var sender = call.peerConnection.getSenders().find(function(s){ return s.track && s.track.kind === 'video'; });
-        if(sender && sender.track !== pptTrack){
-          sender.replaceTrack(pptTrack).then(function(){ return _applyQualityToPeer(call.peerConnection, null, true); }).catch(function(e){ console.warn('[ppt replaceTrack]', e); });
+  var pendingImages = [];
+  var bgImg = null;
+  if(slide.bgImage){
+    var b = new Image();
+    pendingImages.push(new Promise(function(resolve){
+      b.onload = function(){ bgImg = b; resolve(); };
+      b.onerror = function(){ resolve(); };
+      b.src = slide.bgImage;
+    }));
+  }
+
+  var elementImages = {};
+  if(slide.elements && slide.elements.length){
+    slide.elements.forEach(function(el, idx){
+      if(el.type === 'image' && el.src){
+        var img = new Image();
+        pendingImages.push(new Promise(function(resolve){
+          img.onload = function(){ elementImages[idx] = img; resolve(); };
+          img.onerror = function(){ resolve(); };
+          img.src = el.src;
+        }));
+      }
+    });
+  }
+
+  Promise.all(pendingImages).then(function(){
+    if(bgImg){
+      try { ctx.drawImage(bgImg, 0, 0, cw, ch); } catch(e){}
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    if(slide.elements && slide.elements.length){
+      slide.elements.forEach(function(el, idx){
+        var x = (el.left / 100) * cw;
+        var y = (el.top / 100) * ch;
+        var w = (el.width / 100) * cw;
+        var h = (el.height / 100) * ch;
+
+        if(el.type === 'image' && elementImages[idx]){
+          try { ctx.drawImage(elementImages[idx], x, y, w, h); } catch(e){}
+        } else if(el.type === 'text' && el.paragraphs){
+          var curY = y;
+          el.paragraphs.forEach(function(p){
+            var line = '';
+            p.runs.forEach(function(r){ line += (r.text || ''); });
+            if(line.trim()){
+              ctx.fillStyle = (p.runs[0] && p.runs[0].color) ? p.runs[0].color : '#1e293b';
+              ctx.font = 'bold ' + Math.max(16, Math.round(ch * 0.038)) + 'px sans-serif';
+              ctx.textAlign = p.align === 'center' ? 'center' : (p.align === 'right' ? 'right' : 'left');
+              var drawX = (p.align === 'center') ? (x + w / 2) : ((p.align === 'right') ? (x + w) : x);
+              ctx.fillText(line.trim(), drawX, curY + 28);
+              curY += 34;
+            }
+          });
         }
       });
     }
-  }
-  /* Static canvases emit no frames; a 1s repaint keeps late joiners and the encoder refreshed */
-  if(!pptState._keepAlive){
-    pptState._keepAlive = setInterval(function(){
-      if(!pptState.active || !pptState._streamSrc){ return; }
-      if(!pptState._fadeRaf) _pptPaintStream(null, pptState._streamSrc, 1);
-    }, 1000);
-  }
-}
 
-function _pptTeardownStream(){
-  if(pptCanvasStream) _recOnBorrowedSourceEnding(pptCanvasStream);
-  if(pptState._fadeRaf){ try { cancelAnimationFrame(pptState._fadeRaf); } catch(e){} pptState._fadeRaf = null; }
-  if(pptState._keepAlive){ clearInterval(pptState._keepAlive); pptState._keepAlive = null; }
-  if(pptCanvasStream){
-    pptCanvasStream.getTracks().forEach(function(t){ t.stop(); });
-    pptCanvasStream = null;
-  }
-  pptState._streamSrc = null;
-  pptState._streamCanvas = null;
-  pptState._slideCache = {};
-}
-
-function renderPptSlide(num) {
-  if(!pptState.pdfDoc) return;
-  pptState._renderToken = (pptState._renderToken || 0) + 1;
-  var renderToken = pptState._renderToken;
-  pptState.currentSlide = num;
-
-  // Update badge
-  var badge = document.getElementById('pptSlideBadge');
-  if(badge) badge.textContent = 'Slide ' + num + ' / ' + pptState.totalSlides;
-
-  // Update progress bar
-  var progressBar = document.getElementById('pptProgressBar');
-  if(progressBar) progressBar.style.width = ((num / pptState.totalSlides) * 100).toFixed(1) + '%';
-
-  // Update prev/next button disabled states
-  var btnPrev = document.getElementById('pptBtnPrev');
-  var btnNext = document.getElementById('pptBtnNext');
-  if(btnPrev) btnPrev.disabled = (num <= 1);
-  if(btnNext) btnNext.disabled = (num >= pptState.totalSlides);
-
-  var canvas = document.getElementById('pptCanvas');
-  if(!canvas) return;
-  var overlay = document.getElementById('pptSlideOverlay');
-
-  var cached = pptState._slideCache && pptState._slideCache[num];
-  var overlayTimer = null;
-  if(overlay && !(cached && cached.canvas)){
-    overlayTimer = setTimeout(function(){ if(renderToken === pptState._renderToken) overlay.style.opacity = '1'; }, 120);
-  }
-
-  _pptRenderBuffer(num).then(function(res) {
-    if(overlayTimer) clearTimeout(overlayTimer);
-    if(renderToken !== pptState._renderToken || !pptState.active) return;
-    pptState._currentRenderPage = res.page;
-    var buf = res.entry.canvas;
-
-    var box = _pptDisplayBox();
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    var vp1 = res.page.getViewport({ scale: 1.0 });
-    var fitScale = Math.max(0.4, Math.min(Math.min(box.w / vp1.width, box.h / vp1.height), 4.0));
-    var cssW = Math.floor(vp1.width * fitScale), cssH = Math.floor(vp1.height * fitScale);
-    var devW = Math.max(1, Math.floor(cssW * dpr)), devH = Math.max(1, Math.floor(cssH * dpr));
-
-    // Swap in the finished slide in a single paint (no blank frame between slides)
-    if(canvas.width !== devW) canvas.width = devW;
-    if(canvas.height !== devH) canvas.height = devH;
-    canvas.style.width  = cssW + 'px';
-    canvas.style.height = cssH + 'px';
-    var ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = true;
-    try { ctx.imageSmoothingQuality = 'high'; } catch(e){}
-    ctx.drawImage(buf, 0, 0, devW, devH);
-    canvas.style.opacity = '1';
-    if(overlay) overlay.style.opacity = '0';
-
-    // Stream a fixed-size canvas to WebRTC peers so the encoder never reconfigures
-    if(pptState.isPresenter) {
-      _pptEnsureStream();
-      _pptPushStreamFrame(buf);
-    }
-
-    _pptPrefetch(num + 1);
-    _pptPrefetch(num - 1);
-
-    // Broadcast slide info to all participants via DataChannel
-    Object.keys(dataChannels).forEach(function(peerId){
-      var dc = dataChannels[peerId];
-      if(dc && dc.readyState === 'open'){
-        try { dc.send(JSON.stringify({type:'ppt_slide', sharing:true, slide:num, total:pptState.totalSlides, title:pptState.title, name:MY_NAME})); } catch(e){}
-      }
-    });
-  }).catch(function(e) {
-    if(overlayTimer) clearTimeout(overlayTimer);
-    console.warn('[PDF.js render error]', e);
-    if(overlay) overlay.style.opacity = '0';
+    if(callback) callback();
   });
 }
 
-function prevPptSlide() {
-  if(pptState.currentSlide > 1) {
-    renderPptSlide(pptState.currentSlide - 1);
+// Render current slide to local stage & streaming canvas with smooth transitions
+function renderPptSlideToStage(index, dir){
+  if(!pptState || !pptState.active) return;
+  if(index < 0 || index >= pptState.totalSlides) return;
+  pptState.currentIndex = index;
+  pptState.currentSlide = index + 1;
+
+  var slide = pptState.slides[index];
+  var isNext = (dir === 'next' || dir === undefined || dir > 0);
+
+  // Update slide counter
+  var counterText = 'Slide ' + (index + 1) + ' / ' + pptState.totalSlides;
+  $('.stage-slide-counter').text(counterText).addClass('show');
+
+  // Update streaming canvas and visible canvas
+  var streamingCanvas = document.getElementById('pptStreamingCanvas');
+  var visibleCanvas = document.getElementById('pptCanvas');
+
+  var onDrawn = function(){
+    if(streamingCanvas && streamingCanvas.captureStream && pptCanvasStream){
+      var track = pptCanvasStream.getVideoTracks()[0];
+      if(track && track.requestFrame) track.requestFrame();
+    }
+    if(visibleCanvas && streamingCanvas && visibleCanvas !== streamingCanvas){
+      var vctx = visibleCanvas.getContext('2d');
+      vctx.clearRect(0, 0, visibleCanvas.width, visibleCanvas.height);
+      vctx.drawImage(streamingCanvas, 0, 0, visibleCanvas.width, visibleCanvas.height);
+    }
+    _pumpPptStreamFrames(10);
+  };
+
+  if(streamingCanvas){
+    drawSlideToCanvas(slide, streamingCanvas, onDrawn);
   }
+
+  // Update DOM layer in presenter tile
+  var presenterTile = document.getElementById('tile_ppt') || document.querySelector('.screen-tile');
+  if(presenterTile){
+    var layer = presenterTile.querySelector('.ppt-interactive-layer');
+    if(!layer){
+      layer = document.createElement('div');
+      layer.className = 'ppt-interactive-layer active';
+      layer.id = 'pptInteractiveLayer';
+      presenterTile.appendChild(layer);
+      layer.onclick = function(e){
+        e.stopPropagation();
+        if(!isCurrentUserPresenter()) return;
+        var rect = layer.getBoundingClientRect();
+        var clickX = e.clientX - rect.left;
+        if(clickX > rect.width * 0.35){
+          advancePresentationSlide(1);
+        } else {
+          advancePresentationSlide(-1);
+        }
+      };
+    }
+    layer.classList.add('active');
+    if(slide.bgImage){
+      layer.style.backgroundImage = "url('" + slide.bgImage + "')";
+      layer.style.backgroundColor = '#050811';
+    } else {
+      layer.style.backgroundImage = 'none';
+      layer.style.backgroundColor = '#ffffff';
+    }
+
+    // Smooth horizontal slide transition animation
+    var outOffset = isNext ? 45 : -45;
+    layer.style.transition = 'none';
+    layer.style.transform = 'translate3d(' + outOffset + 'px, 0, 0)';
+    layer.style.opacity = '0.65';
+    void layer.offsetWidth;
+    layer.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+    layer.style.transform = 'translate3d(0, 0, 0)';
+    layer.style.opacity = '1';
+  }
+
+  showSwipeCue(isNext ? 'next' : 'prev');
+  broadcastSlideNav(isNext ? 'next' : 'prev');
+  broadcastPptSlideChange(index, pptState.totalSlides, isNext ? 'next' : 'prev');
+}
+
+// Advance presentation slide forward (+1) or backward (-1)
+function advancePresentationSlide(direction){
+  if(!isCurrentUserPresenter()) return;
+
+  if(pptState && pptState.active && pptState.slides && pptState.slides.length > 0){
+    var newIdx = (pptState.currentIndex || 0) + direction;
+    if(newIdx >= 0 && newIdx < pptState.totalSlides){
+      renderPptSlideToStage(newIdx, direction > 0 ? 'next' : 'prev');
+    } else {
+      showToast(direction > 0 ? 'Last slide reached' : 'First slide reached', 'blue');
+    }
+    return;
+  }
+
+  // In live screen share mode without loaded presentation file
+  var isNext = (direction > 0);
+  triggerPresenterSlideMove(isNext ? 'next' : 'prev');
+  showPptFilePrompt();
+}
+
+function prevPptSlide() {
+  advancePresentationSlide(-1);
 }
 
 function nextPptSlide() {
-  if(pptState.currentSlide < pptState.totalSlides) {
-    renderPptSlide(pptState.currentSlide + 1);
+  advancePresentationSlide(1);
+}
+
+function broadcastPptSlideChange(index, total, dir){
+  var payload = { type: 'ppt_slide_nav', slideIndex: index, total: total, dir: dir };
+  var jsonStr = JSON.stringify(payload);
+  var slidePayload = { type: 'ppt_slide', sharing: true, slide: index + 1, total: total, title: pptState.title, name: MY_NAME };
+  var slideJsonStr = JSON.stringify(slidePayload);
+  Object.keys(dataChannels).forEach(function(pid){
+    try {
+      var c = dataChannels[pid];
+      if(!c) return;
+      if(c.readyState === 'open'){
+        c.send(jsonStr);
+        c.send(slideJsonStr);
+      }
+    } catch(e){}
+  });
+}
+
+function broadcastSlideNav(direction){
+  var payload = { type: 'slide_nav', direction: direction };
+  var jsonStr = JSON.stringify(payload);
+  Object.keys(dataChannels).forEach(function(pid){
+    try {
+      var c = dataChannels[pid];
+      if(!c) return;
+      if(c.readyState === 'open'){ c.send(jsonStr); }
+    } catch(e){}
+  });
+}
+
+function handleRemoteSlideNav(direction){
+  var stageWrap = document.getElementById('screenStageWrap');
+  if(!stageWrap) return;
+  var tile = stageWrap.querySelector('.video-tile.screen-tile') || stageWrap;
+  var slide = tile.querySelector('video') || tile.querySelector('canvas') || tile;
+  var isNext = (direction === 'next' || direction === 'right');
+  showSwipeCue(isNext ? 'next' : 'prev');
+
+  var inOffset = isNext ? 30 : -30;
+  slide.style.transition = 'transform 0.14s ease-out, opacity 0.14s ease';
+  slide.style.transform = 'translate3d(' + (-inOffset) + 'px, 0, 0)';
+  slide.style.opacity = '0.7';
+
+  setTimeout(function(){
+    slide.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+    slide.style.transform = 'translate3d(0, 0, 0)';
+    slide.style.opacity = '1';
+  }, 140);
+}
+
+function showSwipeCue(dir){
+  var stage = document.getElementById('screenStageWrap');
+  if(!stage) return;
+  var cue = stage.querySelector('.swipe-indicator-cue');
+  if(!cue){
+    cue = document.createElement('div');
+    cue.className = 'swipe-indicator-cue';
+    stage.appendChild(cue);
   }
+  var isNext = (dir === 'next' || dir === 'right' || dir > 0);
+  cue.className = 'swipe-indicator-cue show';
+  cue.innerHTML = isNext ? 'Next Slide &nbsp;<i class="fa fa-chevron-right"></i>' : '<i class="fa fa-chevron-left"></i>&nbsp; Previous Slide';
+  clearTimeout(cue._timer);
+  cue._timer = setTimeout(function(){
+    cue.classList.remove('show');
+  }, 600);
+}
+
+function showPptFilePrompt(){
+  var stage = document.getElementById('screenStageWrap');
+  if(!stage) return;
+  var promptEl = stage.querySelector('.stage-ppt-prompt');
+  if(!promptEl){
+    promptEl = document.createElement('div');
+    promptEl.className = 'stage-ppt-prompt';
+    promptEl.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><i class="fa fa-file-powerpoint-o" style="color:#f97316;font-size:16px;"></i><span>Open PowerPoint (.pptx / .pdf) for direct on-screen slide clicks &amp; swipes</span><button type="button" class="btn btn-xs btn-warning" onclick="openPresentationFilePicker()" style="font-weight:700;border-radius:6px;padding:3px 9px;margin-left:4px;">Select File</button></div>';
+    stage.appendChild(promptEl);
+  }
+  promptEl.classList.add('show');
+  clearTimeout(promptEl._timer);
+  promptEl._timer = setTimeout(function(){
+    promptEl.classList.remove('show');
+  }, 4500);
+}
+
+function triggerPresenterSlideMove(direction){
+  if(!isCurrentUserPresenter()) return;
+  var stageWrap = document.getElementById('screenStageWrap');
+  if(!stageWrap) return;
+
+  var tile = stageWrap.querySelector('.video-tile.screen-tile') || stageWrap;
+  var slide = tile.querySelector('video') || tile.querySelector('canvas') || tile;
+
+  var isNext = (direction === 'next' || direction === 'right');
+  showSwipeCue(isNext ? 'next' : 'prev');
+
+  var outOffset = isNext ? -65 : 65;
+  var inOffset = isNext ? 55 : -55;
+
+  slide.style.transition = 'transform 0.15s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.15s ease';
+  slide.style.transform = 'translate3d(' + outOffset + 'px, 0, 0)';
+  slide.style.opacity = '0.55';
+
+  setTimeout(function(){
+    slide.style.transition = 'none';
+    slide.style.transform = 'translate3d(' + inOffset + 'px, 0, 0)';
+    void slide.offsetWidth;
+    slide.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease';
+    slide.style.transform = 'translate3d(0, 0, 0)';
+    slide.style.opacity = '1';
+  }, 150);
+
+  broadcastSlideNav(isNext ? 'next' : 'prev');
+}
+
+// Touch & Swipe Gestures on presentation stage — ONLY the presenter can swipe/move, NOT viewers!
+function attachStageTouchGestures(stageWrap){
+  if(!stageWrap || stageWrap._hasTouchGestures) return;
+  stageWrap._hasTouchGestures = true;
+
+  var startX = 0;
+  var startY = 0;
+  var currentX = 0;
+  var isDragging = false;
+  var lastTapTime = 0;
+
+  var getSlideEl = function(){
+    var tile = stageWrap.querySelector('.video-tile.screen-tile');
+    return (tile && (tile.querySelector('.ppt-interactive-layer') || tile.querySelector('video') || tile.querySelector('canvas'))) || tile || stageWrap;
+  };
+
+  stageWrap.addEventListener('touchstart', function(e){
+    if(e.target.closest('.stage-slide-nav-btn') || e.target.closest('.stage-theater-btn') || e.target.closest('.screen-stop-btn') || e.target.closest('.stage-ppt-open-btn')){
+      return;
+    }
+    // STRICT: ONLY the user presenting PowerPoint can swipe/move, NOT viewers!
+    if(!isCurrentUserPresenter()) return;
+
+    if(e.touches.length === 1){
+      var touch = e.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      currentX = touch.clientX;
+      isDragging = true;
+      var slide = getSlideEl();
+      if(slide) slide.style.transition = 'none';
+    }
+  }, { passive: true });
+
+  stageWrap.addEventListener('touchmove', function(e){
+    if(!isDragging || !isCurrentUserPresenter() || e.touches.length !== 1) return;
+    var touch = e.touches[0];
+    var diffX = touch.clientX - startX;
+    var diffY = touch.clientY - startY;
+
+    if(Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 8){
+      currentX = touch.clientX;
+      var slide = getSlideEl();
+      if(slide){
+        var damp = diffX * 0.45;
+        slide.style.transform = 'translate3d(' + damp + 'px, 0, 0)';
+      }
+    }
+  }, { passive: true });
+
+  var onTouchEnd = function(){
+    if(!isDragging || !isCurrentUserPresenter()) return;
+    isDragging = false;
+    var slide = getSlideEl();
+    var diffX = currentX - startX;
+
+    if(slide){
+      slide.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
+      slide.style.transform = 'translate3d(0, 0, 0)';
+    }
+
+    if(Math.abs(diffX) > 40){
+      var dir = (diffX < 0) ? 1 : -1;
+      advancePresentationSlide(dir);
+    }
+
+    var now = Date.now();
+    if(now - lastTapTime < 320 && Math.abs(diffX) < 15){
+      toggleTheaterMode();
+    }
+    lastTapTime = now;
+  };
+
+  stageWrap.addEventListener('touchend', onTouchEnd, { passive: true });
+  stageWrap.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+  // Presenter Keyboard Navigation (Left/Right arrow keys, PageUp/PageDown, Space)
+  if(!window._hasPresenterKeyNav){
+    window._hasPresenterKeyNav = true;
+    window.addEventListener('keydown', function(e){
+      if(!isCurrentUserPresenter()) return;
+      var tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toLowerCase() : '';
+      if(tag === 'input' || tag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable)){
+        return;
+      }
+      if(e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' '){
+        e.preventDefault();
+        advancePresentationSlide(1);
+      } else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){
+        e.preventDefault();
+        advancePresentationSlide(-1);
+      }
+    });
+  }
+}
+
+function toggleTheaterMode(){
+  var grid = document.getElementById('videoGrid');
+  if(!grid || !grid.classList.contains('screen-mode')) return;
+  var isTheater = grid.classList.toggle('theater-mode');
+  var btn = document.querySelector('.stage-theater-btn');
+  if(btn){
+    btn.innerHTML = isTheater ? '<i class="fa fa-compress"></i>' : '<i class="fa fa-expand"></i>';
+    btn.title = isTheater ? 'Exit Full Stage' : 'Expand Full Stage';
+  }
+  updateGrid();
 }
 
 function stopPptPresentation() {
   removeSharingBadge();
   pptState.active = false;
   pptState.pdfDoc = null;
-  _pptTeardownStream();
-
-  // Remove keyboard handler
-  if(window._pptKeyHandler) {
+  pptState.slides = [];
+  pptState.isPresenter = false;
+  if(_pptKeepaliveInterval){
+    clearInterval(_pptKeepaliveInterval);
+    _pptKeepaliveInterval = null;
+  }
+  if(pptCanvasStream){
+    try { pptCanvasStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+    pptCanvasStream = null;
+  }
+  if(window._pptKeyHandler){
     document.removeEventListener('keydown', window._pptKeyHandler);
     window._pptKeyHandler = null;
   }
-  // Disconnect ResizeObserver
-  if(window._pptResizeObs) {
-    window._pptResizeObs.disconnect();
+  if(window._pptResizeObs){
+    try { window._pptResizeObs.disconnect(); } catch(e){}
     window._pptResizeObs = null;
   }
+  if(window._pptResizeTimer){
+    clearTimeout(window._pptResizeTimer);
+    window._pptResizeTimer = null;
+  }
+
+  var sCanvas = document.getElementById('pptStreamingCanvas');
+  if(sCanvas) sCanvas.remove();
 
   var tile = document.getElementById('tile_ppt');
-  if(tile) {
-    tile.style.transition = 'opacity 0.25s ease';
-    tile.style.opacity = '0';
-    setTimeout(function() { if(tile.parentNode) tile.remove(); }, 250);
-  }
+  if(tile) tile.remove();
+
+  var counter = document.querySelector('.stage-slide-counter');
+  if(counter) counter.classList.remove('show');
+
   var grid = document.getElementById('videoGrid');
-  setTimeout(function() {
-    if(grid && grid.querySelectorAll('.screen-tile').length === 0) {
-      grid.classList.remove('screen-mode');
-    }
-    updateGrid();
-  }, 260);
+  if(grid) {
+    _unpackScreenGrid(grid);
+  }
 
   if(myStream) {
     var camTrack = myStream.getVideoTracks()[0];
@@ -7471,6 +8339,10 @@ function stopPptPresentation() {
       try { dc.send(JSON.stringify({type:'ppt_slide', sharing:false})); } catch(e){}
     }
   });
+
+  updateGrid();
+  try { window.focus(); } catch(e){}
+  showToast('PowerPoint presentation stopped', 'green');
 }
 
 if (STU_AUTO_JOIN && STU_AUTO_JOIN.id && STU_AUTO_JOIN.room) {
