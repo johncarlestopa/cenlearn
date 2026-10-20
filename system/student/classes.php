@@ -624,7 +624,7 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 
 <aside class="stu-sb" id="sidebar">
   <div class="stu-sb-brand">
-    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="stu-sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
   </div>
   <p class="stu-sb-tag">Learning Management System</p>

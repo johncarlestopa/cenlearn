@@ -3291,8 +3291,10 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
                 'connected_module' => is_array($reviewModule) ? $reviewModule : null,
                 'why_low' => cenlearn_step2_explanation($missedItems),
             ]);
-            $planData['schedule_source'] = 'rule-based';
-            $planData['model_version'] = $planData['model_version'] ?? 'quiz-diagnosis';
+            if (empty($hasMlSchedule) && empty($planData['ml_used'])) {
+                $planData['schedule_source'] = 'rule-based';
+                $planData['model_version'] = $planData['model_version'] ?? 'quiz-diagnosis';
+            }
         } else {
             foreach ($planData['day_by_day_plan'] as &$step) {
                 if (($step['activity_type'] ?? '') === 'REASSESSMENT' && !empty($practiceQuiz['id'])) {
@@ -3310,7 +3312,8 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
 
     // Check if active plan exists
     $activeQ = $conn->query("
-        SELECT id, baseline_score, target_score, learning_need, priority, status
+        SELECT id, baseline_score, target_score, learning_need, priority, status,
+               model_version, model_confidence, recommended_hours, recommended_days
         FROM study_plan_records
         WHERE student_code = '$uc' AND class_id = $cid AND topic_name = '$topicEsc'
           AND status IN ('NOT_STARTED', 'IN_PROGRESS')
@@ -3320,6 +3323,17 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
     if ($activeQ && $activeQ->num_rows > 0) {
         $existingPlan = $activeQ->fetch_assoc();
         $planRecordId = intval($existingPlan['id']);
+        $existingVer = strtolower(trim((string)($existingPlan['model_version'] ?? '')));
+        if ($existingVer !== '' && $existingVer !== 'quiz-diagnosis') {
+            $planData['ml_used'] = true;
+            $planData['ml_contribution_pct'] = 50.0;
+            $planData['schedule_source'] = 'ml';
+            $planData['model_version'] = $existingPlan['model_version'];
+            if (!empty($existingPlan['model_confidence'])) {
+                $confVal = floatval($existingPlan['model_confidence']);
+                $planData['model_confidence'] = $confVal <= 1.0 ? round($confVal * 100, 1) : round($confVal, 1);
+            }
+        }
         $freshSteps = $planData['day_by_day_plan'] ?? [];
 
         // Load saved activities from study_plan_activities

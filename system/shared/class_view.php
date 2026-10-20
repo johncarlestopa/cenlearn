@@ -715,6 +715,10 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     .cv-modal-head h4 { color:#fff;font-size:16px;font-weight:700;margin:0;display:flex;align-items:center;gap:9px; }
     .cv-modal-x { width:30px;height:30px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.2);color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .15s; }
     .cv-modal-x:hover { background:rgba(255,255,255,.32); }
+    .cv-modal-btn-export { height:30px;padding:0 12px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,.2);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;transition:all .15s;white-space:nowrap;font-family:'Inter',sans-serif; }
+    .cv-modal-btn-export:hover { background:rgba(255,255,255,.32);color:#fff;transform:translateY(-1px); }
+    .cv-modal-btn-export:active { transform:translateY(0); }
+    .cv-modal-btn-export[disabled] { opacity:.5;cursor:not-allowed;transform:none; }
     .cv-modal-body { padding:24px;overflow-y:auto;flex:1; }
     .cv-modal-foot { padding:16px 24px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:10px;flex-shrink:0; }
     .btn-modal-cancel { padding:10px 18px;background:#f1f5f9;color:#475569;border:none;border-radius:9px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:background .15s; }
@@ -1364,7 +1368,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
 ?>
 <aside class="t-sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
     <p>Learning Management System</p>
   </div>
@@ -1405,7 +1409,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
 <?php else: ?>
 <aside class="stu-sb" id="sidebar">
   <div class="stu-sb-brand">
-    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="stu-sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
   </div>
   <p class="stu-sb-tag">Learning Management System</p>
@@ -1975,6 +1979,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
             <button type="button" class="btn-action-icon" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:7px 11px;cursor:pointer;" onclick="deleteOnlineSession(<?php echo $ss['id']; ?>)" title="Delete Session"><i class="fa fa-trash"></i></button>
           <?php else: ?>
             <button type="button" class="btn-action-icon" style="background:#e0f2fe;color:#0284c7;border:1px solid #bae6fd;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="viewOnlineAttendance(<?php echo $ss['id']; ?>, '<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $ss['title'] ?: 'Online Class'))); ?>')"><i class="fa fa-list"></i> Attendance</button>
+            <button type="button" class="btn-action-icon" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="exportOnlineSessionCSV(<?php echo $ss['id']; ?>, '<?php echo htmlspecialchars(addslashes(str_ireplace('Live Class', 'Online Class', $ss['title'] ?: 'Online Class'))); ?>')" title="Export Attendance to CSV"><i class="fa fa-download"></i> Export</button>
             <button type="button" class="btn-action-icon" style="background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:7px 11px;cursor:pointer;" onclick="deleteOnlineSession(<?php echo $ss['id']; ?>)" title="Delete Session"><i class="fa fa-trash"></i></button>
           <?php endif; ?>
         </div>
@@ -3081,7 +3086,7 @@ Essay: (teacher grades)</pre>
       <h4 style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
         <i class="fa fa-list"></i> <span id="onlineAttModalTitle">Class Attendance</span>
       </h4>
-      <button class="cv-modal-x" onclick="closeModal('onlineAttendanceModal')">&times;</button>
+      <button class="cv-modal-x" onclick="closeModal('onlineAttendanceModal')" title="Close">&times;</button>
     </div>
     <div class="cv-modal-body" id="onlineAttModalBody" style="padding:20px;max-height:480px;overflow-y:auto;background:#fff;">
       <div style="text-align:center;padding:32px;color:#64748b;">
@@ -6401,9 +6406,115 @@ function deleteOnlineSession(sessionId){
   });
 }
 
+var _currentOnlineAttSession = { id: 0, title: '', list: [] };
+
+function exportOnlineAttendance(){
+  var list = _currentOnlineAttSession.list || [];
+  if(!list || !list.length){
+    var trs = document.querySelectorAll('#onlineAttModalBody table tbody tr');
+    if(!trs || !trs.length){
+      alert('No attendance records available to export.');
+      return;
+    }
+  }
+
+  var rawTitle = _currentOnlineAttSession.title || 'Online_Class_Attendance';
+  var cleanTitle = rawTitle.replace(/^(Attendance:\s*)/i, '').replace(/[^\w\s\-]/gi, '').trim().replace(/\s+/g, '_');
+  if(!cleanTitle) cleanTitle = 'Online_Class_Attendance';
+  var filename = 'Attendance_' + cleanTitle + '.csv';
+
+  var rows = [];
+  rows.push(['Student ID', 'Student Name', 'Joined At', 'Left At', 'Duration', 'Joined %', 'Status', 'Points']);
+
+  if(list && list.length > 0){
+    list.forEach(function(a){
+      var pct = parseFloat(a.participation_percent);
+      if(isNaN(pct)) pct = 0;
+      pct = Math.max(0, Math.min(100, pct));
+
+      var dur = a.duration_minutes ? (a.duration_minutes + ' min') : (a.duration_seconds ? (Math.round(a.duration_seconds / 60) + ' min') : '--');
+      var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--';
+      var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : 'Still in call';
+
+      var status = a.status ? a.status.toUpperCase() : (pct >= 70 ? 'PRESENT' : (pct >= 30 ? 'LATE' : 'ABSENT'));
+      var score = (a.score !== undefined && a.score !== null) ? a.score : (status === 'PRESENT' ? 2 : (status === 'LATE' ? 1 : 0));
+
+      var name = (a.student_name || '').trim();
+      if(!name && (a.first_name || a.last_name)){
+        name = ((a.first_name || '') + ' ' + (a.last_name || '')).trim();
+      }
+      if(!name) name = a.student_code || 'Student';
+
+      rows.push([
+        a.student_code || '',
+        name,
+        joined,
+        left,
+        dur,
+        pct.toFixed(0) + '%',
+        status,
+        score
+      ]);
+    });
+  } else {
+    var domRows = document.querySelectorAll('#onlineAttModalBody table tbody tr');
+    domRows.forEach(function(tr){
+      var tds = tr.querySelectorAll('td');
+      if(tds.length >= 5){
+        var studentLines = tds[0].innerText.trim().split('\n');
+        var sName = studentLines[0] || '';
+        var sCode = studentLines[1] || '';
+        var sJoined = tds[1].innerText.trim();
+        var sLeft = tds[2].innerText.trim();
+        var sDur = tds[3].innerText.trim();
+        var sPct = tds[4].innerText.trim();
+        rows.push([sCode, sName, sJoined, sLeft, sDur, sPct, '', '']);
+      }
+    });
+  }
+
+  var csvContent = rows.map(function(row){
+    return row.map(function(val){
+      var s = String(val == null ? '' : val);
+      if(/[",\n\r]/.test(s)){
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }).join(',');
+  }).join('\r\n');
+
+  var blob = new Blob(['\uFEFF' + csvContent], {type: 'text/csv;charset=utf-8;'});
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function(){ URL.revokeObjectURL(link.href); }, 1000);
+}
+
+function exportOnlineSessionCSV(sessionId, title){
+  if(_currentOnlineAttSession && _currentOnlineAttSession.id === sessionId && _currentOnlineAttSession.list && _currentOnlineAttSession.list.length > 0){
+    exportOnlineAttendance();
+    return;
+  }
+  $.get(LIVE_HANDLER_URL, { action: 'attendance', session_id: sessionId }, function(r){
+    if(!r || !r.success || !r.attendance || !r.attendance.length){
+      alert('No attendance records found for this online class session.');
+      return;
+    }
+    _currentOnlineAttSession = { id: sessionId, title: title || '', list: r.attendance };
+    exportOnlineAttendance();
+  }, 'json').fail(function(){
+    alert('Network error while retrieving attendance records.');
+  });
+}
+
 function viewOnlineAttendance(sessionId, title){
+  _currentOnlineAttSession = { id: sessionId, title: title || '', list: [] };
   $('#onlineAttModalTitle').text(title ? ('Attendance: ' + title) : 'Class Attendance');
   $('#onlineAttModalBody').html('<div style="text-align:center;padding:32px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13px;">Loading attendance records...</p></div>');
+  $('#btnExportOnlineAtt').prop('disabled', true).css('opacity', '0.5');
   openModal('onlineAttendanceModal');
 
   $.get(LIVE_HANDLER_URL, { action: 'attendance', session_id: sessionId }, function(r){
@@ -6412,10 +6523,12 @@ function viewOnlineAttendance(sessionId, title){
       return;
     }
     var list = r.attendance || [];
+    _currentOnlineAttSession.list = list;
     if(list.length === 0){
       $('#onlineAttModalBody').html('<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-users fa-2x" style="opacity:.4;"></i><p style="margin-top:8px;font-size:13px;">No attendance records found for this session.</p></div>');
       return;
     }
+    $('#btnExportOnlineAtt').prop('disabled', false).css('opacity', '1');
     var html = '<table class="table table-bordered table-striped" style="margin:0;font-size:12.5px;">';
     html += '<thead><tr style="background:#f1f5f9;color:#475569;"><th>Student</th><th>Joined At</th><th>Left At</th><th>Duration</th><th>Joined %</th></tr></thead><tbody>';
     list.forEach(function(a){

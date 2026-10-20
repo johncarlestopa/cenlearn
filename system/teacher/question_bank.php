@@ -303,7 +303,7 @@ if ($qQ) {
 <!-- ============== TEACHER SIDEBAR ============== -->
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
     <p>Learning Management System</p>
   </div>

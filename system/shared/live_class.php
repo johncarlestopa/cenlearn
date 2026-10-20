@@ -2032,7 +2032,7 @@ $iceServersJson = json_encode($iceServers);
 ?>
 <aside class="t-sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
     <p>Learning Management System</p>
   </div>
@@ -2073,7 +2073,7 @@ $iceServersJson = json_encode($iceServers);
 <?php else: ?>
 <aside class="stu-sb" id="sidebar">
   <div class="stu-sb-brand">
-    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="stu-sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
   </div>
   <p class="stu-sb-tag">Learning Management System</p>
@@ -2602,7 +2602,12 @@ $iceServersJson = json_encode($iceServers);
   <div class="lc-modal" style="max-width:600px;">
     <div class="lc-modal-head">
       <h4 id="attModalTitle"><i class="fa fa-list" style="color:<?php echo $accent;?>;margin-right:7px;"></i> Attendance</h4>
-      <button class="lc-modal-x" onclick="closeModal('attendanceModal')">&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn-lc ghost" id="btnExportLiveAtt" onclick="exportLiveAttendance()" title="Export Attendance to CSV" style="display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;font-size:11.5px;font-weight:700;border-radius:6px;">
+          <i class="fa fa-download"></i> <span>Export</span>
+        </button>
+        <button class="lc-modal-x" onclick="closeModal('attendanceModal')" title="Close">&times;</button>
+      </div>
     </div>
     <div class="lc-modal-body" id="attModalBody" style="max-height:400px;overflow-y:auto;">
       <div style="text-align:center;padding:24px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
@@ -3498,13 +3503,85 @@ function deleteSession(sessionId, btn){
 function escHtml(str){
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+var _currentLiveAttData = { sessionId: 0, title: '', list: [] };
+
+function exportLiveAttendance(){
+  var list = _currentLiveAttData.list || [];
+  if(!list || !list.length){
+    alert('No attendance records available to export.');
+    return;
+  }
+  var rawTitle = _currentLiveAttData.title || 'Live_Class_Attendance';
+  var cleanTitle = rawTitle.replace(/[^\w\s\-]/gi, '').trim().replace(/\s+/g, '_');
+  if(!cleanTitle) cleanTitle = 'Live_Class_Attendance';
+  var filename = 'Attendance_' + cleanTitle + '.csv';
+
+  var rows = [];
+  rows.push(['#', 'Student Name', 'Student ID', 'Participation %', 'Status', 'Points', 'Joined At', 'Left At', 'Duration (Min)']);
+
+  list.forEach(function(a, i){
+    var pct = parseFloat(a.participation_percent !== undefined ? a.participation_percent : (a.score >= 1.5 ? 100 : (a.score >= 0.5 ? 50 : 0)));
+    if(isNaN(pct)) pct = 0;
+    pct = Math.max(0, Math.min(100, pct));
+
+    var dur = a.duration_minutes ? a.duration_minutes : (a.duration_seconds ? Math.round(a.duration_seconds / 60) : 0);
+    var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--';
+    var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : 'Still in call';
+
+    var status = a.status ? a.status.toUpperCase() : (pct >= 70 ? 'PRESENT' : (pct >= 30 ? 'LATE' : 'ABSENT'));
+    var score = (a.score !== undefined && a.score !== null) ? a.score : (status === 'PRESENT' ? 2 : (status === 'LATE' ? 1 : 0));
+
+    var name = (a.student_name || '').trim();
+    if(!name && (a.first_name || a.last_name)){
+      name = ((a.first_name || '') + ' ' + (a.last_name || '')).trim();
+    }
+    if(!name) name = a.student_code || 'Student';
+
+    rows.push([
+      i + 1,
+      name,
+      a.student_code || '',
+      pct.toFixed(1) + '%',
+      status,
+      score,
+      joined,
+      left,
+      dur
+    ]);
+  });
+
+  var csvContent = rows.map(function(row){
+    return row.map(function(val){
+      var s = String(val == null ? '' : val);
+      if(/[",\n\r]/.test(s)){
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }).join(',');
+  }).join('\r\n');
+
+  var blob = new Blob(['\uFEFF' + csvContent], {type: 'text/csv;charset=utf-8;'});
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function(){ URL.revokeObjectURL(link.href); }, 1000);
+}
+
 function viewAttendance(sessionId, title){
+  _currentLiveAttData = { sessionId: sessionId, title: title || '', list: [] };
+  var btnExp = document.getElementById('btnExportLiveAtt');
+  if(btnExp){ btnExp.disabled = true; btnExp.style.opacity = '0.5'; }
   document.getElementById('attModalTitle').innerHTML = '<i class="fa fa-list" style="color:<?php echo $accent;?>;margin-right:7px;"></i> ' + escHtml(title) + ' — Attendance';
   document.getElementById('attModalBody').innerHTML  = '<div style="text-align:center;padding:24px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>';
   openModal('attendanceModal');
   $.get('live_handler.php', {action:'attendance', session_id:sessionId}, function(r){
     if(!r.success){ document.getElementById('attModalBody').innerHTML = '<p style="color:#ef4444;padding:16px;">' + escHtml(r.msg) + '</p>'; return; }
+    _currentLiveAttData.list = r.attendance || [];
     if(!r.attendance.length){ document.getElementById('attModalBody').innerHTML = '<p style="color:#64748b;text-align:center;padding:24px;">No attendance recorded.</p>'; return; }
+    if(btnExp){ btnExp.disabled = false; btnExp.style.opacity = '1'; }
     var html = '<table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Participation</th><th>Status &amp; Points</th></tr></thead><tbody>';
     r.attendance.forEach(function(a, i){
       // Participation percentage and status calculation

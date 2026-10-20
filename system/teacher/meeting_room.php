@@ -74,6 +74,38 @@ if ($chkIdx && $chkIdx->num_rows > 0) {
     }
 }
 
+// Self-healing Meeting Attendance table to track all educators/participants who join meetings
+@$conn->query("
+    CREATE TABLE IF NOT EXISTS `teacher_meeting_attendance` (
+        `id` int(11) NOT NULL AUTO_INCREMENT,
+        `meeting_code` varchar(64) NOT NULL,
+        `meeting_title` varchar(255) DEFAULT '',
+        `user_code` varchar(50) NOT NULL,
+        `name` varchar(150) NOT NULL,
+        `department` varchar(100) DEFAULT '',
+        `role` varchar(50) DEFAULT 'TEACHER',
+        `joined_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `left_at` datetime DEFAULT NULL,
+        `duration_minutes` int(11) DEFAULT 0,
+        `last_seen` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        KEY `idx_mcode` (`meeting_code`),
+        KEY `idx_user` (`user_code`),
+        KEY `idx_joined` (`joined_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+");
+
+// Backfill hosts from existing teacher_meetings if attendance table is empty
+$chkAttCount = $conn->query("SELECT COUNT(*) AS c FROM teacher_meeting_attendance");
+if ($chkAttCount && intval($chkAttCount->fetch_assoc()['c'] ?? 0) === 0) {
+    @$conn->query("
+        INSERT INTO teacher_meeting_attendance (meeting_code, meeting_title, user_code, name, department, role, joined_at, left_at, duration_minutes, last_seen)
+        SELECT meeting_code, title, host_teacher_code, host_name, department, 'HOST', created_at, DATE_ADD(created_at, INTERVAL 20 MINUTE), 20, DATE_ADD(created_at, INTERVAL 20 MINUTE)
+        FROM teacher_meetings
+        WHERE host_teacher_code != ''
+    ");
+}
+
 // Self-healing Faculty Chat table for in-meeting messages
 @$conn->query("
     CREATE TABLE IF NOT EXISTS `teacher_meeting_messages` (
@@ -213,6 +245,8 @@ if (isset($_GET['api'])) {
             $cond = $isDeptHead ? "" : " AND host_teacher_code='$tc'";
             $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='" . $conn->real_escape_string($code) . "' $cond");
             $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='" . $conn->real_escape_string($code) . "'");
+            // Mark end time for remaining open attendance records
+            $conn->query("UPDATE teacher_meeting_attendance SET left_at=IF(left_at IS NULL, NOW(), left_at), duration_minutes=GREATEST(1, TIMESTAMPDIFF(MINUTE, joined_at, IF(left_at IS NULL, NOW(), left_at))) WHERE meeting_code='" . $conn->real_escape_string($code) . "' AND left_at IS NULL");
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'msg' => 'Missing meeting code']);
@@ -249,6 +283,27 @@ if (isset($_GET['api'])) {
                 VALUES ('$code', '$tc', '$peerId', '$pName', '$pDept', $vOn, $aOn, $sOn, NOW())
                 ON DUPLICATE KEY UPDATE user_code='$tc', name='$pName', department='$pDept', is_video_on=$vOn, is_audio_on=$aOn, is_screen_on=$sOn, last_seen=NOW()
             ");
+
+            // Track attendance in teacher_meeting_attendance
+            $userRole = strtoupper(trim($user['user_group'] ?? 'TEACHER'));
+            $mTitle = '';
+            $tq = $conn->query("SELECT title, host_teacher_code FROM teacher_meetings WHERE meeting_code='$code' LIMIT 1");
+            if ($tq && $tq->num_rows > 0) {
+                $tRow = $tq->fetch_assoc();
+                $mTitle = $conn->real_escape_string($tRow['title'] ?? '');
+                if (strcasecmp($tRow['host_teacher_code'] ?? '', $tc) === 0) {
+                    $userRole = 'HOST';
+                }
+            }
+            $chkAtt = $conn->query("SELECT id, joined_at FROM teacher_meeting_attendance WHERE meeting_code='$code' AND user_code='$tc' AND (left_at IS NULL OR joined_at > (NOW() - INTERVAL 12 HOUR)) ORDER BY id DESC LIMIT 1");
+            if ($chkAtt && $chkAtt->num_rows > 0) {
+                $attRow = $chkAtt->fetch_assoc();
+                $attId = intval($attRow['id']);
+                $conn->query("UPDATE teacher_meeting_attendance SET last_seen=NOW(), left_at=NULL, duration_minutes=GREATEST(1, TIMESTAMPDIFF(MINUTE, joined_at, NOW())) WHERE id=$attId");
+            } else {
+                $conn->query("INSERT INTO teacher_meeting_attendance (meeting_code, meeting_title, user_code, name, department, role, joined_at, last_seen) VALUES ('$code', '$mTitle', '$tc', '$pName', '$pDept', '$userRole', NOW(), NOW())");
+            }
+
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'msg' => 'Missing meeting code or peer id']);
@@ -317,6 +372,9 @@ if (isset($_GET['api'])) {
             $cond = $myPeerId ? "meeting_code='$code' AND peer_id='$myPeerId'" : "meeting_code='$code' AND user_code='$tc'";
             $conn->query("UPDATE teacher_meeting_peers SET " . implode(', ', $sets) . " WHERE $cond");
 
+            // Update attendance duration and last seen
+            $conn->query("UPDATE teacher_meeting_attendance SET last_seen=NOW(), duration_minutes=GREATEST(1, TIMESTAMPDIFF(MINUTE, joined_at, NOW())) WHERE meeting_code='$code' AND user_code='$tc' AND (left_at IS NULL OR joined_at > (NOW() - INTERVAL 12 HOUR)) ORDER BY id DESC LIMIT 1");
+
             $mChk = $conn->query("SELECT status FROM teacher_meetings WHERE meeting_code='$code' LIMIT 1");
             $mRow = $mChk ? $mChk->fetch_assoc() : null;
             $isEnded = ($mRow && $mRow['status'] === 'ended');
@@ -335,6 +393,9 @@ if (isset($_GET['api'])) {
         if ($code) {
             $cond = $myPeerId ? "meeting_code='$code' AND peer_id='$myPeerId'" : "meeting_code='$code' AND user_code='$tc'";
             $conn->query("DELETE FROM teacher_meeting_peers WHERE $cond");
+            // Update leave time in attendance
+            $conn->query("UPDATE teacher_meeting_attendance SET left_at=NOW(), last_seen=NOW(), duration_minutes=GREATEST(1, TIMESTAMPDIFF(MINUTE, joined_at, NOW())) WHERE meeting_code='$code' AND user_code='$tc' AND left_at IS NULL ORDER BY id DESC LIMIT 1");
+
             // Purge stale peers
             $conn->query("DELETE FROM teacher_meeting_peers WHERE meeting_code='$code' AND last_seen < (NOW() - INTERVAL 35 SECOND)");
             // If no active peers remain in this room, automatically end the meeting immediately
@@ -342,6 +403,7 @@ if (isset($_GET['api'])) {
             $remRow = $chkRemain ? $chkRemain->fetch_assoc() : null;
             if (!$remRow || intval($remRow['c']) === 0) {
                 $conn->query("UPDATE teacher_meetings SET status='ended' WHERE meeting_code='$code'");
+                $conn->query("UPDATE teacher_meeting_attendance SET left_at=IF(left_at IS NULL, NOW(), left_at), duration_minutes=GREATEST(1, TIMESTAMPDIFF(MINUTE, joined_at, IF(left_at IS NULL, NOW(), left_at))) WHERE meeting_code='$code' AND left_at IS NULL");
             }
         }
         echo json_encode(['success' => true]);
@@ -404,6 +466,55 @@ if (isset($_GET['api'])) {
         exit;
     }
 
+    // ── Attendance: Retrieve meeting attendance records & participants ──
+    if ($apiAction === 'get_meeting_attendance') {
+        $code = $conn->real_escape_string(trim($_GET['meeting_code'] ?? ''));
+        $where = "";
+        if ($code) {
+            $where = "WHERE a.meeting_code = '$code'";
+        } elseif (!$isDeptHead && $userRole !== 'SUPERADMIN' && $userRole !== 'ADMIN') {
+            $where = "WHERE (a.user_code = '$tc' OR m.host_teacher_code = '$tc')";
+        }
+
+        $res = $conn->query("
+            SELECT a.*, 
+                   COALESCE(NULLIF(a.meeting_title, ''), m.title, CONCAT('Meeting ', a.meeting_code)) AS display_title,
+                   m.host_name, m.status AS meeting_status
+            FROM teacher_meeting_attendance a
+            LEFT JOIN teacher_meetings m ON a.meeting_code = m.meeting_code
+            $where
+            ORDER BY a.joined_at DESC
+            LIMIT 300
+        ");
+
+        $list = [];
+        if ($res) {
+            while ($r = $res->fetch_assoc()) {
+                $dur = (int)$r['duration_minutes'];
+                if ($dur <= 0 && !empty($r['joined_at'])) {
+                    $endTs = !empty($r['left_at']) ? strtotime($r['left_at']) : strtotime($r['last_seen'] ?? 'now');
+                    $dur = max(1, round(($endTs - strtotime($r['joined_at'])) / 60));
+                }
+                $list[] = [
+                    'id'               => (int)$r['id'],
+                    'meeting_code'     => $r['meeting_code'],
+                    'meeting_title'    => $r['display_title'],
+                    'host_name'        => $r['host_name'] ?? '',
+                    'user_code'        => $r['user_code'],
+                    'name'             => $r['name'],
+                    'department'       => $r['department'],
+                    'role'             => $r['role'],
+                    'joined_at'        => $r['joined_at'],
+                    'left_at'          => $r['left_at'],
+                    'duration_minutes' => $dur,
+                    'status'           => $r['meeting_status'] ?? ''
+                ];
+            }
+        }
+        echo json_encode(['success' => true, 'attendance' => $list]);
+        exit;
+    }
+
     echo json_encode(['success' => false, 'msg' => 'Unknown API action']);
     exit;
 }
@@ -457,6 +568,24 @@ if (!empty($currentRoomCode)) {
                 'department' => $autoDept,
                 'status' => 'active'
             ];
+        }
+    }
+
+    if ($activeMeeting) {
+        // Record current user in teacher_meeting_attendance immediately upon entering room
+        $escActCode = $conn->real_escape_string($activeMeeting['meeting_code']);
+        $mTitleEsc = $conn->real_escape_string($activeMeeting['title'] ?? '');
+        $pNameEsc = $conn->real_escape_string($displayName);
+        $pDeptEsc = $conn->real_escape_string($userDept ?: 'Faculty');
+        $uRole = strtoupper(trim($user['user_group'] ?? 'TEACHER'));
+        if (strcasecmp($activeMeeting['host_teacher_code'] ?? '', $tc) === 0) {
+            $uRole = 'HOST';
+        }
+        $chkAttInit = $conn->query("SELECT id FROM teacher_meeting_attendance WHERE meeting_code='$escActCode' AND user_code='$tc' AND (left_at IS NULL OR joined_at > (NOW() - INTERVAL 12 HOUR)) LIMIT 1");
+        if (!$chkAttInit || $chkAttInit->num_rows === 0) {
+            $conn->query("INSERT INTO teacher_meeting_attendance (meeting_code, meeting_title, user_code, name, department, role, joined_at, last_seen) VALUES ('$escActCode', '$mTitleEsc', '$tc', '$pNameEsc', '$pDeptEsc', '$uRole', NOW(), NOW())");
+        } else {
+            $conn->query("UPDATE teacher_meeting_attendance SET last_seen=NOW(), left_at=NULL WHERE meeting_code='$escActCode' AND user_code='$tc' AND (left_at IS NULL OR joined_at > (NOW() - INTERVAL 12 HOUR))");
         }
     }
 }
@@ -518,6 +647,26 @@ foreach ($scheduledMeetings as $sm) {
 
 $pastQ = $conn->query("SELECT * FROM teacher_meetings WHERE status='ended' ORDER BY created_at DESC LIMIT 10");
 if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
+
+// ── Query Meeting Attendance Records Summary for Lobby Hub ──
+$meetingAttendanceSummary = [];
+$meetingSummaryQ = $conn->query("
+    SELECT m.meeting_code, 
+           COALESCE(NULLIF(m.title, ''), CONCAT('Meeting ', m.meeting_code)) AS title,
+           m.status, m.host_teacher_code, m.host_name, m.department, m.created_at, m.scheduled_at,
+           COUNT(DISTINCT a.user_code) AS attendee_count,
+           GROUP_CONCAT(DISTINCT a.name ORDER BY a.joined_at SEPARATOR ', ') AS attendee_names
+    FROM teacher_meetings m
+    LEFT JOIN teacher_meeting_attendance a ON m.meeting_code = a.meeting_code
+    GROUP BY m.id
+    ORDER BY m.created_at DESC
+    LIMIT 30
+");
+if ($meetingSummaryQ) {
+    while ($ms = $meetingSummaryQ->fetch_assoc()) {
+        $meetingAttendanceSummary[] = $ms;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -529,7 +678,7 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn.css">
-  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=2.8">
+  <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/dist/css/cenlearn-teacher-ui.css?v=<?php echo file_exists(__DIR__ . '/../dist/css/cenlearn-teacher-ui.css') ? filemtime(__DIR__ . '/../dist/css/cenlearn-teacher-ui.css') : '3.2'; ?>">
 
   <style>
     /* ══════════════════════════════════════════════════════════════════════
@@ -1312,17 +1461,59 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
     }
     .td-sidebar.open { transform: translateX(0); }
     @media(min-width: 901px) { .td-sidebar { transform: translateX(0); } }
-    .sb-brand { padding: 18px 18px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
-    .sb-logo {
-      width: 34px; height: 34px; border-radius: 8px;
-      background: linear-gradient(135deg,#10b981,#059669);
-      display: inline-flex; align-items: center; justify-content: center;
-      margin-bottom: 6px; box-shadow: 0 3px 10px rgba(16,185,129,.35);
+    .sb-brand {
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      display: block;
     }
-    .sb-logo i { color: #fff; font-size: 15px; }
-    .sb-brand h2 { color: #fff; font-size: 16px; font-weight: 800; margin: 0; }
-    .sb-brand h2 span { color: #34d399; }
-    .sb-brand p { color: rgba(255,255,255,.35); font-size: 9.5px; margin: 2px 0 0; }
+    body.tch-ui .sb-logo,
+    .sb-logo {
+      width: 38px !important;
+      height: 38px !important;
+      border-radius: 50% !important;
+      background: transparent !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      flex-shrink: 0 !important;
+    }
+    body.tch-ui .sb-logo img,
+    .sb-logo img {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 38px !important;
+      max-height: 38px !important;
+      object-fit: contain !important;
+      border-radius: 50% !important;
+      display: block !important;
+      background: transparent !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    .sb-logo i { color: #fff; font-size: 16px; }
+    .sb-brand h2 {
+      color: #fff !important;
+      font-size: 20px !important;
+      font-weight: 800 !important;
+      margin: 0 !important;
+      line-height: 1 !important;
+      letter-spacing: -0.3px !important;
+    }
+    .sb-brand h2 span { color: #2ee59d !important; }
+    .sb-brand p {
+      color: rgba(255,255,255,.45) !important;
+      font-size: 10px !important;
+      margin: 8px 0 0 !important;
+      line-height: 1.2 !important;
+      letter-spacing: 0.5px !important;
+      text-transform: uppercase !important;
+    }
     .sb-nav { flex: 1; padding: 10px 0; overflow-y: auto; }
     .sb-section { padding: 8px 18px 4px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,.25); letter-spacing: 1.4px; text-transform: uppercase; }
     .sb-nav ul { list-style: none; margin: 0; padding: 0; }
@@ -4233,10 +4424,14 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
 <!-- SIDEBAR -->
 <aside class="td-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
-    <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
+  <div class="sb-brand" style="padding:18px 16px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:block;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="sb-logo" style="width:38px;height:38px;border-radius:50%;background:transparent !important;box-shadow:none !important;border:none !important;outline:none !important;padding:0 !important;margin:0 !important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png?v=<?php echo file_exists(__DIR__ . '/../dist/img/cenlearn_logo.png') ? filemtime(__DIR__ . '/../dist/img/cenlearn_logo.png') : '3.5'; ?>" alt="CenLearn Logo" style="width:100%;height:100%;max-width:38px;max-height:38px;object-fit:contain;border-radius:50%;display:block;background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;">
+      </div>
+      <h2 style="margin:0;font-size:20px;font-weight:800;color:#fff;line-height:1;letter-spacing:-0.3px;">Cen<span style="color:#2ee59d;">Learn</span></h2>
+    </div>
+    <p style="margin:8px 0 0;font-size:10px;color:rgba(255,255,255,0.45);letter-spacing:0.5px;text-transform:uppercase;">Learning Management System</p>
   </div>
   <nav class="sb-nav">
     <div class="sb-section"><?php echo $isStudent ? 'Student Menu' : 'Teacher Menu'; ?></div>
@@ -4451,12 +4646,18 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
             <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
               <i class="fa fa-link"></i>
             </button>
+            <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($lm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($lm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
+              <i class="fa fa-list-alt"></i>
+            </button>
             <button class="btn-end-room" onclick="endThisMeeting('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="End meeting for all participants">
               <i class="fa fa-stop-circle"></i> End
             </button>
             <?php else: ?>
             <button type="button" class="btn-join-room" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($lm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($lm['host_name'])); ?>', '<?php echo htmlspecialchars($lm['meeting_code']); ?>')">
               <i class="fa fa-key"></i> Enter Code to Join
+            </button>
+            <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($lm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($lm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
+              <i class="fa fa-list-alt"></i>
             </button>
             <?php endif; ?>
           </div>
@@ -4522,6 +4723,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
               <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
                 <i class="fa fa-link"></i>
               </button>
+              <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($sm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($sm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
+                <i class="fa fa-list-alt"></i>
+              </button>
               <button class="btn btn-default btn-sm text-danger" onclick="deleteThisMeeting('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Cancel / Delete" style="padding:7px 11px;">
                 <i class="fa fa-trash"></i>
               </button>
@@ -4535,6 +4739,9 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
                 <i class="fa fa-key"></i> Enter Code to Join
               </button>
               <?php endif; ?>
+              <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($sm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($sm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
+                <i class="fa fa-list-alt"></i>
+              </button>
             <?php endif; ?>
           </div>
         </div>
@@ -4542,10 +4749,119 @@ if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
       </div>
     <?php endif; ?>
 
+    <!-- ══════════════════════════════════════════════════════════════════════
+         MEETING ATTENDANCE RECORDS SECTION
+    ══════════════════════════════════════════════════════════════════════ -->
+    <div class="fm-section-title" style="margin-top:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <span style="display:inline-flex;align-items:center;gap:8px;">
+        <i class="fa fa-list-alt text-success"></i> 
+        Meeting Attendance Records (<?php echo count($meetingAttendanceSummary); ?>)
+      </span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn btn-sm" onclick="exportAllMeetingAttendanceCSV()" style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;border-radius:8px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:6px 14px;cursor:pointer;transition:all .15s;box-shadow:0 1px 3px rgba(0,0,0,.04);">
+          <i class="fa fa-download"></i> Export CSV
+        </button>
+      </div>
+    </div>
+
+    <?php if(empty($meetingAttendanceSummary)): ?>
+      <div class="fm-empty">
+        <i class="fa fa-users"></i>
+        <h4>No Meeting Attendance Records Yet</h4>
+        <p>Attendance is automatically recorded whenever educators or participants join an active video conference.</p>
+      </div>
+    <?php else: ?>
+      <div class="table-responsive" style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,.03);overflow:hidden;">
+        <table class="table table-hover" style="margin:0;font-size:12.5px;" id="meetingAttSummaryTable">
+          <thead>
+            <tr style="background:#f8fafc;color:#475569;border-bottom:1.5px solid #e2e8f0;">
+              <th style="padding:12px 16px;">Meeting / Session</th>
+              <th style="padding:12px 16px;">Host</th>
+              <th style="padding:12px 16px;">Date &amp; Time</th>
+              <th style="padding:12px 16px;">Status</th>
+              <th style="padding:12px 16px;">Attendees Joined</th>
+              <th style="padding:12px 16px;text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach($meetingAttendanceSummary as $ma): 
+              $isAct = ($ma['status'] === 'active');
+              $isSch = ($ma['status'] === 'scheduled');
+              $statusPill = $isAct 
+                ? '<span class="fm-live-pill"><span class="fm-live-dot"></span> LIVE NOW</span>' 
+                : ($isSch 
+                    ? '<span class="fm-sched-pill"><i class="fa fa-clock-o"></i> SCHEDULED</span>' 
+                    : '<span style="background:#f1f5f9;color:#64748b;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;">ENDED</span>');
+              $attCnt = intval($ma['attendee_count']);
+            ?>
+            <tr>
+              <td style="padding:12px 16px;vertical-align:middle;">
+                <div style="font-weight:700;color:#0f172a;font-size:13px;"><?php echo htmlspecialchars($ma['title']); ?></div>
+                <div style="display:inline-flex;align-items:center;gap:6px;margin-top:3px;">
+                  <span class="fm-card-code" title="Meeting Code"><i class="fa fa-key"></i> <?php echo htmlspecialchars($ma['meeting_code']); ?></span>
+                </div>
+              </td>
+              <td style="padding:12px 16px;vertical-align:middle;">
+                <div style="font-weight:600;color:#334155;"><i class="fa fa-user-circle text-muted"></i> <?php echo htmlspecialchars($ma['host_name'] ?: 'Host'); ?></div>
+                <small style="color:#64748b;"><?php echo htmlspecialchars($ma['department'] ?: 'Faculty'); ?></small>
+              </td>
+              <td style="padding:12px 16px;vertical-align:middle;color:#475569;white-space:nowrap;">
+                <i class="fa fa-calendar-o text-muted"></i> <?php echo date('M j, Y • g:i A', strtotime($ma['created_at'])); ?>
+              </td>
+              <td style="padding:12px 16px;vertical-align:middle;">
+                <?php echo $statusPill; ?>
+              </td>
+              <td style="padding:12px 16px;vertical-align:middle;">
+                <span style="background:<?php echo $attCnt > 0 ? '#e0f2fe' : '#f1f5f9'; ?>;color:<?php echo $attCnt > 0 ? '#0284c7' : '#64748b'; ?>;border:1px solid <?php echo $attCnt > 0 ? '#bae6fd' : '#e2e8f0'; ?>;padding:3px 10px;border-radius:99px;font-weight:700;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;">
+                  <i class="fa fa-users"></i> <?php echo $attCnt; ?> <?php echo $attCnt === 1 ? 'Attendee' : 'Attendees'; ?>
+                </span>
+                <?php if(!empty($ma['attendee_names'])): ?>
+                <div style="font-size:11px;color:#64748b;margin-top:3px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?php echo htmlspecialchars($ma['attendee_names']); ?>">
+                  <?php echo htmlspecialchars($ma['attendee_names']); ?>
+                </div>
+                <?php endif; ?>
+              </td>
+              <td style="padding:12px 16px;vertical-align:middle;text-align:right;white-space:nowrap;">
+                <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($ma['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($ma['title'])); ?>')" style="border-radius:6px;font-size:11.5px;font-weight:600;padding:5px 11px;color:#0369a1;background:#f0f9ff;border-color:#bae6fd;margin-right:4px;">
+                  <i class="fa fa-users"></i> View Attendees
+                </button>
+                <button type="button" class="btn btn-default btn-sm" onclick="exportSingleMeetingCSV('<?php echo htmlspecialchars($ma['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($ma['title'])); ?>')" title="Export attendance for this meeting" style="border-radius:6px;font-size:11.5px;font-weight:600;padding:5px 11px;color:#15803d;background:#f0fdf4;border-color:#bbf7d0;">
+                  <i class="fa fa-download"></i> CSV
+                </button>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+
   </div>
 </div>
 
 <!-- MODAL: SCHEDULE FACULTY MEETING (WITH TEACHER SELECTION) -->
+<!-- MODAL: MEETING ATTENDANCE DETAIL -->
+<div class="modal fade" id="meetingAttendanceModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index:99999;">
+  <div class="modal-dialog" role="document" style="max-width:720px;margin-top:35px;">
+    <div class="modal-content" style="border-radius:14px;overflow:hidden;border:none;box-shadow:0 18px 45px rgba(0,0,0,.25);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#064e3b,#047857);padding:14px 20px;border-bottom:none;display:flex;align-items:center;justify-content:space-between;">
+        <h4 class="modal-title" style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
+          <i class="fa fa-list-alt"></i> <span id="mAttModalTitle">Meeting Attendance</span>
+        </h4>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color:#fff;opacity:.9;background:rgba(255,255,255,.2);width:28px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;text-shadow:none;border:none;font-size:18px;margin:0;outline:none;cursor:pointer;">&times;</button>
+      </div>
+      <div class="modal-body" id="mAttModalBody" style="padding:20px;max-height:480px;overflow-y:auto;background:#fff;">
+        <div style="text-align:center;padding:32px;color:#64748b;">
+          <i class="fa fa-spinner fa-spin fa-2x"></i>
+          <p style="margin-top:10px;font-size:13px;">Loading meeting attendance...</p>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:flex-end;">
+        <button type="button" class="btn btn-default" data-dismiss="modal" style="border-radius:8px;font-size:13px;font-weight:600;padding:7px 18px;">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal fade" id="scheduleModal" tabindex="-1" role="dialog" aria-hidden="true" style="z-index:99999;">
   <div class="modal-dialog" role="document" style="max-width:560px;margin-top:40px;">
     <div class="modal-content" style="border-radius:12px;overflow:hidden;border:none;box-shadow:0 12px 35px rgba(0,0,0,.25);">
@@ -4934,6 +5250,178 @@ function copyMeetingLink(code){
   }).catch(function(){
     prompt('Copy meeting link:', link);
   });
+}
+
+// ── Meeting Attendance & Export CSV Functions ──
+var _currentModalMeetingCode = '';
+var _currentModalMeetingTitle = '';
+var _currentModalAttendanceList = [];
+
+function viewMeetingAttendance(code, title){
+  _currentModalMeetingCode = code || '';
+  _currentModalMeetingTitle = title || '';
+  _currentModalAttendanceList = [];
+
+  $('#mAttModalTitle').text(title ? ('Meeting Attendance: ' + title + ' (' + code + ')') : ('Meeting Attendance (' + code + ')'));
+  $('#btnExportModalMeetingAtt').prop('disabled', true).css('opacity', '0.5');
+  $('#mAttModalBody').html('<div style="text-align:center;padding:32px;color:#64748b;"><i class="fa fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;font-size:13px;">Loading meeting attendance...</p></div>');
+  $('#meetingAttendanceModal').modal('show');
+
+  $.get(BASE_URL + '/meeting_room?api=get_meeting_attendance&meeting_code=' + encodeURIComponent(code), function(res){
+    if(!res || !res.success){
+      $('#mAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">' + ((res && res.msg) || 'Failed to load meeting attendance.') + '</p></div>');
+      return;
+    }
+    var list = res.attendance || [];
+    _currentModalAttendanceList = list;
+    if(!list.length){
+      $('#mAttModalBody').html('<div style="text-align:center;padding:32px;color:#94a3b8;"><i class="fa fa-users fa-2x" style="opacity:.4;"></i><p style="margin-top:8px;font-size:13px;">No attendance recorded yet for this meeting.<br>Attendees will appear here as soon as they join.</p></div>');
+      return;
+    }
+
+    $('#btnExportModalMeetingAtt').prop('disabled', false).css('opacity', '1');
+    var html = '<table class="table table-bordered table-striped" style="margin:0;font-size:12px;">';
+    html += '<thead><tr style="background:#f1f5f9;color:#475569;"><th>#</th><th>Attendee</th><th>User Code</th><th>Department</th><th>Role</th><th>Joined At</th><th>Left At</th><th>Duration</th></tr></thead><tbody>';
+
+    list.forEach(function(a, idx){
+      var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--';
+      var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '<span class="text-success font-weight-bold">In Meeting</span>';
+      var dur = a.duration_minutes ? (a.duration_minutes + ' min') : '--';
+      var roleBadge = (a.role === 'HOST') 
+        ? '<span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:4px;font-weight:700;font-size:10.5px;">HOST</span>'
+        : '<span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:4px;font-weight:600;font-size:10.5px;">' + (a.role || 'PARTICIPANT') + '</span>';
+
+      html += '<tr>';
+      html += '<td>' + (idx + 1) + '</td>';
+      html += '<td><strong>' + (a.name || a.user_code) + '</strong></td>';
+      html += '<td><code style="color:#0369a1;background:#e0f2fe;padding:2px 6px;border-radius:4px;">' + a.user_code + '</code></td>';
+      html += '<td>' + (a.department || 'Faculty') + '</td>';
+      html += '<td>' + roleBadge + '</td>';
+      html += '<td>' + joined + '</td>';
+      html += '<td>' + left + '</td>';
+      html += '<td>' + dur + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    $('#mAttModalBody').html(html);
+  }, 'json').fail(function(){
+    $('#mAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Network error loading meeting attendance.</p></div>');
+  });
+}
+
+function exportCurrentMeetingModalCSV(){
+  if(!_currentModalAttendanceList || !_currentModalAttendanceList.length){
+    alert('No attendance records available to export.');
+    return;
+  }
+  var code = _currentModalMeetingCode || 'Meeting';
+  var title = _currentModalMeetingTitle || 'Meeting';
+  downloadMeetingAttendanceCSV('Attendance_Meeting_' + code + '.csv', _currentModalAttendanceList, title, code);
+}
+
+function exportSingleMeetingCSV(code, title){
+  $.get(BASE_URL + '/meeting_room?api=get_meeting_attendance&meeting_code=' + encodeURIComponent(code), function(res){
+    if(!res || !res.success || !res.attendance || !res.attendance.length){
+      alert('No attendance records found to export for meeting ' + code + '.');
+      return;
+    }
+    downloadMeetingAttendanceCSV('Attendance_Meeting_' + code + '.csv', res.attendance, title, code);
+  }, 'json').fail(function(){
+    alert('Network error downloading meeting attendance.');
+  });
+}
+
+function exportAllMeetingAttendanceCSV(){
+  $.get(BASE_URL + '/meeting_room?api=get_meeting_attendance', function(res){
+    if(!res || !res.success || !res.attendance || !res.attendance.length){
+      alert('No meeting attendance records found to export.');
+      return;
+    }
+    var rows = [];
+    rows.push(['#', 'Meeting Code', 'Meeting Title', 'Host', 'Attendee Name', 'User Code', 'Department', 'Role', 'Joined At', 'Left At', 'Duration (Min)']);
+
+    res.attendance.forEach(function(a, idx){
+      var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleString() : '--';
+      var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleString() : 'In Meeting';
+      rows.push([
+        idx + 1,
+        a.meeting_code || '',
+        a.meeting_title || '',
+        a.host_name || '',
+        a.name || '',
+        a.user_code || '',
+        a.department || 'Faculty',
+        a.role || 'PARTICIPANT',
+        joined,
+        left,
+        a.duration_minutes || 0
+      ]);
+    });
+
+    var csvContent = rows.map(function(row){
+      return row.map(function(val){
+        var s = String(val == null ? '' : val);
+        if(/[",\n\r]/.test(s)){
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }).join(',');
+    }).join('\r\n');
+
+    var filename = 'Faculty_Meeting_Attendance_All_' + (new Date().toISOString().slice(0,10)) + '.csv';
+    var blob = new Blob(['\uFEFF' + csvContent], {type: 'text/csv;charset=utf-8;'});
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function(){ URL.revokeObjectURL(link.href); }, 1000);
+  }, 'json').fail(function(){
+    alert('Network error downloading meeting attendance.');
+  });
+}
+
+function downloadMeetingAttendanceCSV(filename, list, title, code){
+  var rows = [];
+  rows.push(['#', 'Meeting Code', 'Meeting Title', 'Attendee Name', 'User Code', 'Department', 'Role', 'Joined At', 'Left At', 'Duration (Min)']);
+
+  list.forEach(function(a, idx){
+    var joined = a.joined_at ? new Date(a.joined_at.replace(/-/g, '/')).toLocaleString() : '--';
+    var left = a.left_at ? new Date(a.left_at.replace(/-/g, '/')).toLocaleString() : 'In Meeting';
+    rows.push([
+      idx + 1,
+      a.meeting_code || code || '',
+      a.meeting_title || title || '',
+      a.name || '',
+      a.user_code || '',
+      a.department || 'Faculty',
+      a.role || 'PARTICIPANT',
+      joined,
+      left,
+      a.duration_minutes || 0
+    ]);
+  });
+
+  var csvContent = rows.map(function(row){
+    return row.map(function(val){
+      var s = String(val == null ? '' : val);
+      if(/[",\n\r]/.test(s)){
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }).join(',');
+  }).join('\r\n');
+
+  var blob = new Blob(['\uFEFF' + csvContent], {type: 'text/csv;charset=utf-8;'});
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function(){ URL.revokeObjectURL(link.href); }, 1000);
 }
 </script>
 </body>

@@ -234,7 +234,7 @@ $backUrl     = $classId
 
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
     <p>Learning Management System</p>
   </div>
@@ -361,10 +361,9 @@ $backUrl     = $classId
       $aspPriBorder = $aspPri === 'HIGH' ? '#fecaca' : ($aspPri === 'MEDIUM' ? '#fde68a' : '#bbf7d0');
       $tRev              = $asp['teacher_review'] ?? [];
       $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
-      $whyText           = $asp['reason'] ?? "Student's performance indicates this topic needs additional practice.";
-      $mlUsed            = !empty($asp['ml_used']);
+      $mlUsed            = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
       $mlContrib         = isset($asp['ml_contribution_pct']) ? round(floatval($asp['ml_contribution_pct']), 1) : ($mlUsed ? 50.0 : 0.0);
-      $mConf             = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? round(floatval($asp['model_confidence']) * 100, 1) : null;
+      $mConf             = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? (floatval($asp['model_confidence']) <= 1.0 ? round(floatval($asp['model_confidence']) * 100, 1) : round(floatval($asp['model_confidence']), 1)) : null;
       $ched              = $asp['ched_alignment'] ?? null;
       $hasChed           = !empty($ched) && !empty($ched['matched']);
       $resSource         = $asp['resource_source'] ?? ($hasChed ? 'ched_verified' : (!empty($asp['connected_module']) ? 'class_module' : 'fallback'));

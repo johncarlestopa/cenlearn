@@ -192,9 +192,6 @@ if (!function_exists('cenlearn_dept_class_card')) {
             <a href="class_record_detail?id=<?php echo (int)$cl['id']; ?>&term=general&view=readonly" class="crc-btn ghost-btn" title="View Student Grades">
               <i class="fa fa-bar-chart" style="color:#2563eb;"></i> View Grades
             </a>
-            <a href="class_record_detail?id=<?php echo (int)$cl['id']; ?>&view=readonly" class="crc-btn ghost-btn" title="View Class Record" style="margin-left:6px;">
-              <i class="fa fa-table" style="color:#10b981;"></i> View Class Record
-            </a>
           </div>
         </div>
         <?php
@@ -291,7 +288,7 @@ $displayName = $user['display_name'] ?? (trim(($user['first_name'] ?? '') . ' ' 
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside class="td-sidebar" id="sidebar">
   <div class="sb-brand">
-    <div class="sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
     <p>Learning Management System</p>
   </div>

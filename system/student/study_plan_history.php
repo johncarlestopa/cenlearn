@@ -142,7 +142,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
 
 <aside class="stu-sb" id="sidebar">
   <div class="stu-sb-brand">
-    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="stu-sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
   </div>
   <p class="stu-sb-tag">Learning Management System</p>
@@ -246,9 +246,9 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
 
       <!-- ML Recommendation Contribution & CHED Alignment Indicator -->
       <?php
-        $mlUsed = !empty($asp['ml_used']);
+        $mlUsed = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
         $mlPct = isset($asp['ml_contribution_pct']) ? floatval($asp['ml_contribution_pct']) : ($mlUsed ? 50.0 : 0.0);
-        $mConf = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? floatval($asp['model_confidence']) : null;
+        $mConf = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? (floatval($asp['model_confidence']) <= 1.0 ? round(floatval($asp['model_confidence']) * 100, 1) : round(floatval($asp['model_confidence']), 1)) : null;
         $mAcc = isset($asp['model_accuracy_benchmark']) && $asp['model_accuracy_benchmark'] !== null ? floatval($asp['model_accuracy_benchmark']) : null;
         $ched = $asp['ched_alignment'] ?? null;
         $hasChed = !empty($ched) && !empty($ched['matched']);

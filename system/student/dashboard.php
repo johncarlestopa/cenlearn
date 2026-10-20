@@ -519,7 +519,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
 <aside class="stu-sb" id="sidebar">
   <div class="stu-sb-brand">
-    <div class="stu-sb-logo"><i class="fa fa-graduation-cap"></i></div>
+    <div class="stu-sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span>Learn</span></h2>
   </div>
   <p class="stu-sb-tag">Learning Management System</p>
@@ -831,9 +831,13 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                     <div style="width:<?php echo min(100, $cMlPct); ?>%;height:100%;background:#10b981;border-radius:99px;"></div>
                   </div>
                 </div>
-                <?php else: ?>
+                <?php elseif(!empty($topics)): ?>
                 <span style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-                  Rule-Based Fallback (0% ML)
+                  Rule-Based Diagnostic Fallback (0% ML)
+                </span>
+                <?php else: ?>
+                <span style="background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
+                  <i class="fa fa-check-circle" style="color:#10b981;"></i> Mastery On Track
                 </span>
                 <?php endif; ?>
 
@@ -1752,7 +1756,7 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
       scheduleSource = (modelVersion && modelVersion !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
     }
     var isMlSchedule = scheduleSource === 'ml';
-    var mlUsed = !!p.ml_used;
+    var mlUsed = !!p.ml_used || isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis');
     var mlContrib = (p.ml_contribution_pct !== undefined && p.ml_contribution_pct !== null) ? Number(p.ml_contribution_pct).toFixed(1) : (mlUsed ? '50.0' : '0.0');
     var mConf = (p.model_confidence !== undefined && p.model_confidence !== null) ? (Number(p.model_confidence) > 1 ? Number(p.model_confidence).toFixed(1) : (Number(p.model_confidence) * 100).toFixed(1)) : null;
     var ched = p.ched_alignment || null;
@@ -1782,9 +1786,9 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
             '    <span style="background:' + needBg + ';color:' + needClr + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Learning Need: ' + need + '</span>' +
             '    <span style="background:' + priBg + ';color:' + priClr + ';border:1px solid ' + priBorder + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Priority: ' + pri + '</span>' +
             (mlUsed
-              ? '    <span style="background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">ML Contribution: ' + mlContrib + '%</span>'
+              ? '    <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">ML Contribution: ' + mlContrib + '%</span>'
               : '    <span style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Rule-Based Diagnostic Fallback (0% ML)</span>') +
-            (mConf ? '    <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Confidence: ' + mConf + '%</span>' : '') +
+            (mConf ? '    <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-pie-chart" style="color:#059669;"></i> Confidence: ' + mConf + '%</span>' : '') +
             (resSource === 'ched_verified'
               ? '    <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Verified CHED Curriculum</span>'
               : (resSource === 'class_module'
@@ -1795,6 +1799,22 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
             (isTeacherApproved ? '    <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-check-circle"></i> Teacher-Approved</span>' : '    <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-magic"></i> AI Decision-Support</span>') +
             '  </div>' +
             '</div>';
+
+    // ML Contribution Progress Bar Banner
+    if (mlUsed && Number(mlContrib) > 0) {
+      html += '<div style="margin:8px 0 14px;padding:12px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #10b981;border-radius:10px;">' +
+              '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">' +
+              '    <span style="font-size:12px;font-weight:800;color:#166534;letter-spacing:0.3px;"><i class="fa fa-cogs" style="color:#10b981;"></i> MACHINE LEARNING CONTRIBUTION: ' + mlContrib + '%</span>' +
+              (mConf ? '    <span style="font-size:11px;color:#15803d;font-weight:700;"><i class="fa fa-pie-chart" style="color:#059669;"></i> Model Confidence: ' + mConf + '%</span>' : '') +
+              '  </div>' +
+              '  <div style="width:100%;height:8px;background:#dcfce7;border-radius:99px;overflow:hidden;margin-bottom:6px;">' +
+              '    <div style="width:' + Math.min(100, Number(mlContrib)) + '%;height:100%;background:linear-gradient(90deg, #10b981 0%, #059669 100%);border-radius:99px;"></div>' +
+              '  </div>' +
+              '  <div style="font-size:11.5px;color:#166534;line-height:1.45;">' +
+              '    <strong>Attribution Weight:</strong> 50% Supervised ML Predictive Modeling (Adaptive Category &amp; Daily Schedule Regression) + 50% Authentic LMS Quiz Evidence (Question-Level Weakness Diagnosis).' +
+              '  </div>' +
+              '</div>';
+    }
 
     // ML Attribution & CHED Verification Box
     html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#334155;">' +

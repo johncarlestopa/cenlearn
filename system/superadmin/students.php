@@ -66,9 +66,7 @@ $programs  = $qPrograms->fetch_assoc()['c'];
 
 <aside class="cl-sidebar theme-red" id="sidebar">
   <div class="sidebar-brand">
-    <div class="logo-icon" style="background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 4px 12px rgba(239,68,68,.4);">
-      <i class="fa fa-shield"></i>
-    </div>
+    <div class="logo-icon" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
     <h2>Cen<span style="color:#fca5a5">Learn</span></h2>
     <p>Super Admin Panel</p>
   </div>

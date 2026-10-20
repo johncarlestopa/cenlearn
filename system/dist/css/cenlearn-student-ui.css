@@ -34,15 +34,22 @@ body.stu-ui .stu-sb-brand {
   gap: 10px;
 }
 body.stu-ui .stu-sb-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #34d399 0%, #10b981 45%, #059669 100%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, .35);
+  box-shadow: none;
+}
+body.stu-ui .stu-sb-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
 }
 body.stu-ui .stu-sb-logo i { color: #fff; font-size: 18px; }
 body.stu-ui .stu-sb-brand h2 {
