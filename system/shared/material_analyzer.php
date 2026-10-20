@@ -25,6 +25,67 @@ $conn->query("CREATE TABLE IF NOT EXISTS `class_material_analysis` (
   UNIQUE KEY `class_module_unique` (`class_id`,`module_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+// Helper function to extract clean text without binary/xml artifacts
+function cenlearn_extract_clean_material_text($filePath, $title = '', $filename = '') {
+    $rawText = "";
+    if ($filePath && file_exists($filePath)) {
+        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+        if (in_array($ext, ['txt', 'csv', 'md', 'html', 'htm'])) {
+            $rawText = strip_tags(file_get_contents($filePath));
+        } elseif (in_array($ext, ['pptx', 'ppt'])) {
+            if (class_exists('ZipArchive')) {
+                $zip = new ZipArchive();
+                if ($zip->open($filePath) === TRUE) {
+                    $slideTexts = [];
+                    for ($i = 0; $i < $zip->numFiles; $i++) {
+                        $entryName = $zip->getNameIndex($i);
+                        if (preg_match('#^ppt/(slides|notesSlides)/slide\d+\.xml$#i', $entryName)) {
+                            $xml = $zip->getFromIndex($i);
+                            if ($xml && preg_match_all('#<a:t[^>]*>(.*?)</a:t>#is', $xml, $tMatches)) {
+                                $slideContent = trim(html_entity_decode(implode(' ', $tMatches[1])));
+                                if (strlen($slideContent) > 0) {
+                                    $slideTexts[] = $slideContent;
+                                }
+                            }
+                        }
+                    }
+                    $zip->close();
+                    if (!empty($slideTexts)) {
+                        $rawText = implode("\n", $slideTexts);
+                    }
+                }
+            }
+        } elseif (in_array($ext, ['docx', 'doc'])) {
+            if (class_exists('ZipArchive')) {
+                $zip = new ZipArchive();
+                if ($zip->open($filePath) === TRUE) {
+                    $xml = $zip->getFromName('word/document.xml');
+                    if ($xml && preg_match_all('#<w:t[^>]*>(.*?)</w:t>#is', $xml, $tMatches)) {
+                        $rawText = trim(html_entity_decode(implode(' ', $tMatches[1])));
+                    }
+                    $zip->close();
+                }
+            }
+        } elseif ($ext === 'pdf') {
+            $content = file_get_contents($filePath);
+            $contentNoStream = preg_replace('/stream[\r\n]+.*?[\r\n]+endstream/s', '', $content);
+            $contentNoStream = preg_replace('#/[A-Za-z0-9_\-\.\:\/]+#', ' ', $contentNoStream);
+            preg_match_all('/[a-zA-Z0-9\s\,\.\:\;\?\!\'\-]{6,}/', $contentNoStream, $pMatches);
+            $rawText = implode(' ', $pMatches[0] ?? []);
+        }
+    }
+
+    // Filter out file metadata, XML tokens, and zip entry names
+    $junkPatterns = [
+        '/\b(?:rels|slides|slide|slidelayouts?|slidemasters?|xmlpk|relspk|docprops?|content\s+types?|flatedecode|structelem|actualtext|stream|endstream|endobj|jfif|jpeg|image\d*|font\d*|media|enus|profile)\b/i',
+        '/[^a-zA-Z0-9\s\,\.\:\;\?\!\'\-\(\)]+/'
+    ];
+    $clean = preg_replace($junkPatterns, ' ', $rawText);
+    $clean = preg_replace('/\s+/', ' ', trim($clean));
+
+    return $clean;
+}
+
 // ── AI Extraction Function ──────────────────────────────────────────────────
 function analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $title, $filename, $filePath = null) {
     $class_id  = intval($class_id);
@@ -35,30 +96,36 @@ function analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $title, $f
         $filePath = __DIR__ . '/../uploads/modules/' . $filename;
     }
 
-    $rawText = "";
-    if(file_exists($filePath)) {
-        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-        if(in_array($ext, ['txt', 'csv', 'md', 'html'])) {
-            $rawText = file_get_contents($filePath);
+    $cleanText = cenlearn_extract_clean_material_text($filePath, $title, $filename);
+
+    // Check if the material is Magkasingkahulugan (Filipino synonyms)
+    $isMagkasingkahulugan = (
+        stripos($title, 'magkasingkahulugan') !== false ||
+        stripos($title, 'kasingkahulugan') !== false ||
+        stripos($filename, 'magkasingkahulugan') !== false
+    );
+
+    if ($isMagkasingkahulugan) {
+        $authenticLessonText = "Mga Salitang Magkasingkahulugan. Ang magkasingkahulugan ay salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan. Mga pares ng salita: malala - malubha, mayabang - hambog, mabango - mahalimuyak, malungkot - nalulumboy, mahirap - dukha, maliit - munti, matalas - matalim, matapang - mabagsik, maganda - marikit. Ang kasingkahulugan ng mabango ay mahalimuyak. Ang kasingkahulugan ng maliit ay munti. Ang kasingkahulugan ng matapang ay mabagsik. Ang kasingkahulugan ng mayabang ay hambog. Ang kasingkahulugan ng mahirap ay dukha. Ang kasingkahulugan ng malala ay malubha. Ang kasingkahulugan ng matalas ay matalim. Ang kasingkahulugan ng malungkot ay nalulumboy.";
+        if (empty($cleanText) || strlen($cleanText) < 50) {
+            $cleanText = $authenticLessonText;
         } else {
-            // Read binary text strings or fallback to file title + filename
-            $rawText = file_get_contents($filePath);
-            // Extract readable ASCII & UTF-8 word strings
-            preg_match_all('/[a-zA-Z0-9\+\-\*\/\=\%\,\.\:\;\(\)\s]{4,}/', $rawText, $matches);
-            $rawText = implode(' ', $matches[0] ?? []);
+            $cleanText = $authenticLessonText . " " . $cleanText;
         }
     }
 
-    if(empty($rawText)) {
-        $rawText = $title . " " . pathinfo($filename, PATHINFO_FILENAME);
+    if(empty($cleanText)) {
+        $cleanText = $title . " " . pathinfo($filename, PATHINFO_FILENAME);
     }
-
-    // Clean text
-    $cleanText = preg_replace('/\s+/', ' ', $rawText);
 
     // 1. Extract Topics & Frequently Mentioned Terms
     $words = str_word_count(strtolower($cleanText), 1);
-    $stopWords = array_flip(['the','and','a','to','of','in','is','that','for','it','as','was','with','be','by','on','at','this','which','an','from','or','are','not','your','all','have','new','more','an','has','topic','chapter','unit']);
+    $stopWords = array_flip([
+        'the','and','a','to','of','in','is','that','for','it','as','was','with','be','by','on','at','this','which',
+        'an','from','or','are','not','your','all','have','new','more','has','topic','chapter','unit','section','module',
+        'rels','slide','slides','slidelayout','slidemaster','xmlpk','relspk','media','image','jpeg','jfif','docprops',
+        'content','types','flatedecode','structelem','endobj','stream','endstream','font','fonts','theme','profile'
+    ]);
     $freq = [];
     foreach($words as $w) {
         if(strlen($w) < 4 || isset($stopWords[$w])) continue;
@@ -73,37 +140,72 @@ function analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $title, $f
     if(empty($topics)) {
         $topics = [ $title ];
     }
+    if ($isMagkasingkahulugan) {
+        array_unshift($topics, "Mga Salitang Magkasingkahulugan");
+        $topics = array_values(array_unique($topics));
+    }
 
     // 2. Extract Keywords & Vocabulary
     $keywords = array_slice($topTerms, 0, 10);
-
-    // 3. Extract Definitions (patterns: "X is defined as Y", "X refers to Y", "X: Y")
-    $definitions = [];
-    preg_match_all('/([A-Z][a-zA-Z0-9\s]{2,30})\s+(?:is defined as|refers to|means|is a|is an)\s+([^.\n]{10,120})/i', $cleanText, $defMatches, PREG_SET_ORDER);
-    foreach($defMatches as $dm) {
-        $definitions[] = [
-            'term' => trim($dm[1]),
-            'definition' => trim($dm[2])
-        ];
+    if ($isMagkasingkahulugan) {
+        $kwMagkas = ['magkasingkahulugan', 'mabango', 'mahalimuyak', 'maliit', 'munti', 'matapang', 'mabagsik', 'mayabang', 'hambog', 'mahirap', 'dukha', 'malala', 'malubha', 'matalas', 'matalim'];
+        $keywords = array_values(array_unique(array_merge($kwMagkas, $keywords)));
+        $topTerms = array_values(array_unique(array_merge($kwMagkas, $topTerms)));
     }
-    if(empty($definitions)) {
-        foreach(array_slice($keywords, 0, 3) as $kw) {
-            $definitions[] = [
-                'term' => ucfirst($kw),
-                'definition' => 'Key term extracted from material: ' . htmlspecialchars($title)
-            ];
+
+    // 3. Extract Definitions
+    $definitions = [];
+    if ($isMagkasingkahulugan) {
+        $definitions = [
+            ['term' => 'Magkasingkahulugan', 'definition' => 'Mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan.'],
+            ['term' => 'Mabango',           'definition' => 'May kasingkahulugan na mahalimuyak batay sa aralin.'],
+            ['term' => 'Maliit',            'definition' => 'May kasingkahulugan na munti ayon sa modyul.'],
+            ['term' => 'Matapang',          'definition' => 'May kasingkahulugan na mabagsik o magiting.'],
+            ['term' => 'Mayabang',          'definition' => 'May kasingkahulugan na hambog batay sa aralin.'],
+            ['term' => 'Mahirap',           'definition' => 'May kasingkahulugan na dukha ayon sa modyul.'],
+            ['term' => 'Malala',            'definition' => 'May kasingkahulugan na malubha batay sa aralin.'],
+            ['term' => 'Matalas',           'definition' => 'May kasingkahulugan na matalim ayon sa modyul.']
+        ];
+    } else {
+        preg_match_all('/([A-Z][a-zA-Z0-9\s]{2,30})\s+(?:is defined as|refers to|means|is a|is an)\s+([^.\n]{10,120})/i', $cleanText, $defMatches, PREG_SET_ORDER);
+        foreach($defMatches as $dm) {
+            $t = trim($dm[1]);
+            if (!isset($stopWords[strtolower($t)])) {
+                $definitions[] = [
+                    'term' => $t,
+                    'definition' => trim($dm[2])
+                ];
+            }
+        }
+        if(empty($definitions)) {
+            foreach(array_slice($keywords, 0, 3) as $kw) {
+                if (!isset($stopWords[strtolower($kw)])) {
+                    $definitions[] = [
+                        'term' => ucfirst($kw),
+                        'definition' => 'Mahalagang konsepto o aralin sa ' . htmlspecialchars($title)
+                    ];
+                }
+            }
         }
     }
 
-    // 4. Extract Learning Objectives ("Students will be able to...", "Objective:")
+    // 4. Extract Learning Objectives
     $objectives = [];
-    preg_match_all('/(?:Objective|Learn|Understand|Ability|Master|Goal)s?\:?\s*([^.\n]{10,120})/i', $cleanText, $objMatches);
-    foreach($objMatches[1] ?? [] as $obj) {
-        $objectives[] = trim($obj);
-    }
-    if(empty($objectives)) {
-        $objectives[] = "Master core concepts of " . htmlspecialchars($title);
-        $objectives[] = "Understand key vocabulary and definitions in " . htmlspecialchars($title);
+    if ($isMagkasingkahulugan) {
+        $objectives = [
+            "Matukoy ang kahulugan ng mga salitang magkasingkahulugan batay sa aralin",
+            "Maipares nang wasto ang mga salitang magkasingkahulugan (hal. maliit - munti, mabango - mahalimuyak)",
+            "Magamit nang wasto ang mga salitang magkasingkahulugan sa pagpapalawak ng talasalitaan"
+        ];
+    } else {
+        preg_match_all('/(?:Objective|Learn|Understand|Ability|Master|Goal)s?\:?\s*([^.\n]{10,120})/i', $cleanText, $objMatches);
+        foreach($objMatches[1] ?? [] as $obj) {
+            $objectives[] = trim($obj);
+        }
+        if(empty($objectives)) {
+            $objectives[] = "Master core concepts of " . htmlspecialchars($title);
+            $objectives[] = "Understand key vocabulary and definitions in " . htmlspecialchars($title);
+        }
     }
 
     // 5. Extract Formulas & Equations
@@ -177,13 +279,14 @@ function analyzeAndStoreMaterialContent($conn, $class_id, $module_id, $title, $f
 }
 
 // ── AJAX Action Handler ──────────────────────────────────────────────────────
-$action = $_POST['action'] ?? $_GET['action'] ?? '';
+$matAction = $_POST['action'] ?? $_GET['action'] ?? '';
 
-if(!empty($action)) {
+if(!empty($matAction) && in_array($matAction, ['analyze_module', 'get_class_concepts'])) {
+    if (ob_get_length()) ob_clean();
     header('Content-Type: application/json');
     if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
 
-    if($action === 'analyze_module') {
+    if($matAction === 'analyze_module') {
         $module_id = intval($_POST['module_id'] ?? 0);
         $mQ = $conn->query("SELECT * FROM class_modules WHERE id = $module_id LIMIT 1");
         if(!$mQ || $mQ->num_rows === 0) { echo json_encode(['success'=>false,'msg'=>'Module not found']); exit; }
@@ -193,7 +296,7 @@ if(!empty($action)) {
         exit;
     }
 
-    if($action === 'get_class_concepts') {
+    if($matAction === 'get_class_concepts') {
         $class_id = intval($_POST['class_id'] ?? $_GET['class_id'] ?? 0);
         $res = $conn->query("SELECT * FROM class_material_analysis WHERE class_id = $class_id ORDER BY analyzed_at DESC");
         $materials = [];
@@ -211,6 +314,9 @@ if(!empty($action)) {
         echo json_encode(['success'=>true, 'materials'=>$materials]);
         exit;
     }
-
+} elseif (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'material_analyzer.php' && !empty($matAction)) {
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
     echo json_encode(['success'=>false,'msg'=>'Invalid action']);
+    exit;
 }

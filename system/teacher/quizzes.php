@@ -58,7 +58,7 @@ $classes = [];
 if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 
 // Fetch teacher's uploaded learning modules for AI Quiz Generator
-$modulesQ = $conn->query("SELECT m.id, m.title, m.filename, m.topic, m.class_id, c.class_name FROM class_modules m LEFT JOIN classes c ON m.class_id=c.id WHERE m.teacher_code = '$tc' ORDER BY m.id DESC");
+$modulesQ = $conn->query("SELECT m.id, m.title, m.filename, m.topic, m.class_id, COALESCE(c.class_name, 'General') AS class_name FROM class_modules m LEFT JOIN classes c ON m.class_id=c.id WHERE (m.teacher_code = '$tc' OR c.teacher_code = '$tc') ORDER BY m.id DESC");
 $teacherModules = [];
 if($modulesQ) while($mr = $modulesQ->fetch_assoc()) $teacherModules[] = $mr;
 
@@ -499,36 +499,36 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
     .cq-modal-content { border-radius: 0; border: none; background: #f8fafc; box-shadow: none; overflow: hidden; font-family: 'Inter', sans-serif; height: 100vh; display: flex; flex-direction: column; }
     .cq-modal-header { padding: 8px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; background: #ffffff; flex-shrink: 0; z-index: 11; flex-wrap: wrap; gap: 8px; }
     .cq-header-title { display: flex; align-items: center; gap: 8px; }
-    .cq-title-icon { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; box-shadow: 0 2px 6px rgba(139,92,246,0.25); flex-shrink: 0; }
+    .cq-title-icon { width: 28px; height: 28px; border-radius: 50%; background: #0e8a5f; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; box-shadow: none; flex-shrink: 0; }
     .cq-header-title h2 { font-size: 14.5px; font-weight: 800; color: #0f172a; margin: 0; }
-    .cq-fs-toggle-btn { background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11.5px; color: #475569; cursor: pointer; padding: 4px 10px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; transition: all .15s; white-space: nowrap; }
-    .cq-fs-toggle-btn:hover { background: #e2e8f0; color: #0f172a; }
-    .cq-close-btn { background: none; border: none; font-size: 20px; color: #94a3b8; cursor: pointer; padding: 0 4px; line-height: 1; transition: color .15s; display: inline-flex; align-items: center; justify-content: center; }
-    .cq-close-btn:hover { color: #0f172a; }
+    .cq-fs-toggle-btn { background: #ffffff; border: 1px solid #e2e8f0; font-size: 11.5px; color: #0f172a; cursor: pointer; padding: 4px 10px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; transition: all .15s; white-space: nowrap; }
+    .cq-fs-toggle-btn:hover { background: #f8fafc; color: #0f172a; }
+    .cq-close-btn { background: none; border: none; font-size: 20px; color: #64748b; cursor: pointer; padding: 0 4px; line-height: 1; transition: opacity .15s; display: inline-flex; align-items: center; justify-content: center; }
+    .cq-close-btn:hover { opacity: 0.6; color: #0f172a; }
 
     /* Windowed Mode Override */
     #createQuizModal .modal-dialog.cq-modal-windowed { max-width: 1240px; width: 94%; height: auto; margin: 20px auto; }
-    #createQuizModal .modal-dialog.cq-modal-windowed .cq-modal-content { height: 90vh; max-height: 900px; border-radius: 20px; border: 1px solid #cbd5e1; box-shadow: 0 25px 60px rgba(0,0,0,0.18); }
+    #createQuizModal .modal-dialog.cq-modal-windowed .cq-modal-content { height: 90vh; max-height: 900px; border-radius: 20px; border: 1px solid #e2e8f0; box-shadow: 0 25px 60px rgba(0,0,0,0.18); }
 
     /* Top Config Card Compact (Small Resize) */
-    .cq-config-strip { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 18px; margin: 12px 20px 0; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+    .cq-config-strip { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 18px; margin: 12px 20px 0; flex-shrink: 0; box-shadow: none; }
     .cq-config-grid { display: grid; grid-template-columns: 2fr 1.6fr 1fr 1.1fr; gap: 12px; align-items: end; }
     @media(max-width: 900px) { .cq-config-grid { grid-template-columns: 1fr 1fr; } }
     @media(max-width: 600px) { .cq-config-grid { grid-template-columns: 1fr; } }
 
-    .cq-label { font-size: 11px; font-weight: 700; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+    .cq-label { font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
     .cq-input-icon-wrapper { position: relative; width: 100%; }
-    .cq-input-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 12px; pointer-events: none; }
-    .cq-input-field { width: 100%; padding: 6px 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 12px; background: #f8fafc; color: #0f172a; outline: none; transition: all .2s; font-family: 'Inter', sans-serif; }
+    .cq-input-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #0e8a5f; font-size: 12px; pointer-events: none; }
+    .cq-input-field { width: 100%; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; background: #ffffff; color: #0f172a; outline: none; transition: all .2s; font-family: 'Inter', sans-serif; }
     .cq-input-field.has-icon { padding-left: 30px; }
-    .cq-input-field:focus { border-color: #8b5cf6; background: #ffffff; box-shadow: 0 0 0 3px rgba(139,92,246,0.12); }
-    .cq-input-field::placeholder { color: #94a3b8; }
+    .cq-input-field:focus { border-color: #0e8a5f; background: #ffffff; box-shadow: 0 0 0 2px rgba(14, 138, 95, 0.2); }
+    .cq-input-field::placeholder { color: #888888; }
 
-    .cq-modal-body { padding: 14px 20px 16px; background: #f8fafc; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .cq-modal-body { padding: 14px 20px 16px; background: #ffffff; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
     .cq-main-row { display: flex; flex-wrap: nowrap; gap: 16px; flex: 1; min-height: 0; height: 100%; overflow: hidden; transition: all .3s ease; }
     .cq-main-row.cq-row-swapped { flex-direction: row-reverse; }
-    .cq-left-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
-    .cq-right-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+    .cq-left-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; box-shadow: none; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; }
+    .cq-right-pane { flex: 1 1 50%; width: 50%; min-width: 0; height: 100%; max-height: 100%; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; box-shadow: none; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
 
     @media(max-width: 991px) {
       .cq-modal-body { overflow-y: auto; height: auto; }
@@ -555,79 +555,81 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       .cq-btn-create { padding: 6px 14px; font-size: 11.5px; height: 32px; border-radius: 8px; white-space: nowrap; }
     }
 
-    .cq-tabs { display: flex; gap: 6px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .cq-tab-btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; border: 1px solid transparent; background: transparent; color: #64748b; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all .2s; }
-    .cq-tab-btn:hover { color: #0f172a; background: #f8fafc; }
-    .cq-tab-btn.active { background: #f3e8ff; color: #7c3aed; border-color: #ddd6fe; font-weight: 700; }
+    .cq-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .cq-tab-btn { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; border: 1px solid #e2e8f0; background: #ffffff; color: #0f172a; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .cq-tab-btn i { color: inherit; }
+    .cq-tab-btn:hover { background: #f8fafc; color: #0f172a; }
+    .cq-tab-btn.active { background: #0e8a5f !important; color: #ffffff !important; border-color: #0b7350 !important; }
+    .cq-tab-btn.active i { color: #ffffff !important; }
 
     .cq-shortcuts-section { margin-bottom: 10px; }
-    .cq-shortcuts-title { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; display: block; }
+    .cq-shortcuts-title { font-size: 10px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; display: block; }
     .cq-shortcuts-pills { display: flex; gap: 5px; flex-wrap: wrap; }
-    .cq-pill { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: transform .15s, opacity .15s; white-space: nowrap; }
-    .cq-pill:hover { transform: translateY(-1px); opacity: 0.9; }
+    .cq-pill { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; border: 1px solid #e2e8f0; background: #ffffff; color: #0f172a; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: transform .15s, opacity .15s; white-space: nowrap; }
+    .cq-pill:hover { background: #f8fafc; }
 
-    .pill-mc { background: #f3e8ff; color: #7c3aed; }
-    .pill-tf { background: #dcfce7; color: #15803d; }
-    .pill-id { background: #fef3c7; color: #b45309; }
-    .pill-enum { background: #dbeafe; color: #1d4ed8; }
-    .pill-mtf { background: #ffe4e6; color: #e11d48; }
-    .pill-essay { background: #f1f5f9; color: #475569; }
+    .pill-mc { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .pill-tf { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .pill-id { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .pill-enum { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .pill-mtf { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+    .pill-essay { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
 
     #cqTabContentPaste { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .cq-editor-label { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-    .cq-editor-container { border: 1.5px solid #cbd5e1; border-radius: 12px; background: #ffffff; overflow: hidden; margin-bottom: 10px; box-shadow: inset 0 1px 3px rgba(0,0,0,.02); flex: 1; display: flex; flex-direction: column; min-height: 280px; transition: border-color .2s; }
-    .cq-editor-container:focus-within { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,0.12); }
+    .cq-editor-label { font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+    .cq-editor-container { border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; overflow: hidden; margin-bottom: 10px; box-shadow: none; flex: 1; display: flex; flex-direction: column; min-height: 280px; transition: border-color .2s; }
+    .cq-editor-container:focus-within { border-color: #0e8a5f; box-shadow: 0 0 0 2px rgba(14, 138, 95, 0.2); }
     
     /* Resizable Spacious Editor Body */
     .cq-editor-body { display: flex; min-height: 220px; position: relative; flex: 1; overflow: hidden; }
-    .cq-code-area { flex: 1; padding: 12px 14px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: transparent; color: #1e293b; resize: none; height: 100%; width: 100%; white-space: pre; word-wrap: normal; overflow-y: auto; box-sizing: border-box; }
-    .cq-code-area::placeholder { color: #cbd5e1; }
-    .cq-editor-footer { padding: 6px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #64748b; font-weight: 600; flex-shrink: 0; }
+    .cq-code-area { flex: 1; padding: 12px 14px; border: none; outline: none; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; line-height: 1.6; background: #ffffff; color: #0f172a; resize: none; height: 100%; width: 100%; white-space: pre-wrap; word-wrap: break-word; word-break: break-word; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; }
+    .cq-code-area::placeholder { color: #888888; }
+    .cq-editor-footer { padding: 6px 12px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #64748b; font-weight: 600; flex-shrink: 0; }
 
-    .cq-info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
-    .cq-info-text { font-size: 11px; font-weight: 500; color: #1d4ed8; display: flex; align-items: center; gap: 5px; }
-    .cq-btn-guide { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #ffffff; color: #1d4ed8; border: 1.5px solid #93c5fd; cursor: pointer; transition: all .15s; }
-    .cq-btn-guide:hover { background: #dbeafe; }
+    .cq-info-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+    .cq-info-text { font-size: 11px; font-weight: 500; color: #0f172a; display: flex; align-items: center; gap: 5px; }
+    .cq-btn-guide { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; cursor: pointer; transition: all .15s; }
+    .cq-btn-guide:hover { background: #f8fafc; }
 
     .cq-left-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; flex-shrink: 0; margin-top: auto; padding-top: 6px; }
-    .cq-btn-clear { padding: 8px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: #ffffff; color: #e11d48; border: 1.5px solid #fca5a5; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
-    .cq-btn-clear:hover { background: #ffe4e6; }
-    .cq-btn-parse { padding: 9px 20px; border-radius: 10px; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(109,40,217,.3); transition: all .15s; }
-    .cq-btn-parse:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); }
+    .cq-btn-clear { padding: 8px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .cq-btn-clear:hover { background: #f8fafc; }
+    .cq-btn-parse { padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 700; background: #0e8a5f; color: #ffffff; border: 1px solid #0b7350; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: none; transition: all .15s; }
+    .cq-btn-parse:hover { background: #0b7350; }
 
-    .cq-preview-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1.5px solid #f1f5f9; margin-bottom: 12px; flex-shrink: 0; }
+    .cq-preview-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; margin-bottom: 12px; flex-shrink: 0; }
     .cq-preview-title { font-size: 14.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
-    .cq-detected-badge { background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 99px; border: 1px solid #bbf7d0; }
+    .cq-detected-badge { background: #0e8a5f; color: #ffffff; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 99px; border: 1px solid #0b7350; }
     .cq-cards-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 6px; }
 
-    /* Empty Preview State (Matching Screenshot) */
+    /* Empty Preview State */
     .cq-empty-preview { text-align: center; padding: 60px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 280px; }
-    .cq-empty-icon { width: 64px; height: 64px; border-radius: 16px; background: #f1f5f9; color: #cbd5e1; display: inline-flex; align-items: center; justify-content: center; font-size: 30px; margin-bottom: 16px; }
-    .cq-empty-title { font-size: 16px; font-weight: 700; color: #475569; margin: 0 0 6px; }
-    .cq-empty-desc { font-size: 13px; color: #94a3b8; margin: 0; max-width: 340px; line-height: 1.5; }
+    .cq-empty-icon { width: 64px; height: 64px; border-radius: 16px; background: #ffffff; border: 1px solid #e2e8f0; color: #0e8a5f; display: inline-flex; align-items: center; justify-content: center; font-size: 30px; margin-bottom: 16px; }
+    .cq-empty-title { font-size: 16px; font-weight: 700; color: #0f172a; margin: 0 0 6px; }
+    .cq-empty-desc { font-size: 13px; color: #64748b; margin: 0; max-width: 340px; line-height: 1.5; }
 
-    .cq-q-card { background: #ffffff; border-radius: 12px; border: 1.5px solid #e2e8f0; border-left: 5px solid #7c3aed; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.02); position: relative; transition: transform .15s, box-shadow .15s; }
-    .cq-q-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+    .cq-q-card { background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; border-left: 5px solid #0e8a5f; padding: 14px 16px; margin-bottom: 12px; box-shadow: none; position: relative; transition: transform .15s; }
+    .cq-q-card:hover { transform: translateY(-1px); }
     .cq-q-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
-    .cq-q-badge { width: 24px; height: 24px; border-radius: 50%; background: #f97316; color: #ffffff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .cq-q-badge { width: 24px; height: 24px; border-radius: 50%; background: #0e8a5f; color: #ffffff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .cq-q-text { font-weight: 700; font-size: 13px; color: #0f172a; flex: 1; line-height: 1.4; }
-    .cq-type-tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; text-transform: uppercase; }
+    .cq-type-tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; background: #0f172a; color: #ffffff; }
 
-    .cq-ans-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
-    .cq-ans-label { font-size: 9px; font-weight: 800; color: #16a34a; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
-    .cq-ans-val { font-size: 13px; font-weight: 700; color: #15803d; display: flex; align-items: center; gap: 6px; }
+    .cq-ans-box { background: #ffffff; border: 1px solid #0e8a5f; border-radius: 6px; padding: 8px 12px; margin-top: 8px; }
+    .cq-ans-label { font-size: 9px; font-weight: 800; color: #0e8a5f; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
+    .cq-ans-val { font-size: 13px; font-weight: 700; color: #0e8a5f; display: flex; align-items: center; gap: 6px; }
 
     .cq-q-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 12px; flex-wrap: wrap; }
-    .cq-meta-input { display: inline-flex; align-items: center; gap: 6px; color: #64748b; font-size: 11px; font-weight: 600; }
-    .cq-input-sm { padding: 3px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12px; background: #ffffff; color: #0f172a; }
+    .cq-meta-input { display: inline-flex; align-items: center; gap: 6px; color: #0f172a; font-size: 11px; font-weight: 600; }
+    .cq-input-sm { padding: 3px 7px; border-radius: 4px; border: 1px solid #e2e8f0; font-size: 12px; background: #ffffff; color: #0f172a; }
 
-    .cq-preview-banner { background: #f3e8ff; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 12px; font-weight: 600; color: #6b21a8; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .cq-preview-banner { background: #ffffff; border: 1px solid #0e8a5f; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 12px; font-weight: 600; color: #0e8a5f; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
-    .cq-modal-footer { padding: 8px 18px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; z-index: 10; box-shadow: 0 -2px 8px rgba(0,0,0,0.03); flex-wrap: wrap; }
-    .cq-btn-cancel { padding: 5px 14px; border-radius: 7px; font-size: 11.5px; font-weight: 600; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; cursor: pointer; transition: all .15s; white-space: nowrap; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
-    .cq-btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
-    .cq-btn-create { padding: 5px 16px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 2px 8px rgba(109,40,217,.28); transition: all .15s; white-space: nowrap; height: 30px; }
-    .cq-btn-create:hover { background: linear-gradient(135deg, #7c3aed, #5b21b6); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(109,40,217,.38); }
+    .cq-modal-footer { padding: 8px 18px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; z-index: 10; box-shadow: none; flex-wrap: wrap; }
+    .cq-btn-cancel { padding: 5px 14px; border-radius: 7px; font-size: 11.5px; font-weight: 600; background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; cursor: pointer; transition: all .15s; white-space: nowrap; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+    .cq-btn-cancel:hover { background: #f8fafc; color: #0f172a; }
+    .cq-btn-create { padding: 5px 16px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: #0e8a5f; color: #ffffff; border: 1px solid #0b7350; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-shadow: none; transition: all .15s; white-space: nowrap; height: 30px; }
+    .cq-btn-create:hover { background: #0b7350; color: #ffffff; transform: translateY(-1px); }
 
     /* Formal Target Class Picker Table Styling (Matching Attendance Selector Modal) */
     .cp-formal-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
@@ -1255,9 +1257,6 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <h2>Create New Quiz</h2>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" class="cq-fs-toggle-btn" title="Browse and copy questions from Question Bank" onclick="openCqQuestionBankModal()" style="background:#ecfdf5;color:#047857;border:1.5px solid #a7f3d0;font-weight:700;"><i class="fa fa-database"></i> Question Bank</button>
-          <button type="button" class="cq-fs-toggle-btn" title="Swap Editor & Preview Panes" onclick="swapCqPanes()"><i class="fa fa-exchange"></i> Swap View</button>
-          <button type="button" class="cq-fs-toggle-btn" title="Toggle Fullscreen / Windowed Mode" onclick="toggleCqFullscreenModal()"><i class="fa fa-compress" id="cqFsIcon"></i> Fullscreen</button>
           <button type="button" class="cq-close-btn" data-dismiss="modal">&times;</button>
         </div>
       </div>
@@ -1266,16 +1265,16 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
       <div style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 18px 8px;">
         <div style="display: grid; grid-template-columns: 1.6fr 0.7fr 0.8fr; gap: 10px 14px; align-items: end;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;">Quiz Title <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;" required>
+            <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;">Quiz Title <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 10px; background:#ffffff; color:#0f172a;" required>
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#64748b;"></i> Time Limit (min)</label>
-            <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 10px;">
+            <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#0e8a5f;"></i> Time Limit (min)</label>
+            <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 10px; background:#ffffff; color:#0f172a;">
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-graduation-cap" style="color:#7c3aed;"></i> Term</label>
-            <select class="form-control" id="cqQuizTerm" style="height: 32px; font-size: 11.5px; border-radius: 7px; border: 1.5px solid #cbd5e1; padding: 4px 8px; color: #1e293b;">
+            <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-graduation-cap" style="color:#0e8a5f;"></i> Term</label>
+            <select class="form-control" id="cqQuizTerm" style="height: 32px; font-size: 11.5px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 8px; color: #0f172a; background:#ffffff;">
               <option value="midterm">Midterm</option>
               <option value="final">Final</option>
               <option value="midterm_exam">Midterm Exam</option>
@@ -1288,24 +1287,24 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
         <input type="hidden" id="cqQuizModule" value="0">
 
         <!-- Shuffle Controls Row (Clean & Responsive) -->
-        <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px 14px; font-size: 11px;">
+        <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px 14px; font-size: 11px;">
           <span style="font-weight: 700; color: #0f172a; display: inline-flex; align-items: center; gap: 5px;">
-            <i class="fa fa-random" style="color:#7c3aed;"></i> Presentation Shuffle:
+            <i class="fa fa-random" style="color:#0e8a5f;"></i> Presentation Shuffle:
           </span>
-          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #334155; user-select: none;">
-            <input type="checkbox" id="cqShuffleQuestions" checked style="accent-color: #6366f1; cursor: pointer; margin: 0;"> Questions
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #0f172a; user-select: none;">
+            <input type="checkbox" id="cqShuffleQuestions" checked style="accent-color: #0e8a5f; cursor: pointer; margin: 0;"> Questions
           </label>
-          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #334155; user-select: none;">
-            <input type="checkbox" id="cqShuffleAnswers" checked style="accent-color: #6366f1; cursor: pointer; margin: 0;"> Choices
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #0f172a; user-select: none;">
+            <input type="checkbox" id="cqShuffleAnswers" checked style="accent-color: #0e8a5f; cursor: pointer; margin: 0;"> Choices
           </label>
-          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #334155; user-select: none;">
-            <input type="checkbox" id="cqShuffleMatching" checked style="accent-color: #6366f1; cursor: pointer; margin: 0;"> Matching
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #0f172a; user-select: none;">
+            <input type="checkbox" id="cqShuffleMatching" checked style="accent-color: #0e8a5f; cursor: pointer; margin: 0;"> Matching
           </label>
-          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #334155; user-select: none;">
-            <input type="checkbox" id="cqShuffleTF" checked style="accent-color: #6366f1; cursor: pointer; margin: 0;"> True/False
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #0f172a; user-select: none;">
+            <input type="checkbox" id="cqShuffleTF" checked style="accent-color: #0e8a5f; cursor: pointer; margin: 0;"> True/False
           </label>
-          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #334155; user-select: none;">
-            <input type="checkbox" id="cqRandomizeStudent" checked style="accent-color: #6366f1; cursor: pointer; margin: 0;"> Randomize for Each Student
+          <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-weight: 600; color: #0f172a; user-select: none;">
+            <input type="checkbox" id="cqRandomizeStudent" checked style="accent-color: #0e8a5f; cursor: pointer; margin: 0;"> Randomize for Each Student
           </label>
         </div>
       </div>
@@ -1314,78 +1313,280 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
         <div class="row cq-main-row">
           <!-- Left Column -->
           <div class="col-lg-6 col-md-12 cq-left-pane">
+            <!-- Mode Switcher Tabs -->
+            <div class="cq-tabs" style="display:flex; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+              <button type="button" class="cq-tab-btn active" id="cqTabBtnPaste" onclick="switchCqTab('paste')">
+                <i class="fa fa-keyboard-o"></i> Manual / Paste Editor
+              </button>
+              <button type="button" class="cq-tab-btn" id="cqTabBtnAi" onclick="switchCqTab('ai')">
+                <i class="fa fa-magic"></i> Generate Quiz
+              </button>
+            </div>
+
             <div id="cqTabContentPaste">
               <div class="cq-shortcuts-section" style="margin-bottom: 8px;">
-                <span class="cq-shortcuts-title" style="font-size: 10px; font-weight: 800; color: #64748b; letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; gap: 5px;">
-                  <i class="fa fa-book" style="color: #6366f1;"></i> View Format Guide / Question Types:
+                <span class="cq-shortcuts-title" style="font-size: 10px; font-weight: 800; color: #0f172a; letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; gap: 5px;">
+                  <i class="fa fa-book" style="color: #0e8a5f;"></i> View Format Guide / Question Types:
                 </span>
                 <div class="cq-shortcuts-pills" style="display: flex; flex-wrap: wrap; gap: 5px;">
-                  <button type="button" class="cq-pill pill-mc" onclick="openQuestionGuide('mc')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> Single MCQ
+                  <button type="button" class="cq-pill pill-mc" onclick="openQuestionGuide('mc')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Single MCQ
                   </button>
-                  <button type="button" class="cq-pill" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;" onclick="openQuestionGuide('msq')">
-                    <i class="fa fa-eye"></i> Multi-Select MCQ
+                  <button type="button" class="cq-pill" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0;" onclick="openQuestionGuide('msq')">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Multi-Select MCQ
                   </button>
-                  <button type="button" class="cq-pill pill-tf" onclick="openQuestionGuide('tf')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> True / False
+                  <button type="button" class="cq-pill pill-tf" onclick="openQuestionGuide('tf')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> True / False
                   </button>
-                  <button type="button" class="cq-pill pill-mtf" onclick="openQuestionGuide('mtf')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> Modified T/F
+                  <button type="button" class="cq-pill pill-mtf" onclick="openQuestionGuide('mtf')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Modified T/F
                   </button>
-                  <button type="button" class="cq-pill pill-id" onclick="openQuestionGuide('id')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> Identification
+                  <button type="button" class="cq-pill pill-id" onclick="openQuestionGuide('id')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Identification
                   </button>
-                  <button type="button" class="cq-pill pill-enum" onclick="openQuestionGuide('enum')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> Enumeration
+                  <button type="button" class="cq-pill pill-enum" onclick="openQuestionGuide('enum')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Enumeration
                   </button>
-                  <button type="button" class="cq-pill" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px; background: #fef3c7; color: #b45309; border: 1px solid #fde68a;" onclick="openQuestionGuide('match')">
-                    <i class="fa fa-eye"></i> Matching
+                  <button type="button" class="cq-pill" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0;" onclick="openQuestionGuide('match')">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Matching
                   </button>
-                  <button type="button" class="cq-pill pill-essay" onclick="openQuestionGuide('essay')" style="padding: 3px 8px; font-size: 11px; border-radius: 6px; height: 26px;">
-                    <i class="fa fa-eye"></i> Essay (Rubric)
+                  <button type="button" class="cq-pill pill-essay" onclick="openQuestionGuide('essay')" style="padding: 3px 8px; font-size: 11px; border-radius: 4px; height: 26px; background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
+                    <i class="fa fa-eye" style="color:#0e8a5f;"></i> Essay (Rubric)
                   </button>
                 </div>
-              </div>
-
-              <div style="margin-bottom: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 7px 12px; font-size: 11.5px; color: #166534; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <i class="fa fa-info-circle text-success" style="font-size: 13px;"></i>
-                  <span><strong>Assessment Standard:</strong> For Modified True/False, write <code>Answer: True</code> if factually true, or <code>Answer: False (Correction)</code> if false.</span>
-                </div>
-                <button type="button" onclick="openQuestionGuide('mtf')" class="btn btn-xs" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;">
-                  <i class="fa fa-book"></i> View Rules
-                </button>
               </div>
 
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-                <div class="cq-editor-label" style="margin-bottom:0;">
-                  <i class="fa fa-keyboard-o" style="color:#7c3aed;"></i> Paste your questions here <span class="text-danger">*</span>
+                <div class="cq-editor-label" style="margin-bottom:0; color:#0f172a;">
+                  <i class="fa fa-keyboard-o" style="color:#0e8a5f;"></i> Paste your questions here <span class="text-danger">*</span>
                 </div>
-                <button type="button" class="btn btn-xs" onclick="openCqQuestionBankModal()" style="background:#047857;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-weight:700;display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px rgba(0,0,0,0.1);cursor:pointer;">
-                  <i class="fa fa-database"></i> Browse Question Bank
-                </button>
               </div>
 
-              <div class="cq-editor-container">
+              <div class="cq-editor-container" style="border:1px solid #e2e8f0; border-radius:8px; background:#ffffff;">
                 <div class="cq-editor-body">
                   <textarea class="cq-code-area" id="cqPasteArea" wrap="off" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. Photosynthesis occurs in the mitochondria of plant cells.&#10;Modified True or False&#10;Answer: False (Chloroplasts)&#10;points: 2" oninput="handleCqEditorInput()"></textarea>
                 </div>
-                <div class="cq-editor-footer">
+                <div class="cq-editor-footer" style="background:#ffffff; border-top:1px solid #e2e8f0; color:#64748b;">
                   <span id="cqEditorLines">Lines: 1</span>
                   <span id="cqEditorChars">Characters: 0</span>
                 </div>
               </div>
 
               <div class="cq-left-actions">
-                <button type="button" class="cq-btn-clear" onclick="clearCqArea()">
+                <button type="button" class="cq-btn-clear" onclick="clearCqArea()" style="background:#ffffff; color:#0f172a; border:1px solid #e2e8f0;">
                   <i class="fa fa-trash-o"></i> Clear
                 </button>
-                <button type="button" class="cq-btn-parse" onclick="openCqQuestionBankModal()" style="background:#047857;color:#fff;border:none;">
-                  <i class="fa fa-database"></i> Question Bank
-                </button>
-                <button type="button" class="cq-btn-parse" onclick="parseAndPreviewCq()">
+                <button type="button" class="cq-btn-parse" onclick="parseAndPreviewCq()" style="background:#0e8a5f; color:#ffffff; border:1px solid #0b7350;">
                   <i class="fa fa-magic"></i> Parse & Preview Questions
                 </button>
+              </div>
+            </div>
+
+            <!-- AI Generate from Module Tab -->
+            <div id="cqTabContentAi" style="display:none; flex-direction:column; flex:1; min-height:0; overflow-y:auto; padding-right:4px;">
+              <!-- 1. Module Selector Section -->
+              <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:800; color:#0f172a; display:inline-flex; align-items:center; gap:6px;">
+                    <i class="fa fa-book" style="color:#0e8a5f;"></i> Select Source Learning Module <span class="text-danger">*</span>
+                  </span>
+                  <span style="font-size:10.5px; color:#64748b; font-weight:600;">Grounds questions strictly in content</span>
+                </div>
+
+                <div style="margin-bottom:8px;">
+                  <label style="font-size:11px; font-weight:700; color:#0f172a; margin-bottom:3px; display:block;">Learning Module <span class="text-danger">*</span></label>
+                  <select class="form-control" id="cqAiSelectModule" onchange="onAiModuleSelected(this.value)" style="height:34px; font-size:12px; border-radius:6px; border:1px solid #e2e8f0; padding:3px 10px; font-weight:600; color:#0f172a; width:100%; background:#ffffff;">
+                    <option value="0">-- Choose a Learning Module --</option>
+                    <?php if(!empty($teacherModules)): ?>
+                      <?php foreach($teacherModules as $tm): ?>
+                        <option value="<?php echo intval($tm['id']); ?>" data-class="<?php echo intval($tm['class_id'] ?? 0); ?>" data-title="<?php echo htmlspecialchars($tm['title'] ?? ''); ?>" data-topic="<?php echo htmlspecialchars($tm['topic'] ?? ''); ?>" data-file="<?php echo htmlspecialchars($tm['filename'] ?? ''); ?>">
+                          <?php echo htmlspecialchars(($tm['title'] ?? 'Module') . ' [' . ($tm['class_name'] ?? 'General') . ']'); ?>
+                        </option>
+                      <?php endforeach; ?>
+                    <?php else: ?>
+                      <option value="0" disabled>No uploaded learning modules found</option>
+                    <?php endif; ?>
+                  </select>
+                </div>
+
+                <!-- Selected Module Details Badge -->
+                <div id="cqAiModuleDetails" style="display:none; margin-top:8px; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font-size:11.5px; color:#0f172a;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+                    <span><i class="fa fa-file-text-o"></i> <strong id="cqAiModTitleDisp">Selected Module</strong></span>
+                    <span style="font-size:10.5px; background:#0e8a5f; color:#ffffff; padding:2px 8px; border-radius:4px; font-weight:700;" id="cqAiModTopicDisp">Topic</span>
+                  </div>
+                  <div style="font-size:10.5px; color:#64748b; margin-top:3px;">
+                    Source File: <span id="cqAiModFileDisp" style="font-family:monospace;">module.pdf</span>
+                  </div>
+                </div>
+
+                <!-- Custom Lecture Notes Toggle (Optional Fallback) -->
+                <div style="margin-top:8px;">
+                  <a href="javascript:void(0)" onclick="$('#cqAiCustomTextWrapper').slideToggle(180);" style="font-size:11px; font-weight:700; color:#0f172a; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                    <i class="fa fa-pencil" style="color:#0e8a5f;"></i> Or paste custom lecture notes / summary text (optional)
+                  </a>
+                  <div id="cqAiCustomTextWrapper" style="display:none; margin-top:6px;">
+                    <textarea class="form-control" id="cqAiCustomText" rows="3" placeholder="Paste extra lecture text, key definitions, or formulas to include as source knowledge..." style="font-size:11.5px; border-radius:6px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a;"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Format Selection Section -->
+              <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                  <span style="font-size:12px; font-weight:800; color:#0f172a; display:inline-flex; align-items:center; gap:6px;">
+                    <i class="fa fa-th-list" style="color:#0e8a5f;"></i> Choose Question Formats to Generate
+                  </span>
+                  <!-- Presets -->
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs" onclick="setAiFormatPreset('all')" style="background:#0e8a5f; color:#ffffff; font-size:10px; font-weight:700; border:1px solid #0b7350; border-radius:4px; padding:2px 8px; cursor:pointer;">All 8</button>
+                    <button type="button" class="btn btn-xs" onclick="setAiFormatPreset('objective')" style="background:#ffffff; color:#0f172a; font-size:10px; font-weight:700; border:1px solid #e2e8f0; border-radius:4px; padding:2px 8px; cursor:pointer;">Objective Only</button>
+                    <button type="button" class="btn btn-xs" onclick="setAiFormatPreset('higher')" style="background:#ffffff; color:#0f172a; font-size:10px; font-weight:700; border:1px solid #e2e8f0; border-radius:4px; padding:2px 8px; cursor:pointer;">Higher-Order</button>
+                    <button type="button" class="btn btn-xs" onclick="setAiFormatPreset('none')" style="background:#ffffff; color:#64748b; font-size:10px; font-weight:700; border:1px solid #e2e8f0; border-radius:4px; padding:2px 8px; cursor:pointer;">Clear</button>
+                  </div>
+                </div>
+
+                <div class="cq-format-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <!-- MCQ -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeMC" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Single MCQ</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountMC" value="1" min="1" max="25" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Multi-Select MCQ -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeMSQ" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Multi-Select MCQ</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountMSQ" value="1" min="1" max="15" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- True / False -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeTF" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>True / False</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountTF" value="1" min="1" max="20" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Modified True / False -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeMTF" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Modified T/F</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountMTF" value="1" min="1" max="15" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Identification -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeID" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Identification</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountID" value="1" min="1" max="20" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Enumeration -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeENUM" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Enumeration</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountENUM" value="1" min="1" max="10" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Matching -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeMATCH" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Matching Type</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Sets:</span>
+                      <input type="number" id="aiCountMATCH" value="1" min="1" max="5" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+
+                  <!-- Essay -->
+                  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:11.5px; font-weight:700; color:#0f172a; user-select:none;">
+                      <input type="checkbox" id="aiTypeESSAY" checked style="accent-color:#0e8a5f; cursor:pointer;">
+                      <span>Essay (Rubric)</span>
+                    </label>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span style="font-size:10px; color:#64748b; font-weight:600;">Qty:</span>
+                      <input type="number" id="aiCountESSAY" value="1" min="1" max="5" style="width:44px; height:24px; font-size:11px; text-align:center; border:1px solid #e2e8f0; border-radius:4px; font-weight:700; background:#ffffff; color:#0f172a;">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Difficulty & Sync Options Bar -->
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; padding-top:8px; border-top:1px solid #e5e7eb; flex-wrap:wrap; gap:8px;">
+                  <div style="display:inline-flex; align-items:center; gap:6px;">
+                    <span style="font-size:11px; font-weight:700; color:#0f172a;"><i class="fa fa-tachometer" style="color:#0e8a5f;"></i> Difficulty:</span>
+                    <select class="form-control" id="aiDifficulty" style="height:28px; font-size:11px; border-radius:4px; border:1px solid #e2e8f0; padding:2px 8px; width:auto; font-weight:700; color:#0f172a; background:#ffffff;">
+                      <option value="medium" selected>Medium / Average</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Generate Action Button -->
+              <div style="margin-bottom:12px;">
+                <button type="button" class="cq-btn-parse" id="btnRunAiGen" onclick="runAiQuizGeneration()" style="width:100%; justify-content:center; padding:10px 18px; font-size:13px; font-weight:700; border-radius:6px; background:#0e8a5f; color:#ffffff; border:1px solid #0b7350; box-shadow:none;">
+                  <i class="fa fa-bolt"></i> Generate Questions &amp; Answers from Module
+                </button>
+              </div>
+
+              <!-- 4. Paste your questions here (Auto-fit, auto resize, responsive & auto-saved) -->
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                <div style="display:inline-flex; align-items:center; gap:8px;">
+                  <div class="cq-editor-label" style="margin-bottom:0; color:#0f172a;">
+                    <i class="fa fa-keyboard-o" style="color:#0e8a5f;"></i> Paste your questions here
+                  </div>
+                  <span id="cqAiAutoSaveStatus" style="font-size:10.5px; color:#0e8a5f; display:inline-flex; align-items:center; gap:4px; font-weight:700; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 8px; border-radius:12px; transition:all .2s ease;">
+                    <i class="fa fa-check-circle"></i> Auto-saved
+                  </span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs" onclick="clearAiPasteArea()" style="background:#ffffff; color:#0f172a; border:1px solid #e2e8f0; padding:5px 10px; border-radius:6px; font-weight:600; cursor:pointer; font-size:11px;">
+                    <i class="fa fa-trash-o"></i> Clear
+                  </button>
+                </div>
+              </div>
+
+              <div class="cq-editor-container" style="height:auto; min-height:220px; flex:none; margin-bottom:10px; border:1px solid #e2e8f0; border-radius:8px; background:#ffffff;">
+                <div class="cq-editor-body" style="height:auto; min-height:200px; display:flex;">
+                  <textarea class="cq-code-area" id="cqAiPasteArea" style="width:100%; min-height:200px; height:auto; overflow-y:hidden; resize:vertical; font-family:'Consolas','Monaco',monospace; font-size:12.5px; line-height:1.6; padding:12px 14px; border:none; outline:none; background:#ffffff; color:#0f172a; box-sizing:border-box;" placeholder="1. Which organ pumps blood throughout the human body?&#10;A. Brain&#10;B. Lungs&#10;C. Heart&#10;D. Liver&#10;Answer: C. Heart&#10;points: 2&#10;&#10;2. The Earth revolves around the Sun.&#10;True / False&#10;Answer: True&#10;points: 2&#10;&#10;3. Photosynthesis occurs in the mitochondria of plant cells.&#10;Modified True or False&#10;Answer: False (Chloroplasts)&#10;points: 2" oninput="handleAiPasteAreaInput(); autoResizeAiPasteArea();"></textarea>
+                </div>
+                <div class="cq-editor-footer" style="background:#ffffff; border-top:1px solid #e2e8f0; color:#64748b;">
+                  <span id="cqAiEditorLines">Lines: 1</span>
+                  <span id="cqAiEditorChars">Characters: 0</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1394,7 +1595,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <div class="col-lg-6 col-md-12 cq-right-pane">
             <div class="cq-preview-header">
               <div class="cq-preview-title">
-                <i class="fa fa-eye" style="color:#7c3aed;"></i> Live Preview
+                <i class="fa fa-eye" style="color:#0e8a5f;"></i> Live Preview
               </div>
               <span class="cq-detected-badge" id="cqDetectedBadge">0 Questions Detected (0 pts)</span>
             </div>
@@ -1402,7 +1603,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <div class="cq-cards-list" id="cqCardsContainer"></div>
 
             <div class="cq-preview-banner">
-              <i class="fa fa-lightbulb-o" style="font-size:16px;"></i> Looks good! Click "Create Quiz" at the bottom right to finalize.
+              <i class="fa fa-lightbulb-o" style="font-size:16px; color:#0e8a5f;"></i> Looks good! Click "Create Quiz" at the bottom right to finalize.
             </div>
           </div>
         </div>
@@ -1421,30 +1622,30 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
   <div class="modal-dialog" role="document" style="max-width: 560px; margin: 50px auto;">
     <div class="modal-content" style="border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 20px 45px -12px rgba(0,0,0,0.25); background: #ffffff; overflow: hidden;">
       <div class="modal-header" style="padding: 12px 18px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; background: #fff;">
-        <h4 class="modal-title" style="font-size: 14px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 7px; margin: 0;">
-          <i class="fa fa-book" style="color: #6366f1; font-size: 14px;"></i> <span id="qgModalTitle">Single MCQ Format Guide</span>
+        <h4 class="modal-title" style="font-size: 14px; font-weight: 800; color: #000000; display: flex; align-items: center; gap: 7px; margin: 0;">
+          <i class="fa fa-book" style="color: #0e8a5f; font-size: 14px;"></i> <span id="qgModalTitle">Single MCQ Format Guide</span>
         </h4>
-        <button type="button" class="close" data-dismiss="modal" style="font-size: 22px; color: #94a3b8; opacity: 1; outline: none; border: none; background: none; line-height: 1;">&times;</button>
+        <button type="button" class="close" data-dismiss="modal" style="font-size: 22px; color: #000000; opacity: 1; outline: none; border: none; background: none; line-height: 1;">&times;</button>
       </div>
 
-      <div class="modal-body" style="padding: 16px 18px; background: #f8fafc;">
-        <div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+      <div class="modal-body" style="padding: 16px 18px; background: #ffffff;">
+        <div style="font-size: 11px; font-weight: 700; color: #000000; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
           Format Syntax:
         </div>
-        <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-          <pre id="qgFormatPreview" style="margin: 0; background: transparent; border: none; font-family: 'Courier New', Courier, monospace; font-size: 13px; color: #334155; line-height: 1.65; white-space: pre-wrap; word-break: break-word;"></pre>
+        <div style="background: #ffffff; border: 1px solid #000000; border-radius: 8px; padding: 14px 16px; box-shadow: none;">
+          <pre id="qgFormatPreview" style="margin: 0; background: transparent; border: none; font-family: 'Courier New', Courier, monospace; font-size: 13px; color: #000000; line-height: 1.65; white-space: pre-wrap; word-break: break-word;"></pre>
         </div>
-        <div id="qgFormatHint" style="margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.45;"></div>
-        <div id="qgAcademicBox" style="margin-top: 12px; display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; font-size: 11.5px; color: #1e40af; line-height: 1.5;">
-          <i class="fa fa-shield text-primary" style="margin-right: 4px;"></i> <span id="qgAcademicContent"></span>
+        <div id="qgFormatHint" style="margin-top: 10px; font-size: 11.5px; color: #555555; line-height: 1.45;"></div>
+        <div id="qgAcademicBox" style="margin-top: 12px; display: none; background: #ffffff; border: 1px solid #0e8a5f; border-radius: 8px; padding: 10px 14px; font-size: 11.5px; color: #0e8a5f; line-height: 1.5;">
+          <i class="fa fa-shield" style="color: #0e8a5f; margin-right: 4px;"></i> <span id="qgAcademicContent"></span>
         </div>
       </div>
 
-      <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
-        <button type="button" class="btn btn-default btn-sm" id="qgBtnCopy" onclick="copyGuideFormat()" style="border-radius: 6px; font-weight: 600; font-size: 12px;">
+      <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #000000; display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-default btn-sm" id="qgBtnCopy" onclick="copyGuideFormat()" style="border-radius: 6px; font-weight: 600; font-size: 12px; background: #ffffff; color: #000000; border: 1px solid #000000;">
           <i class="fa fa-clone"></i> Copy Format
         </button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="insertQuestionFromGuide()" style="border-radius: 6px; font-weight: 700; font-size: 12px; background: #4f46e5; border-color: #4f46e5;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="insertQuestionFromGuide()" style="border-radius: 6px; font-weight: 700; font-size: 12px; background: #0e8a5f; border-color: #0b7350; color: #ffffff;">
           <i class="fa fa-plus-circle"></i> Insert into Editor
         </button>
       </div>
@@ -1738,13 +1939,20 @@ $(document).ready(function() {
   }
 });
 
-function switchCqTab(tab) {
+function switchCqTab(tab, forceAiSync) {
   $('.cq-tab-btn').removeClass('active');
   if(tab === 'paste') {
     $('#cqTabBtnPaste').addClass('active');
     $('#cqTabContentPaste').show();
     $('#cqTabContentAi').hide();
     $('#cqTabContentUpload').hide();
+
+    // Do NOT automatically copy from Generate Quiz to Manual/Paste editor.
+    // Both editors remain independent so generated questions are not pasted into the manual editor.
+    var curPasteVal = ($('#cqPasteArea').val() || '').trim();
+    if(curPasteVal && cqQuestionsData.length === 0) {
+      parseAndPreviewCq();
+    }
   } else if(tab === 'ai') {
     $('#cqTabBtnAi').addClass('active');
     $('#cqTabContentPaste').hide();
@@ -1752,13 +1960,209 @@ function switchCqTab(tab) {
     $('#cqTabContentUpload').hide();
     // Sync module select if already picked
     var curMod = $('#cqQuizModule').val();
-    if(curMod && curMod != '0') $('#cqAiSelectModule').val(curMod);
+    if(curMod && curMod != '0') {
+      $('#cqAiSelectModule').val(curMod);
+      onAiModuleSelected(curMod);
+    }
+    // Do NOT overwrite AI paste area with manual paste text.
+    setTimeout(autoResizeAiPasteArea, 60);
   } else if(tab === 'upload') {
     $('#cqTabBtnUpload').addClass('active');
     $('#cqTabContentPaste').hide();
     $('#cqTabContentAi').hide();
     $('#cqTabContentUpload').show();
   }
+}
+
+function transferAiPasteToManualEditor(shouldSwitchTab) {
+  var text = ($('#cqAiPasteArea').val() || '').trim();
+  if(!text) {
+    alert('Please enter or paste questions into the input area first, or generate questions from a module.');
+    $('#cqAiPasteArea').focus();
+    return;
+  }
+  $('#cqPasteArea').val($('#cqAiPasteArea').val());
+  updateCqEditorStats();
+  if(shouldSwitchTab) {
+    switchCqTab('paste', true);
+  }
+  parseAndPreviewCq();
+}
+
+function parseAndPreviewAiPasteDirectly() {
+  var text = ($('#cqAiPasteArea').val() || '').trim();
+  if(!text) {
+    alert('Please enter or paste questions into the input area first, or generate questions from a module.');
+    $('#cqAiPasteArea').focus();
+    return;
+  }
+  parseAndPreviewCq($('#cqAiPasteArea').val());
+}
+
+function filterAiModulesByClass(cid) {
+  cid = parseInt(cid) || 0;
+  $('#cqAiSelectModule option').each(function(){
+    var val = $(this).val();
+    if(!val || val === '0') return;
+    var optClass = parseInt($(this).data('class')) || 0;
+    if(cid === 0 || optClass === 0 || optClass === cid){
+      $(this).show();
+    } else {
+      $(this).hide();
+    }
+  });
+  if(cid > 0) {
+    $('#cqQuizClass').val(cid);
+  }
+}
+
+function onAiModuleSelected(modId) {
+  modId = parseInt(modId) || 0;
+  if(modId <= 0) {
+    $('#cqAiModuleDetails').hide();
+    return;
+  }
+  var opt = $('#cqAiSelectModule option:selected');
+  var mTitle = opt.data('title') || opt.text() || '';
+  var mTopic = opt.data('topic') || '';
+  var mFile = opt.data('file') || '';
+  var mClassId = parseInt(opt.data('class')) || 0;
+
+  $('#cqAiModTitleDisp').text(mTitle);
+  $('#cqAiModTopicDisp').text(mTopic ? mTopic : 'General Subject');
+  $('#cqAiModFileDisp').text(mFile ? mFile : 'Document attached');
+  $('#cqAiModuleDetails').show();
+
+  if(mClassId > 0 && (!$('#cqQuizClass').val() || $('#cqQuizClass').val() === '0')) {
+    $('#cqQuizClass').val(mClassId);
+  }
+}
+
+function setAiFormatPreset(mode) {
+  var allTypes = ['MC', 'MSQ', 'TF', 'MTF', 'ID', 'ENUM', 'MATCH', 'ESSAY'];
+  if(mode === 'all') {
+    allTypes.forEach(function(t) { $('#aiType' + t).prop('checked', true); });
+  } else if(mode === 'objective') {
+    allTypes.forEach(function(t) {
+      var isObj = (t === 'MC' || t === 'MSQ' || t === 'TF' || t === 'ID');
+      $('#aiType' + t).prop('checked', isObj);
+    });
+  } else if(mode === 'higher') {
+    allTypes.forEach(function(t) {
+      var isHigh = (t === 'MTF' || t === 'ENUM' || t === 'MATCH' || t === 'ESSAY');
+      $('#aiType' + t).prop('checked', isHigh);
+    });
+  } else if(mode === 'none') {
+    allTypes.forEach(function(t) { $('#aiType' + t).prop('checked', false); });
+  }
+  if(typeof triggerAiAutoSave === 'function') {
+    triggerAiAutoSave();
+  }
+}
+
+function formatQuestionsToEditorText(questions) {
+  if(!questions || !questions.length) return '';
+  var blocks = [];
+  var lastType = '';
+
+  questions.forEach(function(q, idx) {
+    var qNum = idx + 1;
+    var type = q.question_type;
+    var lines = [];
+
+    // Header if type changed
+    if(type !== lastType) {
+      if(type === 'multiple_choice') lines.push('Multiple Choice\n');
+      else if(type === 'multi_select') lines.push('Multi-Select\n');
+      else if(type === 'true_false') lines.push('True or False\n');
+      else if(type === 'modified_true_false') lines.push('Modified True or False\n');
+      else if(type === 'identification') lines.push('Identification\n');
+      else if(type === 'enumeration') lines.push('Enumeration\n');
+      else if(type === 'matching') lines.push('Matching\n');
+      else if(type === 'essay') lines.push('Essay\n');
+      lastType = type;
+    }
+
+    if(type === 'multiple_choice') {
+      lines.push(qNum + '. ' + q.question_text);
+      var corrLetter = 'A';
+      if(q.options_data && q.options_data.length) {
+        q.options_data.forEach(function(opt, oIdx) {
+          var letter = String.fromCharCode(65 + oIdx);
+          lines.push(letter + '. ' + opt.text);
+          if(q.correct_option_ids && q.correct_option_ids.includes(opt.id)) {
+            corrLetter = letter + '. ' + opt.text;
+          }
+        });
+      }
+      lines.push('Answer: ' + corrLetter);
+      lines.push('points: ' + (q.points || 1));
+    } else if(type === 'multi_select') {
+      lines.push(qNum + '. ' + q.question_text);
+      var corrLetters = [];
+      if(q.options_data && q.options_data.length) {
+        q.options_data.forEach(function(opt, oIdx) {
+          var letter = String.fromCharCode(65 + oIdx);
+          lines.push(letter + '. ' + opt.text);
+          if(q.correct_option_ids && q.correct_option_ids.includes(opt.id)) {
+            corrLetters.push(letter);
+          }
+        });
+      }
+      lines.push('Answer: ' + (corrLetters.join(', ') || 'A, B'));
+      lines.push('points: ' + (q.points || 2));
+    } else if(type === 'true_false') {
+      lines.push(qNum + '. ' + q.question_text);
+      var isT = (q.truth_value === 1 || q.truth_value === '1' || q.truth_value === true || String(q.correct_answer).toLowerCase() === 'true');
+      lines.push('Answer: ' + (isT ? 'True' : 'False'));
+      lines.push('points: ' + (q.points || 1));
+    } else if(type === 'modified_true_false') {
+      lines.push(qNum + '. ' + q.question_text);
+      var isT = (q.truth_value === 1 || q.truth_value === '1' || q.truth_value === true || String(q.correct_answer).toLowerCase().trim() === 'true');
+      if(isT) {
+        lines.push('Answer: True');
+      } else {
+        var rep = q.correct_replacement || 'Correction';
+        lines.push('Answer: False (' + rep + ')');
+      }
+      lines.push('points: ' + (q.points || 2));
+    } else if(type === 'identification') {
+      lines.push(qNum + '. ' + q.question_text);
+      lines.push('Answer: ' + (q.correct_answer || (q.acceptable_answers ? q.acceptable_answers[0] : 'Answer')));
+      lines.push('points: ' + (q.points || 1));
+    } else if(type === 'enumeration') {
+      lines.push(qNum + '. ' + q.question_text);
+      var ansList = (q.expected_answers && q.expected_answers.length) ? q.expected_answers.join(', ') : (q.correct_answer || 'Item 1, Item 2');
+      lines.push('Answer: ' + ansList);
+      lines.push('points: ' + (q.points || (q.required_count || 2)));
+    } else if(type === 'matching') {
+      lines.push(qNum + '. ' + (q.question_text || 'Match Column A with Column B.'));
+      lines.push('Column A:');
+      var ansPairs = [];
+      if(q.matching_pairs && q.matching_pairs.length) {
+        q.matching_pairs.forEach(function(p, pIdx) {
+          var num = pIdx + 1;
+          lines.push(num + '. ' + p.col_a_text);
+          ansPairs.push(num + '-' + String.fromCharCode(65 + pIdx));
+        });
+        lines.push('Column B:');
+        q.matching_pairs.forEach(function(p, pIdx) {
+          var letter = String.fromCharCode(65 + pIdx);
+          lines.push(letter + '. ' + p.col_b_text);
+        });
+      }
+      lines.push('Answer: ' + ansPairs.join(', '));
+      lines.push('points: ' + (q.points || (q.matching_pairs ? q.matching_pairs.length : 3)));
+    } else if(type === 'essay') {
+      lines.push(qNum + '. ' + q.question_text);
+      lines.push('Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)');
+      lines.push('points: ' + (q.points || 10));
+    }
+
+    blocks.push(lines.join('\n'));
+  });
+
+  return blocks.join('\n\n');
 }
 
 function onCqClassChange(cid) {
@@ -1775,8 +2179,10 @@ function onCqClassChange(cid) {
 
 function runAiQuizGeneration() {
   var modId = parseInt($('#cqAiSelectModule').val() || $('#cqQuizModule').val()) || 0;
-  if(!modId || modId <= 0) {
-    alert('Please select an uploaded Learning Module as the source of truth.');
+  var customText = $('#cqAiCustomText').val() ? $('#cqAiCustomText').val().trim() : '';
+
+  if((!modId || modId <= 0) && (!customText || customText.length < 15)) {
+    alert('Please select an uploaded Learning Module or enter lecture notes as the source material.');
     $('#cqAiSelectModule').focus();
     return;
   }
@@ -1784,23 +2190,38 @@ function runAiQuizGeneration() {
   var reqTypes = [];
   var counts = {};
 
-  if($('#aiTypeMC').is(':checked'))   { reqTypes.push('multiple_choice');     counts['multiple_choice'] = parseInt($('#aiCountMC').val()) || 2; }
-  if($('#aiTypeMSQ').is(':checked'))  { reqTypes.push('multi_select');        counts['multi_select'] = parseInt($('#aiCountMSQ').val()) || 2; }
-  if($('#aiTypeTF').is(':checked'))   { reqTypes.push('true_false');          counts['true_false'] = parseInt($('#aiCountTF').val()) || 2; }
-  if($('#aiTypeMTF').is(':checked'))  { reqTypes.push('modified_true_false'); counts['modified_true_false'] = parseInt($('#aiCountMTF').val()) || 2; }
-  if($('#aiTypeID').is(':checked'))   { reqTypes.push('identification');      counts['identification'] = parseInt($('#aiCountID').val()) || 2; }
-  if($('#aiTypeENUM').is(':checked')) { reqTypes.push('enumeration');         counts['enumeration'] = parseInt($('#aiCountENUM').val()) || 1; }
-  if($('#aiTypeMATCH').is(':checked')){ reqTypes.push('matching');            counts['matching'] = parseInt($('#aiCountMATCH').val()) || 1; }
-  if($('#aiTypeESSAY').is(':checked')){ reqTypes.push('essay');               counts['essay'] = parseInt($('#aiCountESSAY').val()) || 1; }
+  var formatMapping = [
+    { cb: '#aiTypeMC',    cnt: '#aiCountMC',    type: 'multiple_choice',     def: 1 },
+    { cb: '#aiTypeMSQ',   cnt: '#aiCountMSQ',   type: 'multi_select',        def: 1 },
+    { cb: '#aiTypeTF',    cnt: '#aiCountTF',    type: 'true_false',          def: 1 },
+    { cb: '#aiTypeMTF',   cnt: '#aiCountMTF',   type: 'modified_true_false', def: 1 },
+    { cb: '#aiTypeID',    cnt: '#aiCountID',    type: 'identification',      def: 1 },
+    { cb: '#aiTypeENUM',  cnt: '#aiCountENUM',  type: 'enumeration',         def: 1 },
+    { cb: '#aiTypeMATCH', cnt: '#aiCountMATCH', type: 'matching',            def: 1 },
+    { cb: '#aiTypeESSAY', cnt: '#aiCountESSAY', type: 'essay',               def: 1 }
+  ];
+
+  formatMapping.forEach(function(item) {
+    if($(item.cb).is(':checked')) {
+      var val = parseInt($(item.cnt).val());
+      if(isNaN(val) || val <= 0) {
+        val = item.def;
+        $(item.cnt).val(val);
+      }
+      reqTypes.push(item.type);
+      counts[item.type] = val;
+    }
+  });
 
   if(reqTypes.length === 0) {
-    alert('Please check at least one question type to generate.');
+    alert('Please check at least one question format to generate.');
     return;
   }
 
   var difficulty = $('#aiDifficulty').val() || 'medium';
+  if(difficulty === '0' || !difficulty) difficulty = 'medium';
   var btn = $('#btnRunAiGen');
-  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Analyzing Module & Generating Quiz...');
+  btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Analyzing Module & Generating Questions...');
 
   $.post(QUIZ_HANDLER_URL, {
     action: 'generate_quiz_from_module',
@@ -1808,29 +2229,211 @@ function runAiQuizGeneration() {
     class_id: parseInt($('#cqQuizClass').val()) || 0,
     requested_types: JSON.stringify(reqTypes),
     question_counts: JSON.stringify(counts),
-    difficulty: difficulty
+    difficulty: difficulty,
+    custom_module_text: customText
   }, function(res) {
-    btn.prop('disabled', false).html('<i class="fa fa-bolt"></i> Generate Quiz from Module');
-    if(typeof res === 'string') { try { res = JSON.parse(res.trim()); } catch(e){} }
+    btn.prop('disabled', false).html('<i class="fa fa-bolt"></i> Generate Questions & Answers from Module');
+    if(typeof res === 'string') {
+      var jsonMatch = res.match(/\{"success"\s*:\s*true\s*,\s*"questions"[\s\S]*\}$/);
+      if(jsonMatch) {
+        try { res = JSON.parse(jsonMatch[0]); } catch(e){}
+      } else {
+        try { res = JSON.parse(res.trim()); } catch(e){}
+      }
+    }
     if(!res || !res.success || !res.questions || res.questions.length === 0) {
       alert(res && res.msg ? res.msg : 'Failed to generate questions. Ensure module text is readable.');
       return;
     }
 
-    // Set quiz title if empty
-    if(!$('#cqQuizTitle').val().trim()){
-      var modTitle = $('#cqAiSelectModule option:selected').text().trim();
-      $('#cqQuizTitle').val(modTitle ? (modTitle.replace(/\s*\[.*\]/, '') + ' Quiz') : 'AI Module Quiz');
-    }
-    $('#cqQuizModule').val(modId);
+    if(modId > 0) $('#cqQuizModule').val(modId);
 
-    cqQuestionsData = res.questions;
-    renderCqCards();
-    alert('Successfully generated ' + res.questions.length + ' questions grounded strictly in the module! You can review and edit questions before saving.');
+    // Format into text and put ONLY into Generate Quiz "Paste your questions here" area (not Live Preview or Manual/Paste)
+    var formatted = formatQuestionsToEditorText(res.questions);
+    if(formatted) {
+      $('#cqAiPasteArea').val(formatted);
+      var aiLines = formatted.split('\n').length;
+      $('#cqAiEditorLines').text('Lines: ' + aiLines);
+      $('#cqAiEditorChars').text('Characters: ' + formatted.length);
+      setTimeout(autoResizeAiPasteArea, 60);
+      if(typeof saveAiQuizDraft === 'function') {
+        saveAiQuizDraft();
+      }
+    }
   }, 'json').fail(function(xhr, status, error){
-    btn.prop('disabled', false).html('<i class="fa fa-bolt"></i> Generate Quiz from Module');
+    btn.prop('disabled', false).html('<i class="fa fa-bolt"></i> Generate Questions & Answers from Module');
+    var raw = (xhr && xhr.responseText) ? xhr.responseText : '';
+    var jsonMatch = raw.match(/\{"success"\s*:\s*true\s*,\s*"questions"[\s\S]*\}$/);
+    if(jsonMatch) {
+      try {
+        var fallbackRes = JSON.parse(jsonMatch[0]);
+        if(fallbackRes && fallbackRes.success && fallbackRes.questions && fallbackRes.questions.length > 0) {
+          if(modId > 0) $('#cqQuizModule').val(modId);
+          var formatted = formatQuestionsToEditorText(fallbackRes.questions);
+          if(formatted) {
+            $('#cqAiPasteArea').val(formatted);
+            var aiLines = formatted.split('\n').length;
+            $('#cqAiEditorLines').text('Lines: ' + aiLines);
+            $('#cqAiEditorChars').text('Characters: ' + formatted.length);
+            setTimeout(autoResizeAiPasteArea, 60);
+            if(typeof saveAiQuizDraft === 'function') saveAiQuizDraft();
+            return;
+          }
+        }
+      } catch(e){}
+    }
     alert('AI Generation request failed: ' + (xhr.responseText || error || 'Network error'));
   });
+}
+
+function copyAiGeneratedQuestions() {
+  var text = $('#cqAiPasteArea').val() || '';
+  if(!text.trim()) {
+    alert('No questions and answers to copy yet. Generate questions first or type in the box.');
+    return;
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() {
+      var btn = $('#btnCopyAiQuestions');
+      var origHtml = btn.html();
+      btn.html('<i class="fa fa-check"></i> Copied Questions & Answers!');
+      setTimeout(function() { btn.html(origHtml); }, 2200);
+    }).catch(function() {
+      fallbackCopyAiText();
+    });
+  } else {
+    fallbackCopyAiText();
+  }
+}
+
+function fallbackCopyAiText() {
+  var el = document.getElementById('cqAiPasteArea');
+  if(el) {
+    el.select();
+    try {
+      document.execCommand('copy');
+      var btn = $('#btnCopyAiQuestions');
+      var origHtml = btn.html();
+      btn.html('<i class="fa fa-check"></i> Copied Questions & Answers!');
+      setTimeout(function() { btn.html(origHtml); }, 2200);
+    } catch(e) {
+      alert('Press Ctrl+C to copy selected questions.');
+    }
+  }
+}
+
+function autoResizeAiPasteArea() {
+  var el = document.getElementById('cqAiPasteArea');
+  if(!el) return;
+  el.style.height = 'auto';
+  var scrollH = el.scrollHeight;
+  if(scrollH > 0) {
+    el.style.height = Math.max(200, scrollH + 6) + 'px';
+  }
+}
+
+function handleAiPasteAreaInput() {
+  var text = $('#cqAiPasteArea').val() || '';
+  var lines = text.split('\n').length;
+  var chars = text.length;
+  $('#cqAiEditorLines').text('Lines: ' + lines);
+  $('#cqAiEditorChars').text('Characters: ' + chars);
+  autoResizeAiPasteArea();
+  if(typeof triggerAiAutoSave === 'function') {
+    triggerAiAutoSave();
+  }
+}
+
+function clearAiPasteArea() {
+  if($('#cqAiPasteArea').val().trim() && !confirm('Are you sure you want to clear the questions and answers in this box?')) return;
+  $('#cqAiPasteArea').val('');
+  $('#cqAiEditorLines').text('Lines: 1');
+  $('#cqAiEditorChars').text('Characters: 0');
+  autoResizeAiPasteArea();
+  if(typeof saveAiQuizDraft === 'function') {
+    saveAiQuizDraft();
+  }
+}
+
+const AI_DRAFT_KEY = 'cenlearn_ai_quiz_draft_v1';
+var aiAutoSaveTimer = null;
+
+function triggerAiAutoSave() {
+  var statusEl = $('#cqAiAutoSaveStatus');
+  if(statusEl.length) {
+    statusEl.html('<i class="fa fa-refresh fa-spin"></i> Saving...').css('color', '#64748b').css('background', '#f1f5f9').css('border-color', '#cbd5e1');
+  }
+  clearTimeout(aiAutoSaveTimer);
+  aiAutoSaveTimer = setTimeout(saveAiQuizDraft, 350);
+}
+
+function saveAiQuizDraft() {
+  try {
+    var draft = {
+      pasteText: $('#cqAiPasteArea').val() || '',
+      moduleId: $('#cqAiSelectModule').val() || '',
+      difficulty: $('#aiDifficulty').val() || 'medium',
+      formats: {
+        mc: { checked: $('#aiTypeMC').is(':checked'), count: $('#aiCountMC').val() },
+        msq: { checked: $('#aiTypeMSQ').is(':checked'), count: $('#aiCountMSQ').val() },
+        tf: { checked: $('#aiTypeTF').is(':checked'), count: $('#aiCountTF').val() },
+        mtf: { checked: $('#aiTypeMTF').is(':checked'), count: $('#aiCountMTF').val() },
+        id: { checked: $('#aiTypeID').is(':checked'), count: $('#aiCountID').val() },
+        enum: { checked: $('#aiTypeENUM').is(':checked'), count: $('#aiCountENUM').val() },
+        match: { checked: $('#aiTypeMATCH').is(':checked'), count: $('#aiCountMATCH').val() },
+        essay: { checked: $('#aiTypeESSAY').is(':checked'), count: $('#aiCountESSAY').val() }
+      },
+      savedAt: new Date().getTime()
+    };
+    localStorage.setItem(AI_DRAFT_KEY, JSON.stringify(draft));
+    var statusEl = $('#cqAiAutoSaveStatus');
+    if(statusEl.length) {
+      statusEl.html('<i class="fa fa-check-circle"></i> Auto-saved').css('color', '#0e8a5f').css('background', '#ecfdf5').css('border-color', '#a7f3d0');
+    }
+  } catch(e) {}
+}
+
+function loadAiQuizDraft() {
+  try {
+    var raw = localStorage.getItem(AI_DRAFT_KEY);
+    if(!raw) return;
+    var draft = JSON.parse(raw);
+    if(!draft) return;
+
+    if(typeof draft.pasteText === 'string' && draft.pasteText.trim().length > 0) {
+      if(!$('#cqAiPasteArea').val()) {
+        $('#cqAiPasteArea').val(draft.pasteText);
+        var lines = draft.pasteText.split('\n').length;
+        $('#cqAiEditorLines').text('Lines: ' + lines);
+        $('#cqAiEditorChars').text('Characters: ' + draft.pasteText.length);
+        setTimeout(autoResizeAiPasteArea, 60);
+      }
+    }
+
+    if(draft.moduleId && draft.moduleId !== '0') {
+      if(!($('#cqAiSelectModule').val()) || $('#cqAiSelectModule').val() === '0') {
+        $('#cqAiSelectModule').val(draft.moduleId);
+        if(typeof onAiModuleSelected === 'function') {
+          onAiModuleSelected(draft.moduleId);
+        }
+      }
+    }
+
+    if(draft.difficulty) {
+      $('#aiDifficulty').val(draft.difficulty);
+    }
+
+    if(draft.formats) {
+      if(draft.formats.mc) { $('#aiTypeMC').prop('checked', !!draft.formats.mc.checked); if(draft.formats.mc.count) $('#aiCountMC').val(draft.formats.mc.count); }
+      if(draft.formats.msq) { $('#aiTypeMSQ').prop('checked', !!draft.formats.msq.checked); if(draft.formats.msq.count) $('#aiCountMSQ').val(draft.formats.msq.count); }
+      if(draft.formats.tf) { $('#aiTypeTF').prop('checked', !!draft.formats.tf.checked); if(draft.formats.tf.count) $('#aiCountTF').val(draft.formats.tf.count); }
+      if(draft.formats.mtf) { $('#aiTypeMTF').prop('checked', !!draft.formats.mtf.checked); if(draft.formats.mtf.count) $('#aiCountMTF').val(draft.formats.mtf.count); }
+      if(draft.formats.id) { $('#aiTypeID').prop('checked', !!draft.formats.id.checked); if(draft.formats.id.count) $('#aiCountID').val(draft.formats.id.count); }
+      if(draft.formats.enum) { $('#aiTypeENUM').prop('checked', !!draft.formats.enum.checked); if(draft.formats.enum.count) $('#aiCountENUM').val(draft.formats.enum.count); }
+      if(draft.formats.match) { $('#aiTypeMATCH').prop('checked', !!draft.formats.match.checked); if(draft.formats.match.count) $('#aiCountMATCH').val(draft.formats.match.count); }
+      if(draft.formats.essay) { $('#aiTypeESSAY').prop('checked', !!draft.formats.essay.checked); if(draft.formats.essay.count) $('#aiCountESSAY').val(draft.formats.essay.count); }
+    }
+  } catch(e) {}
 }
 
 let cqDebounceTimer = null;
@@ -1848,6 +2451,34 @@ $(function() {
       handleCqEditorInput();
     }, 120);
   });
+  $('#cqAiPasteArea').on('input paste', function() {
+    setTimeout(function() {
+      handleAiPasteAreaInput();
+      autoResizeAiPasteArea();
+    }, 60);
+  });
+  $('#cqAiSelectModule, #aiDifficulty').on('change', function() {
+    triggerAiAutoSave();
+  });
+  $('#aiTypeMC, #aiTypeMSQ, #aiTypeTF, #aiTypeMTF, #aiTypeID, #aiTypeENUM, #aiTypeMATCH, #aiTypeESSAY').on('change', function() {
+    triggerAiAutoSave();
+  });
+  $('#aiCountMC, #aiCountMSQ, #aiCountTF, #aiCountMTF, #aiCountID, #aiCountENUM, #aiCountMATCH, #aiCountESSAY').on('input change', function() {
+    triggerAiAutoSave();
+  });
+  $('#createQuizModal').on('shown.bs.modal', function() {
+    loadAiQuizDraft();
+    if($('#cqTabContentAi').is(':visible')) {
+      setTimeout(autoResizeAiPasteArea, 60);
+    }
+  });
+  $(window).on('resize', function() {
+    if($('#cqTabContentAi').is(':visible')) {
+      autoResizeAiPasteArea();
+    }
+  });
+
+  loadAiQuizDraft();
 });
 
 function updateCqEditorStats() {
@@ -2383,6 +3014,9 @@ points: 10`;
   parseAndPreviewCq();
 }
 
+let cqParseWarnings = [];
+let cqUnparsedBlocks = [];
+
 function findMatchingOptionIndicesCq(options, correctAnswer) {
   if(!options || !options.length || !correctAnswer) return [];
   const cRaw = String(correctAnswer).trim();
@@ -2392,14 +3026,14 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
   for(let i = 0; i < options.length; i++) {
     const optText = String(options[i]).trim();
     const optLower = optText.toLowerCase();
-    const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
+    const cleanOpt = optLower.replace(/^[\(\[]?[a-z][\)\]\.\:\-\s]+/i, '').trim();
     if(optLower === cLower || cleanOpt === cLower) {
       return [i];
     }
   }
 
-  // 2. Exact match with single letter (e.g. "B", "b", "Option B", "B.")
-  const singleLetterMatch = cRaw.match(/^(?:option\s+)?([a-zA-Z])[\.\)]?$/i);
+  // 2. Exact match with single letter (e.g. "B", "b", "Option B", "B.", "(B)", "[B]", "B)", "B:")
+  const singleLetterMatch = cRaw.match(/^[\(\[]?\s*(?:option\s+)?([a-zA-Z])\s*[\)\]\.\:]?$/i);
   if(singleLetterMatch) {
     const lIdx = singleLetterMatch[1].toUpperCase().charCodeAt(0) - 65;
     if(lIdx >= 0 && lIdx < options.length) {
@@ -2407,8 +3041,8 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
     }
   }
 
-  // 3. Answer starts with letter followed by text: "B. To use mathematical..." or "B - To use..."
-  const letterPlusMatch = cRaw.match(/^([a-zA-Z])[\.\)\:\-\s]+(.+)/i);
+  // 3. Answer starts with letter followed by text: "B. To use mathematical..." or "(B) To use..."
+  const letterPlusMatch = cRaw.match(/^[\(\[]?([a-zA-Z])[\)\]\.\:\-\s]+(.+)/i);
   if(letterPlusMatch) {
     const lIdx = letterPlusMatch[1].toUpperCase().charCodeAt(0) - 65;
     const remainder = letterPlusMatch[2].trim().toLowerCase();
@@ -2416,16 +3050,16 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
       return [lIdx];
     }
     for(let i = 0; i < options.length; i++) {
-      const cleanOpt = String(options[i]).replace(/^[a-z][\.\)\:\-\s]+/i, '').trim().toLowerCase();
+      const cleanOpt = String(options[i]).replace(/^[\(\[]?[a-z][\)\]\.\:\-\s]+/i, '').trim().toLowerCase();
       if(cleanOpt === remainder) return [i];
     }
   }
 
-  // 4. Multi-answer splitting (commas, semicolons, '&', 'and') ONLY if no single match found
+  // 4. Multi-answer splitting (commas, semicolons, '&', 'and')
   const parts = cRaw.split(/[,;&]|\band\b/i).map(s => s.trim().toLowerCase()).filter(Boolean);
   const matchedIndices = [];
   parts.forEach(p => {
-    const pLetter = p.match(/^([a-zA-Z])$/i);
+    const pLetter = p.match(/^[\(\[]?\s*([a-zA-Z])\s*[\)\]\.\:]?$/i);
     if(pLetter) {
       const idx = pLetter[1].toUpperCase().charCodeAt(0) - 65;
       if(idx >= 0 && idx < options.length && !matchedIndices.includes(idx)) {
@@ -2435,7 +3069,7 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
     }
     options.forEach((optText, oIdx) => {
       const optLower = String(optText).trim().toLowerCase();
-      const cleanOpt = optLower.replace(/^[a-z][\.\)\:\-\s]+/i, '').trim();
+      const cleanOpt = optLower.replace(/^[\(\[]?[a-z][\)\]\.\:\-\s]+/i, '').trim();
       if((optLower === p || cleanOpt === p) && !matchedIndices.includes(oIdx)) {
         matchedIndices.push(oIdx);
       }
@@ -2447,7 +3081,7 @@ function findMatchingOptionIndicesCq(options, correctAnswer) {
 
 /** If the first line is a section title (not "1. ..."), set section and drop that line. */
 function peelLeadingQuizSectionHeader(lines) {
-  if (!lines.length || lines[0].match(/^\d+[\.\)]/)) {
+  if (!lines.length || lines[0].match(/^(?:(?:question|q)\s*\d+|\d+)[\.\:\)]/i)) {
     return { section: null, lines: lines };
   }
   const h = lines[0].toLowerCase();
@@ -2466,23 +3100,49 @@ function peelLeadingQuizSectionHeader(lines) {
   return { section: null, lines: lines };
 }
 
-function parseAndPreviewCq() {
-  const text = $('#cqPasteArea').val();
+function parseAndPreviewCq(overrideText) {
+  const text = (typeof overrideText === 'string') ? overrideText : $('#cqPasteArea').val();
   if(!text || !text.trim()) {
     cqQuestionsData = [];
+    cqParseWarnings = [];
+    cqUnparsedBlocks = [];
     renderCqCards();
     return;
   }
 
   cqQuestionsData = [];
+  cqParseWarnings = [];
+  cqUnparsedBlocks = [];
   let qCounter = 1;
 
   // Normalize line endings
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const rawBlocks = normalized.split(/\n\s*\n/);
+
+  // Insert boundary breaks between single-spaced questions if user didn't leave empty lines
+  const rawLines = normalized.split('\n');
+  const separatedLines = [];
+  let blockHasAnswerOrChoices = false;
+
+  for(let li = 0; li < rawLines.length; li++) {
+    const lTrim = rawLines[li].trim();
+    const isNewQPattern = /^(?:(?:question|q)\s*\d+|\b\d+[\.\)])(?:\s*[:\.]|\s+)/i.test(lTrim);
+    const isSectionPattern = /^(?:multiple\s*choice|multi-select|true\s*(\/|or)\s*false|modified\s*true|identification|enumeration|matching|essay)\s*$/i.test(lTrim);
+
+    if((isNewQPattern || isSectionPattern) && blockHasAnswerOrChoices && li > 0 && rawLines[li-1].trim() !== '') {
+      separatedLines.push('');
+      blockHasAnswerOrChoices = false;
+    }
+
+    if(/^(?:answers?|ans|key|correct\s*answers?|points?|pts?)\s*[:：\-]/i.test(lTrim) || /^(?:[\(\[]?[a-zA-Z][\)\]\.\:\-]\s*|\b[a-zA-Z][\.\)]\s+)/.test(lTrim)) {
+      blockHasAnswerOrChoices = true;
+    }
+    separatedLines.push(rawLines[li]);
+  }
+
+  const rawBlocks = separatedLines.join('\n').split(/\n\s*\n/);
   let currentSection = '';
 
-  rawBlocks.forEach(block => {
+  rawBlocks.forEach((block, bIdx) => {
     let bLines = block.split('\n').map(l => l.trim()).filter(l => l !== '');
     if(bLines.length === 0) return;
 
@@ -2493,7 +3153,7 @@ function parseAndPreviewCq() {
 
     // Check for standalone section headers
     const firstLineLower = bLines[0].toLowerCase();
-    if(bLines.length <= 2 && !bLines[0].match(/^\d+[\.\)]/)) {
+    if(bLines.length <= 2 && !bLines[0].match(/^(?:(?:question|q)\s*\d+|\d+)[\.\:\)]/i)) {
       if(firstLineLower.includes('multi-select') || firstLineLower.includes('multiple answers')) { currentSection = 'msq'; if(bLines.length === 1) return; }
       else if(firstLineLower.includes('multiple choice')) { currentSection = 'mc'; if(bLines.length === 1) return; }
       else if(firstLineLower.includes('modified true')) { currentSection = 'mtf'; if(bLines.length === 1) return; }
@@ -2521,6 +3181,7 @@ function parseAndPreviewCq() {
     let correctReplacement = '';
     let answerItems = [];
     let inAnswerBlock = false;
+    let explanation = '';
 
     if(isMatchingBlock) {
       // ══ MATCHING TYPE PARSER ══
@@ -2535,7 +3196,7 @@ function parseAndPreviewCq() {
         if(lowerL === 'matching type' || lowerL === 'matching') return;
 
         if(lowerL.startsWith('points:') || lowerL.startsWith('point:') || lowerL.startsWith('pts:')) {
-          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：]\s*/i, '').trim()) || 1;
+          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：\-]\s*/i, '').trim()) || 1;
           inAnswersSection = false;
           return;
         }
@@ -2546,7 +3207,7 @@ function parseAndPreviewCq() {
         }
         if(lowerL.startsWith('answers:') || lowerL.startsWith('answer:')) {
           inAnswersSection = true;
-          const inlineAns = l.replace(/^answers?\s*[:：]\s*/i, '').trim();
+          const inlineAns = l.replace(/^answers?\s*[:：\-]\s*/i, '').trim();
           if(inlineAns) answerPairsRaw.push(inlineAns);
           return;
         }
@@ -2567,7 +3228,6 @@ function parseAndPreviewCq() {
         }
 
         // Line contains both Column A item and Column B item separated by tab or 2+ spaces
-        // e.g. "11. Forecasting \tA. Identifies the best solution"
         let colAPart = '';
         let colBPart = '';
         if(l.includes('\t')) {
@@ -2628,7 +3288,6 @@ function parseAndPreviewCq() {
 
       qStatement = mainTitle || 'Match Column A terms with Column B definitions.';
 
-      // Process answer pairs (supporting arrows →, ->, —, -, :, =)
       const aKeys = Object.keys(colAMap);
       const bKeys = Object.keys(colBMap);
 
@@ -2675,7 +3334,6 @@ function parseAndPreviewCq() {
         });
       }
 
-      // Fallback matching if pairs not fully resolved
       if(matchingPairs.length === 0 && aKeys.length > 0) {
         aKeys.forEach((k, idx) => {
           const bKey = bKeys[idx] || String.fromCharCode(65 + idx);
@@ -2695,11 +3353,11 @@ function parseAndPreviewCq() {
       // ══ STANDARD QUESTIONS (MCQ, MSQ, TF, MTF, ID, ENUM, ESSAY) ══
       bLines.forEach(l => {
         const lowerL = l.toLowerCase();
-        if(lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'modified true or false' || lowerL === 'modified true / false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') return;
+        if(lowerL === 'true or false' || lowerL === 'true / false' || lowerL === 'true/false' || lowerL === 'modified true or false' || lowerL === 'modified true / false' || lowerL === 'multiple choice' || lowerL === 'identification' || lowerL === 'enumeration' || lowerL === 'essay') return;
 
         // Points
         if(lowerL.startsWith('points:') || lowerL.startsWith('point:') || lowerL.startsWith('pts:')) {
-          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：]\s*/i, '').trim()) || 1;
+          points = parseFloat(l.replace(/^(?:points?|pts?)\s*[:：\-]\s*/i, '').trim()) || 1;
           inAnswerBlock = false;
           return;
         }
@@ -2711,7 +3369,7 @@ function parseAndPreviewCq() {
           return;
         }
 
-        // Rubric / Rubrics line (e.g. "Rubric: Understanding (4 pts), Accuracy (3 pts), Clarity (3 pts)")
+        // Rubric / Rubrics line
         const rubricMatch = l.match(/^rubrics?\s*[:：\-]\s*(.+)/i);
         if(rubricMatch) {
           rubricText = rubricMatch[1].trim();
@@ -2729,32 +3387,52 @@ function parseAndPreviewCq() {
           return;
         }
 
-        // Correct replacement line for Modified T/F (e.g. "Correct answer: Predictive Models" or "Correction: Predictive Models")
-        const repMatch = l.match(/^(?:correct\s*answer|correction|replacement|replace\s*with|should\s*be)\s*[:：\-]\s*(.+)/i);
+        // Explanation / Rationale line
+        const explMatch = l.match(/^(?:explanations?|rationale|feedback|notes?)\s*[:：\-]\s*(.+)/i);
+        if(explMatch) {
+          explanation = explMatch[1].trim();
+          inAnswerBlock = false;
+          return;
+        }
+
+        // Answer line (Answer:, Ans:, Key:, Correct Answer:)
+        const ansMatch = l.match(/^(?:correct\s*answers?|answers?|ans|key)\s*[:：\-]\s*(.+)/i);
+        if(ansMatch) {
+          const ansContent = ansMatch[1].trim();
+          // Check if this is a Modified T/F correction (statement is False and this provides the replacement)
+          if(correctAnswer && correctAnswer.toLowerCase().includes('false') && !ansContent.match(/^[a-hA-H]$/)) {
+            correctReplacement = ansContent;
+          } else if(!correctAnswer) {
+            correctAnswer = ansContent;
+          } else {
+            correctAnswer += ', ' + ansContent;
+          }
+          inAnswerBlock = true;
+          return;
+        }
+
+        // Explicit correction / replacement line for Modified T/F
+        const repMatch = l.match(/^(?:correction|replacement|replace\s*with|should\s*be)\s*[:：\-]\s*(.+)/i);
         if(repMatch) {
           correctReplacement = repMatch[1].trim();
           inAnswerBlock = false;
           return;
         }
 
-        // Answer line
-        if(lowerL.startsWith('answer:') || lowerL.startsWith('answers:') || lowerL.startsWith('ans:')) {
-          const ansContent = l.replace(/^(?:answers?|ans)\s*[:：]\s*/i, '').trim();
-          correctAnswer = ansContent;
-          inAnswerBlock = true;
-          return;
-        }
-
-        // Options: e.g. "A. Option Text", "B) Option Text"
-        if(l.match(/^[a-zA-Z][\.\)]\s+/)) {
-          options.push(l.replace(/^[a-zA-Z][\.\)]\s+/, '').trim());
-          inAnswerBlock = false;
-          return;
+        // Options: e.g. "A. Option Text", "A) Option Text", "(A) Option Text", "[A] Option Text", "A: Option Text", "A - Option Text"
+        const optMatch = l.match(/^(?:[\(\[]?([a-zA-Z])[\)\]\.\:\-]\s*|\b([a-zA-Z])[\.\)]\s+)(.+)/);
+        if(optMatch && !inAnswerBlock) {
+          const optText = optMatch[3].trim();
+          if(optText) {
+            options.push(optText);
+            inAnswerBlock = false;
+            return;
+          }
         }
 
         // In Answer Block (Multi-line answers for Enumeration)
         if(inAnswerBlock) {
-          const cleanItem = l.replace(/^\d+[\.\)]\s*/, '').trim();
+          const cleanItem = l.replace(/^(?:\d+[\.\)]|[\*\-\•])\s*/, '').trim();
           if(cleanItem) {
             answerItems.push(cleanItem);
           }
@@ -2762,14 +3440,19 @@ function parseAndPreviewCq() {
         }
 
         // Question Statement
-        const cleanL = l.replace(/^\d+[\.\)]\s*/, '').trim();
+        const cleanL = l.replace(/^(?:(?:Question|Q)\s*\d+|\d+)[\.\:\)]\s*/i, '').trim();
         if(cleanL) {
           qStatement = qStatement ? (qStatement + ' ' + cleanL) : cleanL;
         }
       });
     }
 
-    if(!qStatement) return;
+    if(!qStatement) {
+      if(blockText.trim()) {
+        cqUnparsedBlocks.push({ index: bIdx + 1, text: blockText.substring(0, 80) });
+      }
+      return;
+    }
 
     // Check for explicit question tag at start of question (e.g. [MTF], [TF], [MC], [MSQ])
     const tagMatch = qStatement.match(/^\[(MC|MSQ|TF|MTF|ID|ENUM|MATCH|ESSAY|TRUE_FALSE|MODIFIED_TRUE_FALSE|IDENTIFICATION|ENUMERATION|MATCHING)\]\s*/i);
@@ -2787,7 +3470,6 @@ function parseAndPreviewCq() {
       else if(tag === 'ESSAY') explicitTagType = 'essay';
     }
 
-    // Combine answerItems into correctAnswer if needed
     if(answerItems.length > 0) {
       if(!correctAnswer) {
         correctAnswer = answerItems.join(', ');
@@ -2812,7 +3494,6 @@ function parseAndPreviewCq() {
       qType = 'matching';
       currentSection = '';
     } else if(options.length >= 2) {
-      // 1-2. Multiple Choice / Multi-Select
       matchedOptionIndices = findMatchingOptionIndicesCq(options, correctAnswer);
       if(matchedOptionIndices.length > 1 || lowerStmt.includes('select all') || currentSection === 'msq') {
         qType = 'multi_select';
@@ -2822,24 +3503,19 @@ function parseAndPreviewCq() {
       }
       currentSection = '';
     } else if(rubricText !== '' || (isEssayPrompt && !isTfAns && !isEnumPrompt && answerItems.length <= 1)) {
-      // 13-14. Essay (Has Rubric or starts with Why/How/Explain)
       qType = 'essay';
       if(points < 5) points = 10;
       currentSection = '';
     } else if(answerItems.length > 1 || (isEnumPrompt && !isTfAns) || currentSection === 'enum') {
-      // 9-10. Enumeration (Give five... or multi-line answer items)
       qType = 'enumeration';
       if(points < 2) points = (answerItems.length > 0 ? answerItems.length : 3);
       currentSection = '';
     } else if((currentSection === 'mtf' && isTfAns) || correctReplacement !== '' || lowerAns.startsWith('modified') || (lowerAns.includes('(') && (lowerAns.includes('false') || lowerAns.includes('true')))) {
-      // 7-8. Modified True or False
       qType = 'modified_true_false';
       if(points < 2) points = 2;
     } else if(isTfAns && (currentSection === 'tf' || lowerAns === 'true' || lowerAns === 'false' || lowerAns === 't' || lowerAns === 'f')) {
-      // 5-6. True or False
       qType = 'true_false';
     } else {
-      // 3-4. Identification
       qType = 'identification';
       currentSection = '';
     }
@@ -2900,6 +3576,47 @@ function parseAndPreviewCq() {
       }
     }
 
+    // Validation & pedagogical review tracking
+    let requiresReview = false;
+    let reviewReason = '';
+
+    if(qType === 'multiple_choice') {
+      if(options.length < 2) {
+        requiresReview = true;
+        reviewReason = 'Multiple-choice question requires at least 2 choices.';
+      } else if(correctOptionIds.length === 0) {
+        requiresReview = true;
+        reviewReason = 'Answer key is missing or not matched. Click a choice below to set it.';
+      }
+    } else if(qType === 'multi_select') {
+      if(options.length < 2) {
+        requiresReview = true;
+        reviewReason = 'Multi-select question requires at least 2 choices.';
+      } else if(correctOptionIds.length === 0) {
+        requiresReview = true;
+        reviewReason = 'Answer key is missing or not matched. Click choices below to set them.';
+      }
+    } else if(qType === 'true_false') {
+      if(truthValue === null || truthValue === undefined) {
+        requiresReview = true;
+        reviewReason = 'Please specify True or False.';
+      }
+    } else if(qType === 'modified_true_false') {
+      if(truthValue === 0 && !correctReplacement) {
+        requiresReview = true;
+        reviewReason = 'Statement is False, but missing replacement concept.';
+      }
+    } else if(qType === 'identification') {
+      if(!correctAnswer && acceptableAnswers.length === 0) {
+        requiresReview = true;
+        reviewReason = 'Missing correct answer for identification.';
+      }
+    }
+
+    if(requiresReview) {
+      cqParseWarnings.push({ qNum: qCounter, text: qStatement, reason: reviewReason });
+    }
+
     cqQuestionsData.push({
       id: Date.now() + Math.random(),
       question_uid: qUid,
@@ -2916,7 +3633,10 @@ function parseAndPreviewCq() {
       rubric_text: rubricText,
       rubric_json: rubricJson,
       points: points,
-      topic: topic
+      topic: topic,
+      explanation: explanation,
+      requires_review: requiresReview,
+      review_reason: reviewReason
     });
   });
 
@@ -2946,6 +3666,39 @@ function changeCqCardType(idx, newType) {
     }
   }
 
+  // Re-check review status
+  if(newType === 'multiple_choice' || newType === 'multi_select') {
+    q.requires_review = (!q.correct_option_ids || q.correct_option_ids.length === 0 || !q.options_data || q.options_data.length < 2);
+  } else {
+    q.requires_review = false;
+  }
+
+  renderCqCards();
+}
+
+function setCqCardCorrectOption(qIdx, optId) {
+  if(!cqQuestionsData[qIdx]) return;
+  const q = cqQuestionsData[qIdx];
+  if(q.question_type === 'multi_select') {
+    if(!q.correct_option_ids) q.correct_option_ids = [];
+    const pos = q.correct_option_ids.indexOf(optId);
+    if(pos >= 0) {
+      q.correct_option_ids.splice(pos, 1);
+    } else {
+      q.correct_option_ids.push(optId);
+    }
+    const selTexts = (q.options_data || []).filter(o => q.correct_option_ids.includes(o.id)).map(o => o.text);
+    q.correct_answer = selTexts.join(', ');
+  } else {
+    q.correct_option_ids = [optId];
+    const found = (q.options_data || []).find(o => o.id === optId);
+    if(found) q.correct_answer = found.text;
+  }
+
+  q.requires_review = (!q.correct_option_ids || q.correct_option_ids.length === 0);
+  q.review_reason = q.requires_review ? 'Please select at least one correct answer.' : '';
+  cqParseWarnings = cqQuestionsData.filter(item => item.requires_review).map((item, i) => ({ qNum: i+1, text: item.question_text, reason: item.review_reason }));
+
   renderCqCards();
 }
 
@@ -2960,30 +3713,54 @@ function renderCqCards() {
       <div class="cq-empty-preview">
         <div class="cq-empty-icon"><i class="fa fa-inbox"></i></div>
         <h4 class="cq-empty-title">No questions parsed yet</h4>
-        <p class="cq-empty-desc">Type or paste questions on the left, or use the "AI Generate from Module" tab to generate questions automatically.</p>
+        <p class="cq-empty-desc">Type or paste questions on the left, or use the "Generate Quiz" tab to generate questions automatically from a module.</p>
       </div>
     `);
     $('#cqDetectedBadge').text('0 Questions Detected (0 pts)');
     return;
   }
 
+  // Notification Banners for questions requiring review or unparsed blocks
+  const reviewCount = cqQuestionsData.filter(q => q.requires_review).length;
+  if(reviewCount > 0) {
+    container.append(`
+      <div id="cqReviewBanner" style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px; margin-bottom:12px; color:#92400e; font-size:12px;">
+        <div style="font-weight:800; display:flex; align-items:center; gap:6px;">
+          <i class="fa fa-exclamation-triangle" style="color:#d97706;"></i>
+          <span>${reviewCount} Question(s) Require Review</span>
+        </div>
+        <div style="font-size:11.5px; margin-top:4px; color:#b45309; line-height:1.4;">
+          Some questions need an answer key. Click on any choice directly on the cards below to set it as correct, or edit the text on the left.
+        </div>
+      </div>
+    `);
+  }
+
+  if(cqUnparsedBlocks && cqUnparsedBlocks.length > 0) {
+    container.append(`
+      <div id="cqUnparsedBanner" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; margin-bottom:12px; color:#334155; font-size:11.5px;">
+        <i class="fa fa-info-circle" style="color:#0284c7;"></i> <strong>Note:</strong> ${cqUnparsedBlocks.length} text entry could not be parsed as a question. Your original text remains completely safe and preserved in the editor.
+      </div>
+    `);
+  }
+
   const typeTags = {
-    multiple_choice: { label: 'Single MCQ', class: 'tag-mc', color: '#7c3aed' },
-    multi_select: { label: 'Multi-Select MCQ', class: 'tag-msq', color: '#1d4ed8' },
-    true_false: { label: 'True / False', class: 'tag-tf', color: '#16a34a' },
-    modified_true_false: { label: 'Modified T/F', class: 'tag-mtf', color: '#e11d48' },
-    identification: { label: 'Identification', class: 'tag-id', color: '#f97316' },
-    enumeration: { label: 'Enumeration', class: 'tag-enum', color: '#0284c7' },
-    matching: { label: 'Matching', class: 'tag-match', color: '#d97706' },
-    essay: { label: 'Essay', class: 'tag-essay', color: '#475569' }
+    multiple_choice: { label: 'Single MCQ', class: 'tag-mc', color: '#0e8a5f' },
+    multi_select: { label: 'Multi-Select MCQ', class: 'tag-msq', color: '#0e8a5f' },
+    true_false: { label: 'True / False', class: 'tag-tf', color: '#0e8a5f' },
+    modified_true_false: { label: 'Modified T/F', class: 'tag-mtf', color: '#0e8a5f' },
+    identification: { label: 'Identification', class: 'tag-id', color: '#0e8a5f' },
+    enumeration: { label: 'Enumeration', class: 'tag-enum', color: '#0e8a5f' },
+    matching: { label: 'Matching', class: 'tag-match', color: '#0e8a5f' },
+    essay: { label: 'Essay', class: 'tag-essay', color: '#0e8a5f' }
   };
 
   cqQuestionsData.forEach((q, idx) => {
     const pts = parseFloat(q.points || 1);
     totalPoints += pts;
-    const typeInfo = typeTags[q.question_type] || { label: q.question_type, color: '#64748b', class: 'tag-id' };
+    const typeInfo = typeTags[q.question_type] || { label: q.question_type, color: '#0e8a5f', class: 'tag-id' };
     const qUid = q.question_uid || ('Q-' + (idx + 1));
-    const bColor = typeInfo.color;
+    const bColor = q.requires_review ? '#f59e0b' : typeInfo.color;
 
     let bodyHtml = '';
     if(q.options_data && q.options_data.length > 0) {
@@ -2991,9 +3768,9 @@ function renderCqCards() {
       q.options_data.forEach((opt, oIdx) => {
         const isCorr = (q.correct_option_ids && q.correct_option_ids.includes(opt.id));
         bodyHtml += `
-          <div style="font-size:12px;padding:5px 10px;border-radius:6px;background:${isCorr ? '#dcfce7' : '#f8fafc'};border:1px solid ${isCorr ? '#86efac' : '#e2e8f0'};color:${isCorr ? '#166534' : '#334155'};display:flex;align-items:center;justify-content:space-between;">
-            <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${escapeCqHtml(opt.text)}</span>
-            ${isCorr ? '<span style="font-size:10px;font-weight:700;color:#15803d;"><i class="fa fa-check"></i> Correct</span>' : ''}
+          <div onclick="setCqCardCorrectOption(${idx}, '${opt.id}')" title="Click to set/toggle as correct answer" style="font-size:12px;padding:6px 10px;border-radius:6px;background:${isCorr ? '#ecfdf5' : '#ffffff'};border:1.5px solid ${isCorr ? '#0e8a5f' : '#cbd5e1'};color:#0f172a;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;transition:all .15s ease;">
+            <span><strong style="color:${isCorr ? '#0e8a5f' : '#475569'};">${String.fromCharCode(65 + oIdx)}.</strong> ${escapeCqHtml(opt.text)}</span>
+            ${isCorr ? '<span style="font-size:10.5px;font-weight:700;color:#0e8a5f;background:#d1fae5;padding:1px 6px;border-radius:4px;"><i class="fa fa-check"></i> Correct</span>' : '<span style="font-size:10px;color:#94a3b8;"><i class="fa fa-circle-o"></i> Select</span>'}
           </div>
         `;
       });
@@ -3001,31 +3778,31 @@ function renderCqCards() {
     } else if(q.options && q.options.length > 0) {
       bodyHtml = '<div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">';
       q.options.forEach((opt, oIdx) => {
-        bodyHtml += `<div style="font-size:12px;padding:5px 10px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;"><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${escapeCqHtml(opt)}</div>`;
+        bodyHtml += `<div style="font-size:12px;padding:5px 10px;border-radius:6px;background:#ffffff;border:1px solid #cbd5e1;color:#0f172a;"><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${escapeCqHtml(opt)}</div>`;
       });
       bodyHtml += '</div>';
     } else if(q.question_type === 'modified_true_false') {
       const isTruth = (q.truth_value === 1 || q.truth_value === '1' || (q.correct_answer && q.correct_answer.toLowerCase().trim() === 'true'));
       const repWord = q.correct_replacement || '';
       bodyHtml = `
-        <div style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid ${isTruth ? '#86efac' : '#fecdd3'};background:${isTruth ? '#f0fdf4' : '#fff1f2'};">
+        <div style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid ${isTruth ? '#0e8a5f' : '#000000'};background:#ffffff;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-            <span style="font-size:12px;font-weight:700;color:${isTruth ? '#15803d' : '#be123c'};">
+            <span style="font-size:12px;font-weight:700;color:${isTruth ? '#0e8a5f' : '#000000'};">
               <i class="fa ${isTruth ? 'fa-check-circle' : 'fa-times-circle'}"></i> ${isTruth ? 'Statement is TRUE (No Correction Required)' : 'Statement is FALSE (Modified Concept)'}
             </span>
-            <span style="font-size:10px;font-weight:800;background:${isTruth ? '#dcfce7' : '#ffe4e6'};color:${isTruth ? '#15803d' : '#9f1239'};padding:2px 8px;border-radius:4px;">
+            <span style="font-size:10px;font-weight:800;background:${isTruth ? '#0e8a5f' : '#000000'};color:#ffffff;padding:2px 8px;border-radius:4px;">
               ${isTruth ? '100% pts on "True"' : '50% False + 50% Replacement'}
             </span>
           </div>
           ${!isTruth && repWord ? `
-            <div style="margin-top:4px;font-size:11.5px;color:#9f1239;">
-              Expected Replacement: <strong style="color:#e11d48;background:#fff;padding:1px 6px;border-radius:4px;border:1px solid #fda4af;">${escapeCqHtml(repWord)}</strong>
+            <div style="margin-top:4px;font-size:11.5px;color:#000000;">
+              Expected Replacement: <strong style="color:#0e8a5f;background:#ffffff;padding:1px 6px;border-radius:4px;border:1px solid #0e8a5f;">${escapeCqHtml(repWord)}</strong>
             </div>
-            <div style="font-size:11px;color:#be123c;margin-top:2px;">
+            <div style="font-size:11px;color:#555555;margin-top:2px;">
               Student selects <strong>False</strong> (50%) and inputs <strong>"${escapeCqHtml(repWord)}"</strong> (50%).
             </div>
           ` : (isTruth ? `
-            <div style="font-size:11px;color:#166534;margin-top:2px;">
+            <div style="font-size:11px;color:#0e8a5f;margin-top:2px;">
               Factually correct statement. Student selects <strong>True</strong> for full credit (${pts} pts).
             </div>
           ` : '')}
@@ -3034,45 +3811,55 @@ function renderCqCards() {
     } else if(q.question_type === 'enumeration') {
       const items = (q.acceptable_answers && q.acceptable_answers.length > 0) ? q.acceptable_answers : (q.correct_answer ? q.correct_answer.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean) : []);
       if(items.length > 0) {
-        bodyHtml = '<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:#0369a1;margin-bottom:4px;"><i class="fa fa-list-ol"></i> Accepted Items (' + items.length + '):</div><div style="display:flex;flex-wrap:wrap;gap:4px;">';
+        bodyHtml = '<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:#0e8a5f;margin-bottom:4px;"><i class="fa fa-list-ol"></i> Accepted Items (' + items.length + '):</div><div style="display:flex;flex-wrap:wrap;gap:4px;">';
         items.forEach((item) => {
-          bodyHtml += `<span style="font-size:11.5px;font-weight:600;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:2px 8px;border-radius:6px;"><i class="fa fa-check"></i> ${escapeCqHtml(item)}</span>`;
+          bodyHtml += `<span style="font-size:11.5px;font-weight:600;background:#ffffff;color:#0e8a5f;border:1px solid #0e8a5f;padding:2px 8px;border-radius:6px;"><i class="fa fa-check"></i> ${escapeCqHtml(item)}</span>`;
         });
         bodyHtml += '</div></div>';
       }
     } else if(q.question_type === 'essay') {
       bodyHtml = `
-        <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#92400e;margin-top:8px;">
+        <div style="background:#ffffff;border:1px solid #0e8a5f;border-radius:6px;padding:8px 10px;font-size:11.5px;color:#0e8a5f;margin-top:8px;">
           <i class="fa fa-pencil"></i> <strong>Semantic AI Essay Grading:</strong> Graded against module concepts and rubric criteria.
         </div>
       `;
       if(q.rubric_text) {
         bodyHtml += `
-          <div style="margin-top:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:11.5px;color:#334155;">
+          <div style="margin-top:6px;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:11.5px;color:#0f172a;">
             <strong style="color:#0f172a;"><i class="fa fa-th-list"></i> Rubric Criteria:</strong> ${escapeCqHtml(q.rubric_text)}
           </div>
         `;
       }
     } else if(q.question_type === 'matching' && q.matching_pairs) {
-      bodyHtml = '<div style="margin-top:8px;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">';
-      bodyHtml += '<div style="font-size:11px;font-weight:700;color:#b45309;margin-bottom:4px;"><i class="fa fa-exchange"></i> Matched Pairs:</div>';
+      bodyHtml = '<div style="margin-top:8px;font-size:12px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">';
+      bodyHtml += '<div style="font-size:11px;font-weight:700;color:#0e8a5f;margin-bottom:4px;"><i class="fa fa-exchange"></i> Matched Pairs:</div>';
       q.matching_pairs.forEach(mp => {
-        bodyHtml += `<div style="padding:2px 0;color:#334155;font-size:12px;"><strong>${escapeCqHtml(mp.col_a_text)}</strong> &rarr; <span style="color:#0284c7;font-weight:600;">${escapeCqHtml(mp.col_b_text)}</span></div>`;
+        bodyHtml += `<div style="padding:2px 0;color:#0f172a;font-size:12px;"><strong>${escapeCqHtml(mp.col_a_text)}</strong> &rarr; <span style="color:#0e8a5f;font-weight:600;">${escapeCqHtml(mp.col_b_text)}</span></div>`;
       });
       bodyHtml += '</div>';
     }
 
     let answerDisplay = '';
     if(q.correct_answer && q.question_type !== 'modified_true_false' && q.question_type !== 'essay' && q.question_type !== 'enumeration') {
-      answerDisplay = `<div style="margin-top:6px;font-size:12px;color:#15803d;background:#f0fdf4;padding:4px 8px;border-radius:6px;display:inline-block;"><i class="fa fa-check-circle"></i> Ans: <strong>${escapeCqHtml(q.correct_answer)}</strong></div>`;
+      answerDisplay = `<div style="margin-top:6px;font-size:12px;color:#0e8a5f;background:#ffffff;border:1px solid #0e8a5f;padding:4px 8px;border-radius:6px;display:inline-block;"><i class="fa fa-check-circle"></i> Ans: <strong>${escapeCqHtml(q.correct_answer)}</strong></div>`;
+    }
+
+    if(q.explanation) {
+      answerDisplay += `<div style="margin-top:4px;font-size:11px;color:#64748b;line-height:1.4;"><i class="fa fa-info-circle" style="color:#0e8a5f;"></i> ${escapeCqHtml(q.explanation)}</div>`;
+    }
+
+    let reviewNoticeCard = '';
+    if(q.requires_review) {
+      reviewNoticeCard = `<div style="margin-bottom:8px;padding:6px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;color:#b45309;font-size:11.5px;font-weight:700;"><i class="fa fa-exclamation-triangle"></i> Review Required: ${escapeCqHtml(q.review_reason || 'Please verify answer choices')}</div>`;
     }
 
     container.append(`
-      <div class="cq-preview-card" style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid ${bColor};border-radius:10px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+      <div class="cq-preview-card" style="background:#ffffff;border:1px solid ${q.requires_review ? '#fde68a' : '#e2e8f0'};border-left:5px solid ${bColor};border-radius:8px;padding:12px 14px;margin-bottom:10px;box-shadow:none;">
+        ${reviewNoticeCard}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span style="font-size:11px;font-weight:800;background:#f1f5f9;color:#0f172a;padding:2px 6px;border-radius:4px;">${qUid}</span>
-            <select onchange="changeCqCardType(${idx}, this.value)" style="font-size:10.5px;font-weight:700;background:${bColor}15;color:${bColor};border:1px solid ${bColor}40;padding:2px 6px;border-radius:4px;cursor:pointer;outline:none;">
+            <span style="font-size:11px;font-weight:800;background:#0f172a;color:#ffffff;padding:2px 6px;border-radius:4px;">${qUid}</span>
+            <select onchange="changeCqCardType(${idx}, this.value)" style="font-size:10.5px;font-weight:700;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;padding:2px 6px;border-radius:4px;cursor:pointer;outline:none;">
               <option value="multiple_choice" ${q.question_type==='multiple_choice'?'selected':''}>Single MCQ</option>
               <option value="multi_select" ${q.question_type==='multi_select'?'selected':''}>Multi-Select MCQ</option>
               <option value="true_false" ${q.question_type==='true_false'?'selected':''}>True / False</option>
@@ -3082,14 +3869,14 @@ function renderCqCards() {
               <option value="matching" ${q.question_type==='matching'?'selected':''}>Matching</option>
               <option value="essay" ${q.question_type==='essay'?'selected':''}>Essay</option>
             </select>
-            <span style="font-size:10px;color:#64748b;background:#f8fafc;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;"><i class="fa fa-tag"></i> ${escapeCqHtml(q.topic || 'General')}</span>
+            <span style="font-size:10px;color:#64748b;background:#ffffff;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;"><i class="fa fa-tag" style="color:#0e8a5f;"></i> ${escapeCqHtml(q.topic || 'General')}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:11.5px;font-weight:700;color:#64748b;">${pts} pt${pts !== 1 ? 's' : ''}</span>
-            <button type="button" class="btn btn-xs btn-default" onclick="deleteCqCard(${idx})" title="Remove question" style="border:none;color:#ef4444;font-size:14px;padding:0 4px;"><i class="fa fa-times"></i></button>
+            <span style="font-size:11.5px;font-weight:700;color:#000000;">${pts} pt${pts !== 1 ? 's' : ''}</span>
+            <button type="button" class="btn btn-xs btn-default" onclick="deleteCqCard(${idx})" title="Remove question" style="border:none;color:#000000;font-size:14px;padding:0 4px;background:none;cursor:pointer;"><i class="fa fa-times"></i></button>
           </div>
         </div>
-        <div style="font-size:13px;font-weight:600;color:#0f172a;line-height:1.4;">${escapeCqHtml(q.question_text)}</div>
+        <div style="font-size:13px;font-weight:700;color:#000000;line-height:1.4;">${escapeCqHtml(q.question_text)}</div>
         ${bodyHtml}
         ${answerDisplay}
       </div>
@@ -3101,6 +3888,7 @@ function renderCqCards() {
 
 function deleteCqCard(idx) {
   cqQuestionsData.splice(idx, 1);
+  cqParseWarnings = cqQuestionsData.filter(item => item.requires_review).map((item, i) => ({ qNum: i+1, text: item.question_text, reason: item.review_reason }));
   renderCqCards();
 }
 
@@ -3202,15 +3990,24 @@ function submitCqQuiz() {
 
   // Auto-parse textarea if questions array is currently empty
   if(cqQuestionsData.length === 0) {
-    var rawText = $('#cqPasteArea').val() ? $('#cqPasteArea').val().trim() : '';
+    var rawText = ($('#cqPasteArea').val() || '').trim();
+    if(!rawText && $('#cqAiPasteArea').val()) {
+      rawText = ($('#cqAiPasteArea').val() || '').trim();
+    }
     if(rawText) {
-      parseAndPreviewCq();
+      parseAndPreviewCq(rawText);
     }
   }
 
   if(cqQuestionsData.length === 0) {
     alert('Please enter or paste at least one question in the editor, or click "Parse & Preview Questions".');
     return;
+  }
+
+  var unreviewed = cqQuestionsData.filter(function(q){ return q.requires_review; });
+  if(unreviewed.length > 0) {
+    var conf = confirm('Notice: ' + unreviewed.length + ' question(s) require review (e.g., missing answer key). Would you like to proceed and save anyway?');
+    if(!conf) return;
   }
 
   const payload = {

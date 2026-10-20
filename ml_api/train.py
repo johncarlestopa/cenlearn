@@ -213,8 +213,23 @@ def train():
     ))
 
     os.makedirs(MODEL_DIR, exist_ok=True)
-    joblib.dump({"model": clf, "features": FEATURE_NAMES, "accuracy": accuracy}, MODEL_PATH)
-    print(f"Model successfully saved -> {MODEL_PATH}")
+    tmp_path = MODEL_PATH + ".tmp"
+    backup_path = MODEL_PATH + ".backup"
+
+    bundle = {"model": clf, "features": FEATURE_NAMES, "accuracy": round(float(accuracy), 2)}
+    joblib.dump(bundle, tmp_path)
+
+    # Backup existing working model if present
+    if os.path.exists(MODEL_PATH):
+        try:
+            import shutil
+            shutil.copy2(MODEL_PATH, backup_path)
+        except Exception as e:
+            print(f"Warning: could not create backup of existing model: {e}")
+
+    # Atomically replace active model
+    os.replace(tmp_path, MODEL_PATH)
+    print(f"Model successfully saved (atomic) -> {MODEL_PATH}")
 
 if __name__ == "__main__":
     train()

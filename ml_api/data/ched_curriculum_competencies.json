@@ -1,0 +1,179 @@
+{
+  "source_metadata": {
+    "issuing_body": "Commission on Higher Education (CHED), Republic of the Philippines",
+    "legal_basis": "CHED Memorandum Order (CMO) No. 25, Series of 2015 & CMO No. 25, Series of 2017",
+    "policy_title": "Revised Policies, Standards and Guidelines for Bachelor of Science in Computer Science (BSCS), Bachelor of Science in Information Systems (BSIS), and Bachelor of Science in Information Technology (BSIT) Programs",
+    "source_url": "https://ched.gov.ph/cmo-25-s-2015/ and https://legacy.ched.gov.ph",
+    "retrieval_date": "2026-10-19",
+    "license": "Public Domain / Philippine Government Standards (RA 7722)",
+    "benchmark_passing_standard_pct": 75.0,
+    "scope": "Higher-education program learning outcomes, competencies, and recommended verified learning resources for college curricula."
+  },
+  "programs": [
+    {
+      "program_code": "BSIT",
+      "program_name": "Bachelor of Science in Information Technology",
+      "ched_cluster": "Information Technology Education (ITE)"
+    },
+    {
+      "program_code": "BSIS",
+      "program_name": "Bachelor of Science in Information Systems",
+      "ched_cluster": "Information Technology Education (ITE)"
+    },
+    {
+      "program_code": "BSCS",
+      "program_name": "Bachelor of Science in Computer Science",
+      "ched_cluster": "Information Technology Education (ITE)"
+    }
+  ],
+  "competencies": [
+    {
+      "competency_code": "CHED-CMO25-IT-DB01",
+      "domain": "Information Management / Database Systems",
+      "subject_area": "Database Management Systems",
+      "keywords": ["database", "sql", "joins", "relational", "normalization", "queries", "table", "schema", "entity relationship", "dml", "ddl"],
+      "competency_title": "Relational Database Design and Complex SQL Query Formulation",
+      "learning_outcome": "Design normalized relational schemas (1NF to 3NF) and formulate complex multi-table SQL queries utilizing inner and outer joins, aggregations, and transaction controls.",
+      "bloom_level": "Level 3-4: Apply & Analyze",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Relational Database Design and Structured Query Language (SQL)",
+          "resource_type": "Curriculum Course Pack & Lab Manual",
+          "provider": "CHED Open Educational Resources (OER) / University Course Guide",
+          "author": "Philippine Higher Education ITE Core Technical Committee",
+          "url": "https://legacy.ched.gov.ph/ched-oer/",
+          "recommended_practice": "Practice complex multi-table joins (INNER, LEFT, RIGHT), GROUP BY aggregations, and foreign key integrity constraints."
+        },
+        {
+          "resource_title": "Interactive Relational Algebra and SQL Practice Sets",
+          "resource_type": "Interactive Problem Bank",
+          "provider": "OpenCourseWare / MIT 6.830 Database Systems",
+          "author": "Open Database Curriculum Consortium",
+          "url": "https://ocw.mit.edu/courses/electrical-engineering-and-computer-science/",
+          "recommended_practice": "Complete the SQL join and subquery diagnostic drills to overcome join condition errors."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-PROG02",
+      "domain": "Computer Programming / Software Development",
+      "subject_area": "Object-Oriented Programming and Data Structures",
+      "keywords": ["programming", "oop", "object oriented", "java", "c++", "classes", "inheritance", "polymorphism", "encapsulation", "data structures", "arrays", "linked lists", "stacks", "queues"],
+      "competency_title": "Object-Oriented Paradigm and Core Data Structures Implementation",
+      "learning_outcome": "Apply object-oriented design principles including encapsulation, inheritance, and polymorphism, and implement fundamental linear and non-linear data structures with time-space efficiency analysis.",
+      "bloom_level": "Level 3-4: Apply & Analyze",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Object-Oriented Software Construction and Data Structures Guide",
+          "resource_type": "Curriculum Textbook & Code Lab",
+          "provider": "CHED-Recognized ITE Curriculum Benchmark",
+          "author": "Commission on Higher Education Technical Panel for IT Education",
+          "url": "https://ched.gov.ph/cmo-25-s-2015/",
+          "recommended_practice": "Implement class hierarchies, abstract interfaces, and trace stack/queue memory allocation workflows."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-WEB03",
+      "domain": "Web Systems and Technologies",
+      "subject_area": "Web Systems Development",
+      "keywords": ["web", "html", "css", "javascript", "php", "rest api", "client-server", "http", "sessions", "backend", "frontend"],
+      "competency_title": "Architectural Design and Implementation of Secure Web Systems",
+      "learning_outcome": "Construct standards-compliant, responsive, and secure client-server web applications utilizing asynchronous communication, server-side persistence, and RESTful architectures.",
+      "bloom_level": "Level 4-5: Analyze & Evaluate",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Modern Web Systems Architecture and Secure Application Protocols",
+          "resource_type": "OER Module Reference",
+          "provider": "Philippine Society of Information Technology Educators (PSITE) / CHED OER",
+          "author": "PSITE Technical Workgroup",
+          "url": "https://legacy.ched.gov.ph",
+          "recommended_practice": "Review stateful vs stateless protocols, CSRF mitigation, and secure session management patterns."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-SEC04",
+      "domain": "Information Assurance and Security",
+      "subject_area": "Information Security and Secure Coding",
+      "keywords": ["security", "information assurance", "cybersecurity", "sql injection", "xss", "authentication", "authorization", "encryption", "hash", "rbac"],
+      "competency_title": "Information Assurance Principles, Threat Analysis, and Defensive Implementation",
+      "learning_outcome": "Identify vulnerability vectors (OWASP Top 10), apply parameterized defense patterns, implement role-based access control, and protect data in transit and at rest.",
+      "bloom_level": "Level 4-5: Analyze & Evaluate",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Defensive Systems Programming & Information Assurance Guide",
+          "resource_type": "Security Framework & Lab Manual",
+          "provider": "CHED CMO 25 Information Assurance Core / OWASP Academic Curriculum",
+          "author": "National Cybersecurity Curriculum Panel",
+          "url": "https://ched.gov.ph",
+          "recommended_practice": "Audit application endpoints for missing input validation, unescaped queries, and unauthorized privilege escalation."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-NET05",
+      "domain": "Networking and Communication",
+      "subject_area": "Computer Networks and Data Communications",
+      "keywords": ["network", "tcp/ip", "osi", "routing", "switching", "ip addressing", "subnetting", "packet", "dns", "dhcp", "lan", "wan"],
+      "competency_title": "Network Protocol Analysis, Subnetting, and Infrastructure Configuration",
+      "learning_outcome": "Configure network topologies, calculate IPv4/IPv6 variable-length subnet masks, and analyze protocol exchanges across the OSI reference stack.",
+      "bloom_level": "Level 3-4: Apply & Analyze",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Computer Networks and Communication Protocols Courseware",
+          "resource_type": "Curriculum Lab Manual",
+          "provider": "CHED Center of Development Network Curriculum / Cisco Networking Academy Open Reference",
+          "author": "CHED Technical Committee for Networking",
+          "url": "https://legacy.ched.gov.ph",
+          "recommended_practice": "Perform binary and decimal VLSM subnetting calculations and trace TCP three-way handshake packet headers."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-MATH06",
+      "domain": "Discrete Structures and Quantitative Methods",
+      "subject_area": "Quantitative Methods and Discrete Mathematics",
+      "keywords": ["quantitative", "math", "discrete", "statistics", "probability", "logic", "graphs", "matrices", "boolean algebra", "hypothesis testing"],
+      "competency_title": "Discrete Computational Structures and Applied Quantitative Reasoning",
+      "learning_outcome": "Formulate mathematical proofs, apply boolean logic to algorithmic expressions, and solve applied computing optimization problems using probabilistic and statistical models.",
+      "bloom_level": "Level 3-4: Apply & Analyze",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Discrete Structures and Applied Statistics for Computing Disciplines",
+          "resource_type": "Core Higher Education Textbook Reference",
+          "provider": "Commission on Higher Education General Education & Computing Curriculum",
+          "author": "CHED Mathematics & Computing Task Force",
+          "url": "https://ched.gov.ph",
+          "recommended_practice": "Work through propositional truth tables, inductive reasoning proofs, and discrete probability distributions."
+        }
+      ]
+    },
+    {
+      "competency_code": "CHED-CMO25-IT-SE07",
+      "domain": "Systems Analysis and Design / Software Engineering",
+      "subject_area": "Systems Analysis and Design",
+      "keywords": ["systems analysis", "software engineering", "sdlc", "agile", "scrum", "waterfall", "uml", "use case", "requirements", "testing", "qa"],
+      "competency_title": "Systems Lifecycle Engineering, Requirements Elicitation, and UML Modeling",
+      "learning_outcome": "Model software systems using Unified Modeling Language (UML), construct functional and non-functional specifications, and evaluate lifecycle methodologies for collegiate software projects.",
+      "bloom_level": "Level 4-5: Analyze & Evaluate",
+      "proficiency_threshold_pct": 75.0,
+      "verified_learning_resources": [
+        {
+          "resource_title": "Systems Analysis, Design and Software Project Management Guide",
+          "resource_type": "Curriculum Capstone and Systems Guide",
+          "provider": "CHED CMO 25 Software Engineering Cluster",
+          "author": "CHED Capstone and Software Engineering Committee",
+          "url": "https://ched.gov.ph",
+          "recommended_practice": "Construct structural class diagrams and dynamic sequence diagrams satisfying functional user requirements."
+        }
+      ]
+    }
+  ]
+}

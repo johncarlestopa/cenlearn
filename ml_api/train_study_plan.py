@@ -322,11 +322,20 @@ def train():
         "top_features": top_features[:5]
     }
 
+    tmp_path = MODEL_PATH + ".tmp"
     try:
-        joblib.dump(bundle, MODEL_PATH)
+        joblib.dump(bundle, tmp_path)
+        if os.path.exists(MODEL_PATH):
+            shutil.copy2(MODEL_PATH, BACKUP_PATH)
+        os.replace(tmp_path, MODEL_PATH)
     except Exception as e:
         print(f"Error persisting model: {e}")
-        if os.path.exists(BACKUP_PATH):
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+        if os.path.exists(BACKUP_PATH) and not os.path.exists(MODEL_PATH):
             shutil.copy2(BACKUP_PATH, MODEL_PATH)
         return False
 

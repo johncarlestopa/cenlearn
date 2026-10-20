@@ -1,0 +1,116 @@
+{
+  "source_metadata": {
+    "agency": "Commission on Higher Education (CHED)",
+    "office": "Office of Policy, Planning, Research and Information (OPPRI)",
+    "division": "Management Information Systems Division (MISD)",
+    "publication_title": "Higher Education Statistical Bulletin Academic Year 2003-2004 & Academic Year 2004-2005",
+    "publication_location": "HEDC Bldg., C.P. Garcia Avenue, UP Diliman, Quezon City, Philippines",
+    "source_url": "https://legacy.ched.gov.ph/statistics/",
+    "portal_url": "https://v2.heida.ched.gov.ph/",
+    "retrieval_date": "2026-10-19",
+    "license": "Philippine Public Government Document / Open Data (Republic Act No. 7722)",
+    "scope_and_limitations": "These official higher-education statistics provide national and discipline-level macro benchmarks (enrollment, graduation, faculty credentials, Centers of Excellence/Development, and national licensure passing rates). These macro statistics serve as educational context and reference baselines; they do not represent and are never treated as evidence of an individual student's topic-level mastery. Individual student mastery is derived solely from authentic assessment evidence."
+  },
+  "discipline_statistics": {
+    "it_related_discipline": {
+      "discipline_name": "Information Technology Related Discipline",
+      "parent_group": "Mathematics and Computer Science",
+      "ay_2004_2005_enrollment": {
+        "public": 64671,
+        "private": 164650,
+        "total": 229321,
+        "national_share_pct": 9.55,
+        "male_enrollment": 117521,
+        "female_enrollment": 111800
+      },
+      "ay_2003_2004_graduates": {
+        "public": 8246,
+        "private": 25367,
+        "total": 33613,
+        "national_share_pct": 8.69,
+        "male_graduates": 14572,
+        "female_graduates": 19041
+      },
+      "faculty_credentials_2004_2005": {
+        "total_faculty": 4239,
+        "public_faculty": 771,
+        "private_faculty": 3468,
+        "masters_degree_holders": 703,
+        "doctorate_degree_holders": 50,
+        "advanced_degree_ratio_pct": 17.76
+      },
+      "centers_of_excellence_and_development": {
+        "centers_of_excellence_count": 0,
+        "centers_of_development_count": 23,
+        "notable_institutions": [
+          {"name": "Lorma College", "region": "I", "status": "COD"},
+          {"name": "Angeles University Foundation", "region": "III", "status": "COD"},
+          {"name": "De La Salle University - Dasmariñas", "region": "IV-A", "status": "COD"},
+          {"name": "Ateneo de Naga University", "region": "V", "status": "COD"},
+          {"name": "University of St. La Salle", "region": "VI", "status": "COD"},
+          {"name": "University of San Carlos", "region": "VII", "status": "COD"},
+          {"name": "Asian Development Foundation College", "region": "VIII", "status": "COD"},
+          {"name": "Ateneo de Zamboanga University", "region": "IX", "status": "COD"},
+          {"name": "Xavier University", "region": "X", "status": "COD"},
+          {"name": "Mindanao State University - Iligan Institute of Technology", "region": "XII", "status": "COD"},
+          {"name": "Mapua Institute of Technology", "region": "NCR", "status": "COD"},
+          {"name": "Polytechnic University of the Philippines", "region": "NCR", "status": "COD"},
+          {"name": "Technological University of the Philippines", "region": "NCR", "status": "COD"},
+          {"name": "University of Santo Tomas", "region": "NCR", "status": "COD"}
+        ]
+      }
+    },
+    "mathematics_and_computer_science": {
+      "discipline_name": "Mathematics and Computer Science",
+      "ay_2004_2005_enrollment": {
+        "public": 73627,
+        "private": 166551,
+        "total": 240178,
+        "national_share_pct": 10.0
+      },
+      "ay_2003_2004_graduates": {
+        "public": 9564,
+        "private": 25803,
+        "total": 35367,
+        "national_share_pct": 9.14
+      }
+    },
+    "engineering_and_technology": {
+      "discipline_name": "Engineering and Technology",
+      "ay_2004_2005_enrollment": {
+        "public": 159167,
+        "private": 162493,
+        "total": 321660,
+        "national_share_pct": 13.39
+      },
+      "ay_2003_2004_graduates": {
+        "public": 28652,
+        "private": 22027,
+        "total": 50679,
+        "national_share_pct": 13.10
+      }
+    },
+    "business_administration_and_related": {
+      "discipline_name": "Business Administration and Related",
+      "ay_2004_2005_enrollment": {
+        "public": 143644,
+        "private": 373284,
+        "total": 516928,
+        "national_share_pct": 21.51
+      },
+      "ay_2003_2004_graduates": {
+        "public": 24380,
+        "private": 76739,
+        "total": 101119,
+        "national_share_pct": 26.13
+      }
+    }
+  },
+  "national_benchmarks": {
+    "total_higher_education_enrollment_ay_2004_2005": 2402315,
+    "total_higher_education_graduates_ay_2003_2004": 386920,
+    "national_licensure_passing_rate_benchmark_pct": 32.77,
+    "target_academic_proficiency_pct": 75.0,
+    "target_mastery_distinction_pct": 85.0
+  }
+}

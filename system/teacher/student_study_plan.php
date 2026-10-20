@@ -362,6 +362,12 @@ $backUrl     = $classId
       $tRev              = $asp['teacher_review'] ?? [];
       $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
       $whyText           = $asp['reason'] ?? "Student's performance indicates this topic needs additional practice.";
+      $mlUsed            = !empty($asp['ml_used']);
+      $mlContrib         = isset($asp['ml_contribution_pct']) ? round(floatval($asp['ml_contribution_pct']), 1) : ($mlUsed ? 50.0 : 0.0);
+      $mConf             = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? round(floatval($asp['model_confidence']) * 100, 1) : null;
+      $ched              = $asp['ched_alignment'] ?? null;
+      $hasChed           = !empty($ched) && !empty($ched['matched']);
+      $resSource         = $asp['resource_source'] ?? ($hasChed ? 'ched_verified' : (!empty($asp['connected_module']) ? 'class_module' : 'fallback'));
     ?>
     <div class="sp-card">
       <div class="sp-card-hdr">
@@ -390,8 +396,92 @@ $backUrl     = $classId
         <h3 style="font-size:17px;font-weight:800;color:#0f172a;margin:0 0 6px;">
           <i class="fa fa-bullseye" style="color:#10b981;margin-right:6px;"></i><?php echo htmlspecialchars($asp['focus_topic'] ?? 'General Concepts'); ?>
         </h3>
-        <div style="font-size:12px;color:#334155;margin-bottom:14px;line-height:1.5;background:#f8fafc;border-left:3px solid #10b981;padding:8px 12px;border-radius:4px;">
-          <?php echo htmlspecialchars($whyText); ?>
+
+        <!-- ML Attribution & CHED Verification Box -->
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <?php if($mlUsed): ?>
+                <span style="background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Machine Learning Contribution: <?php echo $mlContrib; ?>%
+                </span>
+                <?php if($mConf !== null): ?>
+                <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Model Confidence: <?php echo $mConf; ?>%
+                </span>
+                <?php endif; ?>
+              <?php else: ?>
+                <span style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Rule-Based Diagnostic Fallback (0% ML)
+                </span>
+              <?php endif; ?>
+
+              <?php if($resSource === 'ched_verified'): ?>
+                <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Verified CHED Curriculum Matched
+                </span>
+              <?php elseif($resSource === 'class_module'): ?>
+                <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Class Module Matched
+                </span>
+              <?php else: ?>
+                <span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                  Fallback Resource
+                </span>
+              <?php endif; ?>
+            </div>
+          </div>
+
+          <!-- Green Progress Bar for Machine Learning Contribution -->
+          <?php if($mlUsed && $mlContrib > 0): ?>
+          <div style="margin: 8px 0 10px; padding: 10px 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px; flex-wrap:wrap; gap:6px;">
+              <span style="font-size: 11.5px; font-weight: 800; color: #166534; letter-spacing: 0.3px;">
+                MACHINE LEARNING CONTRIBUTION: <span style="font-size: 13px; color: #047857;"><?php echo $mlContrib; ?>%</span>
+              </span>
+              <span style="font-size: 11px; color: #15803d; font-weight: 600;">
+                Decision weight: 50% Supervised ML + 50% Authentic LMS Quiz Evidence
+              </span>
+            </div>
+            <div style="width: 100%; height: 8px; background: #dcfce7; border-radius: 99px; overflow: hidden;">
+              <div style="width: <?php echo min(100, $mlContrib); ?>%; height: 100%; background: linear-gradient(90deg, #10b981 0%, #059669 100%); border-radius: 99px;"></div>
+            </div>
+          </div>
+          <?php else: ?>
+          <div style="margin: 8px 0 10px; padding: 8px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 11.5px; color: #475569;">
+            <strong>Recommendation Pipeline:</strong> Rule-Based Diagnostic Fallback (0% ML). The ML service is currently offline or the plan was synthesized purely via deterministic quiz heuristics.
+          </div>
+          <?php endif; ?>
+
+          <div style="font-size:12px;color:#334155;line-height:1.45;margin-bottom:6px;">
+            <strong>Evidence Basis:</strong> <?php echo htmlspecialchars($whyText); ?>
+          </div>
+
+          <?php if($hasChed): ?>
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;margin-top:6px;font-size:11.5px;color:#334155;">
+            <div style="font-weight:700;color:#1e3a8a;margin-bottom:2px;">
+              <i class="fa fa-bookmark" style="color:#2563eb;"></i> CHED Curriculum Standard: <?php echo htmlspecialchars($ched['competency_code']); ?> &mdash; <?php echo htmlspecialchars($ched['competency_title'] ?? ''); ?>
+            </div>
+            <div style="color:#475569;line-height:1.4;">
+              <strong>Learning Outcome:</strong> <?php echo htmlspecialchars($ched['learning_outcome'] ?? ''); ?>
+            </div>
+            <?php if(!empty($ched['primary_resource'])):
+              $pres = $ched['primary_resource'];
+            ?>
+            <div style="margin-top:4px;color:#0f172a;">
+              <strong>CHED Verified Resource:</strong> <?php echo htmlspecialchars($pres['resource_title'] ?? ''); ?>
+              <span style="color:#64748b;">(<?php echo htmlspecialchars($pres['provider'] ?? ''); ?>)</span>
+              <?php if(!empty($pres['recommended_practice'])): ?>
+              &bull; <em>Action: <?php echo htmlspecialchars($pres['recommended_practice']); ?></em>
+              <?php endif; ?>
+            </div>
+            <?php endif; ?>
+          </div>
+          <?php elseif(!empty($ched['fallback_note'])): ?>
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:11px;color:#64748b;">
+            <i class="fa fa-info-circle"></i> <?php echo htmlspecialchars($ched['fallback_note']); ?>
+          </div>
+          <?php endif; ?>
         </div>
 
         <!-- Metrics grid -->
