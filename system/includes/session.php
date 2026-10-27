@@ -46,17 +46,55 @@ if($uc){
     $tq = $conn->query("SELECT session_token, user_group, department, program_description, first_name, last_name, email_address, cp_number FROM users WHERE user_code='$uc' LIMIT 1");
     if($tq && $tq->num_rows > 0){
         $dbUser = $tq->fetch_assoc();
-        if($token && !empty($dbUser['session_token']) && $dbUser['session_token'] !== $token){
-            // Token mismatch — another device logged in, kill this session
+        $dbToken = $dbUser['session_token'] ?? '';
+
+        // If another device logged in and acquired a new token, kill this device's session immediately
+        if(!empty($dbToken) && $dbToken !== $token){
             $_SESSION = [];
             if(ini_get('session.use_cookies')){
                 $p = session_get_cookie_params();
-                setcookie(session_name(), '', time()-42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+                setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
             }
             session_destroy();
-            // Redirect with a message flag
-            header('Location: ' . cenlearn_base_url() . '/?kicked=1');
+
+            $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+                || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+            if ($isAjax) {
+                if (!headers_sent()) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    http_response_code(401);
+                }
+                echo json_encode([
+                    'success'  => false,
+                    'kicked'   => true,
+                    'msg'      => 'Your account was signed in on another device. You have been logged out.',
+                    'redirect' => cenlearn_base_url() . '/?kicked=1'
+                ]);
+                exit;
+            }
+
+            $redirectTarget = cenlearn_base_url() . '/?kicked=1';
+            if (!headers_sent()) {
+                header('Location: ' . $redirectTarget);
+            } else {
+                echo "<script>window.location.href='" . htmlspecialchars($redirectTarget, ENT_QUOTES) . "';</script>";
+            }
             exit;
+        }
+
+        // Initialize session token if currently empty on this active device
+        if(empty($token) && empty($dbToken)){
+            $newToken = bin2hex(random_bytes(32));
+            $conn->query("UPDATE users SET session_token='$newToken' WHERE user_code='$uc'");
+            $_SESSION['user']['session_token'] = $newToken;
+            $token = $newToken;
+        }
+
+        // Rolling cookie refresh on this device (30 days persistent)
+        if (ini_get('session.use_cookies') && !headers_sent()) {
+            $p = session_get_cookie_params();
+            $lifetime = 2592000;
+            setcookie(session_name(), session_id(), time() + $lifetime, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
         }
 
         // Keep role, department, and metadata 100% in sync with database in real time
@@ -108,7 +146,7 @@ if (php_sapi_name() !== 'cli' && !headers_sent()) {
         if (stripos($buffer, '</body>') !== false && stripos($buffer, 'cenlearn-network.js') === false) {
             $prefix = cenlearn_base_url() . '/';
             $injection = "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
-                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.5" defer></script>' . "\n";
+                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.6" defer></script>' . "\n";
             return str_ireplace('</body>', $injection . '</body>', $buffer);
         }
         return $buffer;

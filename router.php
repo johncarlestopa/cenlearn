@@ -94,7 +94,8 @@ $rootRoutes = [
     'index'            => 'system/index.php',
     'login'            => 'system/index.php',
     'logout'           => 'system/logout.php',
-    'proxy'            => 'system/proxy.php'
+    'proxy'            => 'system/proxy.php',
+    'session_check'    => 'system/includes/session_check.php'
 ];
 
 if (isset($rootRoutes[$cleanPath])) {

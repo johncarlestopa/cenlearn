@@ -20,10 +20,13 @@ if (!function_exists('cenlearn_configure_session')) {
         if (session_status() !== PHP_SESSION_NONE) {
             return;
         }
+        $lifetime = 2592000; // 30 days persistent login on current device
+        @ini_set('session.gc_maxlifetime', (string)$lifetime);
+        @ini_set('session.cookie_lifetime', (string)$lifetime);
         $secure = cenlearn_is_https();
         if (PHP_VERSION_ID >= 70300) {
             session_set_cookie_params([
-                'lifetime' => 0,
+                'lifetime' => $lifetime,
                 'path'     => '/',
                 'domain'   => '',
                 'secure'   => $secure,
@@ -31,7 +34,7 @@ if (!function_exists('cenlearn_configure_session')) {
                 'samesite' => 'Lax',
             ]);
         } else {
-            session_set_cookie_params(0, '/; samesite=Lax', '', $secure, true);
+            session_set_cookie_params($lifetime, '/; samesite=Lax', '', $secure, true);
         }
     }
 }
@@ -41,6 +44,12 @@ if (!function_exists('cenlearn_start_session')) {
         cenlearn_configure_session();
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
+        }
+        // Rolling cookie refresh on this device (30 days)
+        if (session_status() === PHP_SESSION_ACTIVE && ini_get('session.use_cookies') && !headers_sent()) {
+            $p = session_get_cookie_params();
+            $lifetime = 2592000;
+            setcookie(session_name(), session_id(), time() + $lifetime, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
         }
     }
 }

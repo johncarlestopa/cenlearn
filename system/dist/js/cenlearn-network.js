@@ -48,6 +48,7 @@
       this.bindNetworkEvents();
       this.setupResponsiveResize();
       this.setupSmartPrefetch();
+      this.setupSingleDeviceMonitor();
       this.startAutoSpeedMode();
     },
 
@@ -860,6 +861,60 @@
       $(document).ready(function () {
         onWindowResize();
       });
+    },
+
+    // ── 11. Single-Device Live Enforcement Monitor ───────────────────────────
+    setupSingleDeviceMonitor: function () {
+      var self = this;
+      var lastCheck = 0;
+      var checkUrl = this.assetPrefix + 'session_check';
+
+      function verifyActiveDevice() {
+        if (!navigator.onLine) return;
+        var now = Date.now();
+        // Throttle check to at most once every 10 seconds
+        if (now - lastCheck < 10000) return;
+        lastCheck = now;
+
+        // Skip check if on unauthenticated login page
+        if ($('#txtUserName').length > 0 || window.location.pathname.indexOf('/index') !== -1) {
+          return;
+        }
+
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', checkUrl + (checkUrl.indexOf('?') === -1 ? '?' : '&') + '_t=' + now, true);
+          xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+          xhr.timeout = 4500;
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+              if (xhr.status === 200 || xhr.status === 401) {
+                try {
+                  var res = JSON.parse(xhr.responseText);
+                  if (res && res.kicked) {
+                    // Another device has logged in! Immediately log out this device
+                    window.location.href = res.redirect || (self.assetPrefix + '?kicked=1');
+                  }
+                } catch (err) {}
+              }
+            }
+          };
+          xhr.send();
+        } catch (e) {}
+      }
+
+      // Check immediately when user switches back to this tab/window
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+          verifyActiveDevice();
+        }
+      });
+      window.addEventListener('focus', function () {
+        verifyActiveDevice();
+      });
+
+      // Background periodic check every 25 seconds
+      setInterval(verifyActiveDevice, 25000);
     }
   };
 
