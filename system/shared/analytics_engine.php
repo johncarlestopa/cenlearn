@@ -187,7 +187,7 @@ function _is_ml_service_online(): bool {
         if (($host === '127.0.0.1' || $host === 'localhost') && PHP_OS_FAMILY === 'Windows') {
             $pyScript = realpath(__DIR__ . '/../../ml_api/app.py');
             if ($pyScript && file_exists($pyScript)) {
-                @pclose(@popen("start /B python \"" . $pyScript . "\"", "r"));
+                @pclose(@popen('start "" /B python "' . $pyScript . '"', "r"));
                 usleep(400000); // 400ms grace period for Flask initialization
                 $fp = @fsockopen($host, $port, $errno, $errstr, 0.2);
                 if ($fp) {
@@ -2481,11 +2481,37 @@ function cenlearn_get_study_plan_history($conn, $student_code): array {
     ");
     $list = [];
     if ($res) {
+        // Cache valid quiz IDs for quick existence lookup
+        $validQuizIds = [];
+        $vqQ = $conn->query("SELECT id FROM quizzes");
+        if ($vqQ) {
+            while ($vq = $vqQ->fetch_assoc()) {
+                $validQuizIds[intval($vq['id'])] = true;
+            }
+        }
+
         while ($r = $res->fetch_assoc()) {
             $tJson = json_decode($r['topic_plans_json'] ?: '[]', true);
             $items = isset($tJson['items']) ? $tJson['items'] : (is_array($tJson) ? $tJson : []);
+            
+            // Automatically erase study plan recommendation items if their quiz was erased by the teacher
+            $validItems = [];
+            foreach ($items as $item) {
+                $qId = intval($item['quiz_id'] ?? 0);
+                if ($qId > 0 && !isset($validQuizIds[$qId])) {
+                    // Associated quiz was deleted; automatically omit this recommendation
+                    continue;
+                }
+                $validItems[] = $item;
+            }
+            if (empty($validItems) && !empty($items)) {
+                // All recommendations in this snapshot belong to erased quizzes; purge record
+                $conn->query("DELETE FROM student_study_plan_history WHERE id = " . intval($r['id']));
+                continue;
+            }
+
             $quote = $tJson['quote'] ?? null;
-            $r['topic_items'] = $items;
+            $r['topic_items'] = $validItems;
             $r['quote']       = $quote;
             $r['recs']        = json_decode($r['recommendations_json'] ?: '[]', true) ?: [];
             $list[] = $r;
@@ -2752,6 +2778,96 @@ function cenlearn_why_low_text(array $missed, float $score, string $quizTitle, ?
     }
     return $why;
 }
+
+/**
+ * Format evidence basis or recommendation reason into a clean, properly aligned numbered layout.
+ * Detects numbered questions (1), 2), 3) or 1., 2., 3.) and formats each into its own card with
+ * circular number badges, bold question title, and indented diagnosis feedback.
+ */
+function cenlearn_format_evidence_basis(string $rawText, string $title = 'Evidence Basis'): string {
+    $text = trim($rawText);
+    if ($text === '') {
+        return '<div style="line-height:1.45;"><strong>' . htmlspecialchars($title) . ':</strong> Based on authentic student quiz performance.</div>';
+    }
+
+    // 1. Separate trailing instruction / action note if present
+    $trailNote = '';
+    $body = $text;
+    if (preg_match('/\s+((?:Review the module|Your teacher has not linked|Retake after reviewing|No retake plan)\b.*)$/i', $text, $matches, PREG_OFFSET_CAPTURE)) {
+        $trailNote = trim($matches[1][0]);
+        $body = trim(substr($text, 0, $matches[0][1]));
+    }
+
+    $items = [];
+
+    // Pattern A: Numbered questions: 1) or 1.
+    if (preg_match('/(?:^|\s+)\d+[\.\)]\s+/', $body)) {
+        $parts = preg_split('/(?:^|\s+)(\d+[\.\)])\s+/', $body, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+        for ($i = 0; $i < count($parts); $i += 2) {
+            $num = trim($parts[$i], ".) \t\n\r");
+            $content = trim($parts[$i + 1] ?? '');
+            if ($content === '') continue;
+
+            $qSplit = preg_split('/(?=\b(?:You answered|You left this blank|You selected)\b)/i', $content, 2);
+            $qText = trim($qSplit[0] ?? $content);
+            $ansText = trim($qSplit[1] ?? '');
+            $items[] = ['num' => $num, 'question' => $qText, 'feedback' => $ansText];
+        }
+    }
+    // Pattern B: Missed "..." format
+    elseif (stripos($body, 'Missed "') !== false || stripos($body, "Missed '") !== false) {
+        $mParts = preg_split('#(?:^|\s+)Missed\s+["\']#i', $body);
+        $idx = 1;
+        foreach ($mParts as $p) {
+            $p = trim($p);
+            if ($p === '') continue;
+            $qSplit = preg_split('#["\']\.\s*#', $p, 2);
+            $qText = trim($qSplit[0] ?? $p);
+            $ansText = trim($qSplit[1] ?? '');
+            $items[] = ['num' => (string)$idx, 'question' => $qText, 'feedback' => $ansText];
+            $idx++;
+        }
+    }
+
+    // If no numbered/missed questions detected, return safe escaped text
+    if (empty($items)) {
+        return '<div style="line-height:1.45;"><strong>' . htmlspecialchars($title) . ':</strong> ' . htmlspecialchars($text) . '</div>';
+    }
+
+    // Render structured aligned questions
+    $html = '<div style="font-weight:700;color:#1e293b;margin-bottom:8px;display:flex;align-items:center;gap:6px;">'
+          . '<i class="fa fa-list-ol" style="color:#2563eb;"></i> <span>' . htmlspecialchars($title) . ':</span>'
+          . '</div>';
+
+    $html .= '<div style="display:flex;flex-direction:column;gap:8px;">';
+    foreach ($items as $it) {
+        $qEsc = htmlspecialchars($it['question']);
+        $fbEsc = htmlspecialchars($it['feedback']);
+        $numEsc = htmlspecialchars($it['num']);
+
+        $html .= '<div style="background:#ffffff;border:1px solid #e2e8f0;border-left:3px solid #3b82f6;border-radius:8px;padding:8px 12px;">'
+              . '  <div style="font-weight:700;color:#0f172a;font-size:12px;margin-bottom:3px;display:flex;align-items:baseline;gap:6px;">'
+              . '    <span style="display:inline-flex;align-items:center;justify-content:center;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:10.5px;min-width:20px;height:20px;border-radius:50%;border:1px solid #bfdbfe;flex-shrink:0;">' . $numEsc . '</span>'
+              . '    <span>' . $qEsc . '</span>'
+              . '  </div>';
+
+        if ($fbEsc !== '') {
+            $html .= '  <div style="color:#475569;font-size:11.5px;line-height:1.45;padding-left:26px;">' . $fbEsc . '</div>';
+        }
+        $html .= '</div>';
+    }
+    $html .= '</div>';
+
+    if ($trailNote !== '') {
+        $html .= '<div style="margin-top:8px;padding:6px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:11.5px;color:#166534;display:flex;align-items:center;gap:6px;">'
+              . '  <i class="fa fa-info-circle" style="color:#16a34a;"></i>'
+              . '  <span>' . htmlspecialchars($trailNote) . '</span>'
+              . '</div>';
+    }
+
+    return $html;
+}
+
 
 function cenlearn_fetch_class_module($conn, $module_id, $class_id): ?array {
     $mid = intval($module_id);
@@ -3169,6 +3285,8 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
         if (!isset($planData['ml_used'])) {
             $planData['ml_used'] = $hasMlSchedule;
             $planData['ml_contribution_pct'] = $hasMlSchedule ? 50.0 : 0.0;
+        } else if (!empty($planData['ml_used']) && (!isset($planData['ml_contribution_pct']) || floatval($planData['ml_contribution_pct']) <= 0)) {
+            $planData['ml_contribution_pct'] = 50.0;
         }
     }
 
@@ -3313,7 +3431,7 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
     // Check if active plan exists
     $activeQ = $conn->query("
         SELECT id, baseline_score, target_score, learning_need, priority, status,
-               model_version, model_confidence, recommended_hours, recommended_days
+               model_version, model_confidence, recommended_hours, recommended_days, quiz_id
         FROM study_plan_records
         WHERE student_code = '$uc' AND class_id = $cid AND topic_name = '$topicEsc'
           AND status IN ('NOT_STARTED', 'IN_PROGRESS')
@@ -3323,16 +3441,43 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
     if ($activeQ && $activeQ->num_rows > 0) {
         $existingPlan = $activeQ->fetch_assoc();
         $planRecordId = intval($existingPlan['id']);
+        
+        // If the underlying quiz was erased by the teacher, automatically erase this active study plan
+        $planQuizId = intval($existingPlan['quiz_id'] ?? 0);
+        $hasErasedQuiz = false;
+        if ($planQuizId > 0) {
+            $qChk = $conn->query("SELECT id FROM quizzes WHERE id = $planQuizId LIMIT 1");
+            if (!$qChk || $qChk->num_rows === 0) $hasErasedQuiz = true;
+        }
+        if (!$hasErasedQuiz) {
+            $actChk = $conn->query("SELECT id FROM study_plan_activities WHERE study_plan_id = $planRecordId AND quiz_id IS NOT NULL AND quiz_id NOT IN (SELECT id FROM quizzes) LIMIT 1");
+            if ($actChk && $actChk->num_rows > 0) $hasErasedQuiz = true;
+        }
+        if ($hasErasedQuiz) {
+            $conn->query("DELETE FROM study_plan_activities WHERE study_plan_id = $planRecordId");
+            $conn->query("DELETE FROM study_plan_outcomes WHERE study_plan_id = $planRecordId");
+            $conn->query("DELETE FROM teacher_study_recommendations WHERE study_plan_id = $planRecordId");
+            $conn->query("DELETE FROM study_plan_records WHERE id = $planRecordId");
+            $planRecordId = null;
+            $activeQ = false;
+        }
+    }
+    if ($planRecordId) {
         $existingVer = strtolower(trim((string)($existingPlan['model_version'] ?? '')));
         if ($existingVer !== '' && $existingVer !== 'quiz-diagnosis') {
             $planData['ml_used'] = true;
-            $planData['ml_contribution_pct'] = 50.0;
+            $planData['ml_contribution_pct'] = isset($planData['ml_contribution_pct']) && floatval($planData['ml_contribution_pct']) > 0 ? floatval($planData['ml_contribution_pct']) : 50.0;
             $planData['schedule_source'] = 'ml';
             $planData['model_version'] = $existingPlan['model_version'];
             if (!empty($existingPlan['model_confidence'])) {
                 $confVal = floatval($existingPlan['model_confidence']);
                 $planData['model_confidence'] = $confVal <= 1.0 ? round($confVal * 100, 1) : round($confVal, 1);
             }
+        } elseif (!empty($planData['ml_used'])) {
+            // ML model generated fresh prediction; sync existing record's model metadata
+            $mVer = $conn->real_escape_string($planData['model_version'] ?? 'v3.0-schedule');
+            $mConf = floatval($planData['model_confidence'] ?? 83.3);
+            $conn->query("UPDATE study_plan_records SET model_version = '$mVer', model_confidence = $mConf WHERE id = $planRecordId");
         }
         $freshSteps = $planData['day_by_day_plan'] ?? [];
 
@@ -3442,17 +3587,18 @@ function cenlearn_get_ai_study_plan($conn, $class_id, $student_code, $target_top
         $mVer = $conn->real_escape_string($planData['model_version'] ?? 'v2.0-adaptive');
         $mConf = floatval($planData['model_confidence'] ?? 85.0);
 
+        $sourceQuizIdSql = !empty($sourceQuizId) ? intval($sourceQuizId) : (!empty($quiz_id) ? intval($quiz_id) : "NULL");
         $conn->query("
             INSERT INTO study_plan_records (
                 student_code, class_id, topic_name, baseline_score, target_score,
                 learning_need, priority, recommended_hours, recommended_days,
                 learning_objective, reason, model_version, model_confidence,
-                status, created_at
+                quiz_id, status, created_at
             ) VALUES (
                 '$uc', $cid, '$topicEsc', $bScore, $tScore,
                 '$pNeed', '$pPri', $pHrs, $pDays,
                 '$pObj', '$pReas', '$mVer', $mConf,
-                'NOT_STARTED', NOW()
+                $sourceQuizIdSql, 'NOT_STARTED', NOW()
             )
         ");
         $planRecordId = $conn->insert_id;
@@ -3683,8 +3829,14 @@ function cenlearn_get_student_multi_class_recommendations($conn, $student_code):
             $classMasterySum += $mastery;
             $totalTopicsCount++;
 
-            $topicMlUsed = !empty($plan['ml_used']);
+            $topicMlUsed = !empty($plan['ml_used']) || (!empty($plan['schedule_source']) && $plan['schedule_source'] === 'ml') || (!empty($plan['model_version']) && strtolower((string)$plan['model_version']) !== 'quiz-diagnosis');
             $topicMlPct = isset($plan['ml_contribution_pct']) ? floatval($plan['ml_contribution_pct']) : ($topicMlUsed ? 50.0 : 0.0);
+            if ($topicMlUsed && $topicMlPct <= 0.0) {
+                $topicMlPct = 50.0;
+            }
+            if ($topicMlPct > 0.0) {
+                $topicMlUsed = true;
+            }
             $topicConf = (isset($plan['model_confidence']) && $plan['model_confidence'] !== null && $plan['model_confidence'] !== '') ? floatval($plan['model_confidence']) : null;
             if ($topicConf !== null && $topicConf <= 1.0) {
                 $topicConf = round($topicConf * 100, 1);

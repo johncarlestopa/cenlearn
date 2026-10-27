@@ -1367,10 +1367,14 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
 <aside class="t-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
+  <div class="sb-brand" style="padding:18px 16px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:block;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="sb-logo" style="width:38px;height:38px;border-radius:50%;background:transparent !important;box-shadow:none !important;border:none !important;outline:none !important;padding:0 !important;margin:0 !important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png?v=3.5" alt="CenLearn Logo" style="width:100%;height:100%;max-width:38px;max-height:38px;object-fit:contain;border-radius:50%;display:block;background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;">
+      </div>
+      <h2 style="margin:0;font-size:20px;font-weight:800;color:#fff;line-height:1;letter-spacing:-0.3px;">Cen<span style="color:#2ee59d;">Learn</span></h2>
+    </div>
+    <p style="margin:8px 0 0;font-size:10px;color:rgba(255,255,255,0.45);letter-spacing:0.5px;text-transform:uppercase;">Learning Management System</p>
   </div>
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
@@ -1576,8 +1580,8 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
           <button class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#fef2f2;border:1px solid #fecaca;color:#ef4444;cursor:pointer;" onclick="deleteFolder(<?php echo $current_folder_id; ?>)">
             <i class="fa fa-trash"></i>
           </button>
-          <?php endif; ?>
           <button class="btn-green-action" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
+          <?php endif; ?>
           <a href="class_view?id=<?php echo $class_id;?>&tab=materials" class="btn btn-default btn-xs" style="border-radius:6px;font-size:11.5px;font-weight:700;padding:5px 12px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;color:#475569;display:inline-flex;align-items:center;gap:4px;">
             <i class="fa fa-arrow-left"></i> All Materials
           </a>
@@ -1589,10 +1593,12 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-empty-box">
         <div class="cv-empty-circle"><i class="fa fa-cloud-upload"></i></div>
         <h3 class="cv-empty-title">No files in this folder</h3>
-        <p class="cv-empty-sub">Upload presentation slides or learning modules to get started.</p>
+        <p class="cv-empty-sub"><?php echo $isTeacher ? 'Upload presentation slides or learning modules to get started.' : 'No materials have been uploaded to this folder yet.'; ?></p>
+        <?php if($isTeacher): ?>
         <div>
           <button class="btn-green-action" onclick="openUploadModal(<?php echo $current_folder_id; ?>)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
         </div>
+        <?php endif; ?>
       </div>
       <?php else: ?>
       <div class="mod-grid">
@@ -1646,8 +1652,10 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
           <h2>Class Materials</h2>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <?php if($isTeacher): ?>
           <button class="btn-green-action" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
           <button class="btn-green-action" onclick="openUploadModal(0)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
+          <?php endif; ?>
           <span class="badge-file-count"><?php echo $totalClassFiles; ?> file<?php echo $totalClassFiles !== 1 ? 's' : ''; ?></span>
         </div>
       </div>
@@ -1657,11 +1665,13 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
       <div class="cv-empty-box">
         <div class="cv-empty-circle"><i class="fa fa-cloud-upload"></i></div>
         <h3 class="cv-empty-title">No materials yet</h3>
-        <p class="cv-empty-sub">Create a folder or upload your first module to get started.</p>
+        <p class="cv-empty-sub"><?php echo $isTeacher ? 'Create a folder or upload your first module to get started.' : 'Your instructor has not uploaded materials yet.'; ?></p>
+        <?php if($isTeacher): ?>
         <div style="display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
           <button class="btn-green-action" onclick="openCreateFolderModal()"><i class="fa fa-folder"></i> + New Folder</button>
           <button class="btn-green-action" onclick="openUploadModal(0)"><i class="fa fa-cloud-upload"></i> Upload Module</button>
         </div>
+        <?php endif; ?>
       </div>
       <?php else: ?>
 
@@ -2352,6 +2362,7 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   <?php endif; ?>
 </div><!-- /.cl-main -->
 
+<?php if($isTeacher): ?>
 <!-- ═══════════ UPLOAD MODULE MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="uplModal">
   <div class="cv-modal" style="max-width:500px;">
@@ -2420,7 +2431,6 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
   </div>
 </div>
 
-<?php if($isTeacher): ?>
 <!-- ═══════════ EDIT FOLDER MODAL ═══════════ -->
 <div class="cv-modal-overlay" id="editFolderModal">
   <div class="cv-modal" style="max-width:500px;">
@@ -3021,60 +3031,94 @@ Essay: (teacher grades)</pre>
 </div>
 
 <!-- ═══════════ SCHEDULE ONLINE CLASS SESSION MODAL ═══════════ -->
-<div class="cv-modal-overlay" id="newOnlineSessionModal" style="z-index:99999;">
-  <div class="cv-modal" style="max-width:520px;">
-    <div class="cv-modal-head" style="background:linear-gradient(135deg,#059669,#10b981);">
-      <h4 style="color:#fff;margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;">
-        <i class="fa fa-video-camera"></i> Schedule Online Class Session
+<div class="cv-modal-overlay" id="newOnlineSessionModal" style="z-index:99999;background:rgba(0,0,0,0.72);backdrop-filter:blur(6px);">
+  <div class="cv-modal" style="max-width:480px;background:#0d131f !important;border:1.5px solid #1e293b !important;border-radius:18px !important;box-shadow:0 25px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06) !important;overflow:hidden;padding:0;color:#f8fafc;">
+    <div class="cv-modal-head" style="padding:18px 24px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;background:transparent;">
+      <h4 style="margin:0;font-size:17px;font-weight:700;color:#ffffff;display:flex;align-items:center;gap:9px;letter-spacing:-0.2px;">
+        <i class="fa fa-calendar-plus-o" style="color:#10b981;font-size:17px;"></i> Schedule Online Class
       </h4>
-      <button class="cv-modal-x" onclick="closeModal('newOnlineSessionModal')">&times;</button>
+      <button type="button" class="cv-modal-x" onclick="closeModal('newOnlineSessionModal')" style="width:30px;height:30px;border-radius:8px;background:#1e293b;border:1px solid rgba(255,255,255,0.08);color:#94a3b8;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;line-height:1;transition:all .15s;" onmouseover="this.style.background='#334155';this.style.color='#fff';" onmouseout="this.style.background='#1e293b';this.style.color='#94a3b8';">&times;</button>
     </div>
-    <div class="cv-modal-body" style="padding:22px;background:#f8fafc;">
+    <div class="cv-modal-body" style="padding:20px 24px;background:#0d131f;">
       <div id="newSessionAlert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:12.5px;font-weight:600;"></div>
+      <input type="hidden" id="newSessTitle" value="">
 
-      <div class="cv-field" style="margin-bottom:14px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
-          <i class="fa fa-tag" style="color:#10b981;"></i> Session Title (Optional)
-        </label>
-        <input type="text" id="newSessTitle" class="form-control" placeholder="e.g. Online Class & Discussion" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <!-- Date & Time split row -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
         <div class="cv-field" style="margin-bottom:0;">
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
-            <i class="fa fa-calendar" style="color:#10b981;"></i> Date <span style="color:#ef4444;">*</span>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#94a3b8;font-weight:600;margin-bottom:7px;">
+            <i class="fa fa-calendar" style="color:#10b981;font-size:12px;"></i> Scheduled Date <span style="color:#ef4444;font-weight:bold;">*</span>
           </label>
-          <input type="date" id="newSessDate" required class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+          <input type="date" id="newSessDate" required style="width:100%;box-sizing:border-box;padding:11px 13px;background:#131c2d;border:1.5px solid #233044;border-radius:10px;font-size:13.5px;color:#f8fafc;font-family:inherit;font-weight:600;outline:none;color-scheme:dark;transition:border-color .2s;" onfocus="this.style.borderColor='#10b981';" onblur="this.style.borderColor='#233044';">
         </div>
         <div class="cv-field" style="margin-bottom:0;">
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
-            <i class="fa fa-clock-o" style="color:#10b981;"></i> Time <span style="color:#ef4444;">*</span>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#94a3b8;font-weight:600;margin-bottom:7px;">
+            <i class="fa fa-clock-o" style="color:#10b981;font-size:12px;"></i> Scheduled Time <span style="color:#ef4444;font-weight:bold;">*</span>
           </label>
-          <input type="time" id="newSessTime" required class="form-control" style="border-radius:8px;font-size:13px;padding:9px 12px;border:1.5px solid #cbd5e1;">
+          <input type="time" id="newSessTime" required style="width:100%;box-sizing:border-box;padding:11px 13px;background:#131c2d;border:1.5px solid #233044;border-radius:10px;font-size:13.5px;color:#f8fafc;font-family:inherit;font-weight:600;outline:none;color-scheme:dark;transition:border-color .2s;" onfocus="this.style.borderColor='#10b981';" onblur="this.style.borderColor='#233044';">
         </div>
       </div>
 
-      <div class="cv-field" style="margin-bottom:14px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
-          <i class="fa fa-book" style="color:#10b981;"></i> Class Record Term
+      <!-- Attendance Percentage Criteria Card -->
+      <div style="background:#101726;border:1.5px solid #1e2a3c;border-radius:12px;padding:14px 16px;margin-bottom:16px;box-sizing:border-box;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:#f1f5f9;font-weight:700;">
+            <i class="fa fa-percent" style="color:#10b981;font-size:11.5px;"></i> Attendance Percentage Criteria
+          </label>
+          <span style="font-size:11px;color:#64748b;font-weight:500;">Based on % time in class</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;">
+          <div>
+            <label style="font-size:11.5px;color:#34d399;font-weight:700;display:flex;align-items:center;gap:5px;margin-bottom:5px;">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981;"></span> Present Threshold
+            </label>
+            <div style="position:relative;">
+              <input type="number" id="newSessPresentThresh" value="70" min="1" max="100" style="width:100%;box-sizing:border-box;padding:9px 28px 9px 12px;background:#141e2e;border:1.5px solid rgba(16,185,129,0.35);border-radius:8px;font-size:14px;color:#f8fafc;font-weight:700;outline:none;font-family:inherit;" oninput="updateNewThreshPreview()">
+              <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#94a3b8;font-weight:700;pointer-events:none;">%</span>
+            </div>
+            <span style="font-size:10px;color:#64748b;display:block;margin-top:4px;">Marked Present if &ge; this %</span>
+          </div>
+
+          <div>
+            <label style="font-size:11.5px;color:#fbbf24;font-weight:700;display:flex;align-items:center;gap:5px;margin-bottom:5px;">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;"></span> Late Threshold
+            </label>
+            <div style="position:relative;">
+              <input type="number" id="newSessLateThresh" value="30" min="0" max="99" style="width:100%;box-sizing:border-box;padding:9px 28px 9px 12px;background:#141e2e;border:1.5px solid rgba(245,158,11,0.35);border-radius:8px;font-size:14px;color:#f8fafc;font-weight:700;outline:none;font-family:inherit;" oninput="updateNewThreshPreview()">
+              <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#94a3b8;font-weight:700;pointer-events:none;">%</span>
+            </div>
+            <span style="font-size:10px;color:#64748b;display:block;margin-top:4px;">Marked Late if &ge; this %</span>
+          </div>
+        </div>
+
+        <div id="newThreshSummary" style="font-size:11px;color:#cbd5e1;background:#0b1019;padding:8px 12px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border:1px dashed #243042;">
+          <span><strong style="color:#34d399;">● Present:</strong> &ge; <span id="lblNewPresentThresh">70</span>%</span>
+          <span><strong style="color:#fbbf24;">● Late:</strong> <span id="lblNewLateThresh">30</span>% &ndash; <span id="lblNewLateMaxThresh">69</span>%</span>
+          <span><strong style="color:#f87171;">● Absent:</strong> &lt; <span id="lblNewAbsentThresh">30</span>%</span>
+        </div>
+      </div>
+
+      <!-- Class Record Term -->
+      <div class="cv-field" style="margin-bottom:0;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#94a3b8;font-weight:600;margin-bottom:7px;">
+          <i class="fa fa-book" style="color:#10b981;font-size:12px;"></i> Class Record Term
         </label>
-        <select id="newSessTerm" class="form-control" style="border-radius:8px;font-size:13px;padding:8px 12px;border:1.5px solid #cbd5e1;height:42px;min-height:42px;line-height:1.5;background-color:#fff;color:#1e293b;cursor:pointer;">
-          <option value="midterm">Midterm Term</option>
-          <option value="final">Final Term</option>
-        </select>
+        <div style="position:relative;">
+          <select id="newSessTerm" style="width:100%;box-sizing:border-box;padding:11px 14px;background:#131c2d;border:1.5px solid #233044;border-radius:10px;font-size:13.5px;color:#f8fafc;font-weight:600;cursor:pointer;outline:none;height:44px;min-height:44px;line-height:1.5;appearance:none;-webkit-appearance:none;transition:border-color .2s;" onfocus="this.style.borderColor='#10b981';" onblur="this.style.borderColor='#233044';">
+            <option value="midterm" style="background:#131c2d;color:#f8fafc;">&#9201; Midterm Term</option>
+            <option value="final" style="background:#131c2d;color:#f8fafc;">&#9201; Final Term</option>
+          </select>
+          <i class="fa fa-chevron-down" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#64748b;font-size:11px;pointer-events:none;"></i>
+        </div>
       </div>
 
     </div>
-    <div class="cv-modal-foot" style="padding:14px 22px;background:#fff;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
-      <button type="button" class="btn btn-default" onclick="closeModal('newOnlineSessionModal')" style="border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;">Cancel</button>
-      <div style="display:inline-flex;gap:8px;">
-        <button type="button" class="btn-green-action" id="btnSaveOnlineSess" onclick="submitNewOnlineSession(false)" style="background:#0284c7;border-color:#0284c7;font-size:12.5px;padding:8px 16px;">
-          <i class="fa fa-calendar-check-o"></i> Save Schedule
-        </button>
-        <button type="button" class="btn-green-action" id="btnStartOnlineSessNow" onclick="submitNewOnlineSession(true)" style="font-size:12.5px;padding:8px 16px;">
-          <i class="fa fa-play"></i> Start Class Now
-        </button>
-      </div>
+    <div class="cv-modal-foot" style="padding:14px 24px 20px;border-top:1px solid rgba(255,255,255,0.06);background:#0d131f;display:flex;align-items:center;justify-content:flex-end;gap:12px;">
+      <button type="button" onclick="closeModal('newOnlineSessionModal')" style="padding:9px 20px;border-radius:8px;font-size:13px;font-weight:600;background:#1a2333;border:1px solid #2c394c;color:#94a3b8;cursor:pointer;transition:all .15s;" onmouseover="this.style.background='#253247';this.style.color='#fff';" onmouseout="this.style.background='#1a2333';this.style.color='#94a3b8';">Cancel</button>
+      <button type="button" class="btn-green-action" id="btnSaveOnlineSess" onclick="submitNewOnlineSession(false)" style="padding:9px 22px;border-radius:8px;font-size:13px;font-weight:700;background:#059669;border:none;color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-shadow:0 2px 10px rgba(5,150,105,0.3);transition:background .15s;" onmouseover="this.style.background='#047857';" onmouseout="this.style.background='#059669';">
+        <i class="fa fa-check"></i> Save Schedule
+      </button>
     </div>
   </div>
 </div>
@@ -6327,10 +6371,26 @@ function openNewOnlineSessionModal(){
   }
   $('#newSessTitle').val('');
   $('#newSessTerm').val('midterm');
+  $('#newSessPresentThresh').val(70);
+  $('#newSessLateThresh').val(30);
+  updateNewThreshPreview();
   $('#newSessionAlert').hide();
-  $('#btnSaveOnlineSess').prop('disabled', false).html('<i class="fa fa-calendar-check-o"></i> Save Schedule');
-  $('#btnStartOnlineSessNow').prop('disabled', false).html('<i class="fa fa-play"></i> Start Class Now');
+  $('#btnSaveOnlineSess').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
   openModal('newOnlineSessionModal');
+}
+
+function updateNewThreshPreview(){
+  var p = parseInt($('#newSessPresentThresh').val()) || 70;
+  var l = parseInt($('#newSessLateThresh').val()) || 30;
+  if(p > 100) p = 100;
+  if(p < 1) p = 1;
+  if(l >= p) l = Math.max(0, p - 1);
+  if(l < 0) l = 0;
+
+  $('#lblNewPresentThresh').text(p);
+  $('#lblNewLateThresh').text(l);
+  $('#lblNewLateMaxThresh').text(Math.max(0, p - 1));
+  $('#lblNewAbsentThresh').text(l);
 }
 
 function submitNewOnlineSession(startImmediately){
@@ -6338,8 +6398,8 @@ function submitNewOnlineSession(startImmediately){
   var dayVal = $('#newSessDate').val();
   var timeVal = $('#newSessTime').val();
   var term = $('#newSessTerm').val();
-  var presentThresh = 70;
-  var lateThresh = 30;
+  var presentThresh = parseInt($('#newSessPresentThresh').val()) || 70;
+  var lateThresh = parseInt($('#newSessLateThresh').val()) || 30;
 
   if(!dayVal || !timeVal){
     $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
@@ -6354,8 +6414,8 @@ function submitNewOnlineSession(startImmediately){
     title = 'Online Class: ' + d.toLocaleString('en-US', options);
   }
 
-  var postBtn = startImmediately ? $('#btnStartOnlineSessNow') : $('#btnSaveOnlineSess');
-  postBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
+  var postBtn = $('#btnSaveOnlineSess');
+  postBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Saving...');
 
   $.post(LIVE_HANDLER_URL, {
     action: 'schedule',
@@ -6375,13 +6435,13 @@ function submitNewOnlineSession(startImmediately){
         window.location.href = 'class_view?id=<?php echo $class_id; ?>&tab=online';
       }
     } else {
-      postBtn.prop('disabled', false).html(startImmediately ? '<i class="fa fa-play"></i> Start Class Now' : '<i class="fa fa-calendar-check-o"></i> Save Schedule');
+      postBtn.prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
       $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
         'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca'
       }).text((r && r.msg) || 'Failed to create online class session.').show();
     }
   }, 'json').fail(function(){
-    postBtn.prop('disabled', false).html(startImmediately ? '<i class="fa fa-play"></i> Start Class Now' : '<i class="fa fa-calendar-check-o"></i> Save Schedule');
+    postBtn.prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
     $('#newSessionAlert').removeClass('alert-success').addClass('alert-danger').css({
       'background': '#fee2e2', 'color': '#dc2626', 'border': '1px solid #fecaca'
     }).text('Network error while saving session. Please try again.').show();

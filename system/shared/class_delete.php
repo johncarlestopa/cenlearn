@@ -56,6 +56,11 @@ if($subs) while($s = $subs->fetch_assoc()){
 $conn->query("DELETE qa FROM quiz_attempts qa JOIN quizzes q ON qa.quiz_id=q.id WHERE q.class_id=$class_id");
 $conn->query("DELETE qs FROM quiz_submissions qs JOIN quizzes q ON qs.quiz_id=q.id WHERE q.class_id=$class_id");
 $conn->query("DELETE qq FROM quiz_questions qq JOIN quizzes q ON qq.quiz_id=q.id WHERE q.class_id=$class_id");
+// Delete Study Plans & Recommendations for this class
+$conn->query("DELETE FROM study_plan_activities WHERE study_plan_id IN (SELECT id FROM study_plan_records WHERE class_id=$class_id);");
+$conn->query("DELETE FROM study_plan_outcomes WHERE study_plan_id IN (SELECT id FROM study_plan_records WHERE class_id=$class_id);");
+$conn->query("DELETE FROM teacher_study_recommendations WHERE class_id=$class_id;");
+$conn->query("DELETE FROM study_plan_records WHERE class_id=$class_id;");
 $conn->query("DELETE FROM quizzes WHERE class_id=$class_id");
 
 // Assignments & Submissions

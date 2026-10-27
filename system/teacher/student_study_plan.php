@@ -233,10 +233,14 @@ $backUrl     = $classId
 <div class="cl-sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
 <aside class="td-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
+  <div class="sb-brand" style="padding:18px 16px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:block;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="sb-logo" style="width:38px;height:38px;border-radius:50%;background:transparent !important;box-shadow:none !important;border:none !important;outline:none !important;padding:0 !important;margin:0 !important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png?v=3.5" alt="CenLearn Logo" style="width:100%;height:100%;max-width:38px;max-height:38px;object-fit:contain;border-radius:50%;display:block;background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;">
+      </div>
+      <h2 style="margin:0;font-size:20px;font-weight:800;color:#fff;line-height:1;letter-spacing:-0.3px;">Cen<span style="color:#2ee59d;">Learn</span></h2>
+    </div>
+    <p style="margin:8px 0 0;font-size:10px;color:rgba(255,255,255,0.45);letter-spacing:0.5px;text-transform:uppercase;">Learning Management System</p>
   </div>
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
@@ -363,6 +367,9 @@ $backUrl     = $classId
       $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
       $mlUsed            = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
       $mlContrib         = isset($asp['ml_contribution_pct']) ? round(floatval($asp['ml_contribution_pct']), 1) : ($mlUsed ? 50.0 : 0.0);
+      if ($mlContrib > 0) {
+        $mlUsed = true;
+      }
       $mConf             = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? (floatval($asp['model_confidence']) <= 1.0 ? round(floatval($asp['model_confidence']) * 100, 1) : round(floatval($asp['model_confidence']), 1)) : null;
       $ched              = $asp['ched_alignment'] ?? null;
       $hasChed           = !empty($ched) && !empty($ched['matched']);
@@ -400,7 +407,7 @@ $backUrl     = $classId
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <?php if($mlUsed): ?>
+              <?php if($mlUsed && $mlContrib > 0): ?>
                 <span style="background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
                   Machine Learning Contribution: <?php echo $mlContrib; ?>%
                 </span>
@@ -415,17 +422,9 @@ $backUrl     = $classId
                 </span>
               <?php endif; ?>
 
-              <?php if($resSource === 'ched_verified'): ?>
-                <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
-                  Verified CHED Curriculum Matched
-                </span>
-              <?php elseif($resSource === 'class_module'): ?>
+              <?php if(!empty($asp['connected_module']) || $resSource === 'class_module'): ?>
                 <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
                   Class Module Matched
-                </span>
-              <?php else: ?>
-                <span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
-                  Fallback Resource
                 </span>
               <?php endif; ?>
             </div>
@@ -452,35 +451,9 @@ $backUrl     = $classId
           </div>
           <?php endif; ?>
 
-          <div style="font-size:12px;color:#334155;line-height:1.45;margin-bottom:6px;">
-            <strong>Evidence Basis:</strong> <?php echo htmlspecialchars($whyText); ?>
+          <div style="font-size:12px;color:#334155;line-height:1.45;">
+            <?php echo cenlearn_format_evidence_basis($whyText); ?>
           </div>
-
-          <?php if($hasChed): ?>
-          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;margin-top:6px;font-size:11.5px;color:#334155;">
-            <div style="font-weight:700;color:#1e3a8a;margin-bottom:2px;">
-              <i class="fa fa-bookmark" style="color:#2563eb;"></i> CHED Curriculum Standard: <?php echo htmlspecialchars($ched['competency_code']); ?> &mdash; <?php echo htmlspecialchars($ched['competency_title'] ?? ''); ?>
-            </div>
-            <div style="color:#475569;line-height:1.4;">
-              <strong>Learning Outcome:</strong> <?php echo htmlspecialchars($ched['learning_outcome'] ?? ''); ?>
-            </div>
-            <?php if(!empty($ched['primary_resource'])):
-              $pres = $ched['primary_resource'];
-            ?>
-            <div style="margin-top:4px;color:#0f172a;">
-              <strong>CHED Verified Resource:</strong> <?php echo htmlspecialchars($pres['resource_title'] ?? ''); ?>
-              <span style="color:#64748b;">(<?php echo htmlspecialchars($pres['provider'] ?? ''); ?>)</span>
-              <?php if(!empty($pres['recommended_practice'])): ?>
-              &bull; <em>Action: <?php echo htmlspecialchars($pres['recommended_practice']); ?></em>
-              <?php endif; ?>
-            </div>
-            <?php endif; ?>
-          </div>
-          <?php elseif(!empty($ched['fallback_note'])): ?>
-          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:11px;color:#64748b;">
-            <i class="fa fa-info-circle"></i> <?php echo htmlspecialchars($ched['fallback_note']); ?>
-          </div>
-          <?php endif; ?>
         </div>
 
         <!-- Metrics grid -->
@@ -534,44 +507,7 @@ $backUrl     = $classId
         </div>
         <?php endif; ?>
 
-        <!-- Diagnostic Quiz Weak Spot Tracker -->
-        <?php if(!empty($asp['weak_spot_analysis'])): 
-          $ws = $asp['weak_spot_analysis'];
-        ?>
-        <div style="background:#fff;border:1.5px solid #fed7aa;border-left:5px solid #f97316;border-radius:12px;padding:12px 16px;margin-bottom:14px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <div style="width:26px;height:26px;border-radius:6px;background:#ffedd5;color:#ea580c;display:flex;align-items:center;justify-content:center;font-size:12px;"><i class="fa fa-crosshairs"></i></div>
-              <span style="font-size:11px;font-weight:800;color:#9a3412;text-transform:uppercase;letter-spacing:0.5px;">Diagnostic Quiz Weak-Spot Tracker</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:10.5px;font-weight:800;background:#ffedd5;color:#c2410c;padding:2px 8px;border-radius:99px;">Current: <?php echo $ws['score']; ?>%</span>
-              <span style="font-size:10.5px;font-weight:800;background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:99px;">Target: <?php echo $ws['target']; ?>%</span>
-              <span style="font-size:10.5px;font-weight:800;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:99px;">Gap: <?php echo $ws['gap']; ?> pts</span>
-            </div>
-          </div>
-          <div style="font-size:12px;color:#334155;line-height:1.5;">
-            <?php echo htmlspecialchars($asp['why_low'] ?? $ws['summary']); ?>
-          </div>
-          <?php if(!empty($asp['missed_items'])): ?>
-          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
-            <?php foreach(array_slice($asp['missed_items'], 0, 5) as $missedItem): ?>
-            <div style="font-size:12px;color:#334155;line-height:1.45;">
-              <strong><?php echo htmlspecialchars($missedItem['question_text'] ?? 'Question'); ?></strong><br>
-              You selected <strong><?php echo htmlspecialchars($missedItem['student_choice'] ?? 'no answer'); ?></strong>.
-              Correct answer: <strong><?php echo htmlspecialchars($missedItem['correct_answer_text'] ?? ($missedItem['correct_concept'] ?? '')); ?></strong>
-            </div>
-            <?php endforeach; ?>
-          </div>
-          <?php endif; ?>
-          <?php if(!empty($ws['quiz_id'])): ?>
-          <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #fed7aa;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span style="font-size:11px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Connected Assessment: <strong><?php echo htmlspecialchars($ws['quiz_title']); ?></strong></span>
-            <a href="quiz_view?id=<?php echo $ws['quiz_id']; ?>" style="font-size:11px;font-weight:700;color:#c2410c;text-decoration:none;"><i class="fa fa-eye"></i> View Quiz Details &rarr;</a>
-          </div>
-          <?php endif; ?>
-        </div>
-        <?php endif; ?>
+
 
         <!-- ML Recommendation Steps -->
         <?php if(!empty($asp['day_by_day_plan'])): ?>

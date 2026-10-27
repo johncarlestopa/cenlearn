@@ -490,37 +490,171 @@
       });
     },
 
-    // ── 6. Smart Prefetching on Fast Connections ──────────────────────────────
+    // ── 6. High-Performance Instant Transfer Bar & Smart Prefetching ─────────
+    _transferBarEl: null,
+    _transferTimer: null,
+    _transferProgress: 0,
+    _transferLoaderTimeout: null,
+    _prefetchedUrls: {},
+
+    ensureTransferBar: function () {
+      if (this._transferBarEl || document.getElementById('cl-transfer-bar')) {
+        this._transferBarEl = this._transferBarEl || document.getElementById('cl-transfer-bar');
+        return this._transferBarEl;
+      }
+      var bar = document.createElement('div');
+      bar.id = 'cl-transfer-bar';
+      bar.className = 'cl-transfer-bar';
+      (document.body || document.documentElement).appendChild(bar);
+      this._transferBarEl = bar;
+      return bar;
+    },
+
+    startTransfer: function (targetUrl) {
+      var bar = this.ensureTransferBar();
+      if (!bar) return;
+
+      clearInterval(this._transferTimer);
+      clearTimeout(this._transferLoaderTimeout);
+
+      this._transferProgress = 18;
+      bar.style.opacity = '1';
+      bar.style.transform = 'scaleX(0.18)';
+      bar.classList.add('cl-animating');
+
+      var self = this;
+      this._transferTimer = setInterval(function () {
+        if (self._transferProgress < 75) {
+          self._transferProgress += 16;
+        } else if (self._transferProgress < 88) {
+          self._transferProgress += 2.5;
+        } else if (self._transferProgress < 95) {
+          self._transferProgress += 0.8;
+        }
+        var scale = Math.min(self._transferProgress / 100, 0.98);
+        bar.style.transform = 'scaleX(' + scale + ')';
+      }, 65);
+
+      // If the destination page or server processing takes > 160ms, show smooth floating loader
+      this._transferLoaderTimeout = setTimeout(function () {
+        self.showLoader('Loading', 9000);
+      }, 160);
+    },
+
+    finishTransfer: function () {
+      clearInterval(this._transferTimer);
+      clearTimeout(this._transferLoaderTimeout);
+
+      var bar = this._transferBarEl || document.getElementById('cl-transfer-bar');
+      if (bar) {
+        bar.style.transform = 'scaleX(1)';
+        setTimeout(function () {
+          bar.style.opacity = '0';
+          setTimeout(function () {
+            bar.style.transform = 'scaleX(0)';
+            bar.classList.remove('cl-animating');
+          }, 140);
+        }, 60);
+      }
+      this.hideLoader();
+    },
+
+    prefetchUrl: function (url) {
+      if (!url || url === '#' || url.indexOf('javascript:') === 0 || url.indexOf('logout') !== -1) return;
+      if (this.connectionInfo.saveData) return;
+      if (this._prefetchedUrls[url]) return;
+
+      // Must be internal relative or same-origin path
+      var isInternal = url.indexOf('/') === 0 || url.indexOf(window.location.origin) === 0 || !url.match(/^[a-z]+:\/\//i);
+      if (!isInternal) return;
+
+      this._prefetchedUrls[url] = true;
+
+      // 1. Browser declarative link prefetch
+      try {
+        var link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = url;
+        link.as = 'document';
+        document.head.appendChild(link);
+      } catch (e) {}
+
+      // 2. Fetch cache warm-up (low priority) on non-slow connections
+      if (window.fetch && this.tier !== 'slow') {
+        try {
+          fetch(url, { priority: 'low', credentials: 'same-origin' }).catch(function () {});
+        } catch (err) {}
+      }
+    },
+
     setupSmartPrefetch: function () {
       var self = this;
-      var prefetchTimer = null;
-      var prefetchedUrls = {};
+      var prefetchDebounce = null;
 
-      $(document).on('pointerenter mouseenter', 'a[href]', function () {
-        // Only prefetch if connection is fast and user hasn't enabled Data Saver
-        if (self.tier !== 'fast' || self.connectionInfo.saveData) return;
+      this.ensureTransferBar();
 
+      // A. Instant Prefetch on Touch/PointerDown (eliminates 100-200ms human click lag)
+      $(document).on('pointerdown touchstart mousedown', 'a[href]', function () {
         var href = $(this).attr('href');
-        if (!href || href === '#' || href.indexOf('javascript:') === 0 || href.indexOf('logout') !== -1) return;
-        if (prefetchedUrls[href]) return;
+        self.prefetchUrl(href);
+      });
 
-        // Must be internal path
-        var isInternal = href.indexOf('/') === 0 || href.indexOf(window.location.origin) === 0 || !href.match(/^[a-z]+:\/\//i);
-        if (!isInternal) return;
-
-        clearTimeout(prefetchTimer);
-        prefetchTimer = setTimeout(function () {
-          prefetchedUrls[href] = true;
-          var link = document.createElement('link');
-          link.rel = 'prefetch';
-          link.href = href;
-          link.as = 'document';
-          document.head.appendChild(link);
-        }, 140); // 140ms hover delay indicates intentional navigation intent
+      // B. Hover Prefetch with swift 60ms debounce
+      $(document).on('pointerenter mouseenter', 'a[href]', function () {
+        var href = $(this).attr('href');
+        clearTimeout(prefetchDebounce);
+        prefetchDebounce = setTimeout(function () {
+          self.prefetchUrl(href);
+        }, 60);
       });
 
       $(document).on('pointerleave mouseleave', 'a[href]', function () {
-        clearTimeout(prefetchTimer);
+        clearTimeout(prefetchDebounce);
+      });
+
+      // C. Instant Transfer feedback on link click
+      $(document).on('click', 'a[href]', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+        var $a = $(this);
+        var href = $a.attr('href');
+        var target = $a.attr('target');
+
+        if (!href || href === '#' || href.indexOf('javascript:') === 0) return;
+        if (target && target !== '_self') return;
+        if ($a.attr('download') !== undefined) return;
+        if ($a.data('toggle') || $a.data('bs-toggle')) return; // Modal or tab triggers
+
+        var isInternal = href.indexOf('/') === 0 || href.indexOf(window.location.origin) === 0 || !href.match(/^[a-z]+:\/\//i);
+        if (!isInternal) return;
+
+        // Fire instant 60fps transfer feedback
+        self.startTransfer(href);
+      });
+
+      // D. Form Submission instant transfer feedback
+      $(document).on('submit', 'form', function (e) {
+        if (e.defaultPrevented) return;
+        var target = $(this).attr('target');
+        if (target && target !== '_self') return;
+        self.startTransfer();
+      });
+
+      // E. Back/Forward Cache & Unload Recovery
+      window.addEventListener('pageshow', function () {
+        self.finishTransfer();
+      });
+
+      window.addEventListener('popstate', function () {
+        self.finishTransfer();
+      });
+
+      window.addEventListener('beforeunload', function () {
+        var bar = self._transferBarEl || document.getElementById('cl-transfer-bar');
+        if (bar) {
+          bar.style.transform = 'scaleX(0.94)';
+          bar.style.opacity = '1';
+        }
       });
     },
 
@@ -563,7 +697,7 @@
           } else {
             $btn.prop('disabled', false).html('<i class="fa fa-refresh"></i> Retry Connection');
           }
-        }, 600);
+        }, 500);
       });
     },
 
@@ -587,12 +721,18 @@
       $close.show();
 
       $overlay.css('display', 'flex');
-      setTimeout(function () {
-        $overlay.addClass('active');
-      }, 10);
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () {
+          $overlay.addClass('active');
+        });
+      } else {
+        setTimeout(function () {
+          $overlay.addClass('active');
+        }, 5);
+      }
 
       // Adaptive safety timeout: auto-hide if never explicitly dismissed
-      var limit = maxDuration || (this.tier === 'slow' ? 14000 : 8000);
+      var limit = maxDuration || (this.tier === 'slow' ? 10000 : 6000);
       this.autoHideTimeout = setTimeout(function () {
         self.hideLoader();
       }, limit);
@@ -607,7 +747,7 @@
         if (!$overlay.hasClass('active')) {
           $overlay.hide();
         }
-      }, 200);
+      }, 140);
     },
 
     showOffline: function (message) {
@@ -629,13 +769,19 @@
       $close.show();
 
       $overlay.css('display', 'flex');
-      setTimeout(function () {
-        $overlay.addClass('active');
-      }, 10);
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () {
+          $overlay.addClass('active');
+        });
+      } else {
+        setTimeout(function () {
+          $overlay.addClass('active');
+        }, 5);
+      }
 
       this.autoHideTimeout = setTimeout(function () {
         self.hideLoader();
-      }, 6000);
+      }, 5000);
     },
 
     showOnline: function (message) {
@@ -655,13 +801,19 @@
       $retry.hide();
 
       $overlay.css('display', 'flex');
-      setTimeout(function () {
-        $overlay.addClass('active');
-      }, 10);
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () {
+          $overlay.addClass('active');
+        });
+      } else {
+        setTimeout(function () {
+          $overlay.addClass('active');
+        }, 5);
+      }
 
       this.autoHideTimeout = setTimeout(function () {
         self.hideLoader();
-      }, 1200);
+      }, 900);
     },
 
     // ── 9. Online / Offline System Listeners ──────────────────────────────────
@@ -713,10 +865,12 @@
 
   // ── Global Helper Bindings ─────────────────────────────────────────────────
   window.CenNetwork = CenNetwork;
-  window.showCenLoader  = function (msg, maxDuration) { CenNetwork.showLoader(msg, maxDuration); };
-  window.hideCenLoader  = function () { CenNetwork.hideLoader(); };
-  window.showCenOffline = function (msg) { CenNetwork.showOffline(msg); };
-  window.showCenOnline  = function (msg) { CenNetwork.showOnline(msg); };
+  window.showCenLoader    = function (msg, maxDuration) { CenNetwork.showLoader(msg, maxDuration); };
+  window.hideCenLoader    = function () { CenNetwork.hideLoader(); };
+  window.startCenTransfer = function (url) { CenNetwork.startTransfer(url); };
+  window.finishCenTransfer = function () { CenNetwork.finishTransfer(); };
+  window.showCenOffline   = function (msg) { CenNetwork.showOffline(msg); };
+  window.showCenOnline    = function (msg) { CenNetwork.showOnline(msg); };
 
   // Auto-initialize on DOM ready
   if (document.readyState === 'loading') {

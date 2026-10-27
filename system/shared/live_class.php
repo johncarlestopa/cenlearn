@@ -2031,10 +2031,14 @@ $iceServersJson = json_encode($iceServers);
   $initials = strtoupper(substr($user['first_name'],0,1).substr($user['last_name'],0,1));
 ?>
 <aside class="t-sidebar" id="sidebar">
-  <div class="sb-brand">
-    <div class="sb-logo" style="background:transparent;box-shadow:none;"><img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png" alt="CenLearn Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;display:block;"></div>
-    <h2>Cen<span>Learn</span></h2>
-    <p>Learning Management System</p>
+  <div class="sb-brand" style="padding:18px 16px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:block;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="sb-logo" style="width:38px;height:38px;border-radius:50%;background:transparent !important;box-shadow:none !important;border:none !important;outline:none !important;padding:0 !important;margin:0 !important;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="<?php echo cenlearn_base_url(); ?>/dist/img/cenlearn_logo.png?v=3.5" alt="CenLearn Logo" style="width:100%;height:100%;max-width:38px;max-height:38px;object-fit:contain;border-radius:50%;display:block;background:transparent !important;border:none !important;outline:none !important;box-shadow:none !important;">
+      </div>
+      <h2 style="margin:0;font-size:20px;font-weight:800;color:#fff;line-height:1;letter-spacing:-0.3px;">Cen<span style="color:#2ee59d;">Learn</span></h2>
+    </div>
+    <p style="margin:8px 0 0;font-size:10px;color:rgba(255,255,255,0.45);letter-spacing:0.5px;text-transform:uppercase;">Learning Management System</p>
   </div>
   <nav class="sb-nav">
     <div class="sb-section">Teacher Menu</div>
@@ -2584,8 +2588,8 @@ $iceServersJson = json_encode($iceServers);
           Class Record Term
         </label>
         <select id="sessTerm" style="width:100%;padding:10px 12px;border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;font-family:inherit;background:#1e293b;color:#f1f5f9;cursor:pointer;outline:none;height:42px;min-height:42px;line-height:1.5;">
-          <option value="midterm">Midterm Term</option>
-          <option value="final">Final Term</option>
+          <option value="midterm">&#9201; Midterm Term</option>
+          <option value="final">&#9201; Final Term</option>
         </select>
       </div>
       <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>

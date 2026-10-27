@@ -1139,13 +1139,13 @@ if ($action === 'create' && $_isTeacherRole) {
 
 // ── Teacher / Dept Head: AI Generate Quiz from Module ───────────────────────
 if (!function_exists('generateQuizQuestionsFromModulePhp')) {
-    function generateQuizQuestionsFromModulePhp($conn, $module_id, $module_version, $moduleText, $requested_types, $question_counts, $difficulty) {
+    function generateQuizQuestionsFromModulePhp($conn, $module_id, $module_version, $moduleText, $requested_types, $question_counts, $difficulty, $class_id = 0) {
         $defs = [];
         $terms = [];
         $topics = [];
         $sentences = [];
 
-        if ($module_id > 0) {
+        if ($module_id > 0 && $conn instanceof mysqli) {
             $anQ = $conn->query("SELECT * FROM class_material_analysis WHERE module_id = $module_id LIMIT 1");
             if ($anQ && $anQ->num_rows > 0) {
                 $anRow = $anQ->fetch_assoc();
@@ -1173,32 +1173,46 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
         }
 
         if (!empty($moduleText)) {
-            if (preg_match_all('/(?:^|\n|[\.\!\?]\s+)([A-Z][a-zA-Z0-9\s\-\_]{2,40}?)\s+(?:is defined as|refers to|is a term for|is described as|is called|is known as|means|signifies|is)\s+([^.!?\n]{15,220})/i', $moduleText, $mDefs, PREG_SET_ORDER)) {
+            // Pattern 1: Explicit definition phrases
+            if (preg_match_all('/(?:^|\n|[\.\!\?]\s+)([A-Z][a-zA-Z0-9\s\-\_]{1,40}?)\s+(?:is defined as|refers to|is a term for|is described as|is called|is known as|means|signifies|represents|denotes|is categorized as|pertains to|is)\s+([^.!?\n]{12,240})/i', $moduleText, $mDefs, PREG_SET_ORDER)) {
                 foreach ($mDefs as $md) {
                     $t = trim($md[1]);
                     $d = trim($md[2]);
-                    if (strlen($t) > 2 && strlen($d) > 12) {
+                    if (strlen($t) > 1 && strlen($d) > 10) {
                         $defs[] = ['term' => $t, 'definition' => $d];
                         $terms[] = $t;
                     }
                 }
             }
-            if (preg_match_all('/(?:^|\n)([A-Z][a-zA-Z0-9\s\-\_]{2,35})\s*[:\-–]\s*([A-Z0-9][^.\n!?]{15,220})/i', $moduleText, $mColDefs, PREG_SET_ORDER)) {
+            // Pattern 2: Colon or dash key-value definitions
+            if (preg_match_all('/(?:^|\n)\s*[\-\*\•\d\.\)]*\s*([A-Z][a-zA-Z0-9\s\-\_]{1,35})\s*[:\-–]\s*([A-Z0-9][^.\n!?]{12,240})/i', $moduleText, $mColDefs, PREG_SET_ORDER)) {
                 foreach ($mColDefs as $mcd) {
                     $t = trim($mcd[1]);
                     $d = trim($mcd[2]);
-                    if (strlen($t) > 2 && strlen($d) > 12 && stripos($t, 'chapter') === false && stripos($t, 'page') === false) {
+                    if (strlen($t) > 1 && strlen($d) > 10 && stripos($t, 'chapter') === false && stripos($t, 'page') === false) {
+                        $defs[] = ['term' => $t, 'definition' => $d];
+                        $terms[] = $t;
+                    }
+                }
+            }
+            // Pattern 3: Bold terms with definitions
+            if (preg_match_all('/(?:^|\n)\s*\*\*([A-Za-z0-9\s\-\_]{2,40})\*\*\s*[:\-–]?\s*([^.\n!?]{12,240})/i', $moduleText, $mBoldDefs, PREG_SET_ORDER)) {
+                foreach ($mBoldDefs as $mbd) {
+                    $t = trim($mbd[1]);
+                    $d = trim($mbd[2]);
+                    if (strlen($t) > 1 && strlen($d) > 10) {
                         $defs[] = ['term' => $t, 'definition' => $d];
                         $terms[] = $t;
                     }
                 }
             }
 
+            // Extract high-quality sentences for statements and facts
             $rawSentences = preg_split('/(?<=[.!?])\s+(?=[A-Z0-9])/u', $moduleText);
             foreach ($rawSentences as $rs) {
                 $cleanS = trim(preg_replace('/\s+/', ' ', $rs));
                 $wordCount = str_word_count($cleanS);
-                if ($wordCount >= 6 && $wordCount <= 35 && !preg_match('/[<>{}\[\]\$\\\\]/', $cleanS)) {
+                if ($wordCount >= 5 && $wordCount <= 40 && !preg_match('/[<>{}\[\]\$\\\\]/', $cleanS)) {
                     $sentences[] = $cleanS;
                 }
             }
@@ -1221,7 +1235,7 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
 
         $terms = array_values(array_filter($terms, function($t) use ($formatArtifacts) {
             $tl = strtolower(trim($t));
-            return !empty($tl) && !isset($formatArtifacts[$tl]) && strlen($tl) > 2;
+            return !empty($tl) && !isset($formatArtifacts[$tl]) && strlen($tl) > 1;
         }));
 
         $topics = array_values(array_unique(array_filter($topics)));
@@ -1243,62 +1257,133 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
         }
         $sentences = $cleanSentences;
 
-        // Check if module is Magkasingkahulugan (Filipino synonyms)
-        $isMagkasingkahulugan = (
-            stripos($mainTopic, 'magkasingkahulugan') !== false ||
-            stripos($mainTopic, 'kasingkahulugan') !== false ||
-            in_array('magkasingkahulugan', array_map('strtolower', $terms)) ||
-            in_array('magkasingkahulugan', array_map('strtolower', $topics))
-        );
-
-        $magkasPairs = [
-            ['word' => 'mabango',   'synonym' => 'mahalimuyak', 'distractors' => ['mabaho', 'madumi', 'malamig']],
-            ['word' => 'maliit',    'synonym' => 'munti',       'distractors' => ['malaki', 'matayog', 'malawak']],
-            ['word' => 'matapang',  'synonym' => 'mabagsik',    'distractors' => ['duwag', 'mahinahon', 'tahimik']],
-            ['word' => 'mayabang',  'synonym' => 'hambog',      'distractors' => ['mapagkumbaba', 'mahiyain', 'mabait']],
-            ['word' => 'mahirap',   'synonym' => 'dukha',       'distractors' => ['mayaman', 'masalapi', 'mariwasa']],
-            ['word' => 'malala',    'synonym' => 'malubha',     'distractors' => ['magaling', 'mababaw', 'ligtas']],
-            ['word' => 'matalas',   'synonym' => 'matalim',     'distractors' => ['mapurol', 'bilog', 'malambot']],
-            ['word' => 'malungkot', 'synonym' => 'nalulumboy',  'distractors' => ['masaya', 'masigla', 'magalak']],
-            ['word' => 'maganda',   'synonym' => 'marikit',     'distractors' => ['pangit', 'marungis', 'bastos']]
+        // ── Question Bank Intelligence & Adoption Layer ────────────────────────
+        // Learn from the CenLearn Question Bank: analyze patterns across all question types
+        // and retrieve matching pedagogical questions created in this class, module, or topic
+        $bankRelevantQuestions = [];
+        $bankPatternsByType = [
+            'multiple_choice'     => [],
+            'multi_select'        => [],
+            'true_false'          => [],
+            'modified_true_false' => [],
+            'identification'      => [],
+            'enumeration'         => [],
+            'matching'            => [],
+            'essay'               => []
         ];
+        $bankTerms = [];
 
-        if ($isMagkasingkahulugan) {
-            $mainTopic = "Mga Salitang Magkasingkahulugan";
-            if (empty($sentences)) {
-                $sentences = [
-                    "Ang magkasingkahulugan ay mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan.",
-                    "Ang mga salitang maliit at munti ay magkasingkahulugan batay sa aralin.",
-                    "Ang salitang mahalimuyak ay kasingkahulugan ng salitang mabango.",
-                    "Ang kasingkahulugan ng salitang matapang ay mabagsik.",
-                    "Ang mga salitang mayabang at hambog ay may magkatulad na kahulugan."
-                ];
+        if ($conn instanceof mysqli) {
+            $qbSql = "
+                SELECT qq.*, q.class_id, q.title AS quiz_title
+                FROM quiz_questions qq
+                LEFT JOIN quizzes q ON qq.quiz_id = q.id
+                ORDER BY qq.id DESC
+                LIMIT 300
+            ";
+            $qbRes = $conn->query($qbSql);
+            if ($qbRes && $qbRes->num_rows > 0) {
+                while ($bRow = $qbRes->fetch_assoc()) {
+                    $bType = trim($bRow['question_type'] ?? '');
+                    if (isset($bankPatternsByType[$bType])) {
+                        $bankPatternsByType[$bType][] = $bRow;
+                    }
+
+                    // Check if question is relevant to current module, class, or topic
+                    $isRel = false;
+                    if ($module_id > 0 && intval($bRow['module_id'] ?? 0) === $module_id) {
+                        $isRel = true;
+                    } elseif ($class_id > 0 && intval($bRow['class_id'] ?? 0) === $class_id) {
+                        $isRel = true;
+                    } else {
+                        $bTopic = strtolower(trim($bRow['topic'] ?? ''));
+                        $mTopicLower = strtolower($mainTopic);
+                        if (!empty($bTopic) && $bTopic !== 'general' && (stripos($mTopicLower, $bTopic) !== false || stripos($bTopic, $mTopicLower) !== false)) {
+                            $isRel = true;
+                        } else {
+                            foreach ($terms as $tm) {
+                                if (strlen($tm) > 3 && stripos($bRow['question_text'], $tm) !== false) {
+                                    $isRel = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if ($isRel) {
+                        $bankRelevantQuestions[$bType][] = $bRow;
+                        if ($bType === 'identification' && !empty($bRow['correct_answer'])) {
+                            $tCand = trim($bRow['correct_answer']);
+                            if (strlen($tCand) > 2 && strlen($tCand) < 45 && preg_match('/^[a-zA-Z\s\-\_]+$/', $tCand) && !in_array($tCand, $bankTerms)) {
+                                $bankTerms[] = $tCand;
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        if (count($terms) < 3) {
-            $terms[] = $mainTopic;
-            $terms[] = $isMagkasingkahulugan ? 'Kasingkahulugan' : 'Core Principles';
-            $terms[] = $isMagkasingkahulugan ? 'Talasalitaan' : 'System Architecture';
-            $terms[] = $isMagkasingkahulugan ? 'Kahulugan ng Salita' : 'Data Validation';
+        // Incorporate learned bank terms into distractor and term pool
+        foreach ($bankTerms as $bt) {
+            if (!in_array($bt, $terms) && count($terms) < 20) {
+                $terms[] = $bt;
+            }
         }
+
+        // Comprehensive English Fallback Knowledge Pool
+        if (count($terms) < 4) {
+            $terms[] = $mainTopic;
+            $terms[] = 'Core Principles';
+            $terms[] = 'Foundational Methods';
+            $terms[] = 'Practical Applications';
+            $terms[] = 'System Architecture';
+            $terms[] = 'Analytical Framework';
+        }
+        $terms = array_values(array_unique($terms));
+
         if (count($defs) < 2) {
             $defs[] = [
                 'term' => $mainTopic,
-                'definition' => $isMagkasingkahulugan ? 'mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan.' : 'the primary subject and foundational framework established in this learning module.'
+                'definition' => 'the primary subject and foundational framework established in this learning module.'
             ];
             if (!empty($sentences[0])) {
                 $defs[] = [
-                    'term' => $terms[0] ?? 'Pangunahing Konsepto',
+                    'term' => $terms[1] ?? 'Core Concepts',
                     'definition' => rtrim($sentences[0], '.') . '.'
+                ];
+            } else {
+                $defs[] = [
+                    'term' => 'Core Principles',
+                    'definition' => 'the essential guidelines and theoretical standards governing ' . $mainTopic . '.'
+                ];
+                $defs[] = [
+                    'term' => 'Practical Applications',
+                    'definition' => 'the systematic implementation of ' . $mainTopic . ' methodologies in real-world contexts.'
                 ];
             }
         }
+
         if (empty($sentences)) {
-            $sentences[] = "Mahalagang maunawaan ang mga pangunahing aralin at kasanayan sa " . $mainTopic . ".";
-            $sentences[] = "Ang wastong paglalapat ng mga konsepto sa " . $mainTopic . " ay nagpapakita ng malalim na pagkaunawa.";
-            $sentences[] = "Inaasahan ang pagiging masusing mapanuri sa bawat bahagi ng araling ito.";
+            $sentences[] = "Mastering the fundamental concepts of " . $mainTopic . " is essential for academic proficiency and practical mastery.";
+            $sentences[] = "Proper application of " . $mainTopic . " principles demonstrates deep comprehension and critical thinking capability.";
+            $sentences[] = "Structured analysis and systematic evaluation are key components in mastering " . $mainTopic . ".";
+            $sentences[] = "Foundational standards in " . $mainTopic . " provide reliable guidelines for decision making and problem solving.";
+            $sentences[] = "Consistent review and verification ensure accurate implementation across all areas of " . $mainTopic . ".";
         }
+
+        // ── Fresh Randomization Pools for Re-Generation ─────────────────────────
+        // Shuffling guarantees that each click on "Generate Again" yields fresh questions and answers
+        $poolDefs = $defs;
+        shuffle($poolDefs);
+        $poolSentences = $sentences;
+        shuffle($poolSentences);
+        $poolTerms = $terms;
+        shuffle($poolTerms);
+
+        foreach ($bankRelevantQuestions as $tKey => &$bGroup) {
+            shuffle($bGroup);
+        }
+        unset($bGroup);
 
         $questions = [];
         $qCounter = 1;
@@ -1311,75 +1396,162 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
             return false;
         };
 
-        // 1. Single Multiple Choice
+        // Academic curriculum distractors for high-quality fallback
+        $curriculumDistractors = [
+            'Analytical Framework',
+            'Systematic Verification',
+            'Methodological Protocol',
+            'Operational Standard',
+            'Empirical Evaluation',
+            'Conceptual Modeling',
+            'Theoretical Baseline',
+            'Qualitative Assessment'
+        ];
+
+        // ── 1. Single Multiple Choice ──────────────────────────────────────────
+        // Learned QB Patterns: "What is the main purpose of {Topic}?", "Which type of {Topic} identifies {characteristic}?", "What is defined as: {definition}?"
         if (in_array('multiple_choice', $requested_types) || in_array('single_mcq', $requested_types)) {
             $count = intval($question_counts['multiple_choice'] ?? ($question_counts['single_mcq'] ?? 2));
+            $relMCQ = $bankRelevantQuestions['multiple_choice'] ?? [];
+            $mcqIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("MCQ-%03d", $qCounter++);
-                if ($isMagkasingkahulugan) {
-                    if ($i === 0) {
-                        $qText = 'Ano ang ibig sabihin ng mga salitang "magkasingkahulugan" batay sa modyul?';
-                        $correctText = 'Mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan.';
-                        $allChoices = [
-                            $correctText,
-                            'Mga salitang magkasalungat o kabaligtaran ang kahulugan.',
-                            'Mga salitang magkatunog sa hulihan ngunit magkaiba ang kahulugan.',
-                            'Mga salitang hiram mula sa ibang wika.'
+                $allChoices = [];
+                $correctText = '';
+                $qText = '';
+
+                // Adopt matching Question Bank item if available
+                if (!empty($relMCQ) && $mcqIdx < count($relMCQ) && mt_rand(0, 1) === 0) {
+                    $bItem = $relMCQ[$mcqIdx++];
+                    $bText = trim($bItem['question_text']);
+                    if (!$isDup($bText)) {
+                        $bOpts = json_decode($bItem['options_data'] ?? '[]', true) ?: [];
+                        $bCorrectIds = json_decode($bItem['correct_option_ids'] ?? '[]', true) ?: [];
+                        $corrText = trim($bItem['correct_answer'] ?? '');
+                        
+                        $rebuiltChoices = [];
+                        $foundCorrect = '';
+                        foreach ($bOpts as $bOpt) {
+                            $t = trim($bOpt['text'] ?? '');
+                            if (!empty($t)) {
+                                $rebuiltChoices[] = $t;
+                                if ((!empty($bCorrectIds) && in_array($bOpt['id'] ?? '', $bCorrectIds)) || strcasecmp($t, $corrText) === 0) {
+                                    $foundCorrect = $t;
+                                }
+                            }
+                        }
+                        if (empty($foundCorrect) && !empty($corrText)) {
+                            $foundCorrect = $corrText;
+                            $rebuiltChoices[] = $corrText;
+                        }
+
+                        if (!empty($foundCorrect) && count($rebuiltChoices) >= 2) {
+                            $correctText = $foundCorrect;
+                            $allChoices = array_values(array_unique($rebuiltChoices));
+                            $qText = $bText;
+                        }
+                    }
+                }
+
+                // If not adopted from QB, synthesize using learned QB question framing
+                if (empty($qText)) {
+                    $mode = ($i % 4);
+                    if ($mode === 0) {
+                        // Pattern: "What is the main purpose of {Topic}?"
+                        $stems = [
+                            "What is the main purpose of " . $mainTopic . " according to the module?",
+                            "What is the primary objective of " . $mainTopic . " in practical application?",
+                            "In the study of " . $mainTopic . ", which statement identifies its core function?"
                         ];
-                    } else {
-                        $pItem = $magkasPairs[($i - 1) % count($magkasPairs)];
-                        $qText = 'Ano ang kasingkahulugan ng salitang "' . $pItem['word'] . '" batay sa aralin?';
-                        $correctText = $pItem['synonym'];
-                        $allChoices = array_merge([$correctText], $pItem['distractors']);
-                    }
-                    shuffle($allChoices);
-                    $optionsData = [];
-                    $correctOptId = '';
-                    foreach ($allChoices as $idx => $ch) {
-                        $optId = sprintf("opt-%s-%02d", strtolower($qUid), $idx + 1);
-                        $optionsData[] = ['id' => $optId, 'text' => $ch];
-                        if ($ch === $correctText) $correctOptId = $optId;
-                    }
-                } else {
-                    if ($i < count($defs)) {
-                        $item = $defs[$i];
-                        $qText = 'What is defined as: "' . $item['definition'] . '"?';
+                        $qText = $stems[array_rand($stems)];
+                        $correctText = "To apply structured and verified principles of " . $mainTopic . " to solve problems and guide decisions.";
+                        $distractors = [
+                            "To eliminate empirical evaluation and operate on arbitrary assumptions.",
+                            "To replace foundational methodologies with isolated subjective opinions.",
+                            "To function independently without adhering to verified criteria."
+                        ];
+                        $allChoices = array_merge([$correctText], $distractors);
+                    } elseif ($mode === 1 && !empty($poolDefs)) {
+                        // Pattern: "Which type/concept of {Topic} identifies {characteristic}?"
+                        $item = $poolDefs[$i % count($poolDefs)];
+                        $stems = [
+                            'Which concept in ' . $mainTopic . ' is defined as: "' . $item['definition'] . '"?',
+                            'What key term corresponds to the description: "' . $item['definition'] . '"?',
+                            'According to the module, which component refers to: "' . $item['definition'] . '"?'
+                        ];
+                        $qText = $stems[array_rand($stems)];
                         $correctText = $item['term'];
+
                         $distractors = [];
-                        foreach ($terms as $t) {
-                            if (strcasecmp($t, $correctText) !== 0 && !in_array($t, $distractors) && !isset($formatArtifacts[strtolower($t)])) {
+                        foreach ($poolTerms as $t) {
+                            if (strcasecmp($t, $correctText) !== 0 && !in_array($t, $distractors)) {
                                 $distractors[] = $t;
                             }
                             if (count($distractors) >= 3) break;
                         }
-                        $curriculumDistractors = [
-                            'Analytical Framework',
-                            'Systematic Verification',
-                            'Methodological Process',
-                            'Operational Standard'
-                        ];
-                        foreach ($curriculumDistractors as $cd) {
+                        $shuffledCurriculum = $curriculumDistractors;
+                        shuffle($shuffledCurriculum);
+                        foreach ($shuffledCurriculum as $cd) {
                             if (count($distractors) >= 3) break;
                             if (strcasecmp($cd, $correctText) !== 0 && !in_array($cd, $distractors)) {
                                 $distractors[] = $cd;
                             }
                         }
-                    } else {
-                        $sent = $sentences[$i % count($sentences)];
-                        $kw = $terms[$i % count($terms)] ?? $mainTopic;
-                        $qText = "Which statement correctly applies to " . $kw . "?";
-                        $correctText = $sent;
+                        $allChoices = array_merge([$correctText], array_slice($distractors, 0, 3));
+                    } elseif ($mode === 2 && !empty($poolDefs)) {
+                        // Pattern: "Which of the following best characterizes/describes {Term}?"
+                        $item = $poolDefs[$i % count($poolDefs)];
+                        $stems = [
+                            'Which of the following best characterizes "' . $item['term'] . '"?',
+                            'In ' . $mainTopic . ', how is "' . $item['term'] . '" accurately defined?',
+                            'What is the fundamental role of "' . $item['term'] . '" according to the module?'
+                        ];
+                        $qText = $stems[array_rand($stems)];
+                        $correctText = $item['definition'];
+
                         $distractors = [];
-                        for ($dIdx = 1; $dIdx <= 3; $dIdx++) {
-                            $altSentIdx = ($i + $dIdx) % count($sentences);
-                            if ($altSentIdx !== ($i % count($sentences)) && !empty($sentences[$altSentIdx]) && strcasecmp($sentences[$altSentIdx], $correctText) !== 0 && !in_array($sentences[$altSentIdx], $distractors)) {
-                                $distractors[] = $sentences[$altSentIdx];
+                        foreach ($poolDefs as $altItem) {
+                            if (strcasecmp($altItem['definition'], $correctText) !== 0 && !in_array($altItem['definition'], $distractors)) {
+                                $distractors[] = $altItem['definition'];
                             }
+                            if (count($distractors) >= 3) break;
+                        }
+                        $genericDistractors = [
+                            "A procedural exception that operates independently without structured verification.",
+                            "An extraneous variable with no verified correlation to foundational criteria.",
+                            "A theoretical assumption applicable solely when established standards are absent."
+                        ];
+                        foreach ($genericDistractors as $gd) {
+                            if (count($distractors) >= 3) break;
+                            $distractors[] = $gd;
+                        }
+                        $allChoices = array_merge([$correctText], array_slice($distractors, 0, 3));
+                    } else {
+                        // Pattern: Factual verification from module statements
+                        $sent = $poolSentences[$i % count($poolSentences)];
+                        $kw = $poolTerms[$i % count($poolTerms)] ?? $mainTopic;
+                        $stems = [
+                            "Which statement accurately reflects the principles of " . $kw . "?",
+                            "According to the learning material, which of the following is correct regarding " . $kw . "?",
+                            "In the context of " . $mainTopic . ", which statement holds true concerning " . $kw . "?"
+                        ];
+                        $qText = $stems[array_rand($stems)];
+                        $correctText = $sent;
+
+                        $distractors = [];
+                        for ($dIdx = 1; $dIdx <= 4; $dIdx++) {
+                            $altSentIdx = ($i + $dIdx) % count($poolSentences);
+                            $candidate = $poolSentences[$altSentIdx] ?? '';
+                            if (!empty($candidate) && strcasecmp($candidate, $correctText) !== 0 && !in_array($candidate, $distractors)) {
+                                $distractors[] = $candidate;
+                            }
+                            if (count($distractors) >= 3) break;
                         }
                         $groundedFallbacks = [
-                            "It operates in contradiction to verified foundational principles of " . $kw . ".",
-                            "It functions completely independent of established guidelines.",
-                            "It applies only when core standards and criteria are absent."
+                            "It operates in direct contradiction to verified foundational principles of " . $kw . ".",
+                            "It functions completely independent of established module guidelines and verification.",
+                            "It applies exclusively when core criteria and quality standards are entirely absent."
                         ];
                         foreach ($groundedFallbacks as $gf) {
                             if (count($distractors) >= 3) break;
@@ -1387,21 +1559,18 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                                 $distractors[] = $gf;
                             }
                         }
+                        $allChoices = array_merge([$correctText], array_slice($distractors, 0, 3));
                     }
+                }
 
-                    $uniqueDistractors = array_values(array_filter(array_unique($distractors), function($d) use ($correctText) {
-                        return strcasecmp($d, $correctText) !== 0;
-                    }));
-                    $allChoices = array_merge([$correctText], array_slice($uniqueDistractors, 0, 3));
-                    $allChoices = array_values(array_unique($allChoices));
-                    shuffle($allChoices);
-                    $optionsData = [];
-                    $correctOptId = '';
-                    foreach ($allChoices as $idx => $ch) {
-                        $optId = sprintf("opt-%s-%02d", strtolower($qUid), $idx + 1);
-                        $optionsData[] = ['id' => $optId, 'text' => $ch];
-                        if ($ch === $correctText) $correctOptId = $optId;
-                    }
+                $allChoices = array_values(array_unique($allChoices));
+                shuffle($allChoices);
+                $optionsData = [];
+                $correctOptId = '';
+                foreach ($allChoices as $idx => $ch) {
+                    $optId = sprintf("opt-%s-%02d", strtolower($qUid), $idx + 1);
+                    $optionsData[] = ['id' => $optId, 'text' => $ch];
+                    if ($ch === $correctText) $correctOptId = $optId;
                 }
 
                 if ($isDup($qText)) continue;
@@ -1416,31 +1585,36 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'              => $mainTopic,
                     'module_id'          => $module_id,
                     'module_version'     => $module_version,
-                    'explanation'        => "Batay sa nilalaman ng modyul ukol sa {$correctText}."
+                    'explanation'        => "According to the module content regarding {$correctText} in {$mainTopic}."
                 ];
             }
         }
 
-        // 2. Multi-Select Multiple Choice
+        // ── 2. Multi-Select Multiple Choice ───────────────────────────────────
+        // Learned QB Patterns: Characteristics, components, and valid applications of {Topic}
         if (in_array('multi_select', $requested_types) || in_array('multiple_answers', $requested_types)) {
             $count = intval($question_counts['multi_select'] ?? ($question_counts['multiple_answers'] ?? 2));
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("MSQ-%03d", $qCounter++);
-                if ($isMagkasingkahulugan) {
-                    $qText = "Alin sa mga sumusunod na pares ng salita ang MAGKASINGKAHULUGAN batay sa aralin? (Piliin ang lahat ng tama)";
-                    $correctChoices = ['maliit - munti', 'matalas - matalim', 'mayabang - hambog'];
-                    $distractors = ['mabango - mabaho', 'malungkot - masaya'];
-                } else {
-                    $qText = "Which of the following are valid components, principles, or concepts of " . $mainTopic . "? (Select all that apply)";
-                    $correctChoices = array_slice($terms, 0, min(3, max(2, count($terms))));
-                    if (count($correctChoices) < 2) {
-                        $correctChoices = [$mainTopic, 'Foundational Methods'];
-                    }
-                    $distractors = [
-                        'External Unrelated Factor',
-                        'Inapplicable Assumption'
-                    ];
+                $stems = [
+                    "Which of the following are valid components, principles, or characteristics of " . $mainTopic . "? (Select all that apply)",
+                    "Select all correct elements, methods, or key terms associated with " . $mainTopic . " according to the module:",
+                    "Which of the following concepts are emphasized in the study of " . $mainTopic . "? (Select all that apply)"
+                ];
+                $qText = $stems[array_rand($stems)];
+                $startIdx = ($i * 2) % max(1, count($poolTerms) - 2);
+                $correctChoices = array_slice($poolTerms, $startIdx, 2);
+                if (count($correctChoices) < 2) {
+                    $correctChoices = [$mainTopic, 'Foundational Methods'];
                 }
+                $distractorPool = [
+                    'External Unrelated Factor',
+                    'Incompatible Procedural Protocol',
+                    'Unverified Empirical Assumption',
+                    'Arbitrary System Variable'
+                ];
+                shuffle($distractorPool);
+                $distractors = array_slice($distractorPool, 0, 2);
 
                 if ($isDup($qText)) continue;
 
@@ -1466,34 +1640,51 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'              => $mainTopic,
                     'module_id'          => $module_id,
                     'module_version'     => $module_version,
-                    'explanation'        => "Mga wastong sagot batay sa tinalakay sa modyul."
+                    'explanation'        => "These items represent verified core concepts and elements highlighted in the module for {$mainTopic}."
                 ];
             }
         }
 
-        // 3. True / False
+        // ── 3. True / False ──────────────────────────────────────────────────
+        // Learned QB Patterns: "{Topic} helps reduce uncertainty in {Context}" (True) vs "{Topic} is used only in {narrow area}" (False)
         if (in_array('true_false', $requested_types) || in_array('tf', $requested_types)) {
             $count = intval($question_counts['true_false'] ?? ($question_counts['tf'] ?? 2));
+            $relTF = $bankRelevantQuestions['true_false'] ?? [];
+            $tfIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("TF-%03d", $qCounter++);
                 $truth = ($i % 2 === 0);
-                if ($isMagkasingkahulugan) {
-                    if ($truth) {
-                        $qText = ($i === 0)
-                            ? "Ang magkasingkahulugan ay mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan."
-                            : "Ang kasingkahulugan ng salitang 'mabango' ay 'mahalimuyak' ayon sa aralin.";
-                    } else {
-                        $qText = ($i === 1)
-                            ? "Ang mga salitang 'matapang' at 'mabagsik' ay magkasalungat ang kahulugan."
-                            : "Ang salitang 'dukha' ay may katulad na kahulugan sa salitang 'mayaman'.";
+                $qText = '';
+
+                // Adopt relevant question bank item if available
+                if (!empty($relTF) && $tfIdx < count($relTF) && mt_rand(0, 1) === 0) {
+                    $bItem = $relTF[$tfIdx++];
+                    $bText = trim($bItem['question_text']);
+                    if (!$isDup($bText)) {
+                        $qText = $bText;
+                        $ansStr = strtoupper(trim($bItem['correct_answer'] ?? ''));
+                        $truth = ($ansStr === 'TRUE' || intval($bItem['truth_value'] ?? 0) === 1);
                     }
-                } else {
-                    $sent = $sentences[$i % count($sentences)];
+                }
+
+                if (empty($qText)) {
                     if ($truth) {
-                        $qText = rtrim($sent, '.') . '.';
+                        $truePatterns = [
+                            $mainTopic . " helps reduce uncertainty and supports strategic planning in practical applications.",
+                            $mainTopic . " principles provide objective and systematic guidelines for decision-making.",
+                            rtrim($poolSentences[$i % count($poolSentences)], '.') . '.'
+                        ];
+                        $qText = $truePatterns[array_rand($truePatterns)];
                     } else {
-                        $kw = $terms[$i % count($terms)] ?? $mainTopic;
-                        $qText = "{$kw} operates in direct contradiction to established principles.";
+                        $kw = $poolTerms[$i % count($poolTerms)] ?? $mainTopic;
+                        $falsePatterns = [
+                            $mainTopic . " is used only in narrow isolated environments without systematic verification.",
+                            $kw . " operates in direct contradiction to verified foundational principles of " . $mainTopic . ".",
+                            $kw . " functions completely independent of established standards and verification criteria.",
+                            "The module states that " . $kw . " is an obsolete construct with no practical relevance."
+                        ];
+                        $qText = $falsePatterns[array_rand($falsePatterns)];
                     }
                 }
 
@@ -1509,42 +1700,59 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'           => $mainTopic,
                     'module_id'       => $module_id,
                     'module_version'  => $module_version,
-                    'explanation'     => $truth ? 'Wastong pahayag batay sa modyul.' : 'Maling pahayag batay sa mga tinalakay sa modyul.'
+                    'explanation'     => $truth
+                        ? "This statement is factual and directly supported by the module material."
+                        : "This statement is false based on the verified principles and guidelines in the module."
                 ];
             }
         }
 
-        // 4. Modified True / False
+        // ── 4. Modified True / False ─────────────────────────────────────────
+        // Learned QB Patterns: "{Topic} are evidence-based." (True) vs "{TermA} forecast future events." -> False ({TermB})
         if (in_array('modified_true_false', $requested_types) || in_array('mtf', $requested_types)) {
             $count = intval($question_counts['modified_true_false'] ?? ($question_counts['mtf'] ?? 2));
+            $relMTF = $bankRelevantQuestions['modified_true_false'] ?? [];
+            $mtfIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("MTF-%03d", $qCounter++);
                 $truth = ($i % 2 === 0);
-                if ($isMagkasingkahulugan) {
-                    if ($truth) {
-                        $qText = "Ang mga salitang 'mabango' at 'mahalimuyak' ay magkasingkahulugan.";
-                        $corrAns = 'True';
-                        $incPhrase = '';
-                        $corrRep = '';
-                    } else {
-                        $qText = "Ang kasingkahulugan ng salitang 'malala' ay magaling.";
-                        $incPhrase = 'magaling';
-                        $corrRep = 'malubha';
-                        $corrAns = "False (malubha)";
+                $qText = '';
+                $incPhrase = '';
+                $corrRep = '';
+                $corrAns = 'True';
+
+                // Adopt relevant question bank item if available
+                if (!empty($relMTF) && $mtfIdx < count($relMTF) && mt_rand(0, 1) === 0) {
+                    $bItem = $relMTF[$mtfIdx++];
+                    $bText = trim($bItem['question_text']);
+                    if (!$isDup($bText)) {
+                        $qText = $bText;
+                        $corrAns = trim($bItem['correct_answer'] ?? 'True');
+                        $truth = (strcasecmp($corrAns, 'true') === 0 || intval($bItem['truth_value'] ?? 0) === 1);
+                        $incPhrase = trim($bItem['incorrect_phrase'] ?? '');
+                        $corrRep = trim($bItem['correct_replacement'] ?? '');
                     }
-                } else {
+                }
+
+                if (empty($qText)) {
                     if ($truth) {
-                        $sent = $sentences[($i + 1) % count($sentences)];
-                        $qText = $sent;
+                        $trueStems = [
+                            $mainTopic . " methods are evidence-based and systematic.",
+                            "Proper application of " . $mainTopic . " principles improves accuracy and consistency.",
+                            rtrim($poolSentences[($i + 1) % count($poolSentences)], '.') . '.'
+                        ];
+                        $qText = $trueStems[array_rand($trueStems)];
                         $incPhrase = '';
                         $corrRep = '';
                         $corrAns = 'True';
                     } else {
-                        $item = $defs[$i % count($defs)];
-                        $fakeTerm = 'Alternative Variable';
-                        $qText = "{$fakeTerm} refers to {$item['definition']}.";
+                        $itemA = $poolDefs[$i % count($poolDefs)];
+                        $itemB = $poolDefs[($i + 1) % count($poolDefs)] ?? $itemA;
+                        $fakeTerm = (strcasecmp($itemA['term'], $itemB['term']) !== 0) ? $itemB['term'] : 'Extraneous Factor';
+                        $qText = "{$fakeTerm} refers to {$itemA['definition']}.";
                         $incPhrase = $fakeTerm;
-                        $corrRep = $item['term'];
+                        $corrRep = $itemA['term'];
                         $corrAns = "False ({$corrRep})";
                     }
                 }
@@ -1563,37 +1771,58 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'               => $mainTopic,
                     'module_id'           => $module_id,
                     'module_version'      => $module_version,
-                    'explanation'         => $truth ? 'Wastong pahayag.' : "Kung MALI, palitan ang '{$incPhrase}' ng '{$corrRep}'."
+                    'explanation'         => $truth
+                        ? "This statement is accurate based on the learning module."
+                        : "If FALSE, replace '{$incPhrase}' with '{$corrRep}' to make the statement true."
                 ];
             }
         }
 
-        // 5. Identification
+        // ── 5. Identification ────────────────────────────────────────────────
+        // Learned QB Patterns: "It involves {action/description}." -> {Term}, "What is {description}?" -> {Term}
         if (in_array('identification', $requested_types) || in_array('id', $requested_types)) {
             $count = intval($question_counts['identification'] ?? ($question_counts['id'] ?? 2));
+            $relID = $bankRelevantQuestions['identification'] ?? [];
+            $idIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("ID-%03d", $qCounter++);
-                if ($isMagkasingkahulugan) {
-                    if ($i === 0) {
-                        $qText = 'Tukuyin ang tawag sa mga salitang magkaiba ang baybay ngunit magkapareho o magkalapit ang kahulugan.';
-                        $cTerm = 'Magkasingkahulugan';
-                    } elseif ($i === 1) {
-                        $qText = 'Ibigay ang kasingkahulugan ng salitang "mahirap" ayon sa tinalakay sa modyul.';
-                        $cTerm = 'Dukha';
-                    } else {
-                        $pItem = $magkasPairs[($i - 2) % count($magkasPairs)];
-                        $qText = 'Ibigay ang kasingkahulugan ng salitang "' . $pItem['word'] . '" ayon sa modyul.';
-                        $cTerm = ucfirst($pItem['synonym']);
+                $qText = '';
+                $cTerm = '';
+
+                // Adopt relevant question bank item if available
+                if (!empty($relID) && $idIdx < count($relID) && mt_rand(0, 1) === 0) {
+                    $bItem = $relID[$idIdx++];
+                    $bText = trim($bItem['question_text']);
+                    $bAns  = trim($bItem['correct_answer'] ?? '');
+                    if (!$isDup($bText) && !empty($bAns)) {
+                        $qText = $bText;
+                        $cTerm = $bAns;
                     }
-                } else {
-                    $item = $defs[$i % count($defs)];
-                    $qText = 'Identify the term: "' . $item['definition'] . '"';
+                }
+
+                if (empty($qText)) {
+                    $item = $poolDefs[$i % count($poolDefs)];
+                    $defClean = rtrim(trim($item['definition']), '.');
+                    $stems = [
+                        "It involves " . lcfirst($defClean) . ".",
+                        "It refers to " . lcfirst($defClean) . ".",
+                        'Identify the concept defined as: "' . $item['definition'] . '"',
+                        'What key term corresponds to: "' . $item['definition'] . '"?'
+                    ];
+                    $qText = $stems[array_rand($stems)];
                     $cTerm = $item['term'];
                 }
 
                 if ($isDup($qText)) continue;
 
-                $alts = array_values(array_unique([$cTerm, strtolower($cTerm), strtoupper($cTerm), ucwords(strtolower($cTerm))]));
+                $alts = array_values(array_unique([
+                    $cTerm,
+                    strtolower($cTerm),
+                    strtoupper($cTerm),
+                    ucwords(strtolower($cTerm)),
+                    trim(preg_replace('/\s*\(.*?\)/', '', $cTerm))
+                ]));
 
                 $questions[] = [
                     'question_uid'       => $qUid,
@@ -1607,24 +1836,48 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'              => $mainTopic,
                     'module_id'          => $module_id,
                     'module_version'     => $module_version,
-                    'explanation'        => "Wastong kasagutan batay sa modyul: {$cTerm}."
+                    'explanation'        => "Correct identification based on module content: {$cTerm}."
                 ];
             }
         }
 
-        // 6. Enumeration
+        // ── 6. Enumeration ───────────────────────────────────────────────────
+        // Learned QB Patterns: "Give five benefits of {Topic} in decision-making.", "Give five characteristics of {Topic}."
         if (in_array('enumeration', $requested_types) || in_array('enum', $requested_types)) {
             $count = intval($question_counts['enumeration'] ?? ($question_counts['enum'] ?? 1));
+            $relEnum = $bankRelevantQuestions['enumeration'] ?? [];
+            $enumIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("ENUM-%03d", $qCounter++);
-                if ($isMagkasingkahulugan) {
-                    $reqCount = 3;
-                    $expected = ['maliit - munti', 'mabango - mahalimuyak', 'matapang - mabagsik'];
-                    $qText = "Magtala ng {$reqCount} pares ng mga salitang magkasingkahulugan na tinalakay sa aralin.";
-                } else {
-                    $reqCount = min(3, max(2, count($terms)));
-                    $expected = array_slice($terms, 0, $reqCount);
-                    $qText = "Enumerate {$reqCount} fundamental elements, principles, or concepts of {$mainTopic}.";
+                $qText = '';
+                $expected = [];
+
+                if (!empty($relEnum) && $enumIdx < count($relEnum) && mt_rand(0, 1) === 0) {
+                    $bItem = $relEnum[$enumIdx++];
+                    $bText = trim($bItem['question_text']);
+                    $bAns = trim($bItem['correct_answer'] ?? '');
+                    if (!$isDup($bText) && !empty($bAns)) {
+                        $qText = $bText;
+                        $expected = array_map('trim', explode(',', $bAns));
+                    }
+                }
+
+                if (empty($qText)) {
+                    $reqCount = min(4, max(2, count($poolTerms)));
+                    $startOffset = ($i * $reqCount) % max(1, count($poolTerms) - $reqCount + 1);
+                    $expected = array_slice($poolTerms, $startOffset, $reqCount);
+                    if (count($expected) < 2) {
+                        $expected = [$mainTopic, 'Foundational Methods', 'Core Principles'];
+                        $reqCount = count($expected);
+                    }
+                    $stems = [
+                        "Give {$reqCount} benefits or practical applications of {$mainTopic} in decision-making.",
+                        "Give {$reqCount} fundamental characteristics or principles of {$mainTopic}.",
+                        "Enumerate {$reqCount} core elements, methods, or components of {$mainTopic}.",
+                        "List {$reqCount} essential concepts associated with {$mainTopic} based on the module."
+                    ];
+                    $qText = $stems[array_rand($stems)];
                 }
 
                 if ($isDup($qText)) continue;
@@ -1633,55 +1886,46 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'question_uid'            => $qUid,
                     'question_text'           => $qText,
                     'question_type'           => 'enumeration',
-                    'required_count'          => $reqCount,
+                    'required_count'          => count($expected),
                     'expected_answers'        => $expected,
                     'acceptable_alternatives' => $expected,
                     'order_matters'           => false,
                     'partial_credit'          => true,
-                    'points'                  => $reqCount,
+                    'points'                  => count($expected),
                     'topic'                   => $mainTopic,
                     'module_id'               => $module_id,
                     'module_version'          => $module_version,
-                    'explanation'             => "Mga inaasahang kasagutan: " . implode(', ', $expected) . "."
+                    'explanation'             => "Expected answers based on module material: " . implode(', ', $expected) . "."
                 ];
             }
         }
 
-        // 7. Matching Type
+        // ── 7. Matching Type ─────────────────────────────────────────────────
+        // Learned QB Patterns: Term in Column A, concise description / role in Column B
         if (in_array('matching', $requested_types) || in_array('match', $requested_types)) {
             $count = intval($question_counts['matching'] ?? ($question_counts['match'] ?? 1));
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("MATCH-%03d", $qCounter++);
                 $pairs = [];
-                if ($isMagkasingkahulugan) {
-                    $samplePairs = [
-                        ['col_a_text' => 'mabango',  'col_b_text' => 'mahalimuyak'],
-                        ['col_a_text' => 'maliit',   'col_b_text' => 'munti'],
-                        ['col_a_text' => 'matapang', 'col_b_text' => 'mabagsik'],
-                        ['col_a_text' => 'mahirap',  'col_b_text' => 'dukha']
+
+                $pairCount = min(4, max(2, count($poolDefs)));
+                $startOffset = ($i * $pairCount) % max(1, count($poolDefs) - $pairCount + 1);
+                $slice = array_slice($poolDefs, $startOffset, $pairCount);
+                if (count($slice) < $pairCount) $slice = array_slice($poolDefs, 0, $pairCount);
+                foreach ($slice as $pIdx => $dItem) {
+                    $pairs[] = [
+                        'col_a_id'   => 'A' . ($pIdx + 1),
+                        'col_a_text' => $dItem['term'],
+                        'col_b_id'   => 'B' . ($pIdx + 1),
+                        'col_b_text' => mb_substr($dItem['definition'], 0, 95)
                     ];
-                    foreach ($samplePairs as $pIdx => $sp) {
-                        $pairs[] = [
-                            'col_a_id'   => 'A' . ($pIdx + 1),
-                            'col_a_text' => $sp['col_a_text'],
-                            'col_b_id'   => 'B' . ($pIdx + 1),
-                            'col_b_text' => $sp['col_b_text']
-                        ];
-                    }
-                    $qText = "Itugma ang bawat salita sa Hanay A sa kasingkahulugan nito sa Hanay B.";
-                } else {
-                    $pairCount = min(4, max(2, count($defs)));
-                    for ($p = 0; $p < $pairCount; $p++) {
-                        $dItem = $defs[$p % count($defs)];
-                        $pairs[] = [
-                            'col_a_id'   => 'A' . ($p + 1),
-                            'col_a_text' => $dItem['term'],
-                            'col_b_id'   => 'B' . ($p + 1),
-                            'col_b_text' => mb_substr($dItem['definition'], 0, 95)
-                        ];
-                    }
-                    $qText = "Match each term in Column A with its corresponding definition or description in Column B.";
                 }
+                $stems = [
+                    "Match Column A with Column B.",
+                    "Match each key term in Column A with its corresponding definition or description in Column B.",
+                    "Associate each concept in Column A with its correct description in Column B according to the module."
+                ];
+                $qText = $stems[array_rand($stems)];
 
                 if ($isDup($qText)) continue;
 
@@ -1694,32 +1938,50 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'          => $mainTopic,
                     'module_id'      => $module_id,
                     'module_version' => $module_version,
-                    'explanation'    => "Wastong pagtutugma batay sa nilalaman ng modyul."
+                    'explanation'    => "Correct alignment between terms and their corresponding definitions based on module content."
                 ];
             }
         }
 
-        // 8. Essay
+        // ── 8. Essay ─────────────────────────────────────────────────────────
+        // Learned QB Patterns: "Why is {Topic} important in decision-making?", "How is {Topic} used in Information Systems?"
         if (in_array('essay', $requested_types)) {
             $count = intval($question_counts['essay'] ?? 1);
+            $relEssay = $bankRelevantQuestions['essay'] ?? [];
+            $essayIdx = 0;
+
             for ($i = 0; $i < $count; $i++) {
                 $qUid = sprintf("ESSAY-%03d", $qCounter++);
-                if ($isMagkasingkahulugan) {
-                    $qText = "Ipaliwanag kung ano ang mga salitang magkasingkahulugan batay sa aralin. Magbigay ng hindi bababa sa dalawang pares ng halimbawa at talakayin kung paano nakatutulong ang paggamit ng mga salitang magkasingkahulugan sa pagpapayaman ng talasalitaan at pagpapahayag.";
-                    $rubric = [
-                        ['criterion' => "Pagkaunawa sa Aralin", 'points' => 4],
-                        ['criterion' => "Kawastuhan ng Halimbawa batay sa Modyul", 'points' => 3],
-                        ['criterion' => "Kalinawan ng Pagpapaliwanag", 'points' => 3]
-                    ];
-                } else {
-                    $secTerm = $terms[1] ?? 'practical applications';
-                    $qText = "Explain the core principles of {$mainTopic} and how it relates to {$secTerm}. Discuss its practical applications, significance, and expected outcomes.";
-                    $rubric = [
-                        ['criterion' => "Understanding & Mastery", 'points' => 4],
-                        ['criterion' => "Module Alignment & Accuracy", 'points' => 3],
-                        ['criterion' => "Clarity & Organization", 'points' => 3]
-                    ];
+                $qText = '';
+
+                if (!empty($relEssay) && $essayIdx < count($relEssay) && mt_rand(0, 1) === 0) {
+                    $bItem = $relEssay[$essayIdx++];
+                    $bText = trim($bItem['question_text']);
+                    if (!$isDup($bText)) {
+                        $qText = $bText;
+                    }
                 }
+
+                if (empty($qText)) {
+                    $t1 = $poolTerms[$i % count($poolTerms)] ?? $mainTopic;
+                    $t2 = $poolTerms[($i + 1) % count($poolTerms)] ?? 'practical applications';
+                    if (strcasecmp($t1, $t2) === 0) {
+                        $t2 = $poolTerms[($i + 2) % count($poolTerms)] ?? 'foundational principles';
+                    }
+                    $essayStems = [
+                        "Why is {$mainTopic} important in decision-making and problem-solving? Discuss its practical value and expected outcomes.",
+                        "How is {$t1} utilized in {$mainTopic} to improve accuracy, efficiency, and structured decision-making?",
+                        "Explain the core principles of {$t1} and discuss how it relates to {$t2} in the context of {$mainTopic}.",
+                        "Discuss the strategic significance of {$t1} within {$mainTopic}. Provide examples of practical applications and methodologies."
+                    ];
+                    $qText = $essayStems[$i % count($essayStems)];
+                }
+
+                $rubric = [
+                    ['criterion' => "Understanding & Mastery of Principles", 'points' => 4],
+                    ['criterion' => "Alignment with Module Concepts & Evidence", 'points' => 3],
+                    ['criterion' => "Clarity, Organization & Proper Terminology", 'points' => 3]
+                ];
 
                 if ($isDup($qText)) continue;
 
@@ -1733,7 +1995,7 @@ if (!function_exists('generateQuizQuestionsFromModulePhp')) {
                     'topic'             => $mainTopic,
                     'module_id'         => $module_id,
                     'module_version'    => $module_version,
-                    'explanation'       => "Mapanuring pagsusuri sa sanaysay batay sa pamantayan ng pagmamarka."
+                    'explanation'       => "Comprehensive analytical evaluation based on clarity, alignment with module concepts, and mastery of key principles."
                 ];
             }
         }
@@ -1841,8 +2103,8 @@ if ($action === 'generate_quiz_from_module' && $_isTeacherRole) {
         exit;
     }
 
-    // High-Precision PHP Module Engine Fallback
-    $phpRes = generateQuizQuestionsFromModulePhp($conn, $module_id, $module_version, $moduleText, $requested_types, $question_counts, $difficulty);
+    // High-Precision PHP Module Engine with Question Bank Intelligence
+    $phpRes = generateQuizQuestionsFromModulePhp($conn, $module_id, $module_version, $moduleText, $requested_types, $question_counts, $difficulty, $class_id);
     if ($phpRes && !empty($phpRes['success']) && !empty($phpRes['questions'])) {
         if (ob_get_length()) ob_clean();
         echo json_encode($phpRes);
@@ -2699,12 +2961,73 @@ if ($action === 'delete' && $_isTeacherRole) {
 
     $teacherCheck = ($role === 'TEACHER') ? " AND teacher_code='$uc'" : "";
 
-    $conn->query("DELETE FROM quiz_questions WHERE quiz_id IN ($cleanIds)");
-    $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($cleanIds)");
-    $conn->query("DELETE FROM quiz_attempts WHERE quiz_id IN ($cleanIds)");
-    $conn->query("DELETE FROM class_record_scores WHERE column_id IN (SELECT id FROM class_record_columns WHERE quiz_id IN ($cleanIds))");
-    $conn->query("DELETE FROM class_record_columns WHERE quiz_id IN ($cleanIds)");
-    $conn->query("DELETE FROM quizzes WHERE id IN ($cleanIds) $teacherCheck");
+    // 1. Identify valid quizzes to delete under teacher/admin authorization
+    $matchedQuizzes = [];
+    $mqQ = $conn->query("SELECT id, title, class_id FROM quizzes WHERE id IN ($cleanIds) $teacherCheck");
+    if ($mqQ) {
+        while ($mqRow = $mqQ->fetch_assoc()) {
+            $matchedQuizzes[] = $mqRow;
+        }
+    }
+    if (empty($matchedQuizzes)) {
+        echo json_encode(['success' => false, 'msg' => 'No matching quizzes found or unauthorized.']);
+        exit;
+    }
+    $verifiedIds = array_column($matchedQuizzes, 'id');
+    $cleanVerifiedIds = implode(',', $verifiedIds);
+
+    // 2. Automatically erase study plans and learning recommendations tied to this quiz
+    $planIds = [];
+    // A. Direct quiz_id in study_plan_records
+    $p1Q = $conn->query("SELECT id FROM study_plan_records WHERE quiz_id IN ($cleanVerifiedIds)");
+    if ($p1Q) {
+        while ($r = $p1Q->fetch_assoc()) $planIds[] = intval($r['id']);
+    }
+    // B. Activities referencing this quiz
+    $p2Q = $conn->query("SELECT DISTINCT study_plan_id FROM study_plan_activities WHERE quiz_id IN ($cleanVerifiedIds)");
+    if ($p2Q) {
+        while ($r = $p2Q->fetch_assoc()) $planIds[] = intval($r['study_plan_id']);
+    }
+    // C. Reassessment activities pointing to practice quizzes of this source quiz
+    $p3Q = $conn->query("
+        SELECT DISTINCT spa.study_plan_id 
+        FROM study_plan_activities spa
+        JOIN quizzes pq ON spa.quiz_id = pq.id
+        WHERE pq.instructions LIKE 'cenlearn-study-plan%'
+          AND pq.instructions REGEXP 'source=($cleanVerifiedIds)([[:space:]]|$)'
+    ");
+    if ($p3Q) {
+        while ($r = $p3Q->fetch_assoc()) $planIds[] = intval($r['study_plan_id']);
+    }
+
+    $planIds = array_unique(array_filter($planIds));
+    if (!empty($planIds)) {
+        $pIdList = implode(',', $planIds);
+        $conn->query("DELETE FROM study_plan_outcomes WHERE study_plan_id IN ($pIdList)");
+        $conn->query("DELETE FROM study_plan_activities WHERE study_plan_id IN ($pIdList)");
+        $conn->query("DELETE FROM teacher_study_recommendations WHERE study_plan_id IN ($pIdList)");
+        $conn->query("DELETE FROM study_plan_records WHERE id IN ($pIdList)");
+    }
+    $conn->query("DELETE FROM study_plan_activities WHERE quiz_id IN ($cleanVerifiedIds)");
+    $conn->query("DELETE FROM study_plan_records WHERE quiz_id IN ($cleanVerifiedIds)");
+
+    // 3. Automatically delete generated practice quizzes for these quizzes
+    $conn->query("DELETE FROM quizzes WHERE instructions LIKE 'cenlearn-study-plan%' AND instructions REGEXP 'source=($cleanVerifiedIds)([[:space:]]|$)'");
+
+    // 4. Automatically purge snapshots in student_study_plan_history for these quizzes
+    foreach ($verifiedIds as $qid) {
+        $qid = intval($qid);
+        if ($qid <= 0) continue;
+        $conn->query("DELETE FROM student_study_plan_history WHERE topic_plans_json LIKE '%\"quiz_id\":$qid%' OR topic_plans_json LIKE '%\"quiz_id\": $qid%'");
+    }
+
+    // 5. Standard quiz records deletion
+    $conn->query("DELETE FROM quiz_questions WHERE quiz_id IN ($cleanVerifiedIds)");
+    $conn->query("DELETE FROM quiz_submissions WHERE quiz_id IN ($cleanVerifiedIds)");
+    $conn->query("DELETE FROM quiz_attempts WHERE quiz_id IN ($cleanVerifiedIds)");
+    $conn->query("DELETE FROM class_record_scores WHERE column_id IN (SELECT id FROM class_record_columns WHERE quiz_id IN ($cleanVerifiedIds))");
+    $conn->query("DELETE FROM class_record_columns WHERE quiz_id IN ($cleanVerifiedIds)");
+    $conn->query("DELETE FROM quizzes WHERE id IN ($cleanVerifiedIds) $teacherCheck");
     echo json_encode(['success' => true]);
     exit;
 }

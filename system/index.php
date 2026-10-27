@@ -738,7 +738,38 @@ document.addEventListener('DOMContentLoaded', function(){
 
 // Standalone fallback functions for instant loading execution
 var cenLoaderTimer = null;
+var cenTransferTimer = null;
+
+window.startCenTransfer = function() {
+  var bar = document.getElementById('cl-transfer-bar');
+  if(!bar) return;
+  clearInterval(cenTransferTimer);
+  bar.style.opacity = '1';
+  bar.style.transform = 'scaleX(0.2)';
+  bar.classList.add('cl-animating');
+  var prog = 20;
+  cenTransferTimer = setInterval(function(){
+    if(prog < 75) prog += 15;
+    else if(prog < 90) prog += 3;
+    var scale = Math.min(prog / 100, 0.98);
+    bar.style.transform = 'scaleX(' + scale + ')';
+  }, 70);
+};
+
+window.finishCenTransfer = function() {
+  clearInterval(cenTransferTimer);
+  var bar = document.getElementById('cl-transfer-bar');
+  if(bar) {
+    bar.style.transform = 'scaleX(1)';
+    setTimeout(function(){
+      bar.style.opacity = '0';
+      setTimeout(function(){ bar.style.transform = 'scaleX(0)'; bar.classList.remove('cl-animating'); }, 140);
+    }, 60);
+  }
+};
+
 window.showCenLoader = function(msg) {
+  startCenTransfer();
   var el = document.getElementById('cenlearn-universal-overlay');
   if(el) {
     clearTimeout(cenLoaderTimer);
@@ -751,21 +782,29 @@ window.showCenLoader = function(msg) {
     var retry = document.getElementById('cl-overlay-retry-btn');
     if(retry) retry.style.display = 'none';
     el.style.display = 'flex';
-    setTimeout(function(){ el.classList.add('active'); }, 10);
-    // Safety timeout: auto-hide after 10s if network hangs
-    cenLoaderTimer = setTimeout(function(){ hideCenLoader(); }, 10000);
+    if(window.requestAnimationFrame) {
+      requestAnimationFrame(function(){ el.classList.add('active'); });
+    } else {
+      setTimeout(function(){ el.classList.add('active'); }, 5);
+    }
+    // Safety timeout: auto-hide after 8s if network hangs
+    cenLoaderTimer = setTimeout(function(){ hideCenLoader(); }, 8000);
   }
 };
 
 window.hideCenLoader = function() {
+  finishCenTransfer();
   clearTimeout(cenLoaderTimer);
   var el = document.getElementById('cenlearn-universal-overlay');
   if(el) {
     el.classList.remove('active');
-    setTimeout(function(){ el.style.display = 'none'; }, 250);
+    setTimeout(function(){ el.style.display = 'none'; }, 140);
   }
 };
 </script>
+
+<!-- Instant Top Progress Transfer Bar -->
+<div id="cl-transfer-bar" class="cl-transfer-bar"></div>
 
 <!-- Static Universal CenLearn Floating Loader & Network Overlay -->
 <div id="cenlearn-universal-overlay" class="cl-fs-loader" style="display:none;">
@@ -785,6 +824,25 @@ window.hideCenLoader = function() {
 </div>
 
 <style>
+#cl-transfer-bar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 3px !important;
+  z-index: 10000000 !important;
+  pointer-events: none !important;
+  background: linear-gradient(90deg, #38bdf8 0%, #3b82f6 32%, #10b981 72%, #34d399 100%) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85), 0 0 6px rgba(16, 185, 129, 0.6) !important;
+  transform-origin: 0% 50% !important;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.12s ease !important;
+  will-change: transform, opacity !important;
+}
+#cl-transfer-bar.cl-animating {
+  opacity: 1 !important;
+}
 .cl-fs-loader {
   position: fixed !important;
   inset: 0 !important;
@@ -800,7 +858,8 @@ window.hideCenLoader = function() {
   padding: 20px !important;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.14s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  will-change: opacity, transform !important;
 }
 .cl-fs-loader.active {
   opacity: 1 !important;

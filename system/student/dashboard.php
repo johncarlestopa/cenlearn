@@ -750,7 +750,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <?php if($studyPlanApiOnline && $overallMlPct > 0): ?>
+              <?php if($overallMlPct > 0): ?>
                 <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
                   ML-Assisted Recommendations (<?php echo $mlAssistedCount; ?>/<?php echo max(1, $totalTopics); ?> Topics)
                 </span>
@@ -792,7 +792,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             $cHeaderBg = $isAttention ? '#fff8f8' : '#f8fafc';
             $topics = $cls['topics'] ?? [];
             $cMlPct = isset($cls['ml_contribution_pct']) ? floatval($cls['ml_contribution_pct']) : ($studyPlanApiOnline ? 50.0 : 0.0);
-            $cMlUsed = !empty($cls['ml_used']);
+            $cMlUsed = !empty($cls['ml_used']) || ($cMlPct > 0);
           ?>
           <div class="cenlearn-class-plan-card" style="border:1.5px solid <?php echo $cBorderClr; ?>;border-radius:14px;background:#ffffff;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
             <!-- Class Header Banner -->
@@ -885,8 +885,9 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                     $tSource = ($tVer !== '' && $tVer !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
                   }
                   $isMlSchedule = ($tSource === 'ml');
-                  $tMlUsed = !empty($tItem['ml_used']);
+                  $tMlUsed = !empty($tItem['ml_used']) || ($isMlSchedule) || (!empty($tItem['model_version']) && strtolower((string)$tItem['model_version']) !== 'quiz-diagnosis');
                   $tMlPct = isset($tItem['ml_contribution_pct']) ? floatval($tItem['ml_contribution_pct']) : ($tMlUsed ? 50.0 : 0.0);
+                  if ($tMlPct > 0) { $tMlUsed = true; }
                   $tReason = !empty($tItem['reason']) ? $tItem['reason'] : ($tItem['why_low'] ?? 'Based on recent quiz assessment performance.');
                 ?>
                 <div style="border:1px solid <?php echo $tPriBorder; ?>;border-radius:10px;padding:12px 16px;background:<?php echo $tPriBg; ?>;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;transition:box-shadow 0.2s;">
@@ -924,7 +925,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
                     <!-- Topic Recommendation Reason (Authentic student assessment evidence) -->
                     <div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45;background:rgba(255,255,255,0.7);padding:6px 10px;border-radius:6px;border-left:3px solid <?php echo $tPriClr; ?>;">
-                      <strong>Recommendation Reason:</strong> <?php echo htmlspecialchars($tReason); ?>
+                      <?php echo cenlearn_format_evidence_basis($tReason, "Recommendation Reason"); ?>
                     </div>
 
                     <div style="margin-top:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -1709,6 +1710,87 @@ function toggleStudyPlanActivity(actId, isChecked) {
 }
 
 // Open Topic Study Plan Modal for specific class & topic (Section 9, 10, 20)
+// Helper to format Evidence Basis with aligned numbered questions
+function formatEvidenceBasisHtml(rawText, title) {
+  var tLabel = title || 'Evidence Basis';
+  var text = (rawText || '').trim();
+  if (!text) {
+    return '<div style="line-height:1.45;"><strong>' + $('<div>').text(tLabel).html() + ':</strong> Based on authentic student quiz performance.</div>';
+  }
+
+  var trailNote = '';
+  var body = text;
+  var trailRegex = /\s+((?:Review the module|Your teacher has not linked|Retake after reviewing|No retake plan)\b.*)$/i;
+  var trailMatch = body.match(trailRegex);
+  if (trailMatch && trailMatch.index !== undefined) {
+    trailNote = trailMatch[1].trim();
+    body = body.substring(0, trailMatch.index).trim();
+  }
+
+  var items = [];
+  var numRegex = /(?:^|\s+)\d+[\.\)]\s+/;
+  if (numRegex.test(body)) {
+    var rawParts = body.split(/(?:^|\s+)(\d+[\.\)])\s+/);
+    for (var i = 1; i < rawParts.length; i += 2) {
+      var num = rawParts[i].replace(/[\.\)\s]/g, '');
+      var content = (rawParts[i + 1] || '').trim();
+      if (!content) continue;
+
+      var qParts = content.split(/(?=\b(?:You answered|You left this blank|You selected)\b)/i);
+      var qText = (qParts[0] || content).trim();
+      var ansText = (qParts[1] || '').trim();
+      items.push({ num: num, question: qText, feedback: ansText });
+    }
+  } else if (body.indexOf('Missed "') !== -1 || body.indexOf("Missed '") !== -1) {
+    var mParts = body.split(/(?:^|\s+)Missed\s+["']/i);
+    var idx = 1;
+    for (var j = 0; j < mParts.length; j++) {
+      var p = mParts[j].trim();
+      if (!p) continue;
+      var qParts = p.split(/["']\.\s*/);
+      var qText = (qParts[0] || p).trim();
+      var ansText = (qParts[1] || '').trim();
+      items.push({ num: String(idx++), question: qText, feedback: ansText });
+    }
+  }
+
+  if (items.length === 0) {
+    return '<div style="line-height:1.45;"><strong>' + $('<div>').text(tLabel).html() + ':</strong> ' + $('<div>').text(text).html() + '</div>';
+  }
+
+  var html = '<div style="font-weight:700;color:#1e293b;margin-bottom:8px;display:flex;align-items:center;gap:6px;">' +
+             '  <i class="fa fa-list-ol" style="color:#2563eb;"></i> <span>' + $('<div>').text(tLabel).html() + ':</span>' +
+             '</div>' +
+             '<div style="display:flex;flex-direction:column;gap:8px;">';
+
+  for (var k = 0; k < items.length; k++) {
+    var it = items[k];
+    var qEsc = $('<div>').text(it.question).html();
+    var fbEsc = $('<div>').text(it.feedback).html();
+    var numEsc = $('<div>').text(it.num).html();
+
+    html += '<div style="background:#ffffff;border:1px solid #e2e8f0;border-left:3px solid #3b82f6;border-radius:8px;padding:8px 12px;">' +
+            '  <div style="font-weight:700;color:#0f172a;font-size:12px;margin-bottom:3px;display:flex;align-items:baseline;gap:6px;">' +
+            '    <span style="display:inline-flex;align-items:center;justify-content:center;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:10.5px;min-width:20px;height:20px;border-radius:50%;border:1px solid #bfdbfe;flex-shrink:0;">' + numEsc + '</span>' +
+            '    <span>' + qEsc + '</span>' +
+            '  </div>';
+    if (fbEsc) {
+      html += '  <div style="color:#475569;font-size:11.5px;line-height:1.45;padding-left:26px;">' + fbEsc + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  if (trailNote) {
+    html += '<div style="margin-top:8px;padding:6px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:11.5px;color:#166534;display:flex;align-items:center;gap:6px;">' +
+            '  <i class="fa fa-info-circle" style="color:#16a34a;"></i>' +
+            '  <span>' + $('<div>').text(trailNote).html() + '</span>' +
+            '</div>';
+  }
+
+  return html;
+}
+
 function openClassTopicStudyPlan(classId, topicTitle, quizId) {
   $('#tspmClassBadge').text('Class #' + classId);
   $('#tspmSubjectCode').text('');
@@ -1756,8 +1838,8 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
       scheduleSource = (modelVersion && modelVersion !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
     }
     var isMlSchedule = scheduleSource === 'ml';
-    var mlUsed = !!p.ml_used || isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis');
-    var mlContrib = (p.ml_contribution_pct !== undefined && p.ml_contribution_pct !== null) ? Number(p.ml_contribution_pct).toFixed(1) : (mlUsed ? '50.0' : '0.0');
+    var mlContrib = (p.ml_contribution_pct !== undefined && p.ml_contribution_pct !== null) ? Number(p.ml_contribution_pct).toFixed(1) : ((isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis')) ? '50.0' : '0.0');
+    var mlUsed = !!p.ml_used || isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis') || (Number(mlContrib) > 0);
     var mConf = (p.model_confidence !== undefined && p.model_confidence !== null) ? (Number(p.model_confidence) > 1 ? Number(p.model_confidence).toFixed(1) : (Number(p.model_confidence) * 100).toFixed(1)) : null;
     var ched = p.ched_alignment || null;
     var hasChed = ched && ched.matched;
@@ -1785,15 +1867,13 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
             '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
             '    <span style="background:' + needBg + ';color:' + needClr + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Learning Need: ' + need + '</span>' +
             '    <span style="background:' + priBg + ';color:' + priClr + ';border:1px solid ' + priBorder + ';padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">Priority: ' + pri + '</span>' +
-            (mlUsed
+            (mlUsed && Number(mlContrib) > 0
               ? '    <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">ML Contribution: ' + mlContrib + '%</span>'
               : '    <span style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Rule-Based Diagnostic Fallback (0% ML)</span>') +
             (mConf ? '    <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-pie-chart" style="color:#059669;"></i> Confidence: ' + mConf + '%</span>' : '') +
-            (resSource === 'ched_verified'
-              ? '    <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Verified CHED Curriculum</span>'
-              : (resSource === 'class_module'
-                  ? '    <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Class Module Matched</span>'
-                  : '    <span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Fallback Resource</span>')) +
+            (p.connected_module || resSource === 'class_module'
+              ? '    <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">Class Module Matched</span>'
+              : '') +
             '  </div>' +
             '  <div>' +
             (isTeacherApproved ? '    <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-check-circle"></i> Teacher-Approved</span>' : '    <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;"><i class="fa fa-magic"></i> AI Decision-Support</span>') +
@@ -1816,27 +1896,10 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
               '</div>';
     }
 
-    // ML Attribution & CHED Verification Box
+    // Evidence Basis Box (Properly aligned question-by-question layout)
     html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#334155;">' +
-            '  <div style="line-height:1.45;margin-bottom:6px;"><strong>Evidence Basis:</strong> ' + $('<div>').text(p.reason || p.why_low || 'Based on authentic student quiz performance.').html() + '</div>';
-    if (hasChed) {
-      html += '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;margin-top:6px;font-size:11.5px;color:#334155;">' +
-              '    <div style="font-weight:700;color:#1e3a8a;margin-bottom:2px;"><i class="fa fa-bookmark" style="color:#2563eb;"></i> CHED Curriculum Standard: ' + $('<div>').text(ched.competency_code + ' — ' + (ched.competency_title || '')).html() + '</div>' +
-              '    <div style="color:#475569;line-height:1.4;"><strong>Learning Outcome:</strong> ' + $('<div>').text(ched.learning_outcome || '').html() + '</div>';
-      if (ched.primary_resource) {
-        var pres = ched.primary_resource;
-        html += '    <div style="margin-top:4px;color:#0f172a;"><strong>Verified Resource:</strong> ' + $('<div>').text(pres.resource_title || '').html() +
-                ' <span style="color:#64748b;">(' + $('<div>').text(pres.provider || '').html() + ')</span>' +
-                (pres.recommended_practice ? ' &bull; <em>Practice: ' + $('<div>').text(pres.recommended_practice).html() + '</em>' : '') +
-                '</div>';
-      }
-      html += '  </div>';
-    } else if (ched && ched.fallback_note) {
-      html += '  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:11px;color:#64748b;">' +
-              '    <i class="fa fa-info-circle"></i> ' + $('<div>').text(ched.fallback_note).html() +
-              '  </div>';
-    }
-    html += '</div>';
+            formatEvidenceBasisHtml(p.reason || p.why_low) +
+            '</div>';
 
     // Metrics Grid
     var masteryValue = (p.current_mastery === null || p.current_mastery === undefined || p.current_mastery === '')
@@ -1891,29 +1954,7 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
               '</div>';
     }
 
-    // Diagnostic Quiz Weak Spot Tracker
-    if (p.weak_spot_analysis) {
-      var ws = p.weak_spot_analysis;
-      html += '<div style="background:#fff;border:1.5px solid #fed7aa;border-left:5px solid #f97316;border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(249,115,22,0.06);">' +
-              '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
-              '    <div style="display:flex;align-items:center;gap:8px;">' +
-              '      <div style="width:28px;height:28px;border-radius:7px;background:#ffedd5;color:#ea580c;display:flex;align-items:center;justify-content:center;font-size:13px;"><i class="fa fa-crosshairs"></i></div>' +
-              '      <span style="font-size:11.5px;font-weight:800;color:#9a3412;text-transform:uppercase;letter-spacing:0.5px;">DIAGNOSTIC WEAK SPOT &amp; ASSESSMENT TRACKER</span>' +
-              '    </div>' +
-              '    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-              '      <span style="font-size:11px;font-weight:800;background:#ffedd5;color:#c2410c;padding:3px 9px;border-radius:99px;">Current: ' + ws.score + '%</span>' +
-              '      <span style="font-size:11px;font-weight:800;background:#fef3c7;color:#b45309;padding:3px 9px;border-radius:99px;">Target: ' + ws.target + '%</span>' +
-              '      <span style="font-size:11px;font-weight:800;background:#fee2e2;color:#b91c1c;padding:3px 9px;border-radius:99px;">Gap: ' + ws.gap + ' pts</span>' +
-              '    </div>' +
-              '  </div>' +
-              '  <div style="font-size:12.5px;color:#334155;line-height:1.55;">' + $('<div>').text(ws.summary).html() + '</div>' +
-              (ws.quiz_title ? '  <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #fed7aa;">' +
-                            '    <span style="font-size:11.5px;color:#7c2d12;font-weight:700;"><i class="fa fa-question-circle"></i> Reviewed assessment: <strong>' + $('<div>').text(ws.quiz_title).html() + '</strong>. The practice quiz is in step 3.</span>' +
-                            '  </div>' : '') +
-              '</div>';
-    }
-
-    // Active Recommendation Step Card
+// Active Recommendation Step Card
     var curStepBadge = todaysTask ? (todaysTask.step_badge || 'RECOMMENDATION STEP') : 'COMPLETED';
     var curStepNum = todaysTask ? (todaysTask.step_number || todaysTask.day_number || 1) : totalActs;
     html += '<div style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;border-radius:12px;padding:16px 20px;margin-bottom:14px;box-shadow:0 4px 14px rgba(15,23,42,0.18);border:1px solid #334155;">' +

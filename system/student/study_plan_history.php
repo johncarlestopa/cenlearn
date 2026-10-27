@@ -248,6 +248,9 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       <?php
         $mlUsed = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
         $mlPct = isset($asp['ml_contribution_pct']) ? floatval($asp['ml_contribution_pct']) : ($mlUsed ? 50.0 : 0.0);
+        if ($mlPct > 0) {
+            $mlUsed = true;
+        }
         $mConf = isset($asp['model_confidence']) && $asp['model_confidence'] !== null ? (floatval($asp['model_confidence']) <= 1.0 ? round(floatval($asp['model_confidence']) * 100, 1) : round(floatval($asp['model_confidence']), 1)) : null;
         $mAcc = isset($asp['model_accuracy_benchmark']) && $asp['model_accuracy_benchmark'] !== null ? floatval($asp['model_accuracy_benchmark']) : null;
         $ched = $asp['ched_alignment'] ?? null;
@@ -260,7 +263,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
             <i class="fa fa-cogs" style="color:#4f46e5;"></i> RECOMMENDATION INTELLIGENCE ATTRIBUTION
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <?php if($mlUsed): ?>
+            <?php if($mlUsed && $mlPct > 0): ?>
               <span style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
                 ML-Assisted Recommendation
               </span>
@@ -278,17 +281,9 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
               </span>
             <?php endif; ?>
             
-            <?php if($resSource === 'ched_verified'): ?>
-              <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
-                Verified CHED OER Matched
-              </span>
-            <?php elseif($resSource === 'class_module'): ?>
+            <?php if(!empty($asp['connected_module']) || $resSource === 'class_module'): ?>
               <span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
                 Class Module Matched
-              </span>
-            <?php else: ?>
-              <span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
-                Fallback Resource
               </span>
             <?php endif; ?>
           </div>
@@ -315,35 +310,9 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
         </div>
         <?php endif; ?>
 
-        <div style="font-size:12px;color:#334155;line-height:1.45;margin-bottom:6px;">
-          <strong>Evidence Basis:</strong> <?php echo htmlspecialchars($asp['reason'] ?? $asp['why_low'] ?? 'Based on authentic student quiz performance.'); ?>
+        <div style="font-size:12px;color:#334155;line-height:1.45;">
+          <?php echo cenlearn_format_evidence_basis($asp['reason'] ?? $asp['why_low'] ?? 'Based on authentic student quiz performance.'); ?>
         </div>
-
-        <?php if($hasChed): ?>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;margin-top:6px;font-size:11.5px;color:#334155;">
-          <div style="font-weight:700;color:#1e3a8a;margin-bottom:2px;">
-            <i class="fa fa-bookmark" style="color:#2563eb;"></i> CHED Curriculum Competency: <?php echo htmlspecialchars($ched['competency_code']); ?> &mdash; <?php echo htmlspecialchars($ched['competency_title'] ?? ''); ?>
-          </div>
-          <div style="color:#475569;line-height:1.4;">
-            <strong>Learning Outcome:</strong> <?php echo htmlspecialchars($ched['learning_outcome'] ?? ''); ?>
-          </div>
-          <?php if(!empty($ched['primary_resource'])):
-            $pres = $ched['primary_resource'];
-          ?>
-          <div style="margin-top:4px;color:#0f172a;">
-            <strong>Verified Resource:</strong> <?php echo htmlspecialchars($pres['resource_title'] ?? ''); ?> 
-            <span style="color:#64748b;">(<?php echo htmlspecialchars($pres['provider'] ?? ''); ?>)</span>
-            <?php if(!empty($pres['recommended_practice'])): ?>
-            &bull; <em>Practice: <?php echo htmlspecialchars($pres['recommended_practice']); ?></em>
-            <?php endif; ?>
-          </div>
-          <?php endif; ?>
-        </div>
-        <?php elseif(!empty($ched['fallback_note'])): ?>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:11px;color:#64748b;">
-          <i class="fa fa-info-circle"></i> <?php echo htmlspecialchars($ched['fallback_note']); ?>
-        </div>
-        <?php endif; ?>
       </div>
 
       <div style="font-size:12.5px;color:#334155;line-height:1.5;margin-bottom:14px;">

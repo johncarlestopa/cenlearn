@@ -882,9 +882,9 @@ def _why_low_text(missed_items, score, quiz_title, module):
             parts.append(f'{len(parts) + 1}) {question}\nYou answered "{choice}". This is marked wrong because "{choice}" does not match the answer key. The correct answer is "{correct}".')
     why = "\n\n".join(parts) if parts else f"Your score on {quiz_title} is {score}%."
     if module:
-        why += f' Review the module "{module.get("title")}" and then retake {quiz_title}.'
+        why += f'\n\nReview the module "{module.get("title")}" and then retake {quiz_title}.'
     else:
-        why += " Your teacher has not linked a module for these questions yet."
+        why += "\n\nYour teacher has not linked a module for these questions yet."
     return why
 
 
