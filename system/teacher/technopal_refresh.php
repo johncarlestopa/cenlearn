@@ -11,8 +11,9 @@ if (empty($_SESSION['user'])) {
     exit;
 }
 $user = $_SESSION['user'];
-if (!in_array(strtoupper($user['user_group'] ?? ''), ['TEACHER', 'ADMIN'], true)) {
-    echo json_encode(['success' => false, 'msg' => 'Only TechnoPal faculty accounts can refresh classes.']);
+$role = strtoupper($user['user_group'] ?? '');
+if (!in_array($role, ['TEACHER', 'ADMIN', 'STUDENT'], true)) {
+    echo json_encode(['success' => false, 'msg' => 'Only TechnoPal faculty or student accounts can refresh classes.']);
     exit;
 }
 
@@ -20,6 +21,26 @@ set_time_limit(180);
 require_once __DIR__ . '/../includes/conn.php';
 include_once __DIR__ . '/../includes/programs.php';
 require_once __DIR__ . '/../includes/technopal_autosync.php';
+
+if ($role === 'STUDENT') {
+    require_once __DIR__ . '/../includes/student_class_sync.php';
+    $studentCode = $user['user_code'] ?? '';
+    session_write_close();
+    $res = cenlearn_refresh_student_classes_from_technopal($conn, $studentCode, true);
+    $ayName  = $res['academic_year_name'] ?? '';
+    $semName = $res['semester_name'] ?? '';
+    if (!empty($res['success'])) {
+        $res['msg'] = sprintf(
+            'Refreshed from TechnoPal (%s, %s): %d active class%s verified.',
+            $ayName,
+            $semName,
+            (int)($res['total_classes'] ?? 0),
+            ((int)($res['total_classes'] ?? 0) === 1) ? '' : 'es'
+        );
+    }
+    echo json_encode($res);
+    exit;
+}
 
 $teacherCode = $user['user_code'] ?? '';
 session_write_close(); // don't block other pages while syncing

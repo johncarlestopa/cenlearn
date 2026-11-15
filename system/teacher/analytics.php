@@ -45,7 +45,11 @@ $displayName = $user['display_name'] ?? 'Teacher';
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn — Teacher Performance &amp; Analytics</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
@@ -134,7 +138,11 @@ $displayName = $user['display_name'] ?? 'Teacher';
     .rf-pill.active{background:#0f172a;color:#fff;border-color:#0f172a;}
     
     /* ── Compact Student Table ── */
-    .table-responsive-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    .table-responsive-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#cbd5e1 #f8fafc;}
+    .table-responsive-wrap::-webkit-scrollbar{height:6px;width:6px;}
+    .table-responsive-wrap::-webkit-scrollbar-track{background:#f8fafc;border-radius:99px;}
+    .table-responsive-wrap::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px;}
+    .table-responsive-wrap::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
     .stu-table{width:100%;border-collapse:collapse;min-width:620px;}
     .stu-table th{padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #e2e8f0;background:#fafbfc;text-align:left;white-space:nowrap;}
     .stu-table td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;vertical-align:middle;}
@@ -172,9 +180,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
     .guide-desc{font-size:10.5px;color:#64748b;margin-top:1px;}
     
     /* ── Topic Analytics Section ── */
-    .topic-section-hdr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;}
+    .topic-section-hdr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;flex-wrap:wrap;gap:8px;}
     .topic-section-hdr h3{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:6px;}
-    .topic-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .topic-grid{display:flex;flex-direction:column;gap:16px;}
     
     .an-empty{text-align:center;padding:40px 16px;color:#94a3b8;}
     .an-empty i{font-size:28px;opacity:.35;display:block;margin-bottom:8px;}
@@ -185,7 +193,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
     @media(max-width:1100px){
       .an-grid{grid-template-columns:1fr;}
       .summary-grid{grid-template-columns:repeat(3,1fr);}
-      .topic-grid{grid-template-columns:1fr;}
+    }
+    @media(max-width:992px){
+      .tbl-scroll-hint{display:inline-flex !important;align-items:center;gap:4px;}
     }
     @media(max-width:768px){
       .an-topbar{padding:0 14px;}
@@ -580,8 +590,10 @@ $displayName = $user['display_name'] ?? 'Teacher';
 
     <!-- Topic Performance Analytics Section -->
     <div class="topic-section-hdr">
-      <h3><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h3>
-      <span style="font-size:11.5px;color:#64748b;">Class topic difficulty &amp; individual student weaknesses</span>
+      <div>
+        <h3><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h3>
+        <span style="font-size:11.5px;color:#64748b;">Class topic difficulty &amp; individual student weaknesses</span>
+      </div>
     </div>
 
     <div class="topic-grid">
@@ -589,8 +601,9 @@ $displayName = $user['display_name'] ?? 'Teacher';
       <div class="an-card">
         <div class="an-card-hdr">
           <h4><i class="fa fa-fire" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
+          <span style="font-size:11px;color:#94a3b8;font-weight:500;">Aggregated topic mastery across all quizzes</span>
         </div>
-        <div id="classTopicsArea" style="padding:12px 14px;">
+        <div id="classTopicsArea">
           <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
@@ -598,9 +611,15 @@ $displayName = $user['display_name'] ?? 'Teacher';
       <!-- Student Weak Topics & Recommendations -->
       <div class="an-card">
         <div class="an-card-hdr">
-          <h4><i class="fa fa-user-circle" style="color:#3b82f6;"></i> Student Weak Topics &amp; Recommendations</h4>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h4><i class="fa fa-user-circle" style="color:#3b82f6;"></i> Student Weak Topics &amp; Recommendations</h4>
+            <span id="recCountBadge" style="display:none;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid #bfdbfe;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tbl-scroll-hint" style="display:none;font-size:10.5px;color:#94a3b8;font-weight:500;"><i class="fa fa-arrows-h"></i> Scroll sideways to view decisions</span>
+          </div>
         </div>
-        <div id="studentTopicsArea" style="padding:12px 14px;">
+        <div id="studentTopicsArea">
           <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
@@ -711,20 +730,27 @@ $(document).ready(function(){
 
     // Class topic difficulty table
     if(r.topic_difficulty && r.topic_difficulty.length) {
-      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:400px;"><thead><tr><th>Topic</th><th>Avg Mastery</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:480px;"><thead><tr><th>Topic</th><th>Avg Mastery</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
       r.topic_difficulty.forEach(function(t){
         var clr = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct < 75 ? '#f59e0b' : '#10b981');
         var bg  = t.avg_score_pct < 50 ? '#fee2e2' : (t.avg_score_pct < 75 ? '#fef3c7' : '#dcfce7');
-        html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+clr+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:'+bg+';color:'+clr+';padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;">'+t.difficulty_level+'</span></td></tr>';
+        var bar = '<div style="display:flex;align-items:center;gap:8px;">' +
+                  '<span style="font-weight:800;color:'+clr+';font-size:12px;min-width:38px;">'+t.avg_score_pct+'%</span>' +
+                  '<div style="flex:1;max-width:120px;height:4px;background:#f1f5f9;border-radius:99px;overflow:hidden;">' +
+                    '<div style="width:'+Math.min(100,Math.max(0,t.avg_score_pct))+'%;height:100%;background:'+clr+';border-radius:99px;"></div>' +
+                  '</div>' +
+                  '</div>';
+        html += '<tr><td><strong style="color:#0f172a;font-size:12.5px;">'+t.topic+'</strong></td><td>'+bar+'</td><td><span style="font-weight:600;color:#475569;">'+t.total_attempts+'</span></td><td><span style="background:'+bg+';color:'+clr+';padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;display:inline-block;">'+t.difficulty_level+'</span></td></tr>';
       });
       html += '</tbody></table></div>';
       $('#classTopicsArea').html(html);
     } else {
-      $('#classTopicsArea').html('<div class="an-empty" style="padding:20px;"><i class="fa fa-inbox"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
+      $('#classTopicsArea').html('<div class="an-empty" style="padding:28px 16px;"><i class="fa fa-inbox"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
     }
 
     // Student weak topics table with International Standard Tracking & Decision Support
     if(r.student_weak_topics && r.student_weak_topics.length) {
+      $('#recCountBadge').text(r.student_weak_topics.length + ' Recommendations').show();
       var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:850px;"><thead><tr>'
                + '<th>Student</th>'
                + '<th>Focus Topic</th>'
@@ -808,7 +834,8 @@ $(document).ready(function(){
       html += '</tbody></table></div>';
       $('#studentTopicsArea').html(html);
     } else {
-      $('#studentTopicsArea').html('<div class="an-empty" style="padding:20px;"><i class="fa fa-inbox"></i><p>No student weak topics identified yet.</p></div>');
+      $('#recCountBadge').hide();
+      $('#studentTopicsArea').html('<div class="an-empty" style="padding:28px 16px;"><i class="fa fa-inbox"></i><p>No student weak topics identified yet.</p></div>');
     }
   },'json');
 });

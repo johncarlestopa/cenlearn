@@ -21,6 +21,14 @@ if (php_sapi_name() !== 'cli' && !headers_sent() && extension_loaded('zlib')) {
 require_once __DIR__ . '/system/includes/security.php';
 cenlearn_start_session();
 
+// Restore persistent device session if cookie exists
+if (empty($_SESSION['user']) || empty($_SESSION['user']['is_valid'])) {
+    require_once __DIR__ . '/system/includes/conn.php';
+    if (function_exists('cenlearn_try_device_autologin')) {
+        cenlearn_try_device_autologin($conn);
+    }
+}
+
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
 $baseFolder = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
@@ -97,6 +105,23 @@ $rootRoutes = [
     'proxy'            => 'system/proxy.php',
     'session_check'    => 'system/includes/session_check.php'
 ];
+
+// If already logged in on this device, auto-redirect root/login visitors to dashboard
+if (($cleanPath === '' || $cleanPath === 'index' || $cleanPath === 'login') && empty($_GET['kicked']) && empty($_GET['logout'])) {
+    if (!empty($_SESSION['user']) && !empty($_SESSION['user']['is_valid'])) {
+        require_once __DIR__ . '/system/includes/conn.php';
+        $ucEsc = $conn->real_escape_string($_SESSION['user']['user_code'] ?? '');
+        $token = $_SESSION['user']['session_token'] ?? '';
+        $tq = $conn->query("SELECT session_token FROM users WHERE user_code='$ucEsc' LIMIT 1");
+        if ($tq && $row = $tq->fetch_assoc()) {
+            $dbToken = $row['session_token'] ?? '';
+            if (!empty($token) && !empty($dbToken) && hash_equals($dbToken, $token)) {
+                header('Location: ' . ($baseFolder ?: '') . '/dashboard');
+                exit;
+            }
+        }
+    }
+}
 
 if (isset($rootRoutes[$cleanPath])) {
     $targetFile = __DIR__ . '/' . $rootRoutes[$cleanPath];

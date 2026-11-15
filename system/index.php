@@ -17,7 +17,36 @@ if (preg_match('#/(?:system/index\.php)$#i', $parsedReq)) {
 
 require_once __DIR__ . '/includes/security.php';
 cenlearn_start_session();
-unset($_SESSION['user']);
+
+$isKicked = !empty($_GET['kicked']);
+$isExplicitLogout = !empty($_GET['logout']);
+
+if ($isKicked || $isExplicitLogout) {
+    unset($_SESSION['user']);
+    if (function_exists('cenlearn_clear_device_auth_cookie')) {
+        cenlearn_clear_device_auth_cookie();
+    }
+} else {
+    // Check if user is already authenticated on this device or can be restored from device cookie
+    include_once __DIR__ . '/includes/conn.php';
+    if (function_exists('cenlearn_try_device_autologin')) {
+        cenlearn_try_device_autologin($conn);
+    }
+    if (!empty($_SESSION['user']) && !empty($_SESSION['user']['is_valid'])) {
+        $ucEsc = $conn->real_escape_string($_SESSION['user']['user_code'] ?? '');
+        $token = $_SESSION['user']['session_token'] ?? '';
+        $tq = $conn->query("SELECT session_token FROM users WHERE user_code='$ucEsc' LIMIT 1");
+        if ($tq && $row = $tq->fetch_assoc()) {
+            $dbToken = $row['session_token'] ?? '';
+            if (!empty($token) && !empty($dbToken) && hash_equals($dbToken, $token)) {
+                $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+                $base = preg_replace('#/system$#i', '', $scriptDir);
+                header('Location: ' . ($base ?: '') . '/dashboard');
+                exit;
+            }
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,6 +54,10 @@ unset($_SESSION['user']);
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=2.6">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -48,8 +81,8 @@ unset($_SESSION['user']);
     }
     .hero-bg {
       position: absolute; inset: 0;
-      background: url('dist/img/bcc_entrance_hd.jpg') center/cover no-repeat;
-      filter: brightness(.55);
+      background: url('dist/img/865834099_1088526880479749_1495397102030267648_n.jpg') center/cover no-repeat;
+      filter: brightness(.65);
       transform: scale(1.04);
       transition: transform 7s ease-out;
     }

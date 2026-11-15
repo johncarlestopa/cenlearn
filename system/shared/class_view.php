@@ -226,7 +226,11 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CenLearn — <?php echo htmlspecialchars($class['class_name']); ?></title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -642,10 +646,14 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     .rf-pill{background:#fff;border:1px solid #e2e8f0;padding:3px 8px;border-radius:6px;font-size:10.5px;font-weight:600;color:#64748b;cursor:pointer;transition:all .15s;}
     .rf-pill:hover{background:#f1f5f9;color:#1e293b;}
     .rf-pill.active{background:#0f172a;color:#fff;border-color:#0f172a;}
-    .table-responsive-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    .table-responsive-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#cbd5e1 #f8fafc;}
+    .table-responsive-wrap::-webkit-scrollbar{height:6px;width:6px;}
+    .table-responsive-wrap::-webkit-scrollbar-track{background:#f8fafc;border-radius:99px;}
+    .table-responsive-wrap::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px;}
+    .table-responsive-wrap::-webkit-scrollbar-thumb:hover{background:#94a3b8;}
     .stu-table{width:100%;border-collapse:collapse;min-width:620px;}
-    .stu-table th{padding:9px 12px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #e2e8f0;background:#fafbfc;text-align:left;white-space:nowrap;}
-    .stu-table td{padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px;vertical-align:middle;}
+    .stu-table th{padding:10px 14px;font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #e2e8f0;background:#fafbfc;text-align:left;white-space:nowrap;}
+    .stu-table td{padding:10px 14px;border-bottom:1px solid #f1f5f9;font-size:12px;vertical-align:middle;}
     .stu-table tr:hover td{background:#f8fafc;}
     .stu-info{display:flex;align-items:center;gap:8px;}
     .stu-av{width:26px;height:26px;border-radius:6px;background:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#475569;flex-shrink:0;}
@@ -672,13 +680,31 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     .guide-title{font-size:11.5px;font-weight:700;color:#0f172a;}
     .guide-pts{background:#f1f5f9;color:#64748b;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:600;}
     .guide-desc{font-size:10.5px;color:#64748b;margin-top:1px;}
-    .topic-section-hdr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;}
+    .topic-section-hdr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;flex-wrap:wrap;gap:8px;}
     .topic-section-hdr h3{font-size:14px;font-weight:700;color:#0f172a;margin:0;display:flex;align-items:center;gap:6px;}
-    .topic-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .topic-grid{display:flex;flex-direction:column;gap:16px;}
+    .tr-decision-cell{text-align:center;white-space:nowrap;}
+    .tr-action-btn{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:5px 10px;border-radius:6px;border:none;cursor:pointer;white-space:nowrap;line-height:1.2;transition:transform .12s,box-shadow .15s,opacity .15s;}
+    .tr-action-btn:hover{transform:translateY(-1px);opacity:.95;}
+    .tr-action-btn:active{transform:translateY(0);}
+    .tr-btn-approve{background:#10b981;color:#fff;box-shadow:0 1px 3px rgba(16,185,129,.3);}
+    .tr-btn-approve:hover{background:#059669;box-shadow:0 3px 8px rgba(16,185,129,.35);}
+    .tr-btn-modify{background:#f59e0b;color:#fff;box-shadow:0 1px 3px rgba(245,158,11,.3);}
+    .tr-btn-modify:hover{background:#d97706;box-shadow:0 3px 8px rgba(245,158,11,.35);}
+    .tr-btn-reject{background:#ef4444;color:#fff;box-shadow:0 1px 3px rgba(239,68,68,.3);}
+    .tr-btn-reject:hover{background:#dc2626;box-shadow:0 3px 8px rgba(239,68,68,.35);}
+    .tr-status-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;white-space:nowrap;}
+    .tr-change-btn{margin-top:3px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:600;color:#475569;cursor:pointer;display:inline-flex;align-items:center;gap:3px;transition:all .15s ease;}
+    .tr-change-btn:hover{background:#f1f5f9;border-color:#94a3b8;color:#0f172a;}
     @media(max-width:1100px){
       .an-grid{grid-template-columns:1fr;}
       .summary-grid{grid-template-columns:repeat(3,1fr);}
-      .topic-grid{grid-template-columns:1fr;}
+    }
+    @media(max-width:992px){
+      .tbl-scroll-hint{display:inline-flex !important;align-items:center;gap:4px;}
+    }
+    @media(max-width:520px){
+      .msp-grid{grid-template-columns:1fr !important;}
     }
     @media(max-width:768px){
       .summary-grid{grid-template-columns:repeat(2,1fr);gap:8px;}
@@ -2331,24 +2357,33 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
 
     <!-- Topic Performance Analytics Section -->
     <div class="topic-section-hdr">
-      <h3><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h3>
-      <span style="font-size:11.5px;color:#64748b;">Class-wide difficulty &amp; individual student weaknesses</span>
+      <div>
+        <h3><i class="fa fa-lightbulb-o" style="color:#7c3aed;"></i> Topic Performance Analytics</h3>
+        <span style="font-size:11.5px;color:#64748b;">Class-wide difficulty &amp; individual student weaknesses</span>
+      </div>
     </div>
 
     <div class="topic-grid">
       <div class="an-card">
         <div class="an-card-hdr">
           <h4><i class="fa fa-fire" style="color:#ef4444;"></i> Hardest Topics (Class-wide)</h4>
+          <span style="font-size:11px;color:#94a3b8;font-weight:500;">Aggregated topic mastery across all quizzes</span>
         </div>
-        <div id="classTopicsArea" style="padding:12px 14px;">
+        <div id="classTopicsArea">
           <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
       <div class="an-card">
         <div class="an-card-hdr">
-          <h4><i class="fa fa-user-circle" style="color:#3b82f6;"></i> Student Weak Topics &amp; Recommendations</h4>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h4><i class="fa fa-user-circle" style="color:#3b82f6;"></i> Student Weak Topics &amp; Recommendations</h4>
+            <span id="recCountBadge" style="display:none;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid #bfdbfe;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tbl-scroll-hint" style="display:none;font-size:10.5px;color:#94a3b8;font-weight:500;"><i class="fa fa-arrows-h"></i> Scroll sideways to view decisions</span>
+          </div>
         </div>
-        <div id="studentTopicsArea" style="padding:12px 14px;">
+        <div id="studentTopicsArea">
           <div style="text-align:center;padding:24px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
         </div>
       </div>
@@ -2967,7 +3002,7 @@ Essay: (teacher grades)</pre>
       </div>
 
       <!-- AI Predictions vs Teacher Override Grid -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+      <div class="msp-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
         <!-- Priority Level -->
         <div class="cv-field" style="margin-bottom:0;">
           <label style="font-weight:700;font-size:12px;color:#334155;">Priority Level</label>
@@ -2992,7 +3027,7 @@ Essay: (teacher grades)</pre>
       </div>
 
       <!-- Schedule Allocation Grid -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+      <div class="msp-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
         <!-- Recommended Study Hours -->
         <div class="cv-field" style="margin-bottom:0;">
           <label style="font-weight:700;font-size:12px;color:#334155;"><i class="fa fa-clock-o"></i> Recommended Hours / Day</label>
@@ -6118,30 +6153,37 @@ $(document).ready(function(){
 
     // Render class topic difficulty
     if(r.topic_difficulty && r.topic_difficulty.length) {
-      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:400px;"><thead><tr><th>Topic</th><th>Avg Mastery</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:480px;"><thead><tr><th>Topic</th><th>Avg Mastery</th><th>Attempts</th><th>Difficulty</th></tr></thead><tbody>';
       r.topic_difficulty.forEach(function(t){
         var clr = t.avg_score_pct < 50 ? '#ef4444' : (t.avg_score_pct < 75 ? '#f59e0b' : '#10b981');
         var bg  = t.avg_score_pct < 50 ? '#fee2e2' : (t.avg_score_pct < 75 ? '#fef3c7' : '#dcfce7');
-        html += '<tr><td><strong>'+t.topic+'</strong></td><td><span style="font-weight:700;color:'+clr+';">'+t.avg_score_pct+'%</span></td><td>'+t.total_attempts+'</td><td><span style="background:'+bg+';color:'+clr+';padding:2px 7px;border-radius:99px;font-size:10px;font-weight:700;">'+t.difficulty_level+'</span></td></tr>';
+        var bar = '<div style="display:flex;align-items:center;gap:8px;">' +
+                  '<span style="font-weight:800;color:'+clr+';font-size:12px;min-width:38px;">'+t.avg_score_pct+'%</span>' +
+                  '<div style="flex:1;max-width:120px;height:4px;background:#f1f5f9;border-radius:99px;overflow:hidden;">' +
+                    '<div style="width:'+Math.min(100,Math.max(0,t.avg_score_pct))+'%;height:100%;background:'+clr+';border-radius:99px;"></div>' +
+                  '</div>' +
+                  '</div>';
+        html += '<tr><td><strong style="color:#0f172a;font-size:12.5px;">'+t.topic+'</strong></td><td>'+bar+'</td><td><span style="font-weight:600;color:#475569;">'+t.total_attempts+'</span></td><td><span style="background:'+bg+';color:'+clr+';padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;display:inline-block;">'+t.difficulty_level+'</span></td></tr>';
       });
       html += '</tbody></table></div>';
       $('#classTopicsArea').html(html);
     } else {
-      $('#classTopicsArea').html('<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
+      $('#classTopicsArea').html('<div style="text-align:center;padding:28px 16px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No topic data recorded yet. Topic performance is tracked when students take quizzes with topic tags.</p></div>');
     }
 
     // Render student weak topics & predictive recommendations with AI Learning Needs and Teacher Decision Support
     if(r.student_weak_topics && r.student_weak_topics.length) {
       window._studyRecsData = r.student_weak_topics;
-      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:760px;">' +
+      $('#recCountBadge').text(r.student_weak_topics.length + ' Recommendations').show();
+      var html = '<div class="table-responsive-wrap"><table class="stu-table" style="min-width:880px;">' +
                  '<thead><tr>' +
-                 '<th>Student</th>' +
-                 '<th>Weak Topic</th>' +
-                 '<th>Current Score</th>' +
-                 '<th>AI Priority</th>' +
-                 '<th>Learning Need</th>' +
-                 '<th>Study Schedule</th>' +
-                 '<th style="text-align:center;">Teacher Review Decision</th>' +
+                 '<th style="min-width:170px;">Student</th>' +
+                 '<th style="min-width:180px;">Weak Topic</th>' +
+                 '<th style="min-width:90px;white-space:nowrap;">Current Score</th>' +
+                 '<th style="min-width:95px;white-space:nowrap;">AI Priority</th>' +
+                 '<th style="min-width:130px;white-space:nowrap;">Learning Need</th>' +
+                 '<th style="min-width:115px;white-space:nowrap;">Study Schedule</th>' +
+                 '<th style="text-align:center;min-width:215px;white-space:nowrap;">Teacher Review Decision</th>' +
                  '</tr></thead><tbody>';
 
       r.student_weak_topics.forEach(function(t, idx){
@@ -6149,6 +6191,18 @@ $(document).ready(function(){
         var color = mastery < 50 ? '#ef4444' : (mastery < 75 ? '#f59e0b' : '#10b981');
         var priClr = t.ai_priority === 'High' ? '#ef4444' : (t.ai_priority === 'Medium' ? '#f59e0b' : '#10b981');
         var priBg = t.ai_priority === 'High' ? '#fee2e2' : (t.ai_priority === 'Medium' ? '#fef3c7' : '#dcfce7');
+
+        var parts = (t.student_name || '').trim().split(/\s+/);
+        var initials = (parts[0] ? parts[0].charAt(0) : '') + (parts.length > 1 && parts[parts.length - 1] ? parts[parts.length - 1].charAt(0) : '');
+        initials = (initials || 'ST').toUpperCase();
+
+        var stuCell = '<div class="stu-info">' +
+                      '<div class="stu-av" style="background:#e0e7ff;color:#4338ca;font-weight:700;">' + initials + '</div>' +
+                      '<div>' +
+                        '<div class="stu-name" style="font-weight:700;color:#0f172a;font-size:12.5px;">' + t.student_name + '</div>' +
+                        '<div class="stu-id" style="font-family:monospace;font-size:10px;color:#64748b;">' + t.student_code + '</div>' +
+                      '</div>' +
+                      '</div>';
 
         var modBadge = '';
         if(t.matched_modules && t.matched_modules.length > 0) {
@@ -6161,6 +6215,24 @@ $(document).ready(function(){
           quizBadge = '<div style="margin-top:2px;"><span style="background:#fffbeb;color:#92400e;border:1px solid #fde68a;padding:1px 5px;border-radius:4px;font-size:9.5px;font-weight:600;"><i class="fa fa-question-circle"></i> ' + q.quiz_title + ' (' + q.earned + '/' + q.total + ' pts)</span></div>';
         }
 
+        var topicCell = '<strong style="color:#0f172a;font-size:12.5px;">' + t.topic + '</strong>' +
+                        (modBadge || quizBadge ? '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px;">' + modBadge + quizBadge + '</div>' : '');
+
+        var scoreCell = '<div style="display:flex;flex-direction:column;gap:3px;">' +
+                        '<span style="font-size:13.5px;font-weight:800;color:' + color + ';">' + mastery + '%</span>' +
+                        '<div style="width:48px;height:4px;background:#f1f5f9;border-radius:99px;overflow:hidden;">' +
+                          '<div style="width:' + Math.min(100, Math.max(0, mastery)) + '%;height:100%;background:' + color + ';border-radius:99px;"></div>' +
+                        '</div>' +
+                        '</div>';
+
+        var priCell = '<span style="background:' + priBg + ';color:' + priClr + ';padding:3px 8px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border:1px solid ' + priClr + '33;">' +
+                      '<i class="fa fa-circle" style="font-size:6px;"></i> ' + t.ai_priority + '</span>';
+
+        var needCell = '<span style="background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;display:inline-block;white-space:nowrap;">' + t.ai_learning_need + '</span>';
+
+        var schedCell = '<div style="font-weight:700;font-size:12px;color:#0f172a;white-space:nowrap;"><i class="fa fa-clock-o" style="color:#64748b;font-size:11px;margin-right:2px;"></i> ' + t.ai_hours + ' hrs/day</div>' +
+                        '<div style="font-size:10.5px;color:#64748b;white-space:nowrap;margin-top:2px;"><i class="fa fa-calendar-o" style="color:#94a3b8;font-size:10px;margin-right:2px;"></i> ' + t.ai_days + ' days/wk</div>';
+
         var tr = t.teacher_review || {};
         var actionCol = '';
 
@@ -6170,34 +6242,35 @@ $(document).ready(function(){
           var statusIcon = tr.teacher_action === 'approved' ? 'fa-check-circle' : (tr.teacher_action === 'modified' ? 'fa-pencil-square' : 'fa-times-circle');
           var statusLabel = tr.teacher_action === 'approved' ? 'Approved' : (tr.teacher_action === 'modified' ? 'Modified' : 'Rejected');
 
-          actionCol = '<div id="tr_cell_' + idx + '" style="text-align:center;">' +
-                      '<span style="background:' + statusBg + ';color:' + statusClr + ';padding:4px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">' +
+          actionCol = '<div id="tr_cell_' + idx + '" class="tr-decision-cell">' +
+                      '<span class="tr-status-pill tr-status-' + tr.teacher_action + '" style="background:' + statusBg + ';color:' + statusClr + ';padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;border:1px solid ' + statusClr + '33;">' +
                       '<i class="fa ' + statusIcon + '"></i> ' + statusLabel + '</span>' +
-                      '<div style="font-size:10px;color:#64748b;margin-top:4px;">' + (tr.teacher_hours ? tr.teacher_hours + 'h/day, ' + tr.teacher_days + 'd/wk' : '') + '</div>' +
-                      '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" style="margin-top:4px;background:none;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:10.5px;font-weight:600;color:#475569;cursor:pointer;">Change</button>' +
+                      '<div style="font-size:10px;color:#64748b;margin-top:3px;font-weight:600;">' + (tr.teacher_hours ? tr.teacher_hours + 'h/day, ' + tr.teacher_days + 'd/wk' : '') + '</div>' +
+                      '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" class="tr-change-btn"><i class="fa fa-pencil"></i> Change</button>' +
                       '</div>';
         } else {
-          actionCol = '<div id="tr_cell_' + idx + '" style="display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;">' +
-                      '<button type="button" class="btn btn-xs btn-success" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'approved\')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Approve recommendation as-is"><i class="fa fa-check"></i> Approve</button>' +
-                      '<button type="button" class="btn btn-xs btn-warning" onclick="openModifyStudyPlanModal(' + idx + ')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Modify hours, days, or priority"><i class="fa fa-pencil"></i> Modify</button>' +
-                      '<button type="button" class="btn btn-xs btn-danger" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'rejected\')" style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;" title="Reject recommendation"><i class="fa fa-times"></i> Reject</button>' +
+          actionCol = '<div id="tr_cell_' + idx + '" class="tr-decision-cell" style="display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;">' +
+                      '<button type="button" class="tr-action-btn tr-btn-approve" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'approved\')" title="Approve recommendation as-is"><i class="fa fa-check"></i> Approve</button>' +
+                      '<button type="button" class="tr-action-btn tr-btn-modify" onclick="openModifyStudyPlanModal(' + idx + ')" title="Modify hours, days, or priority"><i class="fa fa-pencil"></i> Modify</button>' +
+                      '<button type="button" class="tr-action-btn tr-btn-reject" onclick="quickTeacherStudyPlanDecision(' + idx + ', \'rejected\')" title="Reject recommendation"><i class="fa fa-times"></i> Reject</button>' +
                       '</div>';
         }
 
         html += '<tr id="tr_row_' + idx + '">' +
-                '<td><strong>' + t.student_name + '</strong><div class="stu-id">' + t.student_code + '</div></td>' +
-                '<td><strong>' + t.topic + '</strong>' + modBadge + quizBadge + '</td>' +
-                '<td><span style="font-size:13px;font-weight:800;color:' + color + ';">' + mastery + '%</span></td>' +
-                '<td><span style="background:' + priBg + ';color:' + priClr + ';padding:3px 8px;border-radius:99px;font-size:10.5px;font-weight:800;">' + t.ai_priority + '</span></td>' +
-                '<td><span style="font-size:11.5px;font-weight:600;color:#334155;">' + t.ai_learning_need + '</span></td>' +
-                '<td><div style="font-weight:700;font-size:11.5px;color:#0f172a;">' + t.ai_hours + ' hrs/day</div><div style="font-size:10px;color:#64748b;">' + t.ai_days + ' days/week</div></td>' +
-                '<td>' + actionCol + '</td>' +
+                '<td>' + stuCell + '</td>' +
+                '<td>' + topicCell + '</td>' +
+                '<td>' + scoreCell + '</td>' +
+                '<td>' + priCell + '</td>' +
+                '<td>' + needCell + '</td>' +
+                '<td>' + schedCell + '</td>' +
+                '<td style="text-align:center;min-width:215px;white-space:nowrap;">' + actionCol + '</td>' +
                 '</tr>';
       });
       html += '</tbody></table></div>';
       $('#studentTopicsArea').html(html);
     } else {
-      $('#studentTopicsArea').html('<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No student weak topics identified yet.</p></div>');
+      $('#recCountBadge').hide();
+      $('#studentTopicsArea').html('<div style="text-align:center;padding:28px 16px;color:#94a3b8;font-size:12px;"><i class="fa fa-inbox fa-2x" style="display:block;margin-bottom:8px;opacity:.35;"></i><p>No student weak topics identified yet.</p></div>');
     }
 
   },'json');
@@ -6339,10 +6412,10 @@ function updateStudyPlanCellUI(idx, action, hours, days) {
   var statusIcon = action === 'approved' ? 'fa-check-circle' : (action === 'modified' ? 'fa-pencil-square' : 'fa-times-circle');
   var statusLabel = action === 'approved' ? 'Approved' : (action === 'modified' ? 'Modified' : 'Rejected');
 
-  var newCellHtml = '<span style="background:' + statusBg + ';color:' + statusClr + ';padding:4px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">' +
+  var newCellHtml = '<span class="tr-status-pill tr-status-' + action + '" style="background:' + statusBg + ';color:' + statusClr + ';padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;border:1px solid ' + statusClr + '33;">' +
                     '<i class="fa ' + statusIcon + '"></i> ' + statusLabel + '</span>' +
-                    '<div style="font-size:10px;color:#64748b;margin-top:4px;">' + hours + 'h/day, ' + days + 'd/wk</div>' +
-                    '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" style="margin-top:4px;background:none;border:1px solid #cbd5e1;border-radius:5px;padding:2px 8px;font-size:10.5px;font-weight:600;color:#475569;cursor:pointer;">Change</button>';
+                    '<div style="font-size:10px;color:#64748b;margin-top:3px;font-weight:600;">' + hours + 'h/day, ' + days + 'd/wk</div>' +
+                    '<button type="button" onclick="openModifyStudyPlanModal(' + idx + ')" class="tr-change-btn"><i class="fa fa-pencil"></i> Change</button>';
 
   $('#tr_cell_' + idx).html(newCellHtml);
 }

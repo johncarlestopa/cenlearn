@@ -164,7 +164,11 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CenLearn — My Classes</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -659,6 +663,31 @@ $icons   = ['fa-calculator','fa-flask','fa-book','fa-globe','fa-code','fa-pencil
         <p><?php echo $classCount; ?> class<?php echo $classCount!==1?'es':''; ?> enrolled</p>
       </div>
     </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+<?php
+      // Active TechnoPal term (read-only) from this student's synced classes
+      $tpTermAy = ''; $tpTermSem = '';
+      $tpTermQ = $conn->query("SELECT c.school_year, c.schedule_json FROM class_members cm JOIN classes c ON c.id=cm.class_id WHERE cm.user_code='$uc' AND c.schedule_json LIKE '%technopal_schedule_codes%' AND (c.is_archived=0 OR c.is_archived IS NULL) AND (c.is_subject_only=0 OR c.is_subject_only IS NULL) ORDER BY c.id DESC LIMIT 1");
+      if ($tpTermQ && ($tpTermRow = $tpTermQ->fetch_assoc())) {
+          $tpTermJs  = json_decode($tpTermRow['schedule_json'] ?? '', true) ?: [];
+          $tpTermAy  = $tpTermJs['academic_year'] ?? ($tpTermRow['school_year'] ?? '');
+          $tpSemMap  = ['1' => 'First Semester', '2' => 'Second Semester', '3' => 'Summer'];
+          $tpTermSem = $tpSemMap[(string)($tpTermJs['semester'] ?? '1')] ?? '';
+      }
+      if ($tpTermAy === '' && function_exists('cenlearn_tp_detect_school_term')) {
+          $calTerm   = cenlearn_tp_detect_school_term();
+          $tpTermAy  = $calTerm['ay'] ?? '';
+          $tpTermSem = $calTerm['sem_name'] ?? (($calTerm['sem'] ?? '') === '2' ? 'Second Semester' : 'First Semester');
+      }
+      ?>
+      <span id="tpTermBadge" title="Detected from your TechnoPal account" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:linear-gradient(135deg,#ecfdf5,#f0fdfa);border:1px solid #99f6e4;color:#0f766e;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;white-space:nowrap;">
+        <i class="fa fa-calendar"></i>
+        <span id="tpTermText"><?php echo $tpTermAy !== '' ? htmlspecialchars('A.Y. ' . $tpTermAy . ' • ' . $tpTermSem) : 'Not yet synced'; ?></span>
+      </span>
+      <button type="button" class="tch-btn-outline" id="btnTechnoPalRefresh" onclick="refreshTechnoPal()" title="Refresh classes from your TechnoPal account" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:10px;background:#fff;border:1.5px solid #cbd5e1;color:#0f172a;font-size:12.5px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:all .18s;white-space:nowrap;">
+        <i class="fa fa-refresh" id="btnSyncSpinIcon"></i> <span id="btnTechnoPalRefreshText">Refresh</span>
+      </button>
+    </div>
   </header>
 
   <div class="mc-content">
@@ -957,6 +986,32 @@ function leaveClass(classId, className){
     }, 'json');
   }
 }
+function refreshTechnoPal(){
+  var btn = $('#btnTechnoPalRefresh');
+  if (btn.prop('disabled')) return;
+  btn.prop('disabled', true);
+  $('#btnSyncSpinIcon').addClass('fa-spin');
+  $('#btnTechnoPalRefreshText').text('Refreshing...');
+  var url = (typeof CENLEARN_BASE_URL !== 'undefined' && CENLEARN_BASE_URL) ? (CENLEARN_BASE_URL + '/technopal_refresh') : 'technopal_refresh.php';
+  function done(ok, msg){
+    $('#btnSyncSpinIcon').removeClass('fa-spin');
+    $('#btnTechnoPalRefreshText').text(ok ? 'Refreshed' : 'Refresh');
+    if (ok) { setTimeout(function(){ location.reload(); }, 800); } else { btn.prop('disabled', false); }
+  }
+  $.ajax({
+    url: url, type: 'POST', dataType: 'json', timeout: 180000,
+    success: function(res){
+      if (res && res.academic_year_name) {
+        $('#tpTermText').text('A.Y. ' + res.academic_year_name + ' \u2022 ' + (res.semester_name || ''));
+      }
+      done(!!(res && res.success), (res && res.msg) || 'Refresh failed.');
+    },
+    error: function(xhr, status){
+      done(false, status === 'timeout' ? 'TechnoPal is taking too long to respond. Please try again.' : ((xhr && xhr.responseJSON && xhr.responseJSON.msg) || 'Could not reach TechnoPal. Please try again.'));
+    }
+  });
+}
+
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }
 function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
 </script>

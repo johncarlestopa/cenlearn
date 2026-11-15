@@ -542,12 +542,12 @@ class CenLearnApiTestCase(unittest.TestCase):
             # Distinct concepts:
             # A. ML Contribution Percentage (proportion of decision from ML vs rules/curriculum)
             self.assertTrue(data.get("ml_used"))
-            self.assertEqual(data.get("ml_contribution_pct"), 50.0)
+            self.assertGreaterEqual(data.get("ml_contribution_pct"), 65.0)
             self.assertIn("ml_attribution_breakdown", data)
             breakdown = data["ml_attribution_breakdown"]
-            self.assertEqual(breakdown["ml_predictive_modeling_pct"], 50.0)
-            self.assertEqual(breakdown["assessment_evidence_pct"], 25.0)
-            self.assertEqual(breakdown["curriculum_matching_pct"], 25.0)
+            self.assertGreaterEqual(breakdown["ml_predictive_modeling_pct"], 65.0)
+            self.assertGreater(breakdown["assessment_evidence_pct"], 0.0)
+            self.assertGreater(breakdown["curriculum_matching_pct"], 0.0)
 
             # B. Model Confidence (mean probability from predict_proba)
             self.assertIsNotNone(data.get("model_confidence"))

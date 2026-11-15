@@ -151,7 +151,11 @@ $backUrl     = $classId
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Study Plan â€” <?php echo htmlspecialchars($stuName); ?> â€” CenLearn</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link rel="stylesheet" href="dist/css/cenlearn.css">
@@ -366,7 +370,10 @@ $backUrl     = $classId
       $tRev              = $asp['teacher_review'] ?? [];
       $isTeacherApproved = !empty($tRev['teacher_action']) && in_array($tRev['teacher_action'], ['approved', 'modified']);
       $mlUsed            = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
-      $mlContrib         = isset($asp['ml_contribution_pct']) ? round(floatval($asp['ml_contribution_pct']), 1) : ($mlUsed ? 50.0 : 0.0);
+      $mlContrib         = isset($asp['ml_contribution_pct']) ? round(floatval($asp['ml_contribution_pct']), 1) : ($mlUsed ? (function_exists('cenlearn_compute_individual_ml_contribution') ? cenlearn_compute_individual_ml_contribution($asp) : 85.0) : 0.0);
+      if ($mlContrib == 50.0 && function_exists('cenlearn_compute_individual_ml_contribution')) {
+        $mlContrib = cenlearn_compute_individual_ml_contribution($asp);
+      }
       if ($mlContrib > 0) {
         $mlUsed = true;
       }
@@ -438,7 +445,7 @@ $backUrl     = $classId
                 MACHINE LEARNING CONTRIBUTION: <span style="font-size: 13px; color: #047857;"><?php echo $mlContrib; ?>%</span>
               </span>
               <span style="font-size: 11px; color: #15803d; font-weight: 600;">
-                Decision weight: 50% Supervised ML + 50% Authentic LMS Quiz Evidence
+                Decision weight: <?php echo $mlContrib; ?>% Supervised ML + <?php echo round(max(0, 100.0 - $mlContrib), 1); ?>% Authentic LMS Quiz Evidence
               </span>
             </div>
             <div style="width: 100%; height: 8px; background: #dcfce7; border-radius: 99px; overflow: hidden;">

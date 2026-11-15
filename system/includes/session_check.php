@@ -41,6 +41,11 @@ if ($q && $row = $q->fetch_assoc()) {
             $p = session_get_cookie_params();
             setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
         }
+        if (function_exists('cenlearn_clear_device_auth_cookie')) {
+            cenlearn_clear_device_auth_cookie();
+        } else {
+            setcookie('cenlearn_device_auth', '', time() - 42000, '/', '', false, true);
+        }
         session_destroy();
 
         echo json_encode([

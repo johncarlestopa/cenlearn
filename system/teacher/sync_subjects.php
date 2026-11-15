@@ -24,18 +24,24 @@ if (!defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) {
     exit;
 }
 
+include_once __DIR__ . '/../includes/technopal_autosync.php';
+
 // Academic Year and Semester
 $ay = trim($_POST['ay'] ?? '');
 if (empty($ay)) {
-    $currentYear = (int)date('Y');
-    $currentMonth = (int)date('n');
-    if ($currentMonth >= 8) {
-        $ay = $currentYear . '-' . ($currentYear + 1);
+    if (function_exists('cenlearn_tp_current_ay')) {
+        $ay = cenlearn_tp_current_ay();
     } else {
-        $ay = ($currentYear - 1) . '-' . $currentYear;
+        $currentYear = (int)date('Y');
+        $currentMonth = (int)date('n');
+        $ay = ($currentMonth >= 7) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
     }
 }
-$sem = trim($_POST['sem'] ?? '1');
+$sem = trim($_POST['sem'] ?? '');
+if ($sem === '') {
+    $schoolTerm = function_exists('cenlearn_tp_detect_school_term') ? cenlearn_tp_detect_school_term($ay) : null;
+    $sem = is_array($schoolTerm) && !empty($schoolTerm['sem']) ? (string)$schoolTerm['sem'] : '2';
+}
 $archiveOld = isset($_POST['archive_old']) ? (int)$_POST['archive_old'] : 1;
 $syncDept = isset($_POST['sync_dept']) && (int)$_POST['sync_dept'] === 1;
 
@@ -69,10 +75,6 @@ function cenlearn_resolve_group_from_schedule_codes(array $sched_codes, array $s
             continue;
         }
         $dict = $sectionDict[$m[1]];
-        $dictCourse = strtoupper(trim((string)($dict['course_code'] ?? '')));
-        if ($groupCourse !== '' && $dictCourse !== '' && $groupCourse !== $dictCourse) {
-            continue;
-        }
         $tail = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)$m[2]));
         $subjMatch = ($normSubj !== '' && $tail !== ''
             && (strpos($tail, $normSubj) !== false || strpos($normSubj, $tail) !== false));
@@ -89,6 +91,74 @@ function cenlearn_resolve_group_from_schedule_codes(array $sched_codes, array $s
     }
 
     return [$resolvedSecCode, $resolvedSecName, $resolvedYear, $resolvedCourse];
+}
+
+if (!function_exists('cenlearn_tp_norm_sched_code')) {
+    function cenlearn_tp_norm_sched_code($code) {
+        return strtoupper(preg_replace('/\s+/', ' ', trim((string)$code)));
+    }
+}
+
+if (!function_exists('cenlearn_tp_build_schedule_hosts')) {
+    /**
+     * A TechnoPal schedule code is the real class: 3-digit term + 3-digit host section code + subject.
+     * The "host" group is the group in the same API response whose own section_code is the section
+     * embedded in that schedule code (e.g. 043329GEC 109 → the BSEDMATH 2-B group, section 329).
+     * Irregular / cross-enrolled students are returned under their own section but share the host's
+     * schedule code, so they belong in the host's class.
+     */
+    function cenlearn_tp_build_schedule_hosts(array $groups) {
+        $hosts = [];
+        foreach ($groups as $g) {
+            $secCode = trim((string)($g['section_code'] ?? ''));
+            if ($secCode === '') continue;
+            foreach (($g['schedule_codes'] ?? []) as $scRaw) {
+                $key = cenlearn_tp_norm_sched_code($scRaw);
+                if (!preg_match('/^\d{3}(\d{3})/', $key, $m) || $m[1] !== $secCode) continue;
+                $cnt = count($g['students'] ?? []);
+                if (!isset($hosts[$key]) || $cnt > $hosts[$key]['count']) {
+                    $hosts[$key] = [
+                        'section_code' => $secCode,
+                        'section_name' => trim((string)($g['section_name'] ?? '')),
+                        'year_level'   => (int)($g['year_level'] ?? 0),
+                        'course_code'  => trim((string)($g['course_code'] ?? '')),
+                        'count'        => $cnt,
+                    ];
+                }
+            }
+        }
+        return $hosts;
+    }
+}
+
+if (!function_exists('cenlearn_tp_host_for_group')) {
+    /**
+     * Resolve the host class for a group from its schedule_codes.
+     * If a group's own section_code matches one of its schedule_codes, it is itself the host.
+     * Otherwise (irregular / cross-enrolled spillover group), return the best matching host class
+     * so no fake spillover class is created.
+     */
+    function cenlearn_tp_host_for_group(array $sched_codes, array $hosts, $own_sec_code = '') {
+        $own_sec_code = trim((string)$own_sec_code);
+        if ($own_sec_code !== '') {
+            foreach ($sched_codes as $scRaw) {
+                $key = cenlearn_tp_norm_sched_code($scRaw);
+                if (isset($hosts[$key]) && $hosts[$key]['section_code'] === $own_sec_code) {
+                    return $hosts[$key];
+                }
+            }
+        }
+        $best = null;
+        foreach ($sched_codes as $scRaw) {
+            $key = cenlearn_tp_norm_sched_code($scRaw);
+            if (!isset($hosts[$key])) continue;
+            $h = $hosts[$key];
+            if ($best === null || ($h['count'] ?? 0) > ($best['count'] ?? 0)) {
+                $best = $h;
+            }
+        }
+        return $best;
+    }
 }
 
 /**
@@ -234,14 +304,14 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         '059' => ['course_code' => 'IS', 'year_level' => 4, 'section_name' => 'B'],
     ];
 
-    // Supplement from API groups with primary student rosters
+    // Supplement from API groups (pick the largest roster per section_code so the regular year_level wins)
     foreach ($groups as $g) {
         $sc = trim($g['section_code'] ?? '');
         $sn = trim($g['section_name'] ?? '');
         $yl = intval($g['year_level'] ?? 0);
         $cc = trim($g['course_code'] ?? '');
         $stCount = count($g['students'] ?? []);
-        if ($sc !== '' && $yl > 0 && $stCount > 5) {
+        if ($sc !== '' && $yl > 0 && $sn !== '' && $cc !== '') {
             if (!isset($sectionDict[$sc]) || $stCount > ($sectionDict[$sc]['student_count'] ?? 0)) {
                 $sectionDict[$sc] = [
                     'course_code'   => $cc,
@@ -276,6 +346,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
 
     // Aggregate & Unify TechnoPal Groups by (subject_code, subject_description, course_code, section_name)
     // Irregular students often cause TechnoPal to split groups. Aggregating brings all students into the correct unified class.
+    $scheduleHosts = cenlearn_tp_build_schedule_hosts($groups);
     $aggregated = [];
     foreach ($groups as $group) {
         $raw_subj_code = trim($group['subject_code'] ?? '');
@@ -306,6 +377,15 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $sec_code
         );
 
+        // Exact class: when the schedule code's host group is in this response, the students belong to the host class.
+        $hostGroup = cenlearn_tp_host_for_group($sched_codes, $scheduleHosts, $sec_code);
+        if ($hostGroup !== null) {
+            $resolvedSecCode = $hostGroup['section_code'];
+            $resolvedSecName = $hostGroup['section_name'] !== '' ? $hostGroup['section_name'] : $resolvedSecName;
+            $resolvedYear    = $hostGroup['year_level'] > 0 ? $hostGroup['year_level'] : $resolvedYear;
+            $resolvedCourse  = $hostGroup['course_code'] !== '' ? $hostGroup['course_code'] : $resolvedCourse;
+        }
+
         // One class per subject code, resolved year level, course, section, and section code.
         $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . $resolvedYear . '||' . $resolvedCourse . '||' . $resolvedSecName . '||' . $resolvedSecCode);
         if (!isset($aggregated[$aggKey])) {
@@ -326,7 +406,15 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $aggregated[$aggKey]['year_level_counts'][$resolvedYear] = ($aggregated[$aggKey]['year_level_counts'][$resolvedYear] ?? 0) + $count;
         }
 
-        foreach ($sched_codes as $sc) {
+        $filteredSchedCodes = [];
+        if ($resolvedSecCode !== '') {
+            foreach ($sched_codes as $sc) {
+                if (preg_match('/^\d{3}(\d{3})/', trim((string)$sc), $mSc) && $mSc[1] === $resolvedSecCode) {
+                    $filteredSchedCodes[] = $sc;
+                }
+            }
+        }
+        foreach ((!empty($filteredSchedCodes) ? $filteredSchedCodes : $sched_codes) as $sc) {
             if (!in_array($sc, $aggregated[$aggKey]['schedule_codes'])) {
                 $aggregated[$aggKey]['schedule_codes'][] = $sc;
             }
@@ -336,78 +424,67 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $st_code = trim($st['user_code'] ?? '');
             if (!empty($st_code)) {
                 $st['group_year_level'] = $resolvedYear;
+                // The student's own registered section is the group they are listed under (not the host class).
+                $st['home_year_level'] = $year_lvl;
+                $st['home_section']    = $sec_name;
+                $st['home_course']     = $course_code;
                 $aggregated[$aggKey]['students'][$st_code] = $st;
             }
         }
     }
 
-    // TechnoPal often lists the full roster on one subject in a block but only a few on siblings (same 6-digit prefix).
+    // TechnoPal splits regular block students across sibling subjects when the same teacher teaches
+    // multiple subjects to the same section block (same section_code + course_code + year_level + section_name).
+    // Reconstruct the full regular block roster per section block without copying cross-enrolled irregular students.
     $blockRoster = [];
-    foreach ($aggregated as $agg) {
-        $prefixes = [];
-        foreach ($agg['schedule_codes'] as $scRaw) {
-            if (preg_match('/^(\d{6})/', trim((string)$scRaw), $m)) {
-                $prefixes[$m[1]] = true;
-            }
+    foreach ($aggregated as $aggKey => $agg) {
+        $secCode = trim((string)($agg['section_code'] ?? ''));
+        $course  = trim((string)($agg['course_code'] ?? ''));
+        $secName = trim((string)($agg['section_name'] ?? ''));
+        $ylCounts = $agg['year_level_counts'] ?? [];
+        if (!empty($ylCounts)) {
+            arsort($ylCounts);
+            $aggYear = (int)key($ylCounts);
+        } else {
+            $aggYear = 0;
         }
-        foreach (array_keys($prefixes) as $pfx) {
-            $blockKey = $pfx . '||' . strtoupper($agg['course_code']) . '||' . strtoupper($agg['section_code']) . '||' . strtoupper($agg['section_name']);
-            $cnt = count($agg['students']);
-            if (!isset($blockRoster[$blockKey]) || $cnt > $blockRoster[$blockKey]['count']) {
-                $blockRoster[$blockKey] = ['count' => $cnt, 'students' => $agg['students']];
+        if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
+        $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
+        foreach ($agg['students'] as $stCode => $st) {
+            if (strcasecmp(trim((string)($st['home_course'] ?? '')), $course) === 0
+                && strcasecmp(trim((string)($st['home_section'] ?? '')), $secName) === 0
+                && (int)($st['home_year_level'] ?? 0) === $aggYear) {
+                $blockRoster[$bKey][$stCode] = $st;
             }
         }
     }
-    foreach ($aggregated as $aggKey => $aggRef) {
-        $prefixes = [];
-        foreach ($aggRef['schedule_codes'] as $scRaw) {
-            if (preg_match('/^(\d{6})/', trim((string)$scRaw), $m)) {
-                $prefixes[$m[1]] = true;
-            }
+    foreach ($aggregated as $aggKey => &$aggRef) {
+        $secCode = trim((string)($aggRef['section_code'] ?? ''));
+        $course  = trim((string)($aggRef['course_code'] ?? ''));
+        $secName = trim((string)($aggRef['section_name'] ?? ''));
+        $ylCounts = $aggRef['year_level_counts'] ?? [];
+        if (!empty($ylCounts)) {
+            arsort($ylCounts);
+            $aggYear = (int)key($ylCounts);
+        } else {
+            $aggYear = 0;
         }
-        foreach (array_keys($prefixes) as $pfx) {
-            $blockKey = $pfx . '||' . strtoupper($aggRef['course_code']) . '||' . strtoupper($aggRef['section_code']) . '||' . strtoupper($aggRef['section_name']);
-            if (!isset($blockRoster[$blockKey]) || $blockRoster[$blockKey]['count'] <= count($aggRef['students'])) {
-                continue;
-            }
-            foreach ($blockRoster[$blockKey]['students'] as $code => $st) {
-                if (!isset($aggregated[$aggKey]['students'][$code])) {
-                    $aggregated[$aggKey]['students'][$code] = $st;
+        if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
+        $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
+        if (!empty($blockRoster[$bKey])) {
+            foreach ($blockRoster[$bKey] as $stCode => $st) {
+                if (!isset($aggRef['students'][$stCode])) {
+                    $aggRef['students'][$stCode] = $st;
                 }
             }
         }
     }
-
-    // Primary program on this teacher's TechnoPal load (by roster size). Skip other programs so shared
-    // schedule codes (e.g. 063) do not create stray classes or pollute IS sections.
-    $courseWeight = [];
-    foreach ($groups as $g) {
-        $cc = strtoupper(trim($g['course_code'] ?? ''));
-        if ($cc === '') continue;
-        $courseWeight[$cc] = ($courseWeight[$cc] ?? 0) + count($g['students'] ?? []);
-    }
-    arsort($courseWeight);
-    $primaryTeacherCourse = $courseWeight !== [] ? (string)key($courseWeight) : '';
-    $courseWeightTotal = array_sum($courseWeight);
-    $primaryCourseShare = ($courseWeightTotal > 0 && $primaryTeacherCourse !== '')
-        ? (($courseWeight[$primaryTeacherCourse] ?? 0) / $courseWeightTotal)
-        : 1.0;
+    unset($aggRef);
 
     foreach ($aggregated as $aggKey => $agg) {
         $subj_code   = $agg['subject_code'];
         $subj_name   = $agg['subject_description'];
         $course_code = $agg['course_code'];
-        $students    = array_values($agg['students']);
-        // Drop tiny cross-program spillovers when one program dominates this teacher's load.
-        if (
-            !$asHistory
-            && $primaryTeacherCourse !== ''
-            && strcasecmp($course_code, $primaryTeacherCourse) !== 0
-            && $primaryCourseShare >= 0.85
-            && count($students) <= 3
-        ) {
-            continue;
-        }
         $sec_name    = $agg['section_name'];
         $sec_code    = trim($agg['section_code'] ?? '');
         $students    = array_values($agg['students']);
@@ -591,16 +668,23 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             $st_fn = trim($st['first_name'] ?? '');
             $st_mn = trim($st['middle_name'] ?? '');
             $st_ln = trim($st['last_name'] ?? '');
-            $st_yl = intval($st['group_year_level'] ?? $primary_year_lvl);
+            $st_yl = intval($st['home_year_level'] ?? 0);
+            if ($st_yl <= 0) $st_yl = intval($st['group_year_level'] ?? $primary_year_lvl);
             if ($st_yl <= 0) $st_yl = $primary_year_lvl;
+            $st_home_sec    = trim((string)($st['home_section'] ?? ''));
+            $st_home_course = trim((string)($st['home_course'] ?? ''));
+            if ($st_home_sec === '')    $st_home_sec = $sec_name;
+            if ($st_home_course === '') $st_home_course = $course_code;
 
-            $st_dept = function_exists('get_department_for_program') ? get_department_for_program($course_code) : '';
+            $st_dept = function_exists('get_department_for_program') ? get_department_for_program($st_home_course) : '';
 
             $st_code_esc = $conn->real_escape_string($st_code);
             $st_fn_esc   = $conn->real_escape_string($st_fn);
             $st_mn_esc   = $conn->real_escape_string($st_mn);
             $st_ln_esc   = $conn->real_escape_string($st_ln);
             $st_dept_esc = $conn->real_escape_string($st_dept);
+            $st_sec_esc    = $conn->real_escape_string($st_home_sec);
+            $st_course_esc = $conn->real_escape_string($st_home_course);
 
             // Ensure student account exists and is synchronized with accurate detailed data
             $checkUser = $conn->query("SELECT id, user_code FROM users WHERE user_code = '$st_code_esc' LIMIT 1");
@@ -610,7 +694,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                     INSERT INTO users 
                     (user_code, password_hash, first_name, middle_name, last_name, year_level, section, program_code, department, user_group, is_active, last_login, api_cached_at)
                     VALUES 
-                    ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$sec_esc', '$course_esc', '$st_dept_esc', 'STUDENT', 1, NULL, NOW())
+                    ('$st_code_esc', '$defaultPw', '$st_fn_esc', '$st_mn_esc', '$st_ln_esc', $st_yl, '$st_sec_esc', '$st_course_esc', '$st_dept_esc', 'STUDENT', 1, NULL, NOW())
                 ");
             } elseif ($asHistory) {
                 // Past-year import must not move a current student back to an old year or section.
@@ -630,8 +714,8 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
                         middle_name  = IF('$st_mn_esc' != '', '$st_mn_esc', middle_name),
                         last_name    = IF('$st_ln_esc' != '', '$st_ln_esc', last_name),
                         year_level   = IF($st_yl > 0, $st_yl, year_level),
-                        section      = IF('$sec_esc' != '', '$sec_esc', section),
-                        program_code = IF('$course_esc' != '', '$course_esc', program_code),
+                        section      = IF('$st_sec_esc' != '', '$st_sec_esc', section),
+                        program_code = IF('$st_course_esc' != '', '$st_course_esc', program_code),
                         department   = IF('$st_dept_esc' != '', '$st_dept_esc', department),
                         api_cached_at= NOW()
                     WHERE user_code = '$st_code_esc'
@@ -785,6 +869,9 @@ if ($syncAll) {
     $allDetails = [];
 
     foreach ($teachersToSync as $tc) {
+        if ($sem === '2' && $archiveOld && function_exists('cenlearn_tp_archive_first_semester')) {
+            $totalArchived += (int)cenlearn_tp_archive_first_semester($conn, $tc, $ay);
+        }
         $res = cenlearn_sync_single_teacher($conn, $tc, $ay, $sem, $archiveOld);
         if (!empty($res['success'])) {
             $totalCreated += (int)($res['created_classes'] ?? 0);
@@ -846,6 +933,9 @@ if ($syncAll) {
     $allDetails = [];
 
     foreach ($teachersToSync as $tc) {
+        if ($sem === '2' && $archiveOld && function_exists('cenlearn_tp_archive_first_semester')) {
+            $totalArchived += (int)cenlearn_tp_archive_first_semester($conn, $tc, $ay);
+        }
         $res = cenlearn_sync_single_teacher($conn, $tc, $ay, $sem, $archiveOld);
         if (!empty($res['success'])) {
             $totalCreated += (int)($res['created_classes'] ?? 0);
@@ -876,7 +966,13 @@ if ($syncAll) {
     if (empty($targetTeacher)) {
         $targetTeacher = $user['user_code'];
     }
+    $archivedSem1 = ($sem === '2' && $archiveOld && function_exists('cenlearn_tp_archive_first_semester'))
+        ? (int)cenlearn_tp_archive_first_semester($conn, $targetTeacher, $ay)
+        : 0;
     $res = cenlearn_sync_single_teacher($conn, $targetTeacher, $ay, $sem, $archiveOld);
+    if (isset($res['archived_old_classes'])) {
+        $res['archived_old_classes'] = (int)$res['archived_old_classes'] + $archivedSem1;
+    }
 
     if (empty($res['success'])) {
         echo json_encode($res);

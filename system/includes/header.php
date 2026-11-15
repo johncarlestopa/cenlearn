@@ -21,7 +21,11 @@ $assetPrefix = cenlearn_base_url() . '/';
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>CenLearn</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo $assetPrefix; ?>dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo $assetPrefix; ?>dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo $assetPrefix; ?>dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo $assetPrefix; ?>dist/img/favicon.png">
   
   <!-- Preconnect & DNS-Prefetch for Fast Asset Loading -->
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>

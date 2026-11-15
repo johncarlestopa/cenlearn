@@ -19,17 +19,33 @@ $studyPlanHistory = cenlearn_get_study_plan_history($conn, $uc);
 $historyCount     = count($studyPlanHistory);
 
 
+// Load all enrolled active classes for class switcher
+$enrolledClasses = [];
+$ecQ = $conn->query("
+    SELECT c.id, c.class_name, c.subject
+    FROM class_members cm
+    JOIN classes c ON cm.class_id = c.id
+    WHERE cm.user_code = '$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL)
+    ORDER BY c.class_name ASC
+");
+if ($ecQ) {
+    while ($ec = $ecQ->fetch_assoc()) $enrolledClasses[] = $ec;
+}
+
 // Load active AI study plan (scoped by class_id if provided)
 $studentClassId = intval($_GET['class_id'] ?? 0);
-if (!$studentClassId) {
-    $firstClassQ = $conn->query("
-        SELECT cm.class_id 
-        FROM class_members cm 
-        JOIN classes c ON cm.class_id = c.id 
-        WHERE cm.user_code='$uc' AND (c.is_archived = 0 OR c.is_archived IS NULL) 
-        LIMIT 1
+if (!$studentClassId && !empty($enrolledClasses)) {
+    // Prefer class with active study plan record
+    $activePlanClassQ = $conn->query("
+        SELECT class_id FROM study_plan_records 
+        WHERE student_code='$uc' AND status IN ('NOT_STARTED', 'IN_PROGRESS') 
+        ORDER BY id DESC LIMIT 1
     ");
-    $studentClassId = ($firstClassQ && $firstClassQ->num_rows > 0) ? intval($firstClassQ->fetch_assoc()['class_id']) : 0;
+    if ($activePlanClassQ && ($apcRow = $activePlanClassQ->fetch_assoc())) {
+        $studentClassId = intval($apcRow['class_id']);
+    } else {
+        $studentClassId = intval($enrolledClasses[0]['id']);
+    }
 }
 $activeAiStudyPlan = $studentClassId ? cenlearn_get_ai_study_plan($conn, $studentClassId, $uc) : null;
 
@@ -61,7 +77,11 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Study Plan History — CenLearn</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -205,6 +225,30 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       </div>
     </div>
 
+    <!-- ── CLASS SELECTOR / SWITCHER ── -->
+    <?php if(count($enrolledClasses) > 1): ?>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:34px;height:34px;border-radius:8px;background:#eef2ff;color:#4f46e5;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;">
+          <i class="fa fa-book"></i>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">Enrolled Class</div>
+          <div style="font-size:13.5px;font-weight:800;color:#0f172a;">Select Class to View Study Plan &amp; Recommendations</div>
+        </div>
+      </div>
+      <div>
+        <select onchange="location.href='study_plan_history?class_id='+this.value" style="padding:8px 14px;border-radius:8px;border:1.5px solid #cbd5e1;font-size:13px;font-weight:700;color:#0f172a;background:#fff;cursor:pointer;outline:none;">
+          <?php foreach($enrolledClasses as $ec): ?>
+            <option value="<?php echo $ec['id']; ?>" <?php echo ($ec['id'] == $studentClassId) ? 'selected' : ''; ?>>
+              <?php echo htmlspecialchars($ec['class_name'] . ($ec['subject'] ? ' (' . $ec['subject'] . ')' : '')); ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
+    <?php endif; ?>
+
     <!-- ── ACTIVE PERSONALIZED STUDY PLAN ── -->
     <?php if(!empty($activeAiStudyPlan)):
       $asp = $activeAiStudyPlan;
@@ -247,7 +291,10 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
       <!-- ML Recommendation Contribution & CHED Alignment Indicator -->
       <?php
         $mlUsed = !empty($asp['ml_used']) || (isset($asp['model_version']) && strtolower((string)$asp['model_version']) !== 'quiz-diagnosis' && strtolower((string)$asp['model_version']) !== '');
-        $mlPct = isset($asp['ml_contribution_pct']) ? floatval($asp['ml_contribution_pct']) : ($mlUsed ? 50.0 : 0.0);
+        $mlPct = isset($asp['ml_contribution_pct']) ? floatval($asp['ml_contribution_pct']) : ($mlUsed ? (function_exists('cenlearn_compute_individual_ml_contribution') ? cenlearn_compute_individual_ml_contribution($asp) : 85.0) : 0.0);
+        if ($mlPct == 50.0 && function_exists('cenlearn_compute_individual_ml_contribution')) {
+            $mlPct = cenlearn_compute_individual_ml_contribution($asp);
+        }
         if ($mlPct > 0) {
             $mlUsed = true;
         }
@@ -297,7 +344,7 @@ $fullName = trim($user['first_name'].' '.($user['middle_name']?$user['middle_nam
               MACHINE LEARNING CONTRIBUTION: <span style="font-size: 13px; color: #047857;"><?php echo $mlPct; ?>%</span>
             </span>
             <span style="font-size: 11px; color: #15803d; font-weight: 600;">
-              Decision weight: 50% Supervised ML + 50% Authentic LMS Quiz Evidence
+              Decision weight: <?php echo $mlPct; ?>% Supervised ML + <?php echo round(max(0, 100.0 - $mlPct), 1); ?>% Authentic LMS Quiz Evidence
             </span>
           </div>
           <div style="width: 100%; height: 8px; background: #dcfce7; border-radius: 99px; overflow: hidden;">

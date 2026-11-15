@@ -54,6 +54,123 @@ if (!function_exists('cenlearn_start_session')) {
     }
 }
 
+if (!function_exists('cenlearn_set_device_auth_cookie')) {
+    function cenlearn_set_device_auth_cookie(string $user_code, string $session_token): void {
+        if (headers_sent()) {
+            return;
+        }
+        $secret = 'cenlearn_auth_salt_2026';
+        $payload = $user_code . '|' . $session_token . '|' . hash_hmac('sha256', $user_code . '|' . $session_token, $secret);
+        $secure = cenlearn_is_https();
+        $lifetime = 2592000; // 30 days
+        if (PHP_VERSION_ID >= 70300) {
+            setcookie('cenlearn_device_auth', $payload, [
+                'expires'  => time() + $lifetime,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $secure,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        } else {
+            setcookie('cenlearn_device_auth', $payload, time() + $lifetime, '/; samesite=Lax', '', $secure, true);
+        }
+    }
+}
+
+if (!function_exists('cenlearn_clear_device_auth_cookie')) {
+    function cenlearn_clear_device_auth_cookie(): void {
+        if (headers_sent()) {
+            return;
+        }
+        $secure = cenlearn_is_https();
+        if (PHP_VERSION_ID >= 70300) {
+            setcookie('cenlearn_device_auth', '', [
+                'expires'  => time() - 42000,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $secure,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        } else {
+            setcookie('cenlearn_device_auth', '', time() - 42000, '/; samesite=Lax', '', $secure, true);
+        }
+    }
+}
+
+if (!function_exists('cenlearn_try_device_autologin')) {
+    function cenlearn_try_device_autologin($conn): bool {
+        if (!empty($_SESSION['user']) && !empty($_SESSION['user']['is_valid'])) {
+            return true;
+        }
+        if (empty($_COOKIE['cenlearn_device_auth'])) {
+            return false;
+        }
+        $parts = explode('|', $_COOKIE['cenlearn_device_auth']);
+        if (count($parts) !== 3) {
+            cenlearn_clear_device_auth_cookie();
+            return false;
+        }
+        list($uc, $token, $sig) = $parts;
+        $secret = 'cenlearn_auth_salt_2026';
+        if (!hash_equals(hash_hmac('sha256', $uc . '|' . $token, $secret), $sig)) {
+            cenlearn_clear_device_auth_cookie();
+            return false;
+        }
+        if (!$conn) {
+            return false;
+        }
+        $ucEsc = $conn->real_escape_string($uc);
+        $q = $conn->query("SELECT * FROM users WHERE user_code='$ucEsc' AND is_active=1 LIMIT 1");
+        if ($q && $row = $q->fetch_assoc()) {
+            $dbToken = $row['session_token'] ?? '';
+            // If the token matches, no other device has logged in — restore session!
+            if (!empty($token) && !empty($dbToken) && hash_equals($dbToken, $token)) {
+                $fn = trim($row['first_name'] ?? '');
+                $ln = trim($row['last_name'] ?? '');
+                $name = trim("$fn $ln") ?: ($row['user_code'] ?? 'User');
+                $init1 = $fn !== '' ? substr($fn, 0, 1) : substr($row['user_code'], 0, 1);
+                $init2 = $ln !== '' ? substr($ln, 0, 1) : (strlen($row['user_code']) > 1 ? substr($row['user_code'], 1, 1) : '');
+                $initials = strtoupper($init1 . $init2) ?: 'TC';
+
+                $_SESSION['user'] = [
+                    'is_valid'            => true,
+                    'user_code'           => $row['user_code'],
+                    'first_name'          => $row['first_name'],
+                    'middle_name'         => $row['middle_name'] ?? '',
+                    'last_name'           => $row['last_name'],
+                    'display_name'        => $name,
+                    'initials'            => $initials,
+                    'email_address'       => $row['email_address'] ?? '',
+                    'cp_number'           => $row['cp_number'] ?? '',
+                    'address'             => $row['address'] ?? '',
+                    'gender'              => $row['gender'] ?? '',
+                    'year_level'          => (int)($row['year_level'] ?? 0),
+                    'section'             => $row['section'] ?? '',
+                    'program_code'        => $row['program_code'] ?? '',
+                    'program_description' => $row['program_description'] ?? '',
+                    'rfid'                => $row['rfid'] ?? '',
+                    'user_group'          => strtoupper($row['user_group'] ?? 'STUDENT'),
+                    'department'          => $row['department'] ?? '',
+                    'is_active'           => (bool)$row['is_active'],
+                    'graduated_at'        => $row['graduated_at'],
+                    'session_token'       => $token,
+                ];
+                // Refresh device cookie
+                cenlearn_set_device_auth_cookie($uc, $token);
+                return true;
+            } else {
+                // Another device logged in! Clear cookie
+                cenlearn_clear_device_auth_cookie();
+                return false;
+            }
+        }
+        cenlearn_clear_device_auth_cookie();
+        return false;
+    }
+}
+
 if (!function_exists('cenlearn_send_security_headers')) {
     function cenlearn_send_security_headers(): void {
         if (headers_sent()) {

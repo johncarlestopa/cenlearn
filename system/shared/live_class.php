@@ -118,7 +118,11 @@ $iceServersJson = json_encode($iceServers);
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CenLearn — Online Class</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -697,14 +701,68 @@ $iceServersJson = json_encode($iceServers);
     .video-tile.tile-sm .tile-away { font-size: 8px; padding: 2px 5px; top: 4px; left: 4px; }
     .video-tile.tile-sm .tile-conn-badge { font-size: 8px; padding: 2px 5px; top: 4px; right: 4px; }
 
-    /* Reconnecting overlay */
+    /* Reconnecting / Loading overlay (CenLearn Branded Vision) */
     .tile-reconnecting {
       position: absolute; inset: 0;
-      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 6px;
-      background: rgba(10, 15, 30, .85); backdrop-filter: blur(8px);
-      z-index: 5; color: #f59e0b; font-size: 11px; font-weight: 700;
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+      background: rgba(10, 15, 30, .88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      z-index: 8; color: #ffffff; font-size: 11px; font-weight: 700;
+      pointer-events: none; padding: 8px; text-align: center; border-radius: inherit;
     }
-    .tile-reconnecting.show { display: flex; }
+    .tile-reconnecting.show { display: flex !important; }
+    .cl-tile-loader-brand {
+      font-size: 15px; font-weight: 800; letter-spacing: -0.3px; user-select: none;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95); margin-bottom: 2px;
+    }
+    .cl-tile-loader-brand .brand-cen { color: #38bdf8; }
+    .cl-tile-loader-brand .brand-learn { color: #ffffff; }
+    .cl-tile-loader-spinner-wrap {
+      position: relative; width: 56px; height: 56px;
+      display: flex; align-items: center; justify-content: center; margin: 3px 0;
+    }
+    .cl-tile-loader-ring {
+      position: absolute; inset: 0;
+      border: 3px solid rgba(56, 189, 248, 0.25);
+      border-top-color: #38bdf8; border-right-color: #60a5fa;
+      border-radius: 50%; animation: clTileSpin 0.9s linear infinite;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+    }
+    .cl-tile-loader-logo {
+      width: 38px; height: 38px; object-fit: contain; border-radius: 50%;
+      background-color: #ffffff; padding: 2px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); display: block;
+    }
+    .cl-tile-loader-text {
+      font-size: 13px; color: #ffffff; font-weight: 800; letter-spacing: 0.3px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95); text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .cl-tile-loader-sub {
+      font-size: 10px; font-weight: 600; color: #f59e0b;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+    .cl-tile-dots::after {
+      content: '...'; display: inline-block; width: 14px; text-align: left;
+      animation: clTileDots 1.4s infinite steps(1);
+    }
+    @keyframes clTileSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes clTileDots {
+      0%, 20% { content: '.'; }
+      40% { content: '..'; }
+      60%, 100% { content: '...'; }
+    }
+    .video-tile.tile-sm .cl-tile-loader-brand { font-size: 11px; }
+    .video-tile.tile-sm .cl-tile-loader-spinner-wrap { width: 38px; height: 38px; margin: 1px 0; }
+    .video-tile.tile-sm .cl-tile-loader-logo { width: 26px; height: 26px; padding: 1.5px; }
+    .video-tile.tile-sm .cl-tile-loader-text { font-size: 10px; }
+    .video-tile.tile-sm .cl-tile-loader-sub { font-size: 8px; }
+    .video-tile.tile-md .cl-tile-loader-brand { font-size: 13px; }
+    .video-tile.tile-md .cl-tile-loader-spinner-wrap { width: 48px; height: 48px; }
+    .video-tile.tile-md .cl-tile-loader-logo { width: 32px; height: 32px; }
+    .video-tile.tile-md .cl-tile-loader-text { font-size: 11.5px; }
     .tile-reconnecting .recon-spinner {
       width: 22px; height: 22px; border: 2.5px solid rgba(245,158,11,.3);
       border-top-color: #f59e0b; border-radius: 50%; animation: spin 0.8s linear infinite;
@@ -4219,6 +4277,25 @@ function setPeerCamState(tileId, isOn){
   }
 }
 
+/* ── Tile Loading & Signal Vision Synchronizer ── */
+function setTileLoadingState(tileId, show, mainText, subText){
+  var el = document.getElementById('recon_' + tileId);
+  if(!el) return;
+  if(show){
+    if(mainText !== undefined){
+      var m = el.querySelector('.recon-main-text');
+      if(m) m.innerHTML = escHtml(mainText) + '<span class="cl-tile-dots"></span>';
+    }
+    if(subText !== undefined){
+      var s = el.querySelector('.recon-sub-text');
+      if(s) s.textContent = subText;
+    }
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
 /* ── Add video tile with robust auto-fit, face centering, and stream recovery ── */
 function addTile(stream, name, isLocal, tileId, studentCode){
   // Self-tile guard: never add remote tile for local user
@@ -4288,12 +4365,42 @@ function addTile(stream, name, isLocal, tileId, studentCode){
   avatar.innerHTML = '<div class="av-ring">' + init + '</div><div class="av-name">' + escHtml(name || 'Student') + '</div><div class="av-camoff">Camera off</div>';
   tile.appendChild(avatar);
 
-  /* Reconnecting overlay */
+  /* Reconnecting / Loading overlay (CenLearn Branded Vision) */
   var reconOverlay = document.createElement('div');
   reconOverlay.className = 'tile-reconnecting';
   reconOverlay.id = 'recon_' + tileId;
-  reconOverlay.innerHTML = '<div class="recon-spinner"></div><span>Reconnecting...</span>';
+  reconOverlay.innerHTML = '<div class="cl-tile-loader-brand"><span class="brand-cen">Cen</span><span class="brand-learn">Learn</span></div>' +
+    '<div class="cl-tile-loader-spinner-wrap">' +
+      '<div class="cl-tile-loader-ring"></div>' +
+      '<img src="<?php echo cenlearn_base_url(); ?>/dist/img/bcc_logo.jpg" alt="BCC" class="cl-tile-logo cl-tile-loader-logo">' +
+    '</div>' +
+    '<div class="cl-tile-loader-text">' +
+      '<span class="recon-main-text">Loading<span class="cl-tile-dots"></span></span>' +
+      '<span class="cl-tile-loader-sub recon-sub-text">Signal Unstable</span>' +
+    '</div>';
   tile.appendChild(reconOverlay);
+
+  /* Network buffer & signal stall monitor for remote participant vision */
+  if(!isLocal){
+    var bufferTimer = null;
+    video.addEventListener('waiting', function(){
+      if(tile.classList.contains('cam-off-state')) return;
+      if(bufferTimer) clearTimeout(bufferTimer);
+      bufferTimer = setTimeout(function(){
+        if(tile.classList.contains('cam-off-state')) return;
+        setTileLoadingState(tileId, true, 'Loading', 'Signal Unstable');
+      }, 450);
+    });
+    var clearTileBuffer = function(){
+      if(bufferTimer){ clearTimeout(bufferTimer); bufferTimer = null; }
+      var curIce = (peers[tileId] && peers[tileId].peerConnection) ? peers[tileId].peerConnection.iceConnectionState : 'connected';
+      if(curIce !== 'disconnected' && curIce !== 'failed'){
+        setTileLoadingState(tileId, false);
+      }
+    };
+    video.addEventListener('playing', clearTileBuffer);
+    video.addEventListener('canplay', clearTileBuffer);
+  }
 
   /* Detect portrait/vertical camera streams and apply contain to prevent face clipping */
   var checkOrientation = function(){
@@ -4950,11 +5057,10 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
   pc.oniceconnectionstatechange = function(){
     if(call._superseded) return;
     var state = pc.iceConnectionState;
-    var reconEl = document.getElementById('recon_' + peerId);
 
     if(state === 'connected' || state === 'completed'){
       if(reconTimeout){ clearTimeout(reconTimeout); reconTimeout = null; }
-      if(reconEl) reconEl.classList.remove('show');
+      setTileLoadingState(peerId, false);
       var tile = document.getElementById('tile_' + peerId);
       if(tile){
         var vid = tile.querySelector('video');
@@ -4967,7 +5073,7 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
       }
     } else if(state === 'disconnected'){
       // Temporary network jitter (e.g. mobile 4G/5G handovers, cross-ISP routing)
-      if(reconEl) reconEl.classList.add('show');
+      setTileLoadingState(peerId, true, 'Reconnecting', 'Signal Unstable');
       if(!reconTimeout){
         reconTimeout = setTimeout(function(){
           if(call._superseded) return;
@@ -4987,12 +5093,12 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
               }
             }, 8000);
           } else {
-            if(reconEl) reconEl.classList.remove('show');
+            setTileLoadingState(peerId, false);
           }
         }, 8000);
       }
     } else if(state === 'failed'){
-      if(reconEl) reconEl.classList.add('show');
+      setTileLoadingState(peerId, true, 'Reconnecting', 'Signal Lost');
       try {
         if(pc.restartIce) pc.restartIce();
       } catch(e){}
@@ -5005,6 +5111,8 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
           delete peers[peerId];
         }
       }, 7000);
+    } else if(state === 'checking'){
+      setTileLoadingState(peerId, true, 'Loading', 'Connecting Signal');
     } else if(state === 'closed'){
       removeTile(peerId, studentCode, name);
       delete dataChannels[peerId];
@@ -5992,6 +6100,19 @@ function handleDataMsg(raw, peerId){
         var pingText = data.ping ? '<span style="opacity:.85;font-size:7.5px;margin-left:2px;">' + data.ping + 'ms</span>' : '';
         cb.innerHTML = '<div class="conn-mini-bars">' + bars + '</div><span class="conn-lbl-text">' + (labels[lvl]||lvl) + '</span>' + pingText;
         cb.classList.add('show', lvl);
+      }
+      if(data.level === 'offline'){
+        setTileLoadingState(peerId, true, 'Reconnecting', 'Signal Offline');
+      } else if(data.level === 'good' || data.level === 'fair'){
+        var curCall = peers[peerId];
+        var curIce = (curCall && curCall.peerConnection) ? curCall.peerConnection.iceConnectionState : 'connected';
+        if(curIce !== 'disconnected' && curIce !== 'failed'){
+          var t = document.getElementById('tile_' + peerId);
+          var v = t ? t.querySelector('video') : null;
+          if(!v || !v.paused){
+            setTileLoadingState(peerId, false);
+          }
+        }
       }
       updateConnPanel(peerId, data.name || peerId, data.level, data.ping);
     }

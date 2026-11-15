@@ -7,32 +7,53 @@
 if (!defined('CENLEARN_SYNC_LIB_ONLY')) {
     define('CENLEARN_SYNC_LIB_ONLY', true);
 }
+require_once __DIR__ . '/technopal_autosync.php';
 require_once __DIR__ . '/../teacher/sync_subjects.php';
 
 /**
  * Refresh one student's enrollments from TechnoPal teacher_schedule_students APIs
- * for faculty who teach this student's program / year / section.
+ * for faculty who teach this student's program / year / section (and any class the student is currently in).
  */
-function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $student_code): array {
+function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $student_code, bool $force = false): array {
     $student_code = trim($student_code);
-    $result = ['teachers' => 0, 'enrolled' => 0, 'removed' => 0, 'skipped' => false];
+    $schoolTerm = function_exists('cenlearn_tp_detect_school_term')
+        ? cenlearn_tp_detect_school_term()
+        : ['ay' => cenlearn_tp_current_ay(), 'sem' => '2', 'sem_name' => 'Second Semester'];
+    $ay      = $schoolTerm['ay'];
+    $sem     = $schoolTerm['sem'];
+    $semName = $schoolTerm['sem_name'] ?? (($sem === '2') ? 'Second Semester' : 'First Semester');
+
+    $result = [
+        'success'            => true,
+        'teachers'           => 0,
+        'enrolled'           => 0,
+        'removed'            => 0,
+        'total_classes'      => 0,
+        'academic_year_name' => $ay,
+        'semester_name'      => $semName,
+        'skipped'            => false,
+    ];
 
     if ($student_code === '' || !defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) {
+        $result['success'] = false;
+        $result['msg'] = 'TechnoPal API configuration is missing.';
         return $result;
     }
 
     $ucEsc = $conn->real_escape_string($student_code);
     $uq = $conn->query("SELECT user_code, user_group, program_code, year_level, section FROM users WHERE user_code='$ucEsc' LIMIT 1");
     if (!$uq || !($u = $uq->fetch_assoc()) || strtoupper($u['user_group'] ?? '') !== 'STUDENT') {
+        $result['success'] = false;
+        $result['msg'] = 'Only student accounts can refresh student classes.';
         return $result;
     }
 
-    if (session_status() === PHP_SESSION_NONE) {
+    if (session_status() === PHP_SESSION_NONE && function_exists('cenlearn_start_session')) {
         cenlearn_start_session();
     }
     $cacheKey = 'cenlearn_stu_class_sync_' . strtoupper($student_code);
     $now = time();
-    if (!empty($_SESSION[$cacheKey]) && ($now - (int)$_SESSION[$cacheKey]) < 300) {
+    if (!$force && !empty($_SESSION[$cacheKey]) && ($now - (int)$_SESSION[$cacheKey]) < 300) {
         $result['skipped'] = true;
         return $result;
     }
@@ -41,45 +62,29 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
     $yl   = (int)($u['year_level'] ?? 0);
     $sec  = strtoupper(trim($u['section'] ?? ''));
 
-    $curYear = (int)date('Y');
-    $curMonth = (int)date('n');
-    $ay = ($curMonth >= 8) ? ($curYear . '-' . ($curYear + 1)) : (($curYear - 1) . '-' . $curYear);
-    $sem = '1';
-
-    // Drop mistaken TechnoPal enrollments in the wrong section (same program + year).
-    if ($prog !== '' && $yl > 0 && $sec !== '') {
-        $conn->query("
-            DELETE cm FROM class_members cm
-            INNER JOIN classes c ON c.id = cm.class_id
-            WHERE cm.user_code = '$ucEsc'
-              AND c.teacher_code != '$ucEsc'
-              AND (c.is_archived = 0 OR c.is_archived IS NULL)
-              AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
-              AND c.schedule_json LIKE '%technopal_schedule_codes%'
-              AND c.program_code != '' AND UPPER(TRIM(c.program_code)) = '$prog'
-              AND c.year_level > 0 AND c.year_level = $yl
-              AND c.section != '' AND UPPER(TRIM(c.section)) != '$sec'
-        ");
-        $result['removed'] += (int)$conn->affected_rows;
-    }
-
-    $teacherWhere = "
-        (c.is_archived = 0 OR c.is_archived IS NULL)
-        AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
-        AND c.schedule_json LIKE '%technopal_schedule_codes%'
-        AND c.teacher_code != ''
-    ";
+    $secParts = [];
     if ($prog !== '') {
-        $teacherWhere .= " AND UPPER(TRIM(c.program_code)) = '$prog'";
+        $secParts[] = "UPPER(TRIM(c.program_code)) = '$prog'";
     }
     if ($yl > 0) {
-        $teacherWhere .= " AND c.year_level = $yl";
+        $secParts[] = "c.year_level = $yl";
     }
     if ($sec !== '') {
-        $teacherWhere .= " AND UPPER(TRIM(c.section)) = '$sec'";
+        $secParts[] = "UPPER(TRIM(c.section)) = '$sec'";
     }
+    $secMatchSql = !empty($secParts) ? ('(' . implode(' AND ', $secParts) . ')') : '1=1';
 
-    $tq = $conn->query("SELECT DISTINCT c.teacher_code FROM classes c WHERE $teacherWhere LIMIT 40");
+    $tq = $conn->query("
+        SELECT DISTINCT c.teacher_code
+        FROM classes c
+        LEFT JOIN class_members cm ON cm.class_id = c.id AND cm.user_code = '$ucEsc'
+        WHERE (c.is_archived = 0 OR c.is_archived IS NULL)
+          AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+          AND c.schedule_json LIKE '%technopal_schedule_codes%'
+          AND c.teacher_code != ''
+          AND (cm.user_code IS NOT NULL OR $secMatchSql)
+        LIMIT 40
+    ");
     if (!$tq) {
         return $result;
     }
@@ -94,6 +99,27 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         '060' => ['course_code' => 'IS', 'year_level' => 4, 'section_name' => 'A'],
         '059' => ['course_code' => 'IS', 'year_level' => 4, 'section_name' => 'B'],
     ];
+
+    $dbSecQ = $conn->query("
+        SELECT DISTINCT program_code, year_level, section,
+               JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.section_code')) as sc
+        FROM classes
+        WHERE schedule_json LIKE '%\"section_code\"%'
+          AND year_level > 0 AND section != ''
+    ");
+    if ($dbSecQ) {
+        while ($dbSecRow = $dbSecQ->fetch_assoc()) {
+            $sc = trim($dbSecRow['sc'] ?? '');
+            if ($sc !== '' && !isset($sectionDict[$sc])) {
+                $sectionDict[$sc] = [
+                    'course_code'  => trim($dbSecRow['program_code']),
+                    'year_level'   => (int)$dbSecRow['year_level'],
+                    'section_name' => trim($dbSecRow['section']),
+                    'section_code' => $sc,
+                ];
+            }
+        }
+    }
 
     while ($tRow = $tq->fetch_assoc()) {
         $teacher = trim($tRow['teacher_code'] ?? '');
@@ -116,6 +142,7 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             CURLOPT_SSL_VERIFYHOST => false,
             CURLOPT_TIMEOUT        => 20,
             CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
         ]);
         $raw = curl_exec($ch);
         curl_close($ch);
@@ -123,17 +150,25 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         if (!is_array($data) || empty($data['ok']) || empty($data['groups'])) {
             continue;
         }
+        if (!empty($data['academic_year_name'])) {
+            $result['academic_year_name'] = $data['academic_year_name'];
+        }
+        if (!empty($data['semester_name'])) {
+            $result['semester_name'] = $data['semester_name'];
+        }
 
         foreach ($data['groups'] as $g) {
             $sc = trim($g['section_code'] ?? '');
+            $sn = trim($g['section_name'] ?? '');
             $ylg = (int)($g['year_level'] ?? 0);
+            $cc = trim($g['course_code'] ?? '');
             $stCount = count($g['students'] ?? []);
-            if ($sc !== '' && $ylg > 0 && $stCount > 5) {
+            if ($sc !== '' && $ylg > 0 && $sn !== '' && $cc !== '') {
                 if (!isset($sectionDict[$sc]) || $stCount > ($sectionDict[$sc]['student_count'] ?? 0)) {
                     $sectionDict[$sc] = [
-                        'course_code'   => trim($g['course_code'] ?? ''),
+                        'course_code'   => $cc,
                         'year_level'    => $ylg,
-                        'section_name'  => trim($g['section_name'] ?? ''),
+                        'section_name'  => $sn,
                         'section_code'  => $sc,
                         'student_count' => $stCount,
                     ];
@@ -141,32 +176,19 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             }
         }
 
+        $scheduleHosts = function_exists('cenlearn_tp_build_schedule_hosts')
+            ? cenlearn_tp_build_schedule_hosts($data['groups'])
+            : [];
         $keepClassIds = [];
-        $confirmedScheduleBlocks = [];
+        $syncedTeacherOnce = false;
+        $resolvedGroups = [];
+        $confirmedBlockKeys = [];
 
-        $enrollStudentFromTechnopalGroup = function (array $group, bool $requireListedInGroup) use (
-            $conn, $student_code, $ucEsc, $teacher, $sectionDict, $prog, $yl, $sec, $ay,
-            &$keepClassIds, &$result, &$confirmedScheduleBlocks
-        ) {
-            $students = $group['students'] ?? [];
-            $inGroup = false;
-            foreach ($students as $st) {
-                if (strcasecmp(trim($st['user_code'] ?? ''), $student_code) === 0) {
-                    $inGroup = true;
-                    break;
-                }
-            }
-            if ($requireListedInGroup && !$inGroup) {
-                return;
-            }
-            if (!$requireListedInGroup && $inGroup) {
-                return;
-            }
-
+        foreach ($data['groups'] as $group) {
             $raw_subj_code = trim($group['subject_code'] ?? '');
             $raw_subj_name = trim($group['subject_description'] ?? '');
             if ($raw_subj_name === '' && $raw_subj_code === '') {
-                return;
+                continue;
             }
             if ($raw_subj_name === '') {
                 $raw_subj_name = $raw_subj_code;
@@ -182,17 +204,12 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             $sec_code = trim($group['section_code'] ?? '');
             $sched_codes = $group['schedule_codes'] ?? [];
 
-            if (!$requireListedInGroup) {
-                $sharesBlock = false;
-                foreach ($sched_codes as $scRaw) {
-                    $scRaw = trim((string)$scRaw);
-                    if (preg_match('/^(\d{6})/', $scRaw, $m) && !empty($confirmedScheduleBlocks[$m[1]])) {
-                        $sharesBlock = true;
-                        break;
-                    }
-                }
-                if (!$sharesBlock) {
-                    return;
+            $students = $group['students'] ?? [];
+            $inGroup = false;
+            foreach ($students as $st) {
+                if (strcasecmp(trim($st['user_code'] ?? ''), $student_code) === 0) {
+                    $inGroup = true;
+                    break;
                 }
             }
 
@@ -206,39 +223,88 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
                 $sec_code
             );
 
-            if ($prog !== '' && strtoupper($resolvedCourse) !== $prog) {
-                return;
-            }
-            if ($yl > 0 && $resolvedYear > 0 && $resolvedYear !== $yl) {
-                return;
-            }
-            if ($sec !== '' && strtoupper($resolvedSecName) !== $sec) {
-                return;
+            if (function_exists('cenlearn_tp_host_for_group')) {
+                $hostGroup = cenlearn_tp_host_for_group($sched_codes, $scheduleHosts, $sec_code);
+                if ($hostGroup !== null) {
+                    $resolvedSecCode = $hostGroup['section_code'];
+                    $resolvedSecName = $hostGroup['section_name'] !== '' ? $hostGroup['section_name'] : $resolvedSecName;
+                    $resolvedYear    = $hostGroup['year_level'] > 0 ? $hostGroup['year_level'] : $resolvedYear;
+                    $resolvedCourse  = $hostGroup['course_code'] !== '' ? $hostGroup['course_code'] : $resolvedCourse;
+                }
             }
 
-            if ($requireListedInGroup) {
-                foreach ($sched_codes as $scRaw) {
-                    $scRaw = trim((string)$scRaw);
-                    if (preg_match('/^(\d{6})/', $scRaw, $m)) {
-                        $confirmedScheduleBlocks[$m[1]] = true;
+            $filteredSchedCodes = [];
+            if ($resolvedSecCode !== '') {
+                foreach ($sched_codes as $scItem) {
+                    if (preg_match('/^\d{3}(\d{3})/', trim((string)$scItem), $mSc) && $mSc[1] === $resolvedSecCode) {
+                        $filteredSchedCodes[] = $scItem;
                     }
                 }
+            }
+            $effectiveSchedCodes = !empty($filteredSchedCodes) ? $filteredSchedCodes : $sched_codes;
+
+            $bKey = ($resolvedSecCode !== '' && $resolvedCourse !== '' && $resolvedSecName !== '' && $resolvedYear > 0)
+                ? strtoupper($resolvedSecCode . '||' . $resolvedCourse . '||' . $resolvedYear . '||' . $resolvedSecName)
+                : '';
+
+            if ($inGroup && $bKey !== ''
+                && strcasecmp($course_code, $resolvedCourse) === 0
+                && strcasecmp($sec_name, $resolvedSecName) === 0
+                && $year_lvl === (int)$resolvedYear) {
+                $confirmedBlockKeys[$bKey] = true;
+            }
+
+            $resolvedGroups[] = [
+                'inGroup'         => $inGroup,
+                'bKey'            => $bKey,
+                'norm_subj_code'  => $norm_subj_code,
+                'norm_subj_name'  => $norm_subj_name,
+                'resolvedCourse'  => $resolvedCourse,
+                'resolvedSecName' => $resolvedSecName,
+                'resolvedSecCode' => $resolvedSecCode,
+                'resolvedYear'    => (int)$resolvedYear,
+                'sched_codes'     => $effectiveSchedCodes,
+            ];
+        }
+
+        foreach ($resolvedGroups as $rg) {
+            if (!$rg['inGroup'] && ($rg['bKey'] === '' || empty($confirmedBlockKeys[$rg['bKey']]))) {
+                continue;
             }
 
             $classId = cenlearn_student_match_teacher_class(
                 $conn,
                 $teacher,
-                $norm_subj_code,
-                $norm_subj_name,
-                $resolvedCourse,
-                $resolvedSecName,
-                $resolvedSecCode,
-                $resolvedYear,
-                $sched_codes,
+                $rg['norm_subj_code'],
+                $rg['norm_subj_name'],
+                $rg['resolvedCourse'],
+                $rg['resolvedSecName'],
+                $rg['resolvedSecCode'],
+                $rg['resolvedYear'],
+                $rg['sched_codes'],
                 $ay
             );
+            if ($classId <= 0 && !$syncedTeacherOnce && function_exists('cenlearn_sync_single_teacher')) {
+                $syncedTeacherOnce = true;
+                if ($sem === '2' && function_exists('cenlearn_tp_archive_first_semester')) {
+                    cenlearn_tp_archive_first_semester($conn, $teacher, $ay);
+                }
+                cenlearn_sync_single_teacher($conn, $teacher, $ay, $sem, 1);
+                $classId = cenlearn_student_match_teacher_class(
+                    $conn,
+                    $teacher,
+                    $rg['norm_subj_code'],
+                    $rg['norm_subj_name'],
+                    $rg['resolvedCourse'],
+                    $rg['resolvedSecName'],
+                    $rg['resolvedSecCode'],
+                    $rg['resolvedYear'],
+                    $rg['sched_codes'],
+                    $ay
+                );
+            }
             if ($classId <= 0) {
-                return;
+                continue;
             }
 
             $keepClassIds[$classId] = true;
@@ -246,33 +312,51 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             if ($ins && $conn->affected_rows > 0) {
                 $result['enrolled']++;
             }
-        };
-
-        foreach ($data['groups'] as $group) {
-            $enrollStudentFromTechnopalGroup($group, true);
-        }
-        foreach ($data['groups'] as $group) {
-            $enrollStudentFromTechnopalGroup($group, false);
         }
 
+        $tcEsc = $conn->real_escape_string($teacher);
         if (!empty($keepClassIds)) {
             $keepList = implode(',', array_map('intval', array_keys($keepClassIds)));
-            $tcEsc = $conn->real_escape_string($teacher);
             $conn->query("
                 DELETE cm FROM class_members cm
                 INNER JOIN classes c ON c.id = cm.class_id
                 WHERE cm.user_code = '$ucEsc'
-                  AND c.teacher_code = '$tcEsc'
+                  AND UPPER(c.teacher_code) = UPPER('$tcEsc')
                   AND (c.is_archived = 0 OR c.is_archived IS NULL)
                   AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
                   AND c.schedule_json LIKE '%technopal_schedule_codes%'
                   AND cm.class_id NOT IN ($keepList)
             ");
-            $result['removed'] += (int)$conn->affected_rows;
+            $result['removed'] += max(0, (int)$conn->affected_rows);
+        } else {
+            $conn->query("
+                DELETE cm FROM class_members cm
+                INNER JOIN classes c ON c.id = cm.class_id
+                WHERE cm.user_code = '$ucEsc'
+                  AND UPPER(c.teacher_code) = UPPER('$tcEsc')
+                  AND (c.is_archived = 0 OR c.is_archived IS NULL)
+                  AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+                  AND c.schedule_json LIKE '%technopal_schedule_codes%'
+            ");
+            $result['removed'] += max(0, (int)$conn->affected_rows);
         }
     }
 
-    $_SESSION[$cacheKey] = $now;
+    $cntQ = $conn->query("
+        SELECT COUNT(*) AS cnt
+        FROM class_members cm
+        INNER JOIN classes c ON c.id = cm.class_id
+        WHERE cm.user_code = '$ucEsc'
+          AND (c.is_archived = 0 OR c.is_archived IS NULL)
+          AND (c.is_subject_only = 0 OR c.is_subject_only IS NULL)
+    ");
+    if ($cntQ && ($cntRow = $cntQ->fetch_assoc())) {
+        $result['total_classes'] = (int)$cntRow['cnt'];
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION[$cacheKey] = $now;
+    }
     return $result;
 }
 

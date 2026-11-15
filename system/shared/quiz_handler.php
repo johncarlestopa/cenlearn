@@ -2162,8 +2162,13 @@ if (($action === 'copy' || $action === 'assign_to_class') && $_isTeacherRole) {
     $ins = $conn->real_escape_string($srcQuiz['instructions'] ?? '');
     $tl  = intval($srcQuiz['time_limit'] ?? 0) > 0 ? intval($srcQuiz['time_limit']) : 'NULL';
     $sd  = $start_date ? "'" . $conn->real_escape_string($start_date) . "'" : ($srcQuiz['start_date'] ? "'" . $conn->real_escape_string($srcQuiz['start_date']) . "'" : 'NULL');
-    $dd  = $due_date ? "'" . $conn->real_escape_string($due_date) . "'" : ($srcQuiz['due_date'] ? "'" . $conn->real_escape_string($srcQuiz['due_date']) . "'" : 'NULL');
-    $modIdVal = !empty($srcQuiz['module_id']) ? intval($srcQuiz['module_id']) : 'NULL';
+    $modIdVal = 'NULL';
+    if (!empty($srcQuiz['module_id'])) {
+        $chkMod = $conn->query("SELECT id FROM class_modules WHERE id=" . intval($srcQuiz['module_id']) . " AND class_id=$target_class_id LIMIT 1");
+        if ($chkMod && $chkMod->num_rows > 0) {
+            $modIdVal = intval($srcQuiz['module_id']);
+        }
+    }
     $modVerVal = $conn->real_escape_string($srcQuiz['module_version'] ?? '1.0');
     $sq = intval($srcQuiz['shuffle_questions'] ?? 0);
     $sa = intval($srcQuiz['shuffle_answers'] ?? 0);
@@ -2779,7 +2784,7 @@ if ($action === 'submit') {
         $maQ = $conn->query("SELECT extracted_text FROM class_material_analysis WHERE module_id=".intval($quiz['module_id']));
         if ($maQ && $maQ->num_rows > 0) $modText = $maQ->fetch_assoc()['extracted_text'] ?? '';
 
-        $mLookup = $conn->query("SELECT title, topic FROM class_modules WHERE id=" . intval($quiz['module_id']) . " LIMIT 1");
+        $mLookup = $conn->query("SELECT title, topic FROM class_modules WHERE id=" . intval($quiz['module_id']) . " AND class_id = $class_id LIMIT 1");
         if ($mLookup && ($mRow = $mLookup->fetch_assoc())) {
             $mTopic = trim($mRow['topic'] ?? '');
             if (!empty($mTopic) && strtolower($mTopic) !== 'general') {

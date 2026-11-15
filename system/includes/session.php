@@ -33,7 +33,12 @@ if (!function_exists('redirectToLogin')) {
 
 // ── 1. Basic session check ────────────────────────────────────────────────
 if(empty($_SESSION['user']) || !$_SESSION['user']['is_valid']){
-    redirectToLogin();
+    include_once __DIR__ . '/conn.php';
+    if(function_exists('cenlearn_try_device_autologin') && cenlearn_try_device_autologin($conn)){
+        // Successfully restored persistent session from device cookie!
+    } else {
+        redirectToLogin();
+    }
 }
 
 // ── 2. Single-device enforcement — validate session token against DB ──────
@@ -54,6 +59,11 @@ if($uc){
             if(ini_get('session.use_cookies')){
                 $p = session_get_cookie_params();
                 setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+            }
+            if (function_exists('cenlearn_clear_device_auth_cookie')) {
+                cenlearn_clear_device_auth_cookie();
+            } else {
+                setcookie('cenlearn_device_auth', '', time() - 42000, '/', '', false, true);
             }
             session_destroy();
 
@@ -95,6 +105,9 @@ if($uc){
             $p = session_get_cookie_params();
             $lifetime = 2592000;
             setcookie(session_name(), session_id(), time() + $lifetime, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+            if (function_exists('cenlearn_set_device_auth_cookie') && !empty($token)) {
+                cenlearn_set_device_auth_cookie($uc, $token);
+            }
         }
 
         // Keep role, department, and metadata 100% in sync with database in real time

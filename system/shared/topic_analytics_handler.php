@@ -37,12 +37,13 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
         }
     } else {
         // Fallback: Compute directly from topic_performance table
-        $tdq2 = $conn->query("SELECT topic, 
-                                     ROUND(AVG(total_points_earned / NULLIF(total_points_available, 0)) * 100, 1) AS avg_score_pct,
-                                     SUM(attempts) AS total_attempts
-                              FROM topic_performance 
-                              WHERE class_id=$class_id AND total_points_available > 0
-                              GROUP BY topic
+        $tdq2 = $conn->query("SELECT tp.topic, 
+                                     ROUND(AVG(tp.total_points_earned / NULLIF(tp.total_points_available, 0)) * 100, 1) AS avg_score_pct,
+                                     SUM(tp.attempts) AS total_attempts
+                              FROM topic_performance tp
+                              JOIN class_members cm ON cm.class_id = tp.class_id AND cm.user_code = tp.student_code
+                              WHERE tp.class_id=$class_id AND tp.total_points_available > 0
+                              GROUP BY tp.topic
                               ORDER BY avg_score_pct ASC");
         if($tdq2){
             while($td = $tdq2->fetch_assoc()){
@@ -115,6 +116,7 @@ if($action === 'get_class_analytics' && in_array($role, ['TEACHER', 'ADMIN', 'SU
                                 tp.total_points_earned, tp.total_points_available, tp.attempts
                          FROM topic_performance tp
                          JOIN users u ON tp.student_code = u.user_code
+                         JOIN class_members cm ON cm.class_id = tp.class_id AND cm.user_code = tp.student_code
                          WHERE tp.class_id = $class_id
                          AND tp.total_points_available > 0
                          ORDER BY weakness_score DESC");

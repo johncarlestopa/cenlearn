@@ -673,7 +673,11 @@ if ($meetingSummaryQ) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CenLearn — <?php echo $activeMeeting ? htmlspecialchars($activeMeeting['title']) : 'Teacher Meeting Room'; ?></title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="<?php echo cenlearn_base_url(); ?>/bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -1277,6 +1281,69 @@ if ($meetingSummaryQ) {
     }
     .tile-mic-off.show { display: flex; }
 
+    /* ── Tile Loading / Reconnecting Overlay (CenLearn Branded Vision) ── */
+    .tile-reconnecting {
+      position: absolute; inset: 0;
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+      background: rgba(10, 15, 30, .88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      z-index: 8; color: #ffffff; font-size: 11px; font-weight: 700;
+      pointer-events: none; padding: 8px; text-align: center; border-radius: inherit;
+    }
+    .tile-reconnecting.show { display: flex !important; }
+    .cl-tile-loader-brand {
+      font-size: 15px; font-weight: 800; letter-spacing: -0.3px; user-select: none;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95); margin-bottom: 2px;
+    }
+    .cl-tile-loader-brand .brand-cen { color: #38bdf8; }
+    .cl-tile-loader-brand .brand-learn { color: #ffffff; }
+    .cl-tile-loader-spinner-wrap {
+      position: relative; width: 56px; height: 56px;
+      display: flex; align-items: center; justify-content: center; margin: 3px 0;
+    }
+    .cl-tile-loader-ring {
+      position: absolute; inset: 0;
+      border: 3px solid rgba(56, 189, 248, 0.25);
+      border-top-color: #38bdf8; border-right-color: #60a5fa;
+      border-radius: 50%; animation: clTileSpin 0.9s linear infinite;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+    }
+    .cl-tile-loader-logo {
+      width: 38px; height: 38px; object-fit: contain; border-radius: 50%;
+      background-color: #ffffff; padding: 2px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); display: block;
+    }
+    .cl-tile-loader-text {
+      font-size: 13px; color: #ffffff; font-weight: 800; letter-spacing: 0.3px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95); text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .cl-tile-loader-sub {
+      font-size: 10px; font-weight: 600; color: #f59e0b;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+    .cl-tile-dots::after {
+      content: '...'; display: inline-block; width: 14px; text-align: left;
+      animation: clTileDots 1.4s infinite steps(1);
+    }
+    @keyframes clTileSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes clTileDots {
+      0%, 20% { content: '.'; }
+      40% { content: '..'; }
+      60%, 100% { content: '...'; }
+    }
+    .video-tile.tile-sm .cl-tile-loader-brand { font-size: 11px; }
+    .video-tile.tile-sm .cl-tile-loader-spinner-wrap { width: 38px; height: 38px; margin: 1px 0; }
+    .video-tile.tile-sm .cl-tile-loader-logo { width: 26px; height: 26px; padding: 1.5px; }
+    .video-tile.tile-sm .cl-tile-loader-text { font-size: 10px; }
+    .video-tile.tile-sm .cl-tile-loader-sub { font-size: 8px; }
+    .video-tile.tile-md .cl-tile-loader-brand { font-size: 13px; }
+    .video-tile.tile-md .cl-tile-loader-spinner-wrap { width: 48px; height: 48px; }
+    .video-tile.tile-md .cl-tile-loader-logo { width: 32px; height: 32px; }
+    .video-tile.tile-md .cl-tile-loader-text { font-size: 11.5px; }
+
     /* Controls Dock Bar (56px fixed bottom) */
     #lcControls {
       display: none; position: fixed; bottom: 0; left: 0; right: 0;
@@ -1685,6 +1752,17 @@ if ($meetingSummaryQ) {
           <div class="av-name"><?php echo htmlspecialchars($displayName); ?> (You)</div>
           <div class="av-camoff"><i class="fa fa-video-camera"></i> Camera Off</div>
         </div>
+        <div class="tile-reconnecting" id="recon_localTile">
+          <div class="cl-tile-loader-brand"><span class="brand-cen">Cen</span><span class="brand-learn">Learn</span></div>
+          <div class="cl-tile-loader-spinner-wrap">
+            <div class="cl-tile-loader-ring"></div>
+            <img src="<?php echo cenlearn_base_url(); ?>/dist/img/bcc_logo.jpg" alt="BCC" class="cl-tile-logo cl-tile-loader-logo">
+          </div>
+          <div class="cl-tile-loader-text">
+            <span class="recon-main-text">Loading<span class="cl-tile-dots"></span></span>
+            <span class="cl-tile-loader-sub recon-sub-text">Signal Unstable</span>
+          </div>
+        </div>
         <div class="tile-label">
           <span class="user-name"><?php echo htmlspecialchars($displayName); ?> (You)</span>
           <span class="tile-speaking-wave"><span></span><span></span><span></span></span>
@@ -2020,6 +2098,28 @@ if ($meetingSummaryQ) {
         }
       }, 90);
     } catch(e){}
+  }
+
+  // Tile Loading & Signal Vision Synchronizer (Notifies other users of loading / weak signal)
+  function setTileLoadingState(tileSafeIdOrPeerId, show, mainText, subText){
+    var reconId = (tileSafeIdOrPeerId === 'local' || tileSafeIdOrPeerId === MY_PEER_ID || tileSafeIdOrPeerId === 'localTile') ? 'recon_localTile' :
+      (String(tileSafeIdOrPeerId).indexOf('recon_') === 0 ? tileSafeIdOrPeerId :
+      (String(tileSafeIdOrPeerId).indexOf('tile_') === 0 ? ('recon_' + tileSafeIdOrPeerId) : ('recon_tile_' + String(tileSafeIdOrPeerId).replace(/[^a-zA-Z0-9_-]/g, '_'))));
+    var el = document.getElementById(reconId);
+    if(!el) return;
+    if(show){
+      if(mainText !== undefined){
+        var m = el.querySelector('.recon-main-text');
+        if(m) m.innerHTML = (mainText || 'Loading') + '<span class="cl-tile-dots"></span>';
+      }
+      if(subText !== undefined){
+        var s = el.querySelector('.recon-sub-text');
+        if(s) s.textContent = subText;
+      }
+      el.classList.add('show');
+    } else {
+      el.classList.remove('show');
+    }
   }
 
   // Robust Camera State Synchronizer (Smoothly Toggles Avatar & Video)
@@ -2432,6 +2532,17 @@ if ($meetingSummaryQ) {
           '<div class="av-name">' + name + '</div>' +
           '<div class="av-camoff"><i class="fa fa-video-camera"></i> Camera Off</div>' +
         '</div>' +
+        '<div class="tile-reconnecting" id="recon_' + safeId + '">' +
+          '<div class="cl-tile-loader-brand"><span class="brand-cen">Cen</span><span class="brand-learn">Learn</span></div>' +
+          '<div class="cl-tile-loader-spinner-wrap">' +
+            '<div class="cl-tile-loader-ring"></div>' +
+            '<img src="<?php echo cenlearn_base_url(); ?>/dist/img/bcc_logo.jpg" alt="BCC" class="cl-tile-logo cl-tile-loader-logo">' +
+          '</div>' +
+          '<div class="cl-tile-loader-text">' +
+            '<span class="recon-main-text">Loading<span class="cl-tile-dots"></span></span>' +
+            '<span class="cl-tile-loader-sub recon-sub-text">Signal Unstable</span>' +
+          '</div>' +
+        '</div>' +
         '<div class="tile-label">' +
           '<span class="user-name">' + name + '</span>' +
           '<span class="tile-speaking-wave"><span></span><span></span><span></span></span>' +
@@ -2480,6 +2591,28 @@ if ($meetingSummaryQ) {
         vid.srcObject = remoteStream;
         vid.play().catch(function(){});
       }
+      if(vid && !vid._reconBound){
+        vid._reconBound = true;
+        var bufferTimer = null;
+        vid.addEventListener('waiting', function(){
+          if(tile.classList.contains('cam-off-state')) return;
+          if(bufferTimer) clearTimeout(bufferTimer);
+          bufferTimer = setTimeout(function(){
+            if(tile.classList.contains('cam-off-state')) return;
+            setTileLoadingState(safeId, true, 'Loading', 'Signal Unstable');
+          }, 450);
+        });
+        var clearRecon = function(){
+          if(bufferTimer){ clearTimeout(bufferTimer); bufferTimer = null; }
+          var c = activeCalls[peerId];
+          var ice = (c && c.peerConnection) ? c.peerConnection.iceConnectionState : 'connected';
+          if(ice !== 'disconnected' && ice !== 'failed'){
+            setTileLoadingState(safeId, false);
+          }
+        };
+        vid.addEventListener('playing', clearRecon);
+        vid.addEventListener('canplay', clearRecon);
+      }
       setupSpeakingDetection(remoteStream, safeId);
 
       if(remoteStream.getVideoTracks().length > 0){
@@ -2521,7 +2654,12 @@ if ($meetingSummaryQ) {
 
       call.peerConnection.oniceconnectionstatechange = function(){
         var state = call.peerConnection.iceConnectionState;
-        if(state === 'failed' || state === 'closed'){
+        if(state === 'connected' || state === 'completed'){
+          setTileLoadingState(remotePeerId, false);
+        } else if(state === 'disconnected'){
+          setTileLoadingState(remotePeerId, true, 'Reconnecting', 'Signal Unstable');
+        } else if(state === 'failed'){
+          setTileLoadingState(remotePeerId, true, 'Reconnecting', 'Signal Lost');
           setTimeout(function(){
             var cur = activeCalls[remotePeerId];
             if(cur && cur.peerConnection && cur.peerConnection.iceConnectionState === 'failed'){
@@ -2529,6 +2667,8 @@ if ($meetingSummaryQ) {
               delete activeCalls[remotePeerId];
             }
           }, 3500);
+        } else if(state === 'checking'){
+          setTileLoadingState(remotePeerId, true, 'Loading', 'Connecting Signal');
         }
       };
     }

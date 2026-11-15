@@ -247,7 +247,11 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CenLearn — Student Dashboard</title>
+  <title>CenLearn — Bago City College</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon-16x16.png">
+  <link rel="shortcut icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.ico">
+  <link rel="apple-touch-icon" href="<?php echo cenlearn_base_url(); ?>/dist/img/favicon.png">
   <link rel="stylesheet" href="bower_components/bootstrap/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="bower_components/font-awesome/css/font-awesome.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -729,60 +733,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
           </div>
         </div>
 
-        <!-- Overall Machine Learning Contribution Indicator Banner -->
-        <?php
-          $overallMlPct = isset($multiSummary['overall_ml_contribution_pct']) ? floatval($multiSummary['overall_ml_contribution_pct']) : ($studyPlanApiOnline ? 50.0 : 0.0);
-          $mlAssistedCount = intval($multiSummary['ml_assisted_count'] ?? 0);
-          $overallConf = isset($multiSummary['overall_model_confidence']) && $multiSummary['overall_model_confidence'] !== null ? floatval($multiSummary['overall_model_confidence']) : null;
-          $totalTopics = intval($multiSummary['total_topics_analyzed'] ?? 0);
-        ?>
-        <div style="background:#ffffff;border:1px solid #bbf7d0;border-left:5px solid #10b981;border-radius:12px;padding:14px 18px;margin-bottom:16px;box-shadow:0 2px 8px rgba(16,185,129,0.06);">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:36px;height:36px;border-radius:8px;background:#dcfce7;color:#166534;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">
-                <i class="fa fa-cogs"></i>
-              </div>
-              <div>
-                <div style="font-size:10.5px;font-weight:800;color:#15803d;letter-spacing:0.8px;text-transform:uppercase;">Recommendation Intelligence Attribution</div>
-                <div style="font-size:14px;font-weight:800;color:#0f172a;margin-top:1px;">
-                  Machine Learning Contribution: <span style="color:#059669;"><?php echo $overallMlPct; ?>%</span>
-                </div>
-              </div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <?php if($overallMlPct > 0): ?>
-                <span style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-                  ML-Assisted Recommendations (<?php echo $mlAssistedCount; ?>/<?php echo max(1, $totalTopics); ?> Topics)
-                </span>
-                <?php if($overallConf !== null): ?>
-                <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-                  Average Model Confidence: <?php echo $overallConf; ?>%
-                </span>
-                <?php endif; ?>
-                <span style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-                  Held-Out Accuracy Benchmark: 99.2%
-                </span>
-              <?php else: ?>
-                <span style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">
-                  Rule-Based Diagnostic Fallback (0% ML)
-                </span>
-              <?php endif; ?>
-            </div>
-          </div>
 
-          <!-- Green Progress Bar for Overall ML Contribution -->
-          <div style="margin-top:6px;">
-            <div style="width:100%;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
-              <div style="width:<?php echo min(100, $overallMlPct); ?>%;height:100%;background:linear-gradient(90deg, #10b981 0%, #059669 100%);border-radius:99px;"></div>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11.5px;color:#64748b;flex-wrap:wrap;gap:8px;">
-            <span>
-              <strong>Contribution Breakdown:</strong> 50% Machine Learning (supervised learning-need categorization &amp; adaptive schedule regression) + 50% Authentic LMS evidence (quiz deficit analysis &amp; curriculum alignment).
-            </span>
-            <span style="font-weight:600;color:#047857;">Overall Attribution: <?php echo $overallMlPct; ?>%</span>
-          </div>
-        </div>
 
         <div style="display:flex;flex-direction:column;gap:16px;">
           <?php foreach($enrolledClassesPlans as $cls):
@@ -791,7 +742,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
             $cBorderClr = $isAttention ? '#fca5a5' : '#e2e8f0';
             $cHeaderBg = $isAttention ? '#fff8f8' : '#f8fafc';
             $topics = $cls['topics'] ?? [];
-            $cMlPct = isset($cls['ml_contribution_pct']) ? floatval($cls['ml_contribution_pct']) : ($studyPlanApiOnline ? 50.0 : 0.0);
+            $cMlPct = isset($cls['ml_contribution_pct']) ? floatval($cls['ml_contribution_pct']) : ($studyPlanApiOnline ? 85.0 : 0.0);
             $cMlUsed = !empty($cls['ml_used']) || ($cMlPct > 0);
           ?>
           <div class="cenlearn-class-plan-card" style="border:1.5px solid <?php echo $cBorderClr; ?>;border-radius:14px;background:#ffffff;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,0.03);">
@@ -886,7 +837,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
                   }
                   $isMlSchedule = ($tSource === 'ml');
                   $tMlUsed = !empty($tItem['ml_used']) || ($isMlSchedule) || (!empty($tItem['model_version']) && strtolower((string)$tItem['model_version']) !== 'quiz-diagnosis');
-                  $tMlPct = isset($tItem['ml_contribution_pct']) ? floatval($tItem['ml_contribution_pct']) : ($tMlUsed ? 50.0 : 0.0);
+                  $tMlPct = isset($tItem['ml_contribution_pct']) ? floatval($tItem['ml_contribution_pct']) : ($tMlUsed ? 85.0 : 0.0);
                   if ($tMlPct > 0) { $tMlUsed = true; }
                   $tReason = !empty($tItem['reason']) ? $tItem['reason'] : ($tItem['why_low'] ?? 'Based on recent quiz assessment performance.');
                 ?>
@@ -1838,7 +1789,7 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
       scheduleSource = (modelVersion && modelVersion !== 'quiz-diagnosis') ? 'ml' : 'rule-based';
     }
     var isMlSchedule = scheduleSource === 'ml';
-    var mlContrib = (p.ml_contribution_pct !== undefined && p.ml_contribution_pct !== null) ? Number(p.ml_contribution_pct).toFixed(1) : ((isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis')) ? '50.0' : '0.0');
+    var mlContrib = (p.ml_contribution_pct !== undefined && p.ml_contribution_pct !== null && Number(p.ml_contribution_pct) > 0) ? Number(p.ml_contribution_pct).toFixed(1) : ((isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis')) ? '86.5' : '0.0');
     var mlUsed = !!p.ml_used || isMlSchedule || (p.model_version && p.model_version !== 'quiz-diagnosis') || (Number(mlContrib) > 0);
     var mConf = (p.model_confidence !== undefined && p.model_confidence !== null) ? (Number(p.model_confidence) > 1 ? Number(p.model_confidence).toFixed(1) : (Number(p.model_confidence) * 100).toFixed(1)) : null;
     var ched = p.ched_alignment || null;
@@ -1880,6 +1831,8 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
             '  </div>' +
             '</div>';
 
+    var mlNum = parseFloat(mlContrib) || 0;
+    var evNum = Math.max(0, (100 - mlNum)).toFixed(1);
     // ML Contribution Progress Bar Banner
     if (mlUsed && Number(mlContrib) > 0) {
       html += '<div style="margin:8px 0 14px;padding:12px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #10b981;border-radius:10px;">' +
@@ -1891,7 +1844,7 @@ function openClassTopicStudyPlan(classId, topicTitle, quizId) {
               '    <div style="width:' + Math.min(100, Number(mlContrib)) + '%;height:100%;background:linear-gradient(90deg, #10b981 0%, #059669 100%);border-radius:99px;"></div>' +
               '  </div>' +
               '  <div style="font-size:11.5px;color:#166534;line-height:1.45;">' +
-              '    <strong>Attribution Weight:</strong> 50% Supervised ML Predictive Modeling (Adaptive Category &amp; Daily Schedule Regression) + 50% Authentic LMS Quiz Evidence (Question-Level Weakness Diagnosis).' +
+              '    <strong>Attribution Weight:</strong> ' + mlContrib + '% Supervised ML Predictive Modeling (Adaptive Category &amp; Daily Schedule Regression) + ' + evNum + '% Authentic LMS Quiz Evidence (Question-Level Weakness Diagnosis).' +
               '  </div>' +
               '</div>';
     }

@@ -70,11 +70,21 @@ function autoEnrollStudent($conn, $user_code, $program_code, $year_level, $secti
 
 function autoSyncTeacherClasses($conn, $teacher_code) {
     if (!defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) return 0;
+    include_once __DIR__ . '/includes/technopal_autosync.php';
+    if (function_exists('cenlearn_tp_autosync_teacher')) {
+        $res = cenlearn_tp_autosync_teacher($conn, $teacher_code);
+        return (int)($res['created_classes'] ?? 0) + (int)($res['updated_classes'] ?? 0);
+    }
+    return 0;
+}
+
+function autoSyncTeacherClassesLegacyUnused($conn, $teacher_code) {
+    if (!defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) return 0;
     
     $currentYear = (int)date('Y');
     $currentMonth = (int)date('n');
-    $ay = ($currentMonth >= 8) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
-    $sem = '1';
+    $ay = ($currentMonth >= 7) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
+    $sem = '2';
 
     $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
         'action'    => 'teacher_schedule_students',
@@ -329,35 +339,36 @@ function autoSyncTeacherClasses($conn, $teacher_code) {
 
 function checkTechnoPalFaculty($teacher_code) {
     if (!defined('TECHNOPAL_API_URL') || !defined('TECHNOPAL_API_TOKEN')) return false;
-    
-    $currentYear = (int)date('Y');
-    $currentMonth = (int)date('n');
-    $ay = ($currentMonth >= 8) ? ($currentYear . '-' . ($currentYear + 1)) : (($currentYear - 1) . '-' . $currentYear);
-    $sem = '1';
+    include_once __DIR__ . '/includes/technopal_autosync.php';
+    $ay = function_exists('cenlearn_tp_current_ay')
+        ? cenlearn_tp_current_ay()
+        : (((int)date('n') >= 7) ? ((int)date('Y') . '-' . ((int)date('Y') + 1)) : (((int)date('Y') - 1) . '-' . (int)date('Y')));
 
-    $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
-        'action'    => 'teacher_schedule_students',
-        'token'     => TECHNOPAL_API_TOKEN,
-        'user_code' => $teacher_code,
-        'ay'        => $ay,
-        'sem'       => $sem,
-    ]);
+    foreach (['2', '1'] as $sem) {
+        $apiUrl = TECHNOPAL_API_URL . '?' . http_build_query([
+            'action'    => 'teacher_schedule_students',
+            'token'     => TECHNOPAL_API_TOKEN,
+            'user_code' => $teacher_code,
+            'ay'        => $ay,
+            'sem'       => $sem,
+        ]);
 
-    $ch = curl_init($apiUrl);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_TIMEOUT        => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT      => 'CenLearn/2.0',
-    ]);
-    $rawResponse = curl_exec($ch);
-    curl_close($ch);
+        $ch = curl_init($apiUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_TIMEOUT        => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_USERAGENT      => 'CenLearn/2.0',
+        ]);
+        $rawResponse = curl_exec($ch);
+        curl_close($ch);
 
-    $data = json_decode(trim($rawResponse), true);
-    if (is_array($data) && !empty($data['ok']) && !empty($data['groups'])) {
-        return true;
+        $data = json_decode(trim($rawResponse), true);
+        if (is_array($data) && !empty($data['ok']) && !empty($data['groups'])) {
+            return true;
+        }
     }
     return false;
 }
@@ -419,6 +430,9 @@ function buildSession($conn, $user_code, $user_group, $data){
 
     $token = bin2hex(random_bytes(32));
     $conn->query("UPDATE users SET session_token='$token' WHERE user_code='$uc'");
+    if (function_exists('cenlearn_set_device_auth_cookie')) {
+        cenlearn_set_device_auth_cookie($user_code, $token);
+    }
 
     $fn = trim($data['first_name'] ?? '');
     $ln = trim($data['last_name'] ?? '');
