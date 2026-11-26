@@ -3,6 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 include '../includes/conn.php';
+require_once __DIR__ . '/../includes/term_sync.php';
 header('Content-Type: application/json');
 
 if(empty($_SESSION['user'])){ echo json_encode(['success'=>false,'msg'=>'Not logged in']); exit; }
@@ -58,6 +59,26 @@ function canUserManageLiveSession($conn, $sessionId, $uc, $role, $dept) {
     return canUserManageLiveClass($conn, $sRow['class_id'], $uc, $role, $dept);
 }
 
+// Permission helper to verify if a teacher OR enrolled student can access a class's live room
+function canUserAccessLiveClass($conn, $cid, $uc, $role, $dept) {
+    $cid = intval($cid);
+    if ($cid <= 0) return false;
+    if (canUserManageLiveClass($conn, $cid, $uc, $role, $dept)) return true;
+    $q = $conn->query("SELECT 1 FROM class_members WHERE class_id=$cid AND UPPER(TRIM(user_code))=UPPER(TRIM('$uc')) LIMIT 1");
+    return ($q && $q->num_rows > 0);
+}
+
+// Fetch a live session row only if the current user is authorized for its class
+function getAuthorizedLiveSession($conn, $sessionId, $uc, $role, $dept) {
+    $sessionId = intval($sessionId);
+    if ($sessionId <= 0) return null;
+    $sq = $conn->query("SELECT id, class_id, teacher_code, room_id, title, status, term, scheduled_at, started_at, ended_at FROM live_sessions WHERE id=$sessionId LIMIT 1");
+    if (!$sq || $sq->num_rows === 0) return null;
+    $sRow = $sq->fetch_assoc();
+    if (!canUserAccessLiveClass($conn, intval($sRow['class_id']), $uc, $role, $dept)) return null;
+    return $sRow;
+}
+
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
 // ── Teacher / Dept Head: Schedule a session ────────────────────────────────
@@ -66,8 +87,12 @@ if($action === 'schedule' && $_isTeacherRole){
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     if(!$title)  $title = $conn->real_escape_string('Online Class: ' . date('M d, g:i A'));
     $scheduled   = trim($_POST['scheduled_at'] ?? '');
-    $room_id     = $conn->real_escape_string('cenlearn_'.md5($uc.'_'.$class_id));
-    $term        = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
+    $randSuffix  = function_exists('random_bytes') ? bin2hex(random_bytes(5)) : substr(md5(uniqid((string)$class_id, true)), 0, 10);
+    $room_id     = $conn->real_escape_string('cenlearn_' . $class_id . '_' . $randSuffix);
+    $savedTerm   = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? ''))
+        : trim($_POST['term'] ?? 'midterm');
+    $term        = $conn->real_escape_string($savedTerm);
     if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
     $present_thresh = isset($_POST['present_threshold']) ? max(1, min(100, intval($_POST['present_threshold']))) : 70;
     $late_thresh    = isset($_POST['late_threshold']) ? max(0, min(99, intval($_POST['late_threshold']))) : 30;
@@ -95,14 +120,14 @@ if($action === 'start' && $_isTeacherRole){
     if(!canUserManageLiveSession($conn, $session_id, $uc, $role, $dept)){
         echo json_encode(['success'=>false,'msg'=>'Session not found or unauthorized']); exit;
     }
-    // Get the class_id, room_id and scheduled_at for this session
-    $sr = $conn->query("SELECT class_id, room_id, scheduled_at FROM live_sessions WHERE id=$session_id LIMIT 1");
+    // Get the class_id, room_id, status and scheduled_at for this session
+    $sr = $conn->query("SELECT class_id, room_id, status, scheduled_at FROM live_sessions WHERE id=$session_id LIMIT 1");
     $sRow = $sr ? $sr->fetch_assoc() : null;
     if(!$sRow){
         echo json_encode(['success'=>false,'msg'=>'Session not found']); exit;
     }
     // STRICT SCHEDULE ENFORCEMENT: Cannot start online class before scheduled time
-    if(!empty($sRow['scheduled_at'])){
+    if(!empty($sRow['scheduled_at']) && ($sRow['status'] ?? '') !== 'live'){
         $schedTs = strtotime($sRow['scheduled_at']);
         if($schedTs > time()){
             echo json_encode([
@@ -114,10 +139,10 @@ if($action === 'start' && $_isTeacherRole){
     }
     $class_id_for_session = intval($sRow['class_id']);
     $room_id = $sRow['room_id'];
-    // End any currently live session for this class
+    // End any other live session for this class (do not reset started_at if already live)
     $conn->query("UPDATE live_sessions SET status='ended', ended_at=NOW()
                   WHERE class_id=$class_id_for_session AND status='live' AND id != $session_id");
-    $conn->query("UPDATE live_sessions SET status='live', started_at=NOW()
+    $conn->query("UPDATE live_sessions SET status='live', started_at=COALESCE(started_at, NOW()), ended_at=NULL
                   WHERE id=$session_id");
     echo json_encode(['success'=>true, 'room_id'=>$room_id, 'session_id'=>$session_id]);
     exit;
@@ -125,16 +150,27 @@ if($action === 'start' && $_isTeacherRole){
 
 require_once __DIR__ . '/live_attendance_bridge.php';
 
-// ── Automatic End Call Helper if Inside Online Class is Empty ──────────────
-function cenlearn_auto_end_empty_live_sessions($conn, $target_session_id = 0) {
-    // 1. Purge disconnected peers inactive for more than 35 seconds
-    $conn->query("DELETE FROM live_peers WHERE last_seen < DATE_SUB(NOW(), INTERVAL 35 SECOND)");
+// ── Automatic End Call Helper if Inside Online Class is Truly Abandoned ───
+// Throttled across concurrent polls (15s cooldown) and uses a 180s grace window
+// so teacher browser refreshes and brief network drops never kill an active class.
+function cenlearn_auto_end_empty_live_sessions($conn, $target_session_id = 0, $force = false) {
+    $throttleFile = sys_get_temp_dir() . '/cenlearn_live_cleanup_ts.txt';
+    if (!$force && file_exists($throttleFile)) {
+        $lastRun = intval(@file_get_contents($throttleFile));
+        if ($lastRun > 0 && (time() - $lastRun) < 15) {
+            return;
+        }
+    }
+    @file_put_contents($throttleFile, (string)time(), LOCK_EX);
 
-    // 2. Identify active live sessions with 0 participants (grace period 35s from start)
+    // 1. Purge disconnected peers inactive for more than 65 seconds
+    $conn->query("DELETE FROM live_peers WHERE last_seen < DATE_SUB(NOW(), INTERVAL 65 SECOND)");
+
+    // 2. Identify active live sessions with 0 active peers for at least 180s since start
     $cond = ($target_session_id > 0) ? "AND s.id = " . intval($target_session_id) : "";
     $sql = "SELECT s.id FROM live_sessions s 
             WHERE s.status = 'live' 
-              AND s.started_at < DATE_SUB(NOW(), INTERVAL 35 SECOND)
+              AND s.started_at < DATE_SUB(NOW(), INTERVAL 180 SECOND)
               $cond
               AND NOT EXISTS (
                   SELECT 1 FROM live_peers p WHERE p.session_id = s.id
@@ -222,13 +258,16 @@ if($action === 'delete_session' && $_isTeacherRole){
 if($action === 'record_attendance' && $role === 'STUDENT'){
     $session_id = intval($_POST['session_id'] ?? 0);
 
-    // Verify session is scheduled or live and get class_id
+    // Verify session is scheduled or live and verify student enrollment in its class
     $sq = $conn->query("SELECT ls.id, ls.class_id, ls.title, ls.term, COALESCE(ls.started_at, ls.scheduled_at, NOW()) AS started_at, ls.status
                         FROM live_sessions ls
                         WHERE ls.id=$session_id AND ls.status IN ('live','scheduled')");
-    if($sq->num_rows === 0){ echo json_encode(['success'=>true]); exit; }
+    if(!$sq || $sq->num_rows === 0){ echo json_encode(['success'=>false,'msg'=>'Session is not active']); exit; }
     $sess = $sq->fetch_assoc();
     $class_id = intval($sess['class_id']);
+    if(!canUserAccessLiveClass($conn, $class_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'You are not enrolled in this class.']); exit;
+    }
     $liveMax = 55;
     $cntQ = $conn->query("SELECT COUNT(*) AS c FROM live_attendance WHERE session_id=$session_id AND student_code<>'$uc'");
     $alreadyAtt = ($cntQ && ($crow = $cntQ->fetch_assoc())) ? intval($crow['c']) : 0;
@@ -269,7 +308,17 @@ if($action === 'session_status'){
     $session_id = intval($_GET['session_id'] ?? ($_POST['session_id'] ?? 0));
     header('Cache-Control: private, max-age=2');
 
-    // Run empty room auto-end check
+    if($session_id > 0){
+        $authSess = getAuthorizedLiveSession($conn, $session_id, $uc, $role, $dept);
+        if(!$authSess){
+            echo json_encode(['status'=>'none','unauthorized'=>true]); exit;
+        }
+        $class_id = intval($authSess['class_id']);
+    } elseif($class_id > 0 && !canUserAccessLiveClass($conn, $class_id, $uc, $role, $dept)){
+        echo json_encode(['status'=>'none','unauthorized'=>true]); exit;
+    }
+
+    // Run throttled empty-room cleanup check
     cenlearn_auto_end_empty_live_sessions($conn, $session_id);
 
     if($session_id > 0){
@@ -351,6 +400,9 @@ if($action === 'attendance' && $_isTeacherRole){
 // ── Get all sessions for a class ──────────────────────────────────────────
 if($action === 'get_sessions'){
     $class_id = intval($_GET['class_id'] ?? 0);
+    if(!canUserAccessLiveClass($conn, $class_id, $uc, $role, $dept)){
+        echo json_encode(['success'=>false,'msg'=>'Unauthorized','sessions'=>[]]); exit;
+    }
     $res = $conn->query("SELECT s.*,
                          (SELECT COUNT(*) FROM live_attendance WHERE session_id=s.id) AS attendee_count
                          FROM live_sessions s WHERE s.class_id=$class_id
@@ -361,7 +413,7 @@ if($action === 'get_sessions'){
     exit;
 }
 
-// ── Student / Teacher: Leave (record left_at & clean peer) ────────────────
+// ── Student / Teacher: Leave (record left_at & clean peer; never terminates active session) ──
 if($action === 'leave'){
     $session_id = intval($_POST['session_id'] ?? 0);
     if($session_id){
@@ -371,8 +423,6 @@ if($action === 'leave'){
             calculateSessionParticipation($conn, $session_id, $uc);
         }
         $conn->query("DELETE FROM live_peers WHERE session_id=$session_id AND user_code='$uc'");
-        // Check if room is now empty
-        cenlearn_auto_end_empty_live_sessions($conn, $session_id);
     }
     echo json_encode(['success'=>true]);
     exit;
@@ -384,35 +434,46 @@ if($action === 'ping'){
     exit;
 }
 
-// Peer registry: register this user's PeerJS ID
+// Peer registry: register this user's PeerJS ID (with strict enrollment + role authorization)
 if($action === 'register_peer'){
     $session_id = intval($_POST['session_id'] ?? 0);
     $peer_id    = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
     $name       = $conn->real_escape_string(trim($_POST['name'] ?? ''));
-    $reqRole    = trim($_POST['role'] ?? '');
     $isVideoOn  = isset($_POST['is_video_on']) ? intval($_POST['is_video_on']) : 1;
     $isAudioOn  = isset($_POST['is_audio_on']) ? intval($_POST['is_audio_on']) : 1;
-    if(!$session_id || !$peer_id){ echo json_encode(['success'=>false]); exit; }
-    $r = ($_isTeacherRole || strtoupper($reqRole) === 'TEACHER') ? 'TEACHER' : 'STUDENT';
+    if(!$session_id || !$peer_id){ echo json_encode(['success'=>false,'msg'=>'Missing session or peer ID']); exit; }
+
+    $authSess = getAuthorizedLiveSession($conn, $session_id, $uc, $role, $dept);
+    if(!$authSess){
+        echo json_encode(['success'=>false,'unauthorized'=>true,'msg'=>'You are not authorized to join this class session.']); exit;
+    }
+    if(($authSess['status'] ?? '') === 'ended'){
+        echo json_encode(['success'=>false,'ended'=>true,'msg'=>'This online class has already ended.']); exit;
+    }
+
+    // Derive role strictly from server-side authorization (never trust client-supplied role)
+    $isClassManager = ($_isTeacherRole && canUserManageLiveClass($conn, intval($authSess['class_id']), $uc, $role, $dept));
+    $r = $isClassManager ? 'TEACHER' : 'STUDENT';
+
     $liveMax = 55;
     if($r !== 'TEACHER'){
-        $cntQ = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND role<>'TEACHER' AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND) AND user_code<>'$uc'");
+        $cntQ = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND role<>'TEACHER' AND last_seen > DATE_SUB(NOW(), INTERVAL 65 SECOND) AND user_code<>'$uc'");
         $already = ($cntQ && ($crow = $cntQ->fetch_assoc())) ? intval($crow['c']) : 0;
         if($already >= $liveMax){
             echo json_encode(['success'=>false,'full'=>true,'msg'=>'This online class is full ('.$liveMax.' students).','attendee_count'=>$already]);
             exit;
         }
     }
-    $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on)
-                  VALUES ($session_id,'$uc','$peer_id','$name','$r',$isVideoOn,$isAudioOn)
+    $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on,last_seen)
+                  VALUES ($session_id,'$uc','$peer_id','$name','$r',$isVideoOn,$isAudioOn,NOW())
                   ON DUPLICATE KEY UPDATE peer_id='$peer_id', name='$name', role='$r', is_video_on=$isVideoOn, is_audio_on=$isAudioOn, last_seen=NOW()");
     
     if($r === 'TEACHER'){
         $conn->query("UPDATE live_sessions SET room_id='$peer_id' WHERE id=$session_id");
     }
-    $cntAll = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND last_seen > DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+    $cntAll = $conn->query("SELECT COUNT(*) AS c FROM live_peers WHERE session_id=$session_id AND last_seen > DATE_SUB(NOW(), INTERVAL 65 SECOND)");
     $attendeeCount = ($cntAll && ($ar = $cntAll->fetch_assoc())) ? intval($ar['c']) : 1;
-    echo json_encode(['success'=>true,'attendee_count'=>$attendeeCount,'position'=>$attendeeCount]);
+    echo json_encode(['success'=>true,'attendee_count'=>$attendeeCount,'position'=>$attendeeCount,'role'=>$r]);
     exit;
 }
 
@@ -420,19 +481,29 @@ if($action === 'register_peer'){
 if($action === 'get_peers'){
     $session_id = intval($_GET['session_id'] ?? 0);
     if(!$session_id){ echo json_encode(['success'=>false,'peers'=>[]]); exit; }
-    // Check if session became empty
+    $authSess = getAuthorizedLiveSession($conn, $session_id, $uc, $role, $dept);
+    if(!$authSess){ echo json_encode(['success'=>false,'unauthorized'=>true,'peers'=>[]]); exit; }
+
     cenlearn_auto_end_empty_live_sessions($conn, $session_id);
     $res = $conn->query("SELECT peer_id, name, role, user_code,
                                 COALESCE(is_screen_on, 0) AS is_screen_on,
                                 COALESCE(is_video_on, 1) AS is_video_on,
-                                COALESCE(is_audio_on, 1) AS is_audio_on
+                                COALESCE(is_audio_on, 1) AS is_audio_on,
+                                UNIX_TIMESTAMP(last_seen) AS last_seen_ts
                          FROM live_peers
                          WHERE session_id=$session_id
-                           AND last_seen > DATE_SUB(NOW(), INTERVAL 45 SECOND)
+                           AND last_seen > DATE_SUB(NOW(), INTERVAL 60 SECOND)
                            AND user_code != '$uc'");
     $peerList = [];
-    while($row = $res->fetch_assoc()) $peerList[] = $row;
-    echo json_encode(['success'=>true,'peers'=>$peerList]);
+    if($res){
+        while($row = $res->fetch_assoc()) $peerList[] = $row;
+    }
+    echo json_encode([
+        'success'=>true,
+        'status'=>$authSess['status'],
+        'peers'=>$peerList,
+        'attendee_count'=>count($peerList) + 1
+    ]);
     exit;
 }
 
@@ -440,7 +511,7 @@ if($action === 'get_peers'){
 if($action === 'set_presenter'){
     $session_id    = intval($_POST['session_id'] ?? 0);
     $is_presenting = intval($_POST['is_presenting'] ?? 0);
-    if($session_id){
+    if($session_id && getAuthorizedLiveSession($conn, $session_id, $uc, $role, $dept)){
         $conn->query("UPDATE live_peers SET is_screen_on=$is_presenting, last_seen=NOW()
                       WHERE session_id=$session_id AND user_code='$uc'");
     }
@@ -448,19 +519,72 @@ if($action === 'set_presenter'){
     exit;
 }
 
-// Peer registry: heartbeat to keep registration fresh and sync media state
+// Peer registry: consolidated heartbeat (refreshes peer presence + returns session/teacher/presenter state)
 if($action === 'peer_heartbeat'){
     $session_id = intval($_POST['session_id'] ?? 0);
-    if($session_id){
-        $sets = ["last_seen=NOW()"];
-        if(isset($_POST['is_video_on']))  $sets[] = "is_video_on=" . intval($_POST['is_video_on']);
-        if(isset($_POST['is_audio_on']))  $sets[] = "is_audio_on=" . intval($_POST['is_audio_on']);
-        if(isset($_POST['is_screen_on'])) $sets[] = "is_screen_on=" . intval($_POST['is_screen_on']);
-        $sqlSet = implode(', ', $sets);
-        $conn->query("UPDATE live_peers SET $sqlSet
-                      WHERE session_id=$session_id AND user_code='$uc'");
+    if(!$session_id){ echo json_encode(['ok'=>false]); exit; }
+
+    $authSess = getAuthorizedLiveSession($conn, $session_id, $uc, $role, $dept);
+    if(!$authSess){ echo json_encode(['ok'=>false,'unauthorized'=>true]); exit; }
+
+    $sets = ["last_seen=NOW()"];
+    $isVid = isset($_POST['is_video_on']) ? intval($_POST['is_video_on']) : 1;
+    $isAud = isset($_POST['is_audio_on']) ? intval($_POST['is_audio_on']) : 1;
+    $isScr = isset($_POST['is_screen_on']) ? intval($_POST['is_screen_on']) : 0;
+    if(isset($_POST['is_video_on']))  $sets[] = "is_video_on=$isVid";
+    if(isset($_POST['is_audio_on']))  $sets[] = "is_audio_on=$isAud";
+    if(isset($_POST['is_screen_on'])) $sets[] = "is_screen_on=$isScr";
+    $peerIdPost = $conn->real_escape_string(trim($_POST['peer_id'] ?? ''));
+    if($peerIdPost !== '') $sets[] = "peer_id='$peerIdPost'";
+
+    $sqlSet = implode(', ', $sets);
+    $conn->query("UPDATE live_peers SET $sqlSet WHERE session_id=$session_id AND user_code='$uc'");
+
+    // Self-heal if this peer's row was pruned during a brief network drop while the session is still live
+    if($conn->affected_rows === 0 && $peerIdPost !== '' && ($authSess['status'] ?? '') === 'live'){
+        $isClassManager = ($_isTeacherRole && canUserManageLiveClass($conn, intval($authSess['class_id']), $uc, $role, $dept));
+        $healRole = $isClassManager ? 'TEACHER' : 'STUDENT';
+        $healName = $conn->real_escape_string(trim($_POST['name'] ?? ($user['display_name'] ?? trim(($user['first_name'] ?? '').' '.($user['last_name'] ?? '')))));
+        $conn->query("INSERT INTO live_peers (session_id,user_code,peer_id,name,role,is_video_on,is_audio_on,is_screen_on,last_seen)
+                      VALUES ($session_id,'$uc','$peerIdPost','$healName','$healRole',$isVid,$isAud,$isScr,NOW())
+                      ON DUPLICATE KEY UPDATE peer_id='$peerIdPost', is_video_on=$isVid, is_audio_on=$isAud, is_screen_on=$isScr, last_seen=NOW()");
+        if($healRole === 'TEACHER'){
+            $conn->query("UPDATE live_sessions SET room_id='$peerIdPost' WHERE id=$session_id");
+        }
     }
-    echo json_encode(['ok'=>true]);
+
+    // Fetch lightweight summary so clients avoid redundant get_peers/session_status polls
+    $teacherPeerId = $authSess['room_id'] ?? '';
+    $presenterPeerId = '';
+    $presenterName = '';
+    $presenterRole = '';
+    $attCount = 1;
+    $sumQ = $conn->query("SELECT peer_id, name, role, COALESCE(is_screen_on,0) AS is_screen_on
+                          FROM live_peers
+                          WHERE session_id=$session_id AND last_seen > DATE_SUB(NOW(), INTERVAL 60 SECOND)");
+    if($sumQ){
+        $attCount = $sumQ->num_rows;
+        while($sr = $sumQ->fetch_assoc()){
+            if($sr['role'] === 'TEACHER' && !empty($sr['peer_id'])){
+                $teacherPeerId = $sr['peer_id'];
+            }
+            if(intval($sr['is_screen_on']) === 1){
+                $presenterPeerId = $sr['peer_id'];
+                $presenterName   = $sr['name'];
+                $presenterRole   = $sr['role'];
+            }
+        }
+    }
+
+    echo json_encode([
+        'ok'                => true,
+        'status'            => $authSess['status'],
+        'teacher_peer_id'   => $teacherPeerId,
+        'presenter_peer_id' => $presenterPeerId,
+        'presenter_name'    => $presenterName,
+        'presenter_role'    => $presenterRole,
+        'attendee_count'    => $attCount
+    ]);
     exit;
 }
 if($action === 'sessions_list'){

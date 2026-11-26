@@ -866,7 +866,10 @@ if ($action === 'create' && $_isTeacherRole) {
     $randStudent      = intval($_POST['randomize_student'] ?? 0);
     $grading_mode     = $conn->real_escape_string(trim($_POST['grading_mode'] ?? 'exact'));
     $ms_scoring_mode  = $conn->real_escape_string(trim($_POST['multi_select_scoring_mode'] ?? 'partial_credit'));
-    $term             = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
+    $savedTerm        = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? ''))
+        : trim($_POST['term'] ?? 'midterm');
+    $term             = $conn->real_escape_string($savedTerm);
     if (!in_array($term, ['midterm', 'final', 'midterm_exam', 'final_exam', 'exam', 'none'])) $term = 'midterm';
 
     if (!$title) { echo json_encode(['success' => false, 'msg' => 'Quiz Title is required']); exit; }
@@ -2177,7 +2180,10 @@ if (($action === 'copy' || $action === 'assign_to_class') && $_isTeacherRole) {
     $randStudent = intval($srcQuiz['randomize_student'] ?? 0);
     $grading_mode = $conn->real_escape_string($srcQuiz['grading_mode'] ?? 'exact');
     $ms_scoring_mode = $conn->real_escape_string($srcQuiz['multi_select_scoring_mode'] ?? 'partial_credit');
-    $term = $conn->real_escape_string($srcQuiz['term'] ?? 'midterm');
+    $savedTargetTerm = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $target_class_id)
+        : ($srcQuiz['term'] ?? 'midterm');
+    $term = $conn->real_escape_string($savedTargetTerm);
 
     $insRes = $conn->query("INSERT INTO quizzes (
         class_id, teacher_code, title, instructions, time_limit, start_date, due_date,

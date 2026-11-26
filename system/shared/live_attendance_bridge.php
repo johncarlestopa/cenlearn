@@ -23,7 +23,7 @@ if (!function_exists('calculateSessionParticipation')) {
 
         $class_id    = intval($sess['class_id']);
         $sessStart   = $sess['started_at'] ?: $sess['scheduled_at'] ?: null;
-        $startedTs   = $sessStart ? strtotime($sessStart) : 0;
+        $startedTs   = ($sessStart && strtotime($sessStart) !== false) ? strtotime($sessStart) : time();
         $teacherCode = $conn->real_escape_string($sess['teacher_code'] ?? '');
         if (!$teacherCode) {
             $tq = $conn->query("SELECT teacher_code FROM classes WHERE id=$class_id LIMIT 1");

@@ -266,6 +266,9 @@ $totalAll = count($teacherRows);
       <li class="nav-item">
         <a href="students"><i class="fa fa-graduation-cap"></i> Student Management</a>
       </li>
+      <li class="nav-item">
+        <a href="maintenance"><i class="fa fa-wrench"></i> Maintenance</a>
+      </li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -292,9 +295,6 @@ $totalAll = count($teacherRows);
       </div>
     </div>
     <div class="topbar-right">
-      <button class="btn-cl btn-red sm" onclick="openAddTeacherModal()">
-        <i class="fa fa-user-plus"></i> Add New Teacher
-      </button>
     </div>
   </header>
 
@@ -480,96 +480,6 @@ $totalAll = count($teacherRows);
   <footer class="cl-footer">CenLearn — Super Admin</footer>
 </div>
 
-<!-- ══ MODAL: ADD TEACHER ══ -->
-<div class="cl-modal" id="addTeacherModal">
-  <div class="cl-modal-card">
-    <div class="cl-modal-header">
-      <h4><i class="fa fa-user-plus" style="color:#ef4444;"></i> Add New Teacher / Department Head</h4>
-      <button class="btn-close-modal" onclick="closeModal('addTeacherModal')">&times;</button>
-    </div>
-    <form id="addTeacherForm">
-      <div class="cl-modal-body">
-        
-        <div class="form-group-cl">
-          <label>Role / Designation</label>
-          <div class="role-switch-wrap">
-            <label class="role-radio-label active-teacher" id="lblAddTeacher">
-              <input type="radio" name="role" value="TEACHER" checked onchange="onAddRoleChange('TEACHER')">
-              <i class="fa fa-user"></i> Regular Teacher
-            </label>
-            <label class="role-radio-label" id="lblAddAdmin">
-              <input type="radio" name="role" value="ADMIN" onchange="onAddRoleChange('ADMIN')">
-              <i class="fa fa-shield"></i> Department Head
-            </label>
-          </div>
-        </div>
-
-        <div class="form-group-cl">
-          <label>Teacher ID / Username <span style="color:#ef4444;">*</span></label>
-          <input type="text" name="user_code" class="form-control-cl" placeholder="e.g. p005, T-2024-001" required>
-        </div>
-        <div class="form-row-2">
-          <div class="form-group-cl">
-            <label>First Name <span style="color:#ef4444;">*</span></label>
-            <input type="text" name="first_name" class="form-control-cl" placeholder="First Name" required>
-          </div>
-          <div class="form-group-cl">
-            <label>Middle Name</label>
-            <input type="text" name="middle_name" class="form-control-cl" placeholder="Middle Name">
-          </div>
-        </div>
-        <div class="form-group-cl">
-          <label>Last Name <span style="color:#ef4444;">*</span></label>
-          <input type="text" name="last_name" class="form-control-cl" placeholder="Last Name" required>
-        </div>
-        <div class="form-row-2">
-          <div class="form-group-cl">
-            <label>Email Address</label>
-            <input type="email" name="email" class="form-control-cl" placeholder="teacher@bagocitycollege.edu.ph">
-          </div>
-          <div class="form-group-cl">
-            <label>Mobile Number</label>
-            <input type="text" name="cp_number" class="form-control-cl" placeholder="09xxxxxxxxx">
-          </div>
-        </div>
-
-        <div class="form-group-cl">
-          <label>Department</label>
-          <select name="department" id="add_dept_select" class="form-control-cl" onchange="renderAddCourses()">
-            <option value="">— Select Department —</option>
-            <option value="IS">Information Systems (IS)</option>
-            <option value="CRIM">Criminology (CRIM)</option>
-            <option value="EDUC">Education (EDUC)</option>
-            <option value="ART">Arts &amp; Sciences (ART)</option>
-          </select>
-        </div>
-
-        <div class="form-group-cl" id="add_courses_group" style="display:none;">
-          <label>Assigned Course(s) / Program(s) for Department Head</label>
-          <div class="course-chk-grid" id="add_courses_boxes"></div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group-cl">
-            <label>Password <span style="color:#ef4444;">*</span></label>
-            <input type="password" name="password" id="add_password" class="form-control-cl" placeholder="Min. 6 characters" required>
-          </div>
-          <div class="form-group-cl">
-            <label>Confirm Password <span style="color:#ef4444;">*</span></label>
-            <input type="password" id="add_confirm_password" class="form-control-cl" placeholder="Repeat password" required>
-          </div>
-        </div>
-      </div>
-      <div class="cl-modal-footer">
-        <button type="button" class="btn-cl btn-ghost sm" onclick="closeModal('addTeacherModal')">Cancel</button>
-        <button type="submit" class="btn-cl btn-red sm" id="btnAddTeacherSubmit">
-          <i class="fa fa-check"></i> Save Account
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- ══ MODAL: EDIT TEACHER & PROMOTE/ASSIGN DEPARTMENT ══ -->
 <div class="cl-modal" id="editTeacherModal">
   <div class="cl-modal-card">
@@ -732,19 +642,6 @@ function filterStatus(status){
 }
 
 // ── Role switch styling helpers ────────────────────────────────────────────
-function onAddRoleChange(role){
-  if(role === 'ADMIN'){
-    $('#lblAddTeacher').removeClass('active-teacher');
-    $('#lblAddAdmin').addClass('active-admin');
-    $('#add_courses_group').show();
-    renderAddCourses();
-  } else {
-    $('#lblAddAdmin').removeClass('active-admin');
-    $('#lblAddTeacher').addClass('active-teacher');
-    $('#add_courses_group').hide();
-  }
-}
-
 function onEditRoleChange(role){
   if(role === 'ADMIN'){
     $('#lblEditTeacher').removeClass('active-teacher');
@@ -784,17 +681,6 @@ function renderCourseCheckboxes(dept, containerId, selectedCourses){
   });
 }
 
-function renderAddCourses(){
-  var dept = $('#add_dept_select').val();
-  var isHead = $('input[name="role"]:checked', '#addTeacherForm').val() === 'ADMIN';
-  if(dept && isHead){
-    $('#add_courses_group').show();
-    renderCourseCheckboxes(dept, 'add_courses_boxes', '');
-  } else {
-    $('#add_courses_group').hide();
-  }
-}
-
 function renderEditCourses(){
   var dept = $('#edit_dept').val();
   if(dept){
@@ -817,61 +703,6 @@ function renderPromoteCourses(){
     $('#promote_courses_boxes').empty();
   }
 }
-
-// ── Add Teacher ────────────────────────────────────────────────────────────
-function openAddTeacherModal(){
-  $('#addTeacherForm')[0].reset();
-  onAddRoleChange('TEACHER');
-  $('#add_courses_boxes').empty();
-  $('#add_courses_group').hide();
-  document.getElementById('addTeacherModal').classList.add('open');
-}
-
-$('#addTeacherForm').on('submit', function(e){
-  e.preventDefault();
-  var p1 = $('#add_password').val();
-  var p2 = $('#add_confirm_password').val();
-  if(p1.length < 6){
-    CenDialog.alert({ title:'Invalid Password', message:'Password must be at least 6 characters long.', type:'warning' });
-    return;
-  }
-  if(p1 !== p2){
-    CenDialog.alert({ title:'Mismatch', message:'Passwords do not match.', type:'warning' });
-    return;
-  }
-
-  var selectedCourses = [];
-  $('#add_courses_boxes input[type=checkbox]:checked').each(function(){ selectedCourses.push($(this).val()); });
-
-  var btn = $('#btnAddTeacherSubmit');
-  var orig = btn.html();
-  btn.html('<i class="fa fa-spinner fa-spin"></i> Saving...').prop('disabled', true);
-
-  var formData = $(this).serialize() + '&action=create_teacher&programs=' + encodeURIComponent(selectedCourses.join(', '));
-
-  $.ajax({
-    url: 'manage_user.php', method: 'POST', dataType: 'json', data: formData,
-    success: function(res){
-      if(res.success){
-        CenDialog.alert({
-          title: 'Success',
-          message: res.msg,
-          type: 'success',
-          onConfirm: function(){ location.reload(); }
-        });
-        closeModal('addTeacherModal');
-      } else {
-        CenDialog.alert({ title: 'Error', message: res.msg, type: 'error' });
-      }
-    },
-    error: function(){
-      CenDialog.alert({ title: 'Server Error', message: 'Failed to create teacher account. Please try again.', type: 'error' });
-    },
-    complete: function(){
-      btn.html(orig).prop('disabled', false);
-    }
-  });
-});
 
 // ── Edit Teacher Details ───────────────────────────────────────────────────
 function openEditTeacherModal(userCode){

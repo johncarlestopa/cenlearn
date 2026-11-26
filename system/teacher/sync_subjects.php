@@ -471,7 +471,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
         if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
         $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
-        if (!empty($blockRoster[$bKey])) {
+        if (!empty($blockRoster[$bKey]) && count($blockRoster[$bKey]) >= 5) {
             foreach ($blockRoster[$bKey] as $stCode => $st) {
                 if (!isset($aggRef['students'][$stCode])) {
                     $aggRef['students'][$stCode] = $st;
@@ -480,6 +480,140 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
     unset($aggRef);
+
+    // TechnoPal's teacher_schedule_students API deduplicates each student_code across all groups of a teacher.
+    // When a teacher handles two subjects (S1, S2) for multiple sections of the same (course, year_level),
+    // one section may emit both S1 & S2 (split students), while a sibling section emits 100% of its students
+    // under S1 leaving 0 rows for S2 (causing S2 to be omitted by the API).
+    // Recover only proven sibling offerings where S1 & S2 co-occur on >=1 regular section of the same
+    // (course, year_level) for this teacher and no other teacher owns S2 for that sibling section.
+    $cyData = [];
+    foreach ($aggregated as $aggKey => $agg) {
+        $secCode = trim((string)($agg['section_code'] ?? ''));
+        $course  = trim((string)($agg['course_code'] ?? ''));
+        $secName = trim((string)($agg['section_name'] ?? ''));
+        $ylCounts = $agg['year_level_counts'] ?? [];
+        if (!empty($ylCounts)) {
+            arsort($ylCounts);
+            $aggYear = (int)key($ylCounts);
+        } else {
+            $aggYear = 0;
+        }
+        if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
+        $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
+        if (empty($blockRoster[$bKey]) || count($blockRoster[$bKey]) < 5) continue;
+
+        $cyKey = strtoupper($course . '||' . $aggYear);
+        $subjKey = strtoupper(trim((string)($agg['subject_code'] ?? '')));
+        if ($subjKey === '') continue;
+
+        $termPrefix = '';
+        $subjTail = $agg['subject_code'];
+        foreach (($agg['schedule_codes'] ?? []) as $scRaw) {
+            if (preg_match('/^(\d{3})\d{3}(.+)$/', trim((string)$scRaw), $mSc)) {
+                $termPrefix = $mSc[1];
+                $subjTail = $mSc[2];
+                break;
+            }
+        }
+
+        if (!isset($cyData[$cyKey]['blocks'][$bKey])) {
+            $cyData[$cyKey]['blocks'][$bKey] = [
+                'section_code' => $secCode,
+                'course_code'  => $course,
+                'year_level'   => $aggYear,
+                'section_name' => $secName,
+                'term_prefix'  => $termPrefix,
+            ];
+        } elseif ($termPrefix !== '' && empty($cyData[$cyKey]['blocks'][$bKey]['term_prefix'])) {
+            $cyData[$cyKey]['blocks'][$bKey]['term_prefix'] = $termPrefix;
+        }
+
+        if (!isset($cyData[$cyKey]['subjects'][$subjKey])) {
+            $cyData[$cyKey]['subjects'][$subjKey] = [
+                'subject_code'        => $agg['subject_code'],
+                'subject_description' => $agg['subject_description'],
+                'subj_tail'           => $subjTail,
+                'term_prefix'         => $termPrefix,
+                'blocks'              => [],
+            ];
+        }
+        $cyData[$cyKey]['subjects'][$subjKey]['blocks'][$bKey] = true;
+    }
+
+    foreach ($cyData as $cyKey => $cyInfo) {
+        $subjects = $cyInfo['subjects'] ?? [];
+        $blocks   = $cyInfo['blocks'] ?? [];
+        if (count($subjects) < 2 || count($blocks) < 2) continue;
+
+        $subjKeys = array_keys($subjects);
+        foreach ($subjKeys as $sKeyTarget) {
+            $targetMeta = $subjects[$sKeyTarget];
+            $targetBlocks = $targetMeta['blocks'];
+
+            // Collect sibling blocks from subjects that co-occur with $sKeyTarget on >=1 section
+            $candidateBlocks = [];
+            foreach ($subjKeys as $sKeyPartner) {
+                if ($sKeyPartner === $sKeyTarget) continue;
+                $partnerBlocks = $subjects[$sKeyPartner]['blocks'];
+                if (empty(array_intersect_key($targetBlocks, $partnerBlocks))) continue;
+                foreach ($partnerBlocks as $pbKey => $_) {
+                    if (!isset($targetBlocks[$pbKey])) {
+                        $candidateBlocks[$pbKey] = true;
+                    }
+                }
+            }
+
+            foreach (array_keys($candidateBlocks) as $missBKey) {
+                if (empty($blocks[$missBKey]) || empty($blockRoster[$missBKey])) continue;
+                $bMeta = $blocks[$missBKey];
+
+                // Guard: skip if another teacher already owns this exact offering in the same AY & semester
+                $sEsc  = $conn->real_escape_string($targetMeta['subject_code']);
+                $cEsc  = $conn->real_escape_string($bMeta['course_code']);
+                $snEsc = $conn->real_escape_string($bMeta['section_name']);
+                $semEsc = $conn->real_escape_string($sem);
+                $ylInt = (int)$bMeta['year_level'];
+                $otherQ = $conn->query("
+                    SELECT id FROM classes
+                    WHERE UPPER(teacher_code) != UPPER('$tc_esc')
+                      AND (is_subject_only = 0 OR is_subject_only IS NULL)
+                      AND (is_archived = 0 OR is_archived IS NULL)
+                      AND UPPER(TRIM(subject)) = UPPER(TRIM('$sEsc'))
+                      AND UPPER(TRIM(program_code)) = UPPER(TRIM('$cEsc'))
+                      AND year_level = $ylInt
+                      AND UPPER(TRIM(section)) = UPPER(TRIM('$snEsc'))
+                      AND school_year = '$ay_esc'
+                      AND (JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.semester')) = '$semEsc' OR schedule_json IS NULL)
+                    LIMIT 1
+                ");
+                if ($otherQ && $otherQ->num_rows > 0) continue;
+
+                $synAggKey = strtoupper(
+                    $targetMeta['subject_code'] . '||' . $targetMeta['subject_description'] . '||' .
+                    $ylInt . '||' . $bMeta['course_code'] . '||' . $bMeta['section_name'] . '||' . $bMeta['section_code']
+                );
+                if (isset($aggregated[$synAggKey])) continue;
+
+                $tpPref = $bMeta['term_prefix'] ?: $targetMeta['term_prefix'];
+                $synSchedCodes = ($tpPref !== '' && $bMeta['section_code'] !== '')
+                    ? [$tpPref . $bMeta['section_code'] . $targetMeta['subj_tail']]
+                    : [];
+
+                $aggregated[$synAggKey] = [
+                    'subject_code'        => $targetMeta['subject_code'],
+                    'subject_description' => $targetMeta['subject_description'],
+                    'course_code'         => $bMeta['course_code'],
+                    'section_name'        => $bMeta['section_name'],
+                    'section_code'        => $bMeta['section_code'],
+                    'year_level_counts'   => [$ylInt => count($blockRoster[$missBKey])],
+                    'schedule_codes'      => $synSchedCodes,
+                    'students'            => $blockRoster[$missBKey],
+                    'dedup_reconstructed' => true,
+                ];
+            }
+        }
+    }
 
     foreach ($aggregated as $aggKey => $agg) {
         $subj_code   = $agg['subject_code'];
@@ -591,7 +725,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
         if ($class_id) $claimedClassIds[$class_id] = true;
 
-        $schedJson = $conn->real_escape_string(json_encode([
+        $schedPayload = [
             'technopal_schedule_codes' => $sched_codes,
             'section_code'             => $sec_code,
             'subject_code'             => $subj_code,
@@ -601,7 +735,11 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             'synced_at'                => date('Y-m-d H:i:s'),
             'academic_year'            => $ay,
             'semester'                 => $sem,
-        ]));
+        ];
+        if (!empty($agg['dedup_reconstructed'])) {
+            $schedPayload['dedup_reconstructed'] = true;
+        }
+        $schedJson = $conn->real_escape_string(json_encode($schedPayload));
 
         $trackCode = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $subj_code));
         if ($trackCode === '') $trackCode = 'SUBJ';

@@ -116,12 +116,19 @@ if($action === 'create' && $_isTeacherRole){
     $due_clean = str_replace('T', ' ', $due_date);
     $due_ts    = strtotime($due_clean);
     $dd = ($due_ts !== false && !empty($due_date)) ? "'".date('Y-m-d H:i:s', $due_ts)."'" : 'NULL';
-    $term = $conn->real_escape_string(trim($_POST['term'] ?? 'midterm'));
-    if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
+    $defaultSavedTerm = function_exists('cenlearn_get_active_term')
+        ? cenlearn_get_active_term($conn, (string)($user['user_code'] ?? ''))
+        : trim($_POST['term'] ?? 'midterm');
 
     $created_ids = [];
     foreach($class_ids as $cid){
         if(!canTeacherAccessClass($conn, $cid, $uc, $role, $dept)) continue;
+
+        $cidTerm = function_exists('cenlearn_get_class_term')
+            ? cenlearn_get_class_term($conn, $cid, (string)($user['user_code'] ?? ''))
+            : $defaultSavedTerm;
+        $term = $conn->real_escape_string($cidTerm);
+        if(!in_array($term, ['midterm','final','none'])) $term = 'midterm';
 
         $cRow = $conn->query("SELECT teacher_code FROM classes WHERE id=$cid LIMIT 1")->fetch_assoc();
         $classTc = !empty($cRow['teacher_code']) ? $conn->real_escape_string($cRow['teacher_code']) : $uc;

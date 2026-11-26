@@ -1970,7 +1970,7 @@ textarea,
     -webkit-overflow-scrolling: touch;
   }
 
-  .cl-main, .sd-main, .td-main, .t-main, .s-main, .mc-main, .cr-wrap, .main-content {
+  .cl-main, .sd-main, .td-main, .t-main, .s-main, .mc-main, .cr-wrap, .an-main, .sp-main, .repo-main, .lc-main, .plan-main, .stu-main, .main-content {
     margin-left: 0 !important;
     width: 100% !important;
     max-width: 100vw !important;
@@ -1980,17 +1980,18 @@ textarea,
   }
 
   /* Universal Topbars & Mobile Header */
-  .cl-topbar, .sd-topbar, .td-topbar, .t-topbar, .cr-topbar {
-    padding: 0 16px !important;
-    height: 56px !important;
-    min-height: 56px !important;
+  .cl-topbar, .sd-topbar, .td-topbar, .t-topbar, .mc-topbar, .cr-topbar, .an-topbar, .sp-topbar, .repo-topbar {
+    padding: 8px 14px !important;
+    height: auto !important;
+    min-height: 54px !important;
     position: sticky !important;
     top: 0 !important;
     z-index: 100 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 10px !important;
+    flex-wrap: wrap !important;
+    gap: 8px 10px !important;
     box-sizing: border-box !important;
   }
 
@@ -2004,8 +2005,8 @@ textarea,
   }
 
   /* Universal Content Spacing */
-  .cl-content, .sd-content, .td-content, .t-content, .s-content, .cr-content {
-    padding: 16px 14px 40px !important;
+  .cl-content, .sd-content, .td-content, .t-content, .s-content, .mc-content, .cr-content, .an-content, .sp-content, .repo-content {
+    padding: 14px 12px 36px !important;
     box-sizing: border-box !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -2186,8 +2187,8 @@ textarea,
     box-sizing: border-box !important;
   }
 
-  button,
-  .btn,
+  button:not(.btn-att-icon):not(.cal-nav-btn):not(.btn-del-col):not(.cv-modal-x):not(.cl-mt-close):not(.btn-close-x):not(.btn-xs):not(.tool-btn):not(.status-radio-item):not(.modal-close):not(.lc-toggle-pw):not(.term-pill-btn):not(.view-tab-btn):not(.fcb-change-btn):not(.btn-select-cp),
+  .btn:not(.btn-xs),
   .btn-accent,
   .btn-primary-sm,
   .btn-primary-t,
@@ -2254,9 +2255,7 @@ html, body {
 .classes-grid,
 .card-grid,
 .module-grid,
-.folder-grid,
 .assignments-grid,
-.kpi-grid,
 .stats-grid,
 .format-grid,
 .materials-grid {
@@ -2270,7 +2269,6 @@ html, body {
   .classes-grid,
   .card-grid,
   .module-grid,
-  .folder-grid,
   .assignments-grid,
   .format-grid,
   .materials-grid {
@@ -2376,9 +2374,9 @@ html, body {
   .modal-footer button,
   .cv-modal-foot button,
   .lc-modal-foot button {
-    flex: 1 1 100% !important;
-    width: 100% !important;
-    min-height: 40px !important;
+    flex: 1 1 130px !important;
+    width: auto !important;
+    min-height: 38px !important;
   }
 }
 
@@ -2404,17 +2402,16 @@ table.cr-table,
 
 /* Touch targets & Mobile Button Comfort */
 @media (hover: none) and (pointer: coarse) {
-  button,
-  .btn,
+  button:not(.btn-att-icon):not(.cal-nav-btn):not(.btn-del-col):not(.cv-modal-x):not(.cl-mt-close):not(.btn-close-x):not(.btn-xs):not(.tool-btn):not(.status-radio-item):not(.modal-close):not(.lc-toggle-pw):not(.term-pill-btn):not(.view-tab-btn):not(.fcb-change-btn):not(.btn-select-cp),
+  .btn:not(.btn-xs),
   .btn-lc,
   .ctrl-btn,
   .qz-act-btn,
   .nav-item a,
   .sb-nav a {
-    min-height: 40px !important;
+    min-height: 38px !important;
     touch-action: manipulation !important;
   }
 }
 
 
-

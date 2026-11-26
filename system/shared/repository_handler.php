@@ -447,7 +447,9 @@ if ($action === 'clone_quiz') {
     $t   = $conn->real_escape_string($titleToUse);
     $ins = $conn->real_escape_string($srcQuiz['instructions'] ?? '');
     $tl  = $srcQuiz['time_limit'] ? intval($srcQuiz['time_limit']) : 'NULL';
-    $term = in_array($srcQuiz['term'], ['midterm', 'final', 'none']) ? $srcQuiz['term'] : 'midterm';
+    $term = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $target_class_id)
+        : (in_array($srcQuiz['term'], ['midterm', 'final', 'none']) ? $srcQuiz['term'] : 'midterm');
     $termSql = $conn->real_escape_string($term);
     $sq  = intval($srcQuiz['shuffle_questions'] ?? 0);
     $sa  = intval($srcQuiz['shuffle_answers'] ?? 0);

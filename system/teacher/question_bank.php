@@ -780,7 +780,7 @@ function loadAiAssessmentSummary(){
     var gradeBadge = s.mastery_level === 'Exemplary' ? 'background:#ecfdf5;color:#047857;border:1.5px solid #a7f3d0;' :
                     (s.mastery_level === 'Proficient' ? 'background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;' : 'background:#fef2f2;color:#b91c1c;border:1.5px solid #fecaca;');
 
-    var html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;">' +
+    var html = '<div class="cl-grid-3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;">' +
                  '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;">' +
                    '<span style="font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase;">Overall Student Mastery</span>' +
                    '<div style="display:flex;align-items:center;gap:10px;margin-top:6px;">' +
@@ -800,7 +800,7 @@ function loadAiAssessmentSummary(){
 
     // Topic breakdown table
     html += '<h5 style="font-size:14px;font-weight:800;color:#0f172a;margin:20px 0 10px;"><i class="fa fa-bar-chart text-emerald-600"></i> Topic Competency &amp; Mastery Breakdown</h5>' +
-            '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:24px;">' +
+            '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:24px;">' +
               '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
                 '<thead><tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:700;">' +
                   '<th style="padding:10px 14px;">Curriculum Topic</th>' +

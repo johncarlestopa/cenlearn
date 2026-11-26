@@ -1880,7 +1880,7 @@ function renderCurrentQuestion(){
     html += '<div style="margin-top:14px;">'
       
       // ── COLUMN A TABLE ──────────────────────────────
-      + '<div style="border:1.5px solid #93c5fd;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">'
+      + '<div style="border:1.5px solid #93c5fd;border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,0.03);">'
       + '  <div style="background:#eff6ff;color:#1e40af;font-size:15px;font-weight:800;text-align:center;padding:12px;border-bottom:1.5px solid #93c5fd;letter-spacing:0.5px;">'
       + '    COLUMN A'
       + '  </div>'

@@ -19,6 +19,9 @@ if (in_array($role, ['SUPERADMIN'])) {
 if(!$cq || $cq->num_rows === 0){ die('Access denied.'); }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'HEAD', 'DEPT_HEAD', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+$activeSyncTerm = function_exists('cenlearn_get_class_term')
+    ? cenlearn_get_class_term($conn, $class_id)
+    : 'midterm';
 $teacherFullName = trim(($class['tf'] ?? '') . ' ' . ($class['tl'] ?? '')) ?: 'Instructor';
 
 $userName = htmlspecialchars($user['first_name'].' '.$user['last_name']);
@@ -34,6 +37,14 @@ if (!$isTeacher) {
     if ($joinSessId) {
         foreach ($sessions as $s) {
             if (intval($s['id']) === $joinSessId && ($s['status'] ?? '') === 'live' && !empty($s['room_id'])) {
+                $stuJoinSession = $s;
+                break;
+            }
+        }
+    } else {
+        // Allow direct "Join Live" links (e.g. from Student Dashboard / Classes) to enter the active live session
+        foreach ($sessions as $s) {
+            if (($s['status'] ?? '') === 'live' && !empty($s['room_id'])) {
                 $stuJoinSession = $s;
                 break;
             }
@@ -109,6 +120,29 @@ $accentDk  = $isTeacher ? '#059669' : '#0f5f80';
 $accentRgb = $isTeacher ? '16,185,129' : '23,146,187';
 $theme     = $isTeacher ? 'theme-green' : 'theme-blue';
 $dashLink  = cenlearn_base_url() . '/dashboard';
+
+// Fetch enrolled student roster for Teacher Monitoring Dashboard
+$enrolledStudents = [];
+if ($isTeacher) {
+    $enQ = $conn->query("
+        SELECT u.user_code, u.first_name, u.last_name, u.program_code, u.year_level, u.section
+        FROM class_members cm
+        JOIN users u ON UPPER(TRIM(cm.user_code)) = UPPER(TRIM(u.user_code))
+        WHERE cm.class_id = $class_id AND UPPER(TRIM(u.user_group)) = 'STUDENT'
+        ORDER BY u.last_name ASC, u.first_name ASC
+    ");
+    if ($enQ) {
+        while ($er = $enQ->fetch_assoc()) {
+            $enrolledStudents[] = [
+                'code'    => trim((string)($er['user_code'] ?? '')),
+                'name'    => trim(($er['first_name'] ?? '') . ' ' . ($er['last_name'] ?? '')) ?: trim((string)($er['user_code'] ?? 'Student')),
+                'program' => trim((string)($er['program_code'] ?? '')),
+                'year'    => trim((string)($er['year_level'] ?? '')),
+                'section' => trim((string)($er['section'] ?? ''))
+            ];
+        }
+    }
+}
 
 $iceServers = cenlearn_get_live_ice_servers();
 $iceServersJson = json_encode($iceServers);
@@ -2065,6 +2099,126 @@ $iceServersJson = json_encode($iceServers);
       font-weight: 700;
       color: #f8fafc;
     }
+
+    /* ── Student Presence & Face-Tracking Monitor Responsive Styles ── */
+    .mon-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .mon-stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .mon-stat-val { font-size: 20px; font-weight: 800; line-height: 1.15; }
+    .mon-stat-lbl { font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: .45px; margin-top: 4px; }
+    .mon-dist-wrap {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .mon-dist-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: #0f172a;
+      margin: 8px 0;
+    }
+    .mon-dist-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .mon-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mon-search {
+      flex: 1 1 180px;
+      min-width: 150px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .mon-search:focus { border-color: #38bdf8; }
+    .mon-filter-btn {
+      background: rgba(255,255,255,.06);
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 99px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mon-filter-btn.active {
+      background: #0ea5e9;
+      color: #082f49;
+      border-color: #38bdf8;
+    }
+    .mon-stu-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mon-stu-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .mon-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 11px;
+      color: #94a3b8;
+      border-top: 1px solid rgba(255,255,255,.06);
+      padding-top: 7px;
+    }
+    .mon-meta-row strong { color: #e2e8f0; font-weight: 700; }
+    @media (max-width: 768px) {
+      #stuTrackingPill { max-width: 160px !important; padding: 3px 8px !important; font-size: 10px !important; }
+      #attentionPill { padding: 4px 8px !important; }
+      #attLabel { font-size: 10.5px !important; }
+      #interactionsModal .lc-modal-box { width: 96vw !important; max-width: 96vw !important; margin: 12px auto !important; }
+    }
+    @media (max-width: 520px) {
+      #stuTrackingPill { max-width: 125px !important; }
+      .mon-summary-grid { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body<?php echo !$isTeacher ? ' class="stu-ui stu-live"' : ''; ?>>
@@ -2184,13 +2338,22 @@ $iceServersJson = json_encode($iceServers);
       </div>
       <span id="connLabel">--</span>
     </div>
+    <?php if(!$isTeacher): ?>
+    <div id="stuTrackingPill" onclick="recalibrateFaceAI()" title="AI face tracking runs locally in your browser and shares observable face visibility &amp; head orientation with your instructor. Click to recalibrate." style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:4px 10px;border-radius:99px;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.15);font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;">
+      <span id="stuTrackDot" style="width:7px;height:7px;border-radius:50%;background:#38bdf8;flex-shrink:0;"></span>
+      <span id="stuTrackLabel" style="overflow:hidden;text-overflow:ellipsis;">Face Tracking: Initializing</span>
+    </div>
+    <button type="button" id="btnStuReconnect" onclick="manualStudentReconnect()" title="Reconnect to your instructor" style="display:none;background:#f59e0b;color:#0f172a;border:none;padding:4px 11px;border-radius:99px;font-size:11px;font-weight:800;cursor:pointer;align-items:center;gap:5px;white-space:nowrap;">
+      <i class="fa fa-refresh"></i> Reconnect
+    </button>
+    <?php endif; ?>
     <?php if($isTeacher): ?>
     <button type="button" class="btn-lc blue sm" onclick="openAttendanceModal()" title="View Online Class Attendance" style="display:none !important;margin:0;align-items:center;gap:6px;height:30px;padding:0 11px;font-size:11.5px;border-radius:8px;font-weight:600;">
       <i class="fa fa-list-alt"></i> Attendance
     </button>
-    <div id="attentionPill" onclick="openInteractionsModal()" title="Estimated student engagement monitoring" style="display:none !important;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
+    <div id="attentionPill" onclick="openInteractionsModal()" title="Open Student Presence &amp; Face Tracking Monitor" style="display:none;cursor:pointer;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:20px;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.15);transition:background .2s;">
       <span id="attDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
-      <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Est. Engagement: --%</span>
+      <span id="attLabel" style="font-size:11.5px;font-weight:700;color:#fff;">Monitor: 0 connected</span>
     </div>
     <div id="connPanel" onclick="toggleConnOverlay()" title="Student connectivity">
       <div style="display:flex;gap:4px;align-items:center;" id="cpDots"></div>
@@ -2334,7 +2497,7 @@ $iceServersJson = json_encode($iceServers);
         <i class="fa fa-hand-paper-o" id="raiseHandIcon" style="color:#f59e0b;font-size:15px;"></i>
       </button>
       <?php if($isTeacher): ?>
-      <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Estimated Student Engagement Hub" aria-label="Estimated Engagement Hub" style="position:relative;">
+      <button class="ctrl-btn" id="btnInteractions" onclick="openInteractionsModal()" title="Student Presence &amp; Face Tracking Monitor" aria-label="Student Monitoring Dashboard" style="position:relative;">
         <i class="fa fa-eye" style="color:#2dd4bf;font-size:15px;"></i>
         <span id="btnAttBadge" style="position:absolute;top:-4px;right:-4px;background:#10b981;color:#fff;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.4);display:none;">--</span>
       </button>
@@ -2417,14 +2580,14 @@ $iceServersJson = json_encode($iceServers);
 
           <div class="lc-more-divider"></div>
 
-          <!-- Nudge Distracted Students (Teacher Only) -->
+          <!-- Send Check-In Prompt (Teacher Only) -->
           <button type="button" class="lc-more-item" onclick="closeMoreOptionsPopover(); nudgeDistractedStudents();">
             <span class="lc-more-icon-wrap" style="background:rgba(251,191,36,.16);color:#fbbf24;">
               <i class="fa fa-bell-o"></i>
             </span>
             <div class="lc-more-text">
-              <span class="lc-more-title">Nudge Distracted Students</span>
-              <span class="lc-more-sub">Send attention reminder alert</span>
+              <span class="lc-more-title">Send Class Check-In</span>
+              <span class="lc-more-sub">Send gentle check-in prompt to students</span>
             </div>
           </button>
           <?php endif; ?>
@@ -2580,7 +2743,7 @@ $iceServersJson = json_encode($iceServers);
     </div>
     <div class="lc-modal-body">
       <!-- Date & Time split inputs -->
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+      <div class="cl-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
         <div class="lc-field" style="margin-bottom:0;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8;font-weight:600;margin-bottom:6px;">
             <i class="fa fa-calendar" style="color:<?php echo $accent;?>;font-size:11px;"></i>
@@ -2640,14 +2803,14 @@ $iceServersJson = json_encode($iceServers);
         </div>
       </div>
 
-      <div class="lc-field">
+      <div class="lc-field" style="display:none;">
         <label style="display:flex;align-items:center;gap:6px;">
           <i class="fa fa-book" style="color:<?php echo $accent;?>;font-size:11px;"></i>
           Class Record Term
         </label>
         <select id="sessTerm" style="width:100%;padding:10px 12px;border:1.5px solid rgba(255,255,255,.1);border-radius:9px;font-size:13px;font-family:inherit;background:#1e293b;color:#f1f5f9;cursor:pointer;outline:none;height:42px;min-height:42px;line-height:1.5;">
-          <option value="midterm">&#9201; Midterm Term</option>
-          <option value="final">&#9201; Final Term</option>
+          <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>&#9201; Midterm Term</option>
+          <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>&#9201; Final Term</option>
         </select>
       </div>
       <div id="scheduleAlert" style="display:none;margin-top:10px;padding:9px 13px;border-radius:8px;font-size:12px;"></div>
@@ -2680,22 +2843,22 @@ $iceServersJson = json_encode($iceServers);
   </div>
 </div>
 
-<!-- ── Student Engagement Monitor Modal (Teacher) ── -->
+<!-- ── Student Presence & Face-Tracking Monitor Modal (Teacher) ── -->
 <div class="lc-modal-overlay" id="interactionsModal">
-  <div class="lc-modal" style="max-width:680px;">
+  <div class="lc-modal" style="max-width:860px;">
     <div class="lc-modal-head" style="background:linear-gradient(135deg,#0c1a2e,#064e3b);">
       <h4 style="display:flex;align-items:center;gap:8px;">
         <i class="fa fa-eye" style="color:#2dd4bf;"></i>
-        <span>Live Student Engagement Hub (Estimated)</span>
+        <span>Student Presence &amp; Face-Tracking Monitor</span>
       </h4>
       <button class="lc-modal-x" onclick="closeModal('interactionsModal')">&times;</button>
     </div>
-    <div class="lc-modal-body" id="interactionsModalBody" style="max-height:480px;overflow-y:auto;background:#0f172a;color:#f8fafc;padding:20px;">
+    <div class="lc-modal-body" id="interactionsModalBody" style="max-height:70vh;overflow-y:auto;background:#0f172a;color:#f8fafc;padding:18px;">
       <div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fa fa-spinner fa-spin fa-2x"></i></div>
     </div>
-    <div class="lc-modal-foot" style="background:#0f172a;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
-      <div style="font-size:11px;color:#94a3b8;line-height:1.4;">
-        <i class="fa fa-info-circle" style="color:#2dd4bf;"></i> Estimated Engagement/Attention Score based on visible video activity &amp; head pose. Experimental indicator, not a definitive measurement of actual student attention.
+    <div class="lc-modal-foot" style="background:#0f172a;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div style="font-size:11px;color:#94a3b8;line-height:1.45;flex:1;min-width:220px;">
+        <i class="fa fa-info-circle" style="color:#2dd4bf;"></i> Observable face presence &amp; head-orientation signals processed locally via MediaPipe. Head direction is only an observable context signal—not a definitive measure of attention or learning.
       </div>
       <button class="btn-lc ghost" onclick="closeModal('interactionsModal')">Close</button>
     </div>
@@ -2838,7 +3001,12 @@ var CLASS_NAME = '<?php echo addslashes(htmlspecialchars($class['class_name']));
 var MY_NAME    = '<?php echo addslashes($userName); ?>';
 var MY_CODE    = '<?php echo addslashes($user['user_code']); ?>';
 var TEACHER_NAME = '<?php echo addslashes($teacherFullName); ?>';
+var ENROLLED_STUDENTS = <?php echo json_encode($enrolledStudents); ?>;
 var MY_PEER_ID = '';
+var _joiningInProgress = false;
+var _cameraPermissionState = 'prompt'; // 'granted' | 'denied' | 'unavailable' | 'off' | 'prompt'
+var _peerSignalingReconnectTimer = null;
+var _peerSignalingRetryCount = 0;
 /* Webinar star: students connect only to the teacher (no student–student mesh).
    Scale check (manual, same LAN): join 5, then 15, then 30, then 50.
    Pass: at least 48 of 50 stay connected 15 minutes; joining student 41–50
@@ -3279,7 +3447,7 @@ function openScheduleModal(){
   $('#sessLateThresh').val(30);
   updateThreshPreview();
 
-  document.getElementById('sessTerm').value = 'midterm';
+  document.getElementById('sessTerm').value = <?php echo json_encode($activeSyncTerm); ?>;
   document.getElementById('scheduleAlert').style.display = 'none';
   $('#btnSchedule').prop('disabled', false).html('<i class="fa fa-check"></i> Save Schedule');
   openModal('scheduleModal');
@@ -3644,7 +3812,7 @@ function viewAttendance(sessionId, title){
     _currentLiveAttData.list = r.attendance || [];
     if(!r.attendance.length){ document.getElementById('attModalBody').innerHTML = '<p style="color:#64748b;text-align:center;padding:24px;">No attendance recorded.</p>'; return; }
     if(btnExp){ btnExp.disabled = false; btnExp.style.opacity = '1'; }
-    var html = '<table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Participation</th><th>Status &amp; Points</th></tr></thead><tbody>';
+    var html = '<div class="table-responsive"><table class="att-table"><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Participation</th><th>Status &amp; Points</th></tr></thead><tbody>';
     r.attendance.forEach(function(a, i){
       // Participation percentage and status calculation
       var pctVal = parseFloat(a.participation_percent !== undefined ? a.participation_percent : (a.score >= 1.5 ? 100 : (a.score >= 0.5 ? 50 : 0)));
@@ -3671,7 +3839,7 @@ function viewAttendance(sessionId, title){
         + '<td>' + statusBadge + '</td>'
         + '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     document.getElementById('attModalBody').innerHTML = html;
   }, 'json').fail(function(){
     document.getElementById('attModalBody').innerHTML = '<p style="color:#ef4444;padding:16px;">Could not load attendance. Please try again.</p>';
@@ -3694,6 +3862,7 @@ startSessRefresh();
 /* ── Call UI helpers ── */
 function showCallUI(){
   inCall = true;
+  _joiningInProgress = false;
   document.body.classList.add('in-call');
   clearInterval(sessRefreshInterval);
   sessRefreshInterval = null;
@@ -3702,6 +3871,13 @@ function showCallUI(){
   document.getElementById('liveBadge').style.display   = 'flex';
   document.getElementById('partWrap').style.display    = 'flex';
   document.getElementById('lcControls').classList.add('show');
+  if(!IS_TEACHER){
+    var stuPill = document.getElementById('stuTrackingPill');
+    if(stuPill) stuPill.style.display = 'inline-flex';
+    if(typeof _updateStudentTrackingPill === 'function') _updateStudentTrackingPill();
+  } else {
+    if(typeof _initTeacherMonitorRoster === 'function') _initTeacherMonitorRoster();
+  }
   if(!camOn){
     var bCam0 = document.getElementById('btnCam');
     var cIco0 = document.getElementById('camIcon');
@@ -3719,6 +3895,10 @@ function showCallUI(){
 }
 function stopCall(){
   inCall = false;
+  _joiningInProgress = false;
+  if(_peerSignalingReconnectTimer){ clearTimeout(_peerSignalingReconnectTimer); _peerSignalingReconnectTimer = null; }
+  if(typeof _monitorRenderTimer !== 'undefined' && _monitorRenderTimer){ clearTimeout(_monitorRenderTimer); _monitorRenderTimer = null; }
+  if(typeof _trailingBroadcastTimer !== 'undefined' && _trailingBroadcastTimer){ clearTimeout(_trailingBroadcastTimer); _trailingBroadcastTimer = null; }
 
   // 0. Stop speech detector and black-frame monitor
   if(typeof _stopSpeechDetector === 'function') _stopSpeechDetector();
@@ -3778,9 +3958,9 @@ function stopCall(){
   pptState.active = false;
   pptState.pdfDoc = null;
 
-  // 6. Stop student detection & engagement engines
+  // 6. Stop student detection & engagement engines and release AI/canvas resources
   if(!IS_TEACHER){
-    try { stopFaceDetection(); } catch(e){}
+    try { stopFaceDetection(true); } catch(e){}
     try { stopActivityDetection(); } catch(e){}
     if(currentSessionId && typeof _leavingByUnload !== 'undefined' && _leavingByUnload){
       try {
@@ -5048,6 +5228,40 @@ function initResizeDivider() {
 // Watch window resize events to update tile dimensions
 window.addEventListener('resize', updateGrid);
 
+/* ── PeerJS Signaling Auto-Reconnect (Exponential Backoff) ── */
+function _attachPeerSignalingRecovery(peerInstance, sessionId, isTeacherRole){
+  if(!peerInstance) return;
+  _peerSignalingRetryCount = 0;
+
+  peerInstance.on('disconnected', function(){
+    if(!inCall || _sessionEndHandled || peerInstance.destroyed) return;
+    _peerSignalingRetryCount++;
+    var delay = Math.min(15000, 1000 * Math.pow(2, Math.min(4, _peerSignalingRetryCount - 1)));
+    console.warn('[PeerJS] Signaling disconnected. Attempting reconnect #' + _peerSignalingRetryCount + ' in ' + delay + 'ms...');
+    if(!isTeacherRole){
+      var rcBtn = document.getElementById('btnStuReconnect');
+      if(rcBtn) rcBtn.style.display = 'inline-flex';
+    }
+    if(_peerSignalingReconnectTimer) clearTimeout(_peerSignalingReconnectTimer);
+    _peerSignalingReconnectTimer = setTimeout(function(){
+      _peerSignalingReconnectTimer = null;
+      if(!inCall || _sessionEndHandled || !peerInstance || peerInstance.destroyed) return;
+      try {
+        if(peerInstance.disconnected){
+          peerInstance.reconnect();
+        }
+      } catch(err){
+        console.warn('[PeerJS] Signaling reconnect threw:', err);
+      }
+    }, delay);
+  });
+
+  peerInstance.on('open', function(){
+    _peerSignalingRetryCount = 0;
+    if(_peerSignalingReconnectTimer){ clearTimeout(_peerSignalingReconnectTimer); _peerSignalingReconnectTimer = null; }
+  });
+}
+
 /* ── Resilient ICE Connection Monitor & Reconnect Engine for Cross-Network Reliability ── */
 function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
   if(!call || !call.peerConnection) return;
@@ -5061,6 +5275,12 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
     if(state === 'connected' || state === 'completed'){
       if(reconTimeout){ clearTimeout(reconTimeout); reconTimeout = null; }
       setTileLoadingState(peerId, false);
+      if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+        _markMonitorStudentState(peerId, studentCode, name, 'connected');
+      } else if(!isTeacherSide){
+        var rcBtnOk = document.getElementById('btnStuReconnect');
+        if(rcBtnOk) rcBtnOk.style.display = 'none';
+      }
       var tile = document.getElementById('tile_' + peerId);
       if(tile){
         var vid = tile.querySelector('video');
@@ -5074,6 +5294,12 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
     } else if(state === 'disconnected'){
       // Temporary network jitter (e.g. mobile 4G/5G handovers, cross-ISP routing)
       setTileLoadingState(peerId, true, 'Reconnecting', 'Signal Unstable');
+      if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+        _markMonitorStudentState(peerId, studentCode, name, 'reconnecting');
+      } else if(!isTeacherSide){
+        var rcBtnDisc = document.getElementById('btnStuReconnect');
+        if(rcBtnDisc) rcBtnDisc.style.display = 'inline-flex';
+      }
       if(!reconTimeout){
         reconTimeout = setTimeout(function(){
           if(call._superseded) return;
@@ -5082,7 +5308,6 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
             try {
               if(pc.restartIce) pc.restartIce();
             } catch(e){}
-            // If still disconnected after 12s, remove tile cleanly
             setTimeout(function(){
               if(call._superseded) return;
               var finalState = pc.iceConnectionState;
@@ -5090,15 +5315,23 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
                 removeTile(peerId, studentCode, name);
                 delete dataChannels[peerId];
                 delete peers[peerId];
+                if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+                  _markMonitorStudentState(peerId, studentCode, name, 'disconnected');
+                } else if(!isTeacherSide && !_sessionEndHandled && currentSessionId){
+                  _scheduleReconnectTeacher(currentSessionId, true);
+                }
               }
             }, 8000);
           } else {
             setTileLoadingState(peerId, false);
           }
-        }, 8000);
+        }, 6000);
       }
     } else if(state === 'failed'){
       setTileLoadingState(peerId, true, 'Reconnecting', 'Signal Lost');
+      if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+        _markMonitorStudentState(peerId, studentCode, name, 'reconnecting');
+      }
       try {
         if(pc.restartIce) pc.restartIce();
       } catch(e){}
@@ -5109,14 +5342,24 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
           removeTile(peerId, studentCode, name);
           delete dataChannels[peerId];
           delete peers[peerId];
+          if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+            _markMonitorStudentState(peerId, studentCode, name, 'disconnected');
+          } else if(!isTeacherSide && !_sessionEndHandled && currentSessionId){
+            _scheduleReconnectTeacher(currentSessionId, true);
+          }
         }
-      }, 7000);
+      }, 6000);
     } else if(state === 'checking'){
       setTileLoadingState(peerId, true, 'Loading', 'Connecting Signal');
     } else if(state === 'closed'){
       removeTile(peerId, studentCode, name);
       delete dataChannels[peerId];
       delete peers[peerId];
+      if(isTeacherSide && typeof _markMonitorStudentState === 'function'){
+        _markMonitorStudentState(peerId, studentCode, name, 'disconnected');
+      } else if(!isTeacherSide && !_sessionEndHandled && currentSessionId){
+        _scheduleReconnectTeacher(currentSessionId, true);
+      }
     }
   };
 }
@@ -5124,6 +5367,8 @@ function _attachPeerIceMonitor(call, peerId, studentCode, name, isTeacherSide){
 <script>
 /* ── Teacher: Join call with camera auto-recovery ── */
 function joinCall(sessionId, roomId){
+  if(inCall || _joiningInProgress) return;
+  _joiningInProgress = true;
   currentSessionId = sessionId;
   currentRoomId    = roomId;
   _sessionEndHandled = false;
@@ -5179,6 +5424,7 @@ function joinCall(sessionId, roomId){
     function initTeacherPeer(targetId){
       if(peer){ try{ peer.destroy(); }catch(e){} }
       peer = new Peer(targetId, PEER_CONFIG);
+      _attachPeerSignalingRecovery(peer, sessionId, true);
 
       peer.on('open', function(myPeerId){
         MY_PEER_ID = myPeerId;
@@ -5205,7 +5451,7 @@ function joinCall(sessionId, roomId){
             clearInterval(_teacherDiscoveryInterval); _teacherDiscoveryInterval = null; return;
           }
           _teacherCallExistingStudents(sessionId);
-        }, (_rosterCount > 15 || Object.keys(peers).length > 15) ? 9000 : 3500);
+        }, (_rosterCount > 15 || Object.keys(peers).length > 15) ? 10000 : 5000);
       }
 
       peer.on('call', function(call){
@@ -5264,7 +5510,10 @@ function joinCall(sessionId, roomId){
           });
           }
 
-          // Attach resilient ICE connection state monitor
+          // Attach resilient ICE connection state monitor & register in teacher dashboard
+          if(typeof _markMonitorStudentState === 'function'){
+            _markMonitorStudentState(call.peer, studentCode, name, 'connected', hasVid);
+          }
           _attachPeerIceMonitor(call, call.peer, studentCode, name, true);
         });
 
@@ -5274,6 +5523,7 @@ function joinCall(sessionId, roomId){
           removeTile(call.peer);
           delete dataChannels[call.peer];
           delete peers[call.peer];
+          if(typeof _markMonitorStudentState === 'function') _markMonitorStudentState(call.peer, studentCode, name, 'disconnected');
         });
         call.on('error', function(){
           if(call._superseded) return;
@@ -5281,6 +5531,7 @@ function joinCall(sessionId, roomId){
           removeTile(call.peer);
           delete dataChannels[call.peer];
           delete peers[call.peer];
+          if(typeof _markMonitorStudentState === 'function') _markMonitorStudentState(call.peer, studentCode, name, 'disconnected');
         });
       });
 
@@ -5311,7 +5562,7 @@ function joinCall(sessionId, roomId){
       });
     }, 15000);
 
-  }).catch(function(e){ alert('Camera/mic access denied: ' + e.message); });
+  }).catch(function(e){ _joiningInProgress = false; alert('Camera/mic access denied: ' + e.message); });
 }
 
 /* ── Teacher Reconnects Active Students on Page Reload or Network Fluctuation ── */
@@ -5372,10 +5623,13 @@ function _teacherCallExistingStudents(sessionId){
             capBitrate(call.peerConnection);
             watchLowLatencyReceiver(call.peerConnection);
             _applyScreenTrackToPeer(call);
+            if(typeof _markMonitorStudentState === 'function'){
+              _markMonitorStudentState(call.peer, p.user_code, p.name, 'connected', hasVid);
+            }
             _attachPeerIceMonitor(call, call.peer, p.user_code, p.name, true);
           });
-          call.on('close', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; });
-          call.on('error', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; });
+          call.on('close', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; if(typeof _markMonitorStudentState === 'function') _markMonitorStudentState(call.peer, p.user_code, p.name, 'disconnected'); });
+          call.on('error', function(){ removeTile(call.peer); delete dataChannels[call.peer]; delete peers[call.peer]; delete _spotlightIds[call.peer]; if(typeof _markMonitorStudentState === 'function') _markMonitorStudentState(call.peer, p.user_code, p.name, 'disconnected'); });
         }
         if(queue.length) setTimeout(placeOne, gap);
       }
@@ -5407,12 +5661,36 @@ function terminateStudentCall(msg){
   }, 1000);
 }
 
-/* ── Student Reconnect Helper with Zero-Cache Fast Verification ── */
+/* ── Student Reconnect Helper with Zero-Cache Verification (never terminates on transient network loss) ── */
 var _reconnectAttempts = 0;
+var _studentConnectToTeacherFn = null;
+
+function manualStudentReconnect(){
+  if(IS_TEACHER || !inCall || !currentSessionId) return;
+  showToast('Reconnecting to your instructor...', 'blue');
+  try {
+    if(peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+  } catch(e){}
+  _isReconnectingTeacher = false;
+  if(_reconnectTeacherTimer){ clearTimeout(_reconnectTeacherTimer); _reconnectTeacherTimer = null; }
+  _scheduleReconnectTeacher(currentSessionId, true);
+}
+
 function _scheduleReconnectTeacher(sessionId, immediate){
   if(!inCall || _sessionEndHandled || _isReconnectingTeacher) return;
   _isReconnectingTeacher = true;
   _reconnectAttempts = 0;
+  var rcBtn = document.getElementById('btnStuReconnect');
+  if(rcBtn) rcBtn.style.display = 'inline-flex';
+
+  function scheduleNextPoll(){
+    if(!inCall || _sessionEndHandled){
+      _isReconnectingTeacher = false;
+      return;
+    }
+    var delay = _reconnectAttempts <= 6 ? 1500 : (_reconnectAttempts <= 18 ? 3000 : 5000);
+    _reconnectTeacherTimer = setTimeout(doPoll, delay);
+  }
 
   function doPoll(){
     if(!inCall || _sessionEndHandled){
@@ -5421,7 +5699,12 @@ function _scheduleReconnectTeacher(sessionId, immediate){
     }
     _reconnectAttempts++;
 
-    // Immediately check if teacher ended the session in backend (bypassing any browser cache)
+    // Ensure PeerJS signaling stays alive
+    try {
+      if(peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+    } catch(pe){}
+
+    // Check backend session status (ONLY end call if session is explicitly ended or deleted)
     $.ajax({
       url: 'live_handler.php',
       type: 'GET',
@@ -5429,13 +5712,12 @@ function _scheduleReconnectTeacher(sessionId, immediate){
       cache: false,
       dataType: 'json',
       success: function(statusRes){
-        // ONLY terminate if the session is explicitly ended or deleted
         if(statusRes && (statusRes.status === 'ended' || statusRes.status === 'none')){
           terminateStudentCall('The teacher has ended the online class.');
           return;
         }
 
-        // Session is still LIVE in backend (teacher is refreshing/reloading page)
+        // Session is still LIVE (teacher refreshing or student recovering internet)
         $.ajax({
           url: 'live_handler.php',
           type: 'GET',
@@ -5444,36 +5726,32 @@ function _scheduleReconnectTeacher(sessionId, immediate){
           dataType: 'json',
           success: function(r){
             var teacherPeer = (r && r.peers) ? r.peers.find(function(p){ return p.role === 'TEACHER'; }) : null;
-            if(teacherPeer && teacherPeer.peer_id && peer && !peer.destroyed){
+            if(teacherPeer && teacherPeer.peer_id && peer && !peer.destroyed && typeof _studentConnectToTeacherFn === 'function'){
               var tId = teacherPeer.peer_id;
-              console.log('[student] Found active teacher peer ID:', tId);
+              console.log('[student] Reconnecting to active teacher peer ID:', tId);
               _isReconnectingTeacher = false;
               teacherPeerId = tId;
-              connectToTeacher(tId);
+              _studentConnectToTeacherFn(tId);
             } else {
-              // Allow up to 25 attempts (~30 seconds) while session remains LIVE
-              if(_reconnectAttempts < 25){
-                _reconnectTeacherTimer = setTimeout(doPoll, 1200);
-              } else {
-                terminateStudentCall('The teacher has ended the online class.');
+              if(_reconnectAttempts === 3){
+                showToast('Waiting for instructor connection... You can stay on this page.', 'yellow');
               }
+              scheduleNextPoll();
             }
           },
           error: function(){
-            if(_reconnectAttempts < 25){
-              _reconnectTeacherTimer = setTimeout(doPoll, 1200);
-            } else {
-              terminateStudentCall('The teacher has ended the online class.');
+            if(_reconnectAttempts === 2){
+              showToast('Connection interrupted. Retrying automatically...', 'yellow');
             }
+            scheduleNextPoll();
           }
         });
       },
       error: function(){
-        if(_reconnectAttempts < 25){
-          _reconnectTeacherTimer = setTimeout(doPoll, 1200);
-        } else {
-          terminateStudentCall('The teacher has ended the online class.');
+        if(_reconnectAttempts === 2){
+          showToast('Offline or unstable network. Reconnecting automatically when online...', 'yellow');
         }
+        scheduleNextPoll();
       }
     });
   }
@@ -5481,12 +5759,14 @@ function _scheduleReconnectTeacher(sessionId, immediate){
   if(immediate){
     doPoll();
   } else {
-    _reconnectTeacherTimer = setTimeout(doPoll, 300);
+    _reconnectTeacherTimer = setTimeout(doPoll, 400);
   }
 }
 
-/* ── Student: Join call with camera auto-recovery ── */
+/* ── Student: Join call with camera auto-recovery & explicit permission feedback ── */
 function joinAsStudent(sessionId, roomId){
+  if(inCall || _joiningInProgress) return;
+  _joiningInProgress = true;
   currentSessionId = sessionId;
   currentRoomId    = roomId;
   _sessionEndHandled = false;
@@ -5499,23 +5779,44 @@ function joinAsStudent(sessionId, roomId){
   function startStudentMedia(constraints){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       camOn = false; micOn = false;
+      _cameraPermissionState = 'unavailable';
+      showToast('Camera/microphone API unavailable in this browser. Face tracking unavailable.', 'yellow');
       return Promise.resolve(_createFallbackStream());
     }
     return navigator.mediaDevices.getUserMedia({
       video: constraints,
       audio: AUDIO_CONSTRAINTS
+    }).then(function(st){
+      _cameraPermissionState = 'granted';
+      return st;
     }).catch(function(err){
       console.warn('[student getUserMedia primary failed, trying fallback]', err);
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        _cameraPermissionState = 'denied';
+      }
       return navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user' },
         audio: true
+      }).then(function(st){
+        _cameraPermissionState = 'granted';
+        return st;
       });
     }).catch(function(err2){
       console.warn('[student getUserMedia video fallback failed, trying simple video]', err2);
-      return navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(function(st){
+        _cameraPermissionState = 'granted';
+        return st;
+      });
     }).catch(function(err2b){
       console.warn('[student getUserMedia video fallback failed, trying audio-only]', err2b);
       camOn = false;
+      if (err2b && (err2b.name === 'NotAllowedError' || err2b.name === 'PermissionDeniedError')) {
+        _cameraPermissionState = 'denied';
+        showToast('Camera permission denied. Joined with audio only (face tracking unavailable).', 'yellow');
+      } else {
+        _cameraPermissionState = 'unavailable';
+        showToast('Camera unavailable. Joined with audio only (face tracking unavailable).', 'yellow');
+      }
       return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(audioStream){
         var fallback = _createFallbackStream();
         fallback.getVideoTracks().forEach(function(vt){ audioStream.addTrack(vt); });
@@ -5524,7 +5825,13 @@ function joinAsStudent(sessionId, roomId){
     }).catch(function(err3){
       console.warn('[student getUserMedia all failed, using fallback stream]', err3);
       camOn = false; micOn = false;
-      showToast('Camera and microphone unavailable. Joined in listen-only mode.', 'yellow');
+      if (err3 && (err3.name === 'NotAllowedError' || err3.name === 'PermissionDeniedError')) {
+        _cameraPermissionState = 'denied';
+        showToast('Camera and microphone permissions were denied. Joined in listen-only mode.', 'yellow');
+      } else {
+        _cameraPermissionState = 'unavailable';
+        showToast('Camera and microphone unavailable. Joined in listen-only mode.', 'yellow');
+      }
       return _createFallbackStream();
     });
   }
@@ -5557,17 +5864,22 @@ function joinAsStudent(sessionId, roomId){
     startConnMonitor();
 
     peer = new Peer(PEER_CONFIG);
+    _attachPeerSignalingRecovery(peer, sessionId, false);
 
     peer.on('open', function(myPeerId){
       MY_PEER_ID = myPeerId;
-      // Register peer ID so others can call us
+      // Register peer ID so teacher can verify & connect
       $.post('live_handler.php', {action:'register_peer', session_id:sessionId, peer_id:myPeerId, name:MY_NAME, role:'STUDENT', is_video_on: camOn ? 1 : 0, is_audio_on: micOn ? 1 : 0}, function(reg){
+        if(reg && (reg.unauthorized || reg.ended)){
+          terminateStudentCall(reg.msg || 'You cannot join this session.');
+          return;
+        }
         if(reg && reg.full){
           showToast(reg.msg || 'This online class is full.', 'red');
           setTimeout(function(){ try { terminateStudentCall(reg.msg || 'This online class is full.'); } catch(e){} }, 600);
         } else if(reg && typeof reg.attendee_count === 'number'){
           _rosterCount = reg.attendee_count;
-          showToast('Connected as a viewer (' + reg.attendee_count + ' in class).', 'blue');
+          showToast('Connected to class (' + reg.attendee_count + ' participants).', 'blue');
         }
       }, 'json');
       _startPeerHeartbeat(sessionId);
@@ -5586,6 +5898,8 @@ function joinAsStudent(sessionId, roomId){
         teacherCall.on('stream', function(rs){
           _isReconnectingTeacher = false;
           if(_reconnectTeacherTimer){ clearTimeout(_reconnectTeacherTimer); _reconnectTeacherTimer = null; }
+          var rcBtnHide = document.getElementById('btnStuReconnect');
+          if(rcBtnHide) rcBtnHide.style.display = 'none';
           showConnecting(false);
           var existingTile = document.getElementById('tile_' + teacherCall.peer);
           if(existingTile){
@@ -5617,11 +5931,11 @@ function joinAsStudent(sessionId, roomId){
           // Fast real-time ICE disconnect detection & auto-recovery
           _attachPeerIceMonitor(teacherCall, teacherCall.peer, null, tDisplayName, false);
 
-          setTimeout(function(){ _broadcastEngagement(); }, 800);
+          setTimeout(function(){ _broadcastEngagement(true); }, 800);
           setTimeout(function(){
             var localVid = document.querySelector('#tile_local video');
-            if(localVid) startFaceDetection(localVid);
-          }, 1500);
+            if(localVid && camOn && !_faceDetectionActive) startFaceDetection(localVid);
+          }, 1200);
         });
         teacherCall.on('close', function(){
           if(_sessionEndHandled) return;
@@ -5641,6 +5955,7 @@ function joinAsStudent(sessionId, roomId){
           }
         });
       }
+      _studentConnectToTeacherFn = connectToTeacher;
 
       // Discover active teacher peer ID from database, fallback to roomId
       $.ajax({
@@ -5729,8 +6044,8 @@ function joinAsStudent(sessionId, roomId){
       }
     });
 
-    /* Session-end poll. Slower when the roster is large so XAMPP is not flooded. */
-    var pollDelay = (_rosterCount > 30) ? 2500 : 1200;
+    /* Session-end fallback poll (enriched peer_heartbeat already monitors live status; adaptive for 5-50 students). */
+    var pollDelay = ((_rosterCount > 15) ? 10000 : 5000) + Math.floor(Math.random() * 1200);
     if(statusPollInterval){ clearInterval(statusPollInterval); statusPollInterval = null; }
     statusPollInterval = setInterval(function(){
       if(!inCall || _sessionEndHandled){
@@ -5751,7 +6066,7 @@ function joinAsStudent(sessionId, roomId){
       });
     }, pollDelay);
 
-  }).catch(function(e){ alert('Camera/mic access denied: ' + e.message); });
+  }).catch(function(e){ _joiningInProgress = false; alert('Camera/mic access denied: ' + e.message); });
 }
 
 /* ── Connecting overlay ── */
@@ -5926,8 +6241,13 @@ function handleDataMsg(raw, peerId){
 
     if(data.type === 'peer_leave'){
       removeTile(peerId || data.peerId, data.userCode, data.name);
-      if(IS_TEACHER && data.name){
-        showToast(escHtml(data.name) + ' left the class.', 'blue');
+      if(IS_TEACHER){
+        if(typeof _markMonitorStudentState === 'function'){
+          _markMonitorStudentState(peerId || data.peerId, data.userCode || '', data.name || '', 'disconnected');
+        }
+        if(data.name){
+          showToast(escHtml(data.name) + ' left the class.', 'blue');
+        }
       }
     }
 
@@ -5939,7 +6259,7 @@ function handleDataMsg(raw, peerId){
     }
 
     if(data.type === 'nudge' && !IS_TEACHER){
-      showToast('🔔 Teacher requested your attention!', 'blue');
+      showToast('🔔 Instructor sent a quick class check-in.', 'blue');
       try {
         if(navigator.vibrate) navigator.vibrate([200, 100, 200]);
         var _AC = window.AudioContext || window.webkitAudioContext;
@@ -5969,6 +6289,9 @@ function handleDataMsg(raw, peerId){
       if(typeof data.cam !== 'undefined'){
         _peerMediaStates[peerId].cam = !!data.cam;
         setPeerCamState(peerId, !!data.cam);
+        if(IS_TEACHER && typeof _markMonitorStudentState === 'function'){
+          _markMonitorStudentState(peerId, data.code || '', data.name || '', 'connected', !!data.cam);
+        }
       }
       if(typeof data.mic !== 'undefined'){
         _peerMediaStates[peerId].mic = !!data.mic;
@@ -5992,6 +6315,9 @@ function handleDataMsg(raw, peerId){
       _peerMediaStates[peerId].ts = Date.now();
       _peerMediaStates[peerId].cam = !!data.on;
       setPeerCamState(peerId, !!data.on);
+      if(IS_TEACHER && typeof _markMonitorStudentState === 'function'){
+        _markMonitorStudentState(peerId, data.code || '', data.name || '', 'connected', !!data.on);
+      }
     }
 
     if(data.type === 'speaking'){
@@ -6000,60 +6326,95 @@ function handleDataMsg(raw, peerId){
 
     if(data.type === 'attention'){
       var ab = document.getElementById('away_' + peerId);
-      var lvl   = data.level || (data.focused ? 'focused' : 'away');
-      var score = (typeof data.score === 'number') ? data.score : null;
-      var reason = '';
-      if(data.camOff && !data.tabVisible)      reason = 'Cam Off + Switched Tab';
-      else if(!data.tabVisible)                reason = 'Switched Tab';
-      else if(!data.winFocused)                reason = 'Window Inactive';
-      else if(data.camOff)                     reason = 'Cam Off';
-      else if(data.faceReason)                 reason = data.faceReason;
-      else                                     reason = 'Away';
+      var camStatus = data.cameraStatus || (data.camOff ? 'off' : 'on');
+      var faceStatus = data.faceStatus || (data.camOff ? 'Tracking Unavailable' : (data.focused ? 'Face Detected' : 'No Face Detected'));
+      var headDir = data.headDirection || (data.faceReason || (faceStatus === 'Face Detected' ? 'Looking Forward' : 'Unavailable'));
+      var trackingAvailable = (typeof data.trackingAvailable === 'boolean') ? data.trackingAvailable : (!data.camOff && faceStatus !== 'Tracking Unavailable');
+      var unavailableReason = data.unavailableReason || '';
 
       if(IS_TEACHER){
         var peerTile = document.getElementById('tile_' + peerId);
         var tileName = peerTile ? (peerTile.querySelector('.tile-label') ? peerTile.querySelector('.tile-label').textContent.trim() : '') : '';
-        _studentInteractions[peerId] = {
-          name: data.name || tileName || 'Student',
-          level: lvl,
-          score: score,
-          reason: (!data.tabVisible ? 'Switched Tab' : (!data.winFocused ? 'Window Inactive' : (lvl === 'focused' ? 'Focused' : (lvl === 'partial' ? (data.faceReason || 'Partial') : reason)))),
-          camOff: !!data.camOff,
-          tabVisible: !!data.tabVisible,
-          winFocused: !!data.winFocused,
-          updatedAt: Date.now()
-        };
-        if(typeof updateTeacherAttentionSummary === 'function') updateTeacherAttentionSummary();
-        if(document.getElementById('interactionsModal') && document.getElementById('interactionsModal').classList.contains('open')){
-          if(typeof renderInteractionsModal === 'function') renderInteractionsModal();
+        var tileCode = peerTile ? (peerTile.getAttribute('data-code') || '') : '';
+        var resolvedCode = (data.code || tileCode || _peerToStudentCode[peerId] || peerId).toString().trim();
+        var resolvedName = data.name || tileName || 'Student';
+        _peerToStudentCode[peerId] = resolvedCode;
+
+        var rec = _getOrCreateMonitorStudent(resolvedCode, resolvedName, peerId);
+        rec.peerId = peerId;
+        if(resolvedName && resolvedName !== 'Student') rec.name = resolvedName;
+        rec.connectionStatus = 'connected';
+        rec.cameraStatus = camStatus;
+        rec.camOff = !!data.camOff;
+        rec.faceStatus = faceStatus;
+        rec.headDirection = headDir;
+        rec.trackingAvailable = trackingAvailable;
+        rec.unavailableReason = unavailableReason;
+        rec.multipleFaces = !!data.multipleFaces;
+        rec.tabVisible = (typeof data.tabVisible === 'boolean') ? data.tabVisible : true;
+        rec.winFocused = (typeof data.winFocused === 'boolean') ? data.winFocused : true;
+        if(typeof data.trackingAvailableSec === 'number') rec.trackingAvailableSec = data.trackingAvailableSec;
+        if(typeof data.faceDetectedSec === 'number') rec.faceDetectedSec = data.faceDetectedSec;
+        if(typeof data.directionChanges === 'number') rec.directionChanges = data.directionChanges;
+        if(data.orientationDurations && typeof data.orientationDurations === 'object') {
+          rec.orientationDurations = data.orientationDurations;
         }
+        if(typeof data.lastTrackingUpdate === 'number' && data.lastTrackingUpdate > 0) {
+          rec.lastTrackingUpdate = data.lastTrackingUpdate;
+        }
+        rec.updatedAt = Date.now();
+
+        // Keep legacy map synced for diagnostics/backwards compatibility
+        _studentInteractions[peerId] = {
+          code: resolvedCode,
+          name: rec.name,
+          level: (faceStatus === 'Face Detected' && headDir === 'Looking Forward') ? 'focused' : (faceStatus === 'Face Detected' ? 'partial' : 'away'),
+          faceStatus: faceStatus,
+          headDirection: headDir,
+          trackingAvailable: trackingAvailable,
+          reason: headDir !== 'Unavailable' ? headDir : (unavailableReason || faceStatus),
+          camOff: !!data.camOff,
+          tabVisible: rec.tabVisible,
+          winFocused: rec.winFocused,
+          updatedAt: rec.updatedAt
+        };
+
+        if(typeof updateTeacherAttentionSummary === 'function') updateTeacherAttentionSummary();
+        if(typeof _scheduleMonitorRender === 'function') _scheduleMonitorRender();
       }
 
       if(ab){
         ab.classList.remove('show', 'focused', 'away', 'partial');
+        var badgeLabel = '';
+        var badgeCls = 'partial';
+        var badgeBg = '';
+        var badgeIcon = '&#128065;';
 
-        if(lvl === 'focused'){
-          ab.innerHTML = '<span class="away-icon">&#128065;</span> <span class="away-lbl-text">Focused</span>'
-            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
-          ab.style.background = '';
-          ab.classList.add('show', 'focused');
-        } else if(!data.tabVisible){
-          ab.innerHTML = '<span class="away-icon">&#128471;</span> <span class="away-lbl-text">Switched Tab</span>'
-            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
-          ab.style.background = 'rgba(239, 68, 68, 0.88)';
-          ab.classList.add('show', 'away');
-        } else if(lvl === 'partial'){
-          var pReason = data.faceReason || 'Partial';
-          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(pReason) + '</span>'
-            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
-          ab.style.background = '';
-          ab.classList.add('show', 'partial');
+        if(!trackingAvailable || faceStatus === 'Tracking Unavailable'){
+          badgeIcon = '&#9432;';
+          badgeLabel = data.camOff ? 'Camera Off' : (unavailableReason || 'Tracking Unavailable');
+          badgeCls = 'partial';
+          badgeBg = 'rgba(71, 85, 105, 0.88)';
+        } else if(faceStatus === 'No Face Detected'){
+          badgeIcon = '&#9888;';
+          badgeLabel = 'No Face Detected';
+          badgeCls = 'away';
+          badgeBg = 'rgba(217, 119, 6, 0.88)';
+        } else if(headDir === 'Looking Forward'){
+          badgeIcon = '&#128065;';
+          badgeLabel = data.multipleFaces ? 'Looking Forward • 2+ Faces' : 'Looking Forward';
+          badgeCls = 'focused';
+          badgeBg = '';
         } else {
-          ab.innerHTML = '<span class="away-icon">&#9888;</span> <span class="away-lbl-text">' + escHtml(reason) + '</span>'
-            + (score !== null ? ' <span class="away-pct">' + score + '%</span>' : '');
-          ab.style.background = '';
-          ab.classList.add('show', 'away');
+          badgeIcon = '&#8596;';
+          badgeLabel = data.multipleFaces ? (headDir + ' • 2+ Faces') : headDir;
+          badgeCls = 'partial';
+          badgeBg = 'rgba(14, 116, 144, 0.88)';
         }
+
+        ab.innerHTML = '<span class="away-icon">' + badgeIcon + '</span> <span class="away-lbl-text">' + escHtml(badgeLabel) + '</span>';
+        ab.style.background = badgeBg;
+        ab.classList.add('show', badgeCls);
       }
 
       // Also sync video/avatar visibility when camOff state arrives
@@ -6368,8 +6729,141 @@ function toggleRaiseHand(){
   });
 }
 
-/* ── Teacher Quick Controls & Attention Suite ── */
-var _studentInteractions = {};
+/* ── Teacher Presence & Face-Tracking Monitoring Suite (Non-Punitive Observable Signals) ── */
+var _studentInteractions   = {};
+var _studentMonitorByCode  = {};
+var _peerToStudentCode     = {};
+var _monitorRenderTimer    = null;
+var _monitorSearchQuery    = '';
+var _monitorFilter         = 'all';
+var _monitorSessionStartTs = Date.now();
+
+function _normMonitorCode(code){
+  return (code || '').toString().trim().toUpperCase();
+}
+
+function _getOrCreateMonitorStudent(code, name, peerId){
+  var key = _normMonitorCode(code) || ('PEER_' + (peerId || Date.now()));
+  if(!_studentMonitorByCode[key]){
+    _studentMonitorByCode[key] = {
+      code: (code || '').toString().trim(),
+      name: name || 'Student',
+      program: '',
+      year: '',
+      section: '',
+      enrolled: false,
+      peerId: peerId || null,
+      connectionStatus: 'not_joined',
+      cameraStatus: 'off',
+      camOff: true,
+      faceStatus: 'Tracking Unavailable',
+      headDirection: 'Unavailable',
+      trackingAvailable: false,
+      unavailableReason: 'Not joined yet',
+      multipleFaces: false,
+      tabVisible: true,
+      winFocused: true,
+      trackingAvailableSec: 0,
+      faceDetectedSec: 0,
+      directionChanges: 0,
+      orientationDurations: { forward: 0, left: 0, right: 0, up: 0, down: 0, no_face: 0, unavailable: 0 },
+      lastTrackingUpdate: 0,
+      updatedAt: 0
+    };
+  }
+  return _studentMonitorByCode[key];
+}
+
+function _initTeacherMonitorRoster(){
+  if(!IS_TEACHER) return;
+  _monitorSessionStartTs = Date.now();
+  if(Array.isArray(ENROLLED_STUDENTS)){
+    ENROLLED_STUDENTS.forEach(function(st){
+      var key = _normMonitorCode(st.code);
+      if(!key) return;
+      var rec = _getOrCreateMonitorStudent(st.code, st.name || st.code, null);
+      rec.enrolled = true;
+      rec.code = st.code || rec.code;
+      rec.name = st.name || rec.name;
+      rec.program = st.program || '';
+      rec.year = st.year || '';
+      rec.section = st.section || '';
+    });
+  }
+  updateTeacherAttentionSummary();
+}
+
+function _markMonitorStudentState(peerId, studentCode, name, connState, camState){
+  if(!IS_TEACHER) return;
+  var resolvedCode = (studentCode || (peerId && _peerToStudentCode[peerId]) || '').toString().trim();
+  if(!resolvedCode && peerId){
+    var tileEl = document.getElementById('tile_' + peerId);
+    if(tileEl && tileEl.getAttribute('data-code')) resolvedCode = tileEl.getAttribute('data-code');
+  }
+  if(!resolvedCode && name){
+    var matchKey = Object.keys(_studentMonitorByCode).find(function(k){
+      return (_studentMonitorByCode[k].name || '').toLowerCase() === name.toLowerCase();
+    });
+    if(matchKey) resolvedCode = _studentMonitorByCode[matchKey].code || matchKey;
+  }
+  if(!resolvedCode) resolvedCode = peerId || ('STU_' + Date.now());
+  if(peerId) _peerToStudentCode[peerId] = resolvedCode;
+
+  var rec = _getOrCreateMonitorStudent(resolvedCode, name || 'Student', peerId);
+  if(peerId && connState !== 'disconnected') rec.peerId = peerId;
+  if(name && name !== 'Student') rec.name = name;
+  if(connState){
+    // Ignore stale close events from a superseded peerId if student already reconnected on a newer peerId
+    if(connState === 'disconnected' && peerId && rec.peerId && rec.peerId !== peerId && rec.connectionStatus === 'connected'){
+      return;
+    }
+    rec.connectionStatus = connState;
+    if(connState === 'disconnected'){
+      rec.trackingAvailable = false;
+      rec.faceStatus = 'Tracking Unavailable';
+      rec.headDirection = 'Unavailable';
+      rec.unavailableReason = 'Disconnected';
+    } else if(connState === 'reconnecting'){
+      rec.unavailableReason = 'Reconnecting';
+    } else if(connState === 'connected' && rec.unavailableReason === 'Not joined yet'){
+      rec.unavailableReason = (camState === false) ? 'Camera Off' : 'Waiting for tracking update';
+    }
+  }
+  if(typeof camState === 'boolean'){
+    rec.camOff = !camState;
+    rec.cameraStatus = camState ? 'on' : 'off';
+    if(!camState && rec.connectionStatus === 'connected'){
+      rec.trackingAvailable = false;
+      rec.faceStatus = 'Tracking Unavailable';
+      rec.headDirection = 'Unavailable';
+      rec.unavailableReason = 'Camera Off';
+    }
+  }
+  rec.updatedAt = Date.now();
+  updateTeacherAttentionSummary();
+  _scheduleMonitorRender();
+}
+
+function _scheduleMonitorRender(){
+  if(!IS_TEACHER) return;
+  var modal = document.getElementById('interactionsModal');
+  if(!modal || !modal.classList.contains('open')) return;
+  if(_monitorRenderTimer) return;
+  _monitorRenderTimer = setTimeout(function(){
+    _monitorRenderTimer = null;
+    var m = document.getElementById('interactionsModal');
+    if(m && m.classList.contains('open')) renderInteractionsModal();
+  }, 950);
+}
+
+function setMonitorFilter(filter){
+  _monitorFilter = filter || 'all';
+  renderInteractionsModal();
+}
+function setMonitorSearch(val){
+  _monitorSearchQuery = (val || '').toString();
+  renderInteractionsModal();
+}
 
 function openInteractionsModal(){
   if(!IS_TEACHER) return;
@@ -6379,35 +6873,28 @@ function openInteractionsModal(){
 
 function updateTeacherAttentionSummary(){
   if(!IS_TEACHER) return;
-  var keys = Object.keys(_studentInteractions);
-  var total = keys.length;
+  var list = Object.keys(_studentMonitorByCode).map(function(k){ return _studentMonitorByCode[k]; });
+  var totalEnrolled = list.filter(function(s){ return s.enrolled; }).length || list.length;
+  var connectedCount = 0;
+  var faceDetectedCount = 0;
+  list.forEach(function(s){
+    if(s.connectionStatus === 'connected' || s.connectionStatus === 'reconnecting'){
+      connectedCount++;
+      if(s.faceStatus === 'Face Detected') faceDetectedCount++;
+    }
+  });
+
   var pill = document.getElementById('attentionPill');
   var btnBadge = document.getElementById('btnAttBadge');
 
-  if(total === 0){
+  if(!inCall){
     if(pill) pill.style.display = 'none';
     if(btnBadge) btnBadge.style.display = 'none';
     return;
   }
-  if(pill) pill.style.display = 'none';
 
-  var sum = 0;
-  var focusedCount = 0;
-  var partialCount = 0;
-  var awayCount = 0;
-
-  keys.forEach(function(pid){
-    var s = _studentInteractions[pid];
-    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
-    sum += sc;
-    if(s.level === 'focused') focusedCount++;
-    else if(s.level === 'partial') partialCount++;
-    else awayCount++;
-  });
-
-  var avg = Math.round(sum / total);
-  var dotColor = (avg >= 75) ? '#10b981' : ((avg >= 50) ? '#f59e0b' : '#ef4444');
-
+  var dotColor = (connectedCount === 0) ? '#64748b' : (faceDetectedCount > 0 ? '#10b981' : '#38bdf8');
+  if(pill) pill.style.display = 'inline-flex';
   var dot = document.getElementById('attDot');
   if(dot){
     dot.style.background = dotColor;
@@ -6415,11 +6902,11 @@ function updateTeacherAttentionSummary(){
   }
   var lbl = document.getElementById('attLabel');
   if(lbl){
-    lbl.textContent = 'Est. Engagement: ' + avg + '% (' + focusedCount + '/' + total + ')';
+    lbl.textContent = 'Monitor: ' + connectedCount + (totalEnrolled > 0 ? '/' + totalEnrolled : '') + ' online' + (connectedCount > 0 ? ' • ' + faceDetectedCount + ' face' : '');
   }
   if(btnBadge){
-    btnBadge.style.display = 'block';
-    btnBadge.textContent = avg + '%';
+    btnBadge.style.display = connectedCount > 0 ? 'block' : 'none';
+    btnBadge.textContent = connectedCount;
     btnBadge.style.background = dotColor;
   }
 }
@@ -6659,122 +7146,244 @@ function scrollChatToBottom() {
 function showChatToast(msg) {}
 function hideChatToast() {}
 
+function _fmtMonitorDur(secs){
+  var s = Math.max(0, Math.round(secs || 0));
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
+}
+
+function _fmtMonitorAgo(ts){
+  if(!ts || ts <= 0) return 'Never';
+  var diff = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if(diff < 5) return 'Just now';
+  if(diff < 60) return diff + 's ago';
+  var mins = Math.floor(diff / 60);
+  return mins + 'm ' + (diff % 60) + 's ago';
+}
+
 function renderInteractionsModal(){
   if(!IS_TEACHER) return;
   var body = document.getElementById('interactionsModalBody');
   if(!body) return;
 
-  var keys = Object.keys(_studentInteractions);
-  var total = keys.length;
+  // Preserve search input focus/caret if user is actively typing
+  var activeEl = document.activeElement;
+  var restoreSearchFocus = (activeEl && activeEl.id === 'monSearchInput');
+  var caretPos = restoreSearchFocus ? activeEl.selectionStart : null;
 
-  if(total === 0){
-    body.innerHTML = '<div style="text-align:center;padding:36px 20px;color:#94a3b8;">'
-      + '<i class="fa fa-users" style="font-size:36px;color:#475569;margin-bottom:12px;display:block;"></i>'
-      + '<div style="font-size:15px;font-weight:700;color:#f1f5f9;">No students connected yet</div>'
-      + '<div style="font-size:12px;color:#94a3b8;margin-top:5px;">When students join with cameras enabled, estimated engagement tracking metrics will stream here automatically.</div>'
-      + '</div>';
-    return;
-  }
+  var allStudents = Object.keys(_studentMonitorByCode).map(function(k){ return _studentMonitorByCode[k]; });
+  var totalEnrolled = allStudents.filter(function(s){ return s.enrolled; }).length || allStudents.length;
 
-  var sum = 0;
-  var focusedCount = 0;
-  var partialCount = 0;
-  var awayCount = 0;
-  var switchedTabCount = 0;
+  var connectedCount = 0;
+  var reconnectingCount = 0;
+  var disconnectedCount = 0;
+  var camAccessCount = 0;
+  var unavailableTrackCount = 0;
+  var totalTrackingSec = 0;
+  var totalFaceDetectedSec = 0;
+  var aggDur = { forward: 0, left: 0, right: 0, up: 0, down: 0, no_face: 0, unavailable: 0 };
 
-  keys.forEach(function(pid){
-    var s = _studentInteractions[pid];
-    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
-    sum += sc;
-    if(s.tabVisible === false || s.reason === 'Switched Tab') switchedTabCount++;
-    if(s.level === 'focused') focusedCount++;
-    else if(s.level === 'partial') partialCount++;
-    else awayCount++;
+  allStudents.forEach(function(s){
+    if(s.connectionStatus === 'connected'){
+      connectedCount++;
+      if(s.cameraStatus === 'on' && !s.camOff) camAccessCount++;
+      if(!s.trackingAvailable || s.faceStatus === 'Tracking Unavailable') unavailableTrackCount++;
+    } else if(s.connectionStatus === 'reconnecting'){
+      reconnectingCount++;
+      unavailableTrackCount++;
+    } else if(s.connectionStatus === 'disconnected'){
+      disconnectedCount++;
+    }
+
+    totalTrackingSec += (s.trackingAvailableSec || 0);
+    totalFaceDetectedSec += (s.faceDetectedSec || 0);
+    if(s.orientationDurations){
+      Object.keys(aggDur).forEach(function(dk){
+        aggDur[dk] += (Number(s.orientationDurations[dk]) || 0);
+      });
+    }
   });
 
-  var avg = Math.round(sum / total);
-  var avgColor = (avg >= 75) ? '#10b981' : ((avg >= 50) ? '#f59e0b' : '#ef4444');
+  var totalNotJoined = Math.max(0, totalEnrolled - connectedCount - reconnectingCount - disconnectedCount);
+  var faceAvailPct = totalTrackingSec > 0 ? Math.min(100, Math.round((totalFaceDetectedSec / totalTrackingSec) * 100)) : null;
+
+  var aggTotal = aggDur.forward + aggDur.left + aggDur.right + aggDur.up + aggDur.down + aggDur.no_face + aggDur.unavailable;
 
   var html = '';
-  // Top Stats Cards
-  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px;">';
-  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
-  html += '    <div style="font-size:22px;font-weight:800;color:' + avgColor + ';">' + avg + '%</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Class Est. Engagement</div>';
-  html += '  </div>';
-  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
-  html += '    <div style="font-size:22px;font-weight:800;color:#10b981;">' + focusedCount + '</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Focused</div>';
-  html += '  </div>';
-  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
-  html += '    <div style="font-size:22px;font-weight:800;color:#f59e0b;">' + partialCount + '</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Partial Focus</div>';
-  html += '  </div>';
-  html += '  <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center;">';
-  html += '    <div style="font-size:22px;font-weight:800;color:#ef4444;">' + awayCount + '</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Away / Distracted</div>';
-  html += '  </div>';
-  html += '  <div style="background:#1e293b;border:1px solid ' + (switchedTabCount > 0 ? '#ef4444' : '#334155') + ';border-radius:10px;padding:12px;text-align:center;">';
-  html += '    <div style="font-size:22px;font-weight:800;color:' + (switchedTabCount > 0 ? '#ef4444' : '#94a3b8') + ';">' + switchedTabCount + '</div>';
-  html += '    <div style="font-size:11px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Switched Tab</div>';
-  html += '  </div>';
+  // Session Summary Cards
+  html += '<div class="mon-summary-grid">';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:#f8fafc;">' + totalEnrolled + '</div><div class="mon-stat-lbl">Total Enrolled</div></div>';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:#10b981;">' + connectedCount + (reconnectingCount > 0 ? '<span style="font-size:12px;color:#fbbf24;"> (+' + reconnectingCount + ')</span>' : '') + '</div><div class="mon-stat-lbl">Connected</div></div>';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:#f87171;">' + disconnectedCount + (totalNotJoined > 0 ? '<span style="font-size:11px;color:#64748b;"> / ' + totalNotJoined + ' idle</span>' : '') + '</div><div class="mon-stat-lbl">Disconnected</div></div>';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:#38bdf8;">' + camAccessCount + '</div><div class="mon-stat-lbl">Camera Access</div></div>';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:#fbbf24;">' + unavailableTrackCount + '</div><div class="mon-stat-lbl">Tracking Unavail.</div></div>';
+  html += '  <div class="mon-stat-card"><div class="mon-stat-val" style="color:' + (faceAvailPct === null ? '#94a3b8' : '#34d399') + ';">' + (faceAvailPct === null ? '--' : faceAvailPct + '%') + '</div><div class="mon-stat-lbl">Face Visibility</div></div>';
   html += '</div>';
 
-  // Quick Action Buttons
-  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">';
-  html += '  <button class="btn-lc sm" onclick="nudgeDistractedStudents()" style="background:#f59e0b;color:#000;font-weight:700;border:none;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
-  html += '    <i class="fa fa-bell"></i> Nudge Inattentive (' + (partialCount + awayCount) + ')';
-  html += '  </button>';
-  html += '  <button class="btn-lc sm" onclick="nudgeStudents()" style="background:rgba(255,255,255,.1);color:#fff;font-weight:600;border:1px solid #475569;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
-  html += '    <i class="fa fa-bullhorn"></i> Ping All Students';
-  html += '  </button>';
-  html += '  <button class="btn-lc sm" onclick="promptClassQuestion()" style="background:rgba(255,255,255,.1);color:#fff;font-weight:600;border:1px solid #475569;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">';
-  html += '    <i class="fa fa-question-circle"></i> Quick Class Question';
-  html += '  </button>';
-  html += '</div>';
-
-  // Students Table / List
-  html += '<div style="display:flex;flex-direction:column;gap:8px;">';
-  keys.forEach(function(pid){
-    var s = _studentInteractions[pid];
-    var sc = (typeof s.score === 'number') ? s.score : (s.level === 'focused' ? 90 : (s.level === 'partial' ? 50 : 15));
-    var badgeBg = (s.level === 'focused') ? 'rgba(16,185,129,.2)' : ((s.level === 'partial') ? 'rgba(245,158,11,.2)' : 'rgba(239,68,68,.2)');
-    var badgeColor = (s.level === 'focused') ? '#34d399' : ((s.level === 'partial') ? '#fbbf24' : '#f87171');
-    var badgeBorder = (s.level === 'focused') ? 'rgba(16,185,129,.35)' : ((s.level === 'partial') ? 'rgba(245,158,11,.35)' : 'rgba(239,68,68,.35)');
-    var statusIcon = (s.level === 'focused') ? '👁' : '⚠';
-    var reasonText = s.reason || (s.level === 'focused' ? 'Focused' : 'Away');
-
-    var tabBadge = s.tabVisible === false
-      ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:rgba(239,68,68,.25);color:#f87171;border:1px solid rgba(239,68,68,.4);"><i class="fa fa-clone"></i> Switched Tab</span>'
-      : '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.25);"><i class="fa fa-window-maximize"></i> In Tab</span>';
-
-    var init = (s.name || 'S').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0,2).toUpperCase();
-
-    html += '<div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;">';
-    html += '  <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">';
-    html += '    <div style="width:36px;height:36px;border-radius:50%;background:#334155;color:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">' + init + '</div>';
-    html += '    <div style="min-width:0;flex:1;">';
-    html += '      <div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(s.name) + '</div>';
-    html += '      <div style="display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap;">';
-    html += '        ' + tabBadge;
-    html += '        <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:' + badgeBg + ';color:' + badgeColor + ';border:1px solid ' + badgeBorder + ';">';
-    html += '          ' + statusIcon + ' ' + escHtml(reasonText);
-    html += '        </span>';
-    html += '        <div style="width:70px;height:6px;background:#334155;border-radius:3px;overflow:hidden;flex-shrink:0;">';
-    html += '          <div style="width:' + sc + '%;height:100%;background:' + badgeColor + ';border-radius:3px;transition:width .3s;"></div>';
-    html += '        </div>';
-    html += '        <span style="font-size:11px;font-weight:700;color:' + badgeColor + ';">' + sc + '%</span>';
-    html += '      </div>';
-    html += '    </div>';
-    html += '  </div>';
-    html += '  <button onclick="nudgeSingleStudent(\'' + pid + '\')" title="Send attention notification to this student" style="background:rgba(255,255,255,.08);color:#cbd5e1;border:1px solid #475569;border-radius:7px;padding:6px 11px;font-size:11px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;gap:5px;">';
-    html += '    <i class="fa fa-bell-o" style="color:#fbbf24;"></i> Nudge';
-    html += '  </button>';
-    html += '</div>';
+  // Head-Direction Observations Over Time (Session Aggregate)
+  var segDefs = [
+    { key: 'forward',     label: 'Looking Forward',      color: '#10b981' },
+    { key: 'left',        label: 'Looking Left',         color: '#38bdf8' },
+    { key: 'right',       label: 'Looking Right',        color: '#818cf8' },
+    { key: 'up',          label: 'Looking Up',           color: '#a78bfa' },
+    { key: 'down',        label: 'Looking Down',         color: '#f59e0b' },
+    { key: 'no_face',     label: 'No Face Detected',     color: '#f97316' },
+    { key: 'unavailable', label: 'Tracking Unavailable', color: '#475569' }
+  ];
+  html += '<div class="mon-dist-wrap">';
+  html += '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">';
+  html += '    <span style="font-size:11.5px;font-weight:700;color:#e2e8f0;"><i class="fa fa-bar-chart" style="color:#38bdf8;margin-right:5px;"></i>Head-Direction Observations Over Session</span>';
+  html += '    <span style="font-size:10.5px;color:#94a3b8;">' + (aggTotal > 0 ? ('Cumulative tracked time: ' + _fmtMonitorDur(totalTrackingSec)) : 'Waiting for camera tracking updates') + '</span>';
+  html += '  </div>';
+  html += '  <div class="mon-dist-bar">';
+  if(aggTotal > 0){
+    segDefs.forEach(function(seg){
+      var pct = (aggDur[seg.key] / aggTotal) * 100;
+      if(pct > 0.3){
+        html += '<div title="' + seg.label + ': ' + Math.round(pct) + '%" style="width:' + pct.toFixed(1) + '%;background:' + seg.color + ';height:100%;"></div>';
+      }
+    });
+  }
+  html += '  </div>';
+  html += '  <div class="mon-dist-legend">';
+  segDefs.forEach(function(seg){
+    var pctTxt = aggTotal > 0 ? Math.round((aggDur[seg.key] / aggTotal) * 100) + '%' : '0%';
+    html += '<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + seg.color + ';margin-right:4px;"></i>' + seg.label + ': <strong style="color:#f8fafc;">' + pctTxt + '</strong></span>';
   });
+  html += '  </div>';
   html += '</div>';
+
+  // Toolbar: Search + Filters + Non-Punitive Teacher Actions
+  html += '<div class="mon-toolbar">';
+  html += '  <input id="monSearchInput" type="text" class="mon-search" placeholder="Search student name or ID..." value="' + escHtml(_monitorSearchQuery) + '" oninput="setMonitorSearch(this.value)">';
+  html += '  <button type="button" class="mon-filter-btn' + (_monitorFilter === 'all' ? ' active' : '') + '" onclick="setMonitorFilter(\'all\')">All (' + allStudents.length + ')</button>';
+  html += '  <button type="button" class="mon-filter-btn' + (_monitorFilter === 'connected' ? ' active' : '') + '" onclick="setMonitorFilter(\'connected\')">Connected (' + (connectedCount + reconnectingCount) + ')</button>';
+  html += '  <button type="button" class="mon-filter-btn' + (_monitorFilter === 'disconnected' ? ' active' : '') + '" onclick="setMonitorFilter(\'disconnected\')">Offline (' + (disconnectedCount + totalNotJoined) + ')</button>';
+  html += '  <button type="button" class="mon-filter-btn' + (_monitorFilter === 'unavailable' ? ' active' : '') + '" onclick="setMonitorFilter(\'unavailable\')">No Tracking (' + unavailableTrackCount + ')</button>';
+  html += '</div>';
+
+  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">';
+  html += '  <button type="button" class="btn-lc sm" onclick="nudgeStudents()" style="background:rgba(56,189,248,.16);color:#7dd3fc;font-weight:700;border:1px solid rgba(56,189,248,.35);border-radius:8px;padding:6px 12px;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-bullhorn"></i> Check-In All Students</button>';
+  html += '  <button type="button" class="btn-lc sm" onclick="promptClassQuestion()" style="background:rgba(255,255,255,.08);color:#fff;font-weight:600;border:1px solid #475569;border-radius:8px;padding:6px 12px;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="fa fa-question-circle"></i> Quick Class Question</button>';
+  html += '</div>';
+
+  // Filter & Sort: Connected first, Reconnecting second, Disconnected third, Not Joined last; then alphabetical
+  var q = _monitorSearchQuery.trim().toLowerCase();
+  var orderMap = { connected: 0, reconnecting: 1, disconnected: 2, not_joined: 3 };
+  var filtered = allStudents.filter(function(s){
+    if(_monitorFilter === 'connected' && s.connectionStatus !== 'connected' && s.connectionStatus !== 'reconnecting') return false;
+    if(_monitorFilter === 'disconnected' && s.connectionStatus !== 'disconnected' && s.connectionStatus !== 'not_joined') return false;
+    if(_monitorFilter === 'unavailable' && !(s.connectionStatus === 'connected' && (!s.trackingAvailable || s.faceStatus === 'Tracking Unavailable'))) return false;
+    if(q){
+      var hay = ((s.name || '') + ' ' + (s.code || '') + ' ' + (s.program || '') + ' ' + (s.section || '')).toLowerCase();
+      if(hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  }).sort(function(a, b){
+    var oa = (orderMap[a.connectionStatus] !== undefined) ? orderMap[a.connectionStatus] : 4;
+    var ob = (orderMap[b.connectionStatus] !== undefined) ? orderMap[b.connectionStatus] : 4;
+    if(oa !== ob) return oa - ob;
+    return (a.name || '').localeCompare(b.name || '');
+  });
+
+  if(filtered.length === 0){
+    html += '<div style="text-align:center;padding:28px 16px;color:#94a3b8;background:#1e293b;border:1px solid #334155;border-radius:10px;">';
+    html += '  <i class="fa fa-users" style="font-size:28px;color:#475569;margin-bottom:8px;display:block;"></i>';
+    html += '  <div style="font-size:13.5px;font-weight:700;color:#f1f5f9;">No matching students</div>';
+    html += '  <div style="font-size:11.5px;margin-top:4px;">Adjust the search or filter above, or wait for students to connect to the live session.</div>';
+    html += '</div>';
+  } else {
+    html += '<div style="display:flex;flex-direction:column;gap:9px;">';
+    filtered.forEach(function(s){
+      var init = (s.name || 'S').split(' ').map(function(w){ return w[0] || ''; }).join('').substring(0,2).toUpperCase();
+      var profileParts = [];
+      if(s.code) profileParts.push(s.code);
+      if(s.program) profileParts.push(s.program);
+      if(s.year || s.section) profileParts.push(('Yr ' + (s.year || '-') + (s.section ? ' • Sec ' + s.section : '')).trim());
+      var profileLine = profileParts.join(' • ') || 'Enrolled Student';
+
+      // Connection badge
+      var connCfg = {
+        connected:    { lbl: 'Connected',    bg: 'rgba(16,185,129,.18)',  fg: '#34d399', bd: 'rgba(16,185,129,.35)', ic: 'fa-circle' },
+        reconnecting: { lbl: 'Reconnecting', bg: 'rgba(245,158,11,.18)',  fg: '#fbbf24', bd: 'rgba(245,158,11,.35)', ic: 'fa-refresh' },
+        disconnected: { lbl: 'Disconnected', bg: 'rgba(239,68,68,.18)',   fg: '#f87171', bd: 'rgba(239,68,68,.35)',  ic: 'fa-unlink' },
+        not_joined:   { lbl: 'Not Joined',   bg: 'rgba(100,116,139,.18)', fg: '#94a3b8', bd: 'rgba(100,116,139,.35)',ic: 'fa-clock-o' }
+      }[s.connectionStatus] || { lbl: 'Offline', bg: 'rgba(100,116,139,.18)', fg: '#94a3b8', bd: 'rgba(100,116,139,.35)', ic: 'fa-circle-o' };
+
+      // Camera badge
+      var camCfg = (s.cameraStatus === 'on' && !s.camOff)
+        ? { lbl: 'Camera On',  bg: 'rgba(14,165,233,.16)', fg: '#38bdf8', bd: 'rgba(14,165,233,.3)', ic: 'fa-video-camera' }
+        : (s.cameraStatus === 'denied'
+            ? { lbl: 'Cam Denied', bg: 'rgba(239,68,68,.16)', fg: '#fca5a5', bd: 'rgba(239,68,68,.3)', ic: 'fa-ban' }
+            : (s.cameraStatus === 'unavailable'
+                ? { lbl: 'Cam Unavail.', bg: 'rgba(245,158,11,.16)', fg: '#fcd34d', bd: 'rgba(245,158,11,.3)', ic: 'fa-exclamation-triangle' }
+                : { lbl: 'Camera Off', bg: 'rgba(100,116,139,.16)', fg: '#cbd5e1', bd: 'rgba(100,116,139,.3)', ic: 'fa-eye-slash' }));
+
+      // Face detection status badge
+      var faceCfg = (s.faceStatus === 'Face Detected')
+        ? { lbl: 'Face Detected', bg: 'rgba(16,185,129,.16)', fg: '#34d399', bd: 'rgba(16,185,129,.3)', ic: 'fa-user-circle-o' }
+        : (s.faceStatus === 'No Face Detected'
+            ? { lbl: 'No Face Detected', bg: 'rgba(249,115,22,.16)', fg: '#fdba74', bd: 'rgba(249,115,22,.35)', ic: 'fa-user-times' }
+            : { lbl: 'Tracking Unavailable', bg: 'rgba(100,116,139,.18)', fg: '#cbd5e1', bd: 'rgba(100,116,139,.35)', ic: 'fa-info-circle' });
+
+      // Head orientation badge
+      var headColor = (s.headDirection === 'Looking Forward') ? '#34d399'
+        : ((s.headDirection === 'Looking Left' || s.headDirection === 'Looking Right' || s.headDirection === 'Looking Up' || s.headDirection === 'Looking Down') ? '#7dd3fc' : '#94a3b8');
+
+      var trackMins = Math.max(1 / 60, (s.trackingAvailableSec || 0) / 60);
+      var changeFreq = (s.trackingAvailableSec >= 10) ? ((s.directionChanges || 0) / trackMins).toFixed(1) + '/min' : '--';
+      var availLabel = s.trackingAvailable ? 'Available' : ('Unavailable' + (s.unavailableReason ? ' (' + s.unavailableReason + ')' : ''));
+
+      html += '<div class="mon-stu-card">';
+      html += '  <div class="mon-stu-top">';
+      html += '    <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">';
+      html += '      <div style="width:34px;height:34px;border-radius:50%;background:#334155;color:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;">' + escHtml(init) + '</div>';
+      html += '      <div style="min-width:0;">';
+      html += '        <div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(s.name) + '</div>';
+      html += '        <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(profileLine) + '</div>';
+      html += '      </div>';
+      html += '    </div>';
+      if(s.connectionStatus === 'connected' && s.peerId){
+        html += '    <button type="button" onclick="nudgeSingleStudent(\'' + escHtml(s.peerId) + '\')" title="Send a gentle check-in toast to this student" style="background:rgba(56,189,248,.12);color:#bae6fd;border:1px solid rgba(56,189,248,.35);border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;"><i class="fa fa-commenting-o"></i> Check-In</button>';
+      }
+      html += '  </div>';
+
+      // Observable indicator pills
+      html += '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">';
+      html += '    <span class="mon-pill" style="background:' + connCfg.bg + ';color:' + connCfg.fg + ';border-color:' + connCfg.bd + ';"><i class="fa ' + connCfg.ic + '"></i> ' + connCfg.lbl + '</span>';
+      html += '    <span class="mon-pill" style="background:' + camCfg.bg + ';color:' + camCfg.fg + ';border-color:' + camCfg.bd + ';"><i class="fa ' + camCfg.ic + '"></i> ' + camCfg.lbl + '</span>';
+      html += '    <span class="mon-pill" style="background:' + faceCfg.bg + ';color:' + faceCfg.fg + ';border-color:' + faceCfg.bd + ';"><i class="fa ' + faceCfg.ic + '"></i> ' + faceCfg.lbl + '</span>';
+      html += '    <span class="mon-pill" style="background:rgba(15,23,42,.65);color:' + headColor + ';border-color:#334155;"><i class="fa fa-compass"></i> ' + escHtml(s.headDirection || 'Unavailable') + '</span>';
+      if(s.multipleFaces){
+        html += '    <span class="mon-pill" style="background:rgba(168,85,247,.18);color:#d8b4fe;border-color:rgba(168,85,247,.35);"><i class="fa fa-users"></i> Multiple Faces</span>';
+      }
+      if(s.connectionStatus === 'connected' && s.tabVisible === false){
+        html += '    <span class="mon-pill" style="background:rgba(245,158,11,.15);color:#fcd34d;border-color:rgba(245,158,11,.3);"><i class="fa fa-window-restore"></i> Tab Backgrounded</span>';
+      }
+      html += '  </div>';
+
+      // Detailed tracking telemetry row
+      html += '  <div class="mon-meta-row">';
+      html += '    <span>Tracking: <strong>' + escHtml(availLabel) + '</strong></span>';
+      html += '    <span>Time Available: <strong>' + _fmtMonitorDur(s.trackingAvailableSec) + '</strong></span>';
+      html += '    <span>Direction Changes: <strong>' + (s.directionChanges || 0) + '</strong> (' + changeFreq + ')</span>';
+      html += '    <span>Last Update: <strong>' + _fmtMonitorAgo(s.lastTrackingUpdate) + '</strong></span>';
+      html += '  </div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
 
   body.innerHTML = html;
+
+  if(restoreSearchFocus){
+    var inp = document.getElementById('monSearchInput');
+    if(inp){
+      inp.focus();
+      try { inp.setSelectionRange(caretPos, caretPos); } catch(e){}
+    }
+  }
 }
 
 function nudgeSingleStudent(peerId){
@@ -6783,30 +7392,32 @@ function nudgeSingleStudent(peerId){
   if(dc && dc.readyState === 'open'){
     try {
       dc.send(JSON.stringify({type:'nudge'}));
-      var stName = (_studentInteractions[peerId] && _studentInteractions[peerId].name) ? _studentInteractions[peerId].name : 'student';
-      showToast('🔔 Nudge sent to ' + stName + '.', 'blue');
+      var stCode = _peerToStudentCode[peerId];
+      var rec = stCode ? _studentMonitorByCode[_normMonitorCode(stCode)] : null;
+      var stName = (rec && rec.name) ? rec.name : ((_studentInteractions[peerId] && _studentInteractions[peerId].name) ? _studentInteractions[peerId].name : 'student');
+      showToast('🔔 Check-in sent to ' + stName + '.', 'blue');
     } catch(e){}
   } else {
-    showToast('Cannot send nudge: student connection unavailable.', 'red');
+    showToast('Cannot send check-in: student DataChannel unavailable.', 'red');
   }
 }
 
 function nudgeDistractedStudents(){
   if(!IS_TEACHER) return;
   var count = 0;
-  Object.keys(_studentInteractions).forEach(function(pid){
-    var s = _studentInteractions[pid];
-    if(s && (s.level === 'away' || s.level === 'partial')){
-      var dc = dataChannels[pid];
+  Object.keys(_studentMonitorByCode).forEach(function(k){
+    var s = _studentMonitorByCode[k];
+    if(s && s.connectionStatus === 'connected' && s.peerId && s.faceStatus !== 'Face Detected'){
+      var dc = dataChannels[s.peerId];
       if(dc && dc.readyState === 'open'){
         try { dc.send(JSON.stringify({type:'nudge'})); count++; } catch(e){}
       }
     }
   });
   if(count > 0){
-    showToast('🔔 Attention notification sent to ' + count + ' inattentive student(s).', 'amber');
+    showToast('🔔 Check-in sent to ' + count + ' student(s).', 'blue');
   } else {
-    showToast('✨ All connected students are currently attentive!', 'green');
+    showToast('All connected students currently have active face visibility.', 'green');
   }
 }
 
@@ -6846,7 +7457,7 @@ function nudgeStudents(){
       try { dc.send(JSON.stringify({type:'nudge'})); count++; } catch(e){}
     }
   });
-  showToast('🔔 Attention notification sent to all students.', 'blue');
+  showToast('🔔 Check-in notification sent to all connected students (' + count + ').', 'blue');
 }
 
 function promptClassQuestion(){
@@ -6950,11 +7561,14 @@ function _watchCameraTrack(stream){
         setPeerCamState('local', false);
         _peerMediaStates['local'] = _peerMediaStates['local'] || {};
         _peerMediaStates['local'].cam = false;
-        stopFaceDetection();
+        stopFaceDetection(false);
+        _cameraPermissionState = 'unavailable';
         _lastFaceDetected = false;
-        _faceReason = 'Cam Off';
-        var camMsg = JSON.stringify({type:'cam', on:false, name:MY_NAME});
-        var syncMsg = JSON.stringify({type:'sync_media', cam:false, mic:micOn, name:MY_NAME});
+        _faceReason = 'Camera Disconnected';
+        if(typeof _updateStudentTrackingPill === 'function') _updateStudentTrackingPill();
+        if(typeof _broadcastEngagement === 'function') _broadcastEngagement(true);
+        var camMsg = JSON.stringify({type:'cam', on:false, code:MY_CODE, name:MY_NAME});
+        var syncMsg = JSON.stringify({type:'sync_media', cam:false, mic:micOn, code:MY_CODE, name:MY_NAME});
         Object.keys(dataChannels).forEach(function(pid){
           var dc = dataChannels[pid];
           if(dc && dc.readyState === 'open'){
@@ -7084,11 +7698,19 @@ function toggleCam(){
           });
           if(typeof _pumpPptStreamFrames === 'function') _pumpPptStreamFrames(5);
         }
+        _cameraPermissionState = 'granted';
         _updateLocalCamUI();
       }
     }).catch(function(err){
       console.warn('[dynamic cam request failed]', err);
       camOn = false;
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        _cameraPermissionState = 'denied';
+        showToast('Camera permission denied. Allow camera access in browser settings to enable video & face tracking.', 'yellow');
+      } else {
+        _cameraPermissionState = 'unavailable';
+        showToast('Camera could not be started. Check if another app is using your webcam.', 'yellow');
+      }
       _updateLocalCamUI();
     });
   } else {
@@ -8819,63 +9441,147 @@ function _stopAudioMonitor(){
    A tabbed-away student scores ≤0+0+0+0 = 0 → Away (red).
 */
 var _lastFaceDetected = false;
-var _faceReason = 'Scanning for Face...';
+var _faceReason = 'Initializing';
+var _stuTrackingStats = {
+  trackingAvailableSec: 0,
+  faceDetectedSec: 0,
+  directionChanges: 0,
+  orientationDurations: { forward: 0, left: 0, right: 0, up: 0, down: 0, no_face: 0, unavailable: 0 },
+  lastTrackingUpdate: 0,
+  lastStatsTickTs: 0,
+  lastConfirmedDir: null
+};
 
-function _computeEngagement(){
-  // Camera OFF is a neutral/distinct state — return null so it is never scored
-  if(!camOn) return null;
-
-  // Strict Tab Tracking: if student navigated away from online class tab, engagement is strictly 0%
-  if(!_tabVisible) {
-    return 0;
-  }
-
-  // Window blurred / out-of-focus (student clicked outside or has secondary window over class)
-  if(!_windowFocused) {
-    return 15;
-  }
-
-  var score = 0;
-  var secs = (Date.now() - _lastInteraction) / 1000;
-
-  // Tab & Window Presence (Active in-class tab base: 30 pts)
-  score += 18; // In class tab
-  score += 12; // Window in focus
-
-  // Face AI MediaPipe Pose & Gaze Signal (max 55 pts) — verified human face looking at lecture
-  if(_faceReason === 'Static Photo Detected') {
-    score += 0; // spoofing detected — zero face score
-  } else if(_lastFaceDetected && _currentAttentionState === 'ATTENTIVE') {
-    score += 55; // verified human face looking directly at lecture
-  } else if(_lastFaceDetected && (_faceReason === 'Looking Sideways' || _faceReason === 'Looking Up')) {
-    score += 20; // face present but looking away
-  } else if(_lastFaceDetected && _faceReason === 'Looking Down') {
-    // Note-taking leniency: recent interaction (typing notes) gives higher score
-    score += (secs < 10) ? 35 : 18;
-  } else if(_lastFaceDetected && _faceReason === 'Eyes Closed') {
-    score += 10; // face present but eyes closed for a sustained period
-  } else {
-    score += 0; // NO_FACE / covered camera / dark feed
-  }
-
-  // Recent interaction bonus (max 10 pts)
-  if(secs < 20) score += 10;
-  else if(secs < IDLE_SECS) score += 5;
-
-  // Audio/voice activity bonus (max 5 pts)
-  if(micOn && _audioActive) score += 5;
-
-  return Math.min(100, Math.max(0, score));
+function _resetStudentTrackingStats(){
+  _stuTrackingStats = {
+    trackingAvailableSec: 0,
+    faceDetectedSec: 0,
+    directionChanges: 0,
+    orientationDurations: { forward: 0, left: 0, right: 0, up: 0, down: 0, no_face: 0, unavailable: 0 },
+    lastTrackingUpdate: 0,
+    lastStatsTickTs: Date.now(),
+    lastConfirmedDir: null
+  };
 }
 
-/* ── Broadcast engagement payload — optimized to ~1–2 updates/s with meaningful delta detection ── */
+function _getObservableStudentSnapshot(){
+  var camStatus = camOn ? 'on' : (_cameraPermissionState === 'denied' ? 'denied' : (_cameraPermissionState === 'unavailable' ? 'unavailable' : 'off'));
+  var trackingAvailable = false;
+  var unavailableReason = '';
+  var faceStatus = 'Tracking Unavailable';
+  var headDirection = 'Unavailable';
+
+  if(!camOn){
+    unavailableReason = (_cameraPermissionState === 'denied') ? 'Camera Permission Denied' : (_cameraPermissionState === 'unavailable' ? 'Camera Unavailable' : 'Camera Off');
+  } else if(!_tabVisible){
+    unavailableReason = 'Paused (Tab Hidden)';
+  } else if(_currentAttentionState === 'TRACKING_UNAVAILABLE'){
+    unavailableReason = _unavailableReason || 'Tracking Unavailable';
+  } else if(!_faceDetectionActive && !faceMeshReady && typeof FaceDetector === 'undefined'){
+    unavailableReason = _unavailableReason || 'Face AI Unavailable';
+  } else if(_currentAttentionState === 'UNCERTAIN'){
+    trackingAvailable = true;
+    faceStatus = 'Face Detected';
+    headDirection = 'Uncertain';
+  } else if(_currentAttentionState === 'NO_FACE'){
+    trackingAvailable = true;
+    faceStatus = 'No Face Detected';
+    headDirection = 'Unavailable';
+  } else {
+    trackingAvailable = true;
+    faceStatus = 'Face Detected';
+    var dirMap = {
+      LOOKING_FORWARD: 'Looking Forward',
+      LOOKING_LEFT:    'Looking Left',
+      LOOKING_RIGHT:   'Looking Right',
+      LOOKING_UP:      'Looking Up',
+      LOOKING_DOWN:    'Looking Down'
+    };
+    headDirection = dirMap[_currentAttentionState] || 'Looking Forward';
+  }
+
+  return {
+    cameraStatus: camStatus,
+    camOff: !camOn,
+    trackingAvailable: trackingAvailable,
+    unavailableReason: unavailableReason,
+    faceStatus: faceStatus,
+    headDirection: headDirection,
+    multipleFaces: !!_multipleFacesDetected
+  };
+}
+
+function _accumulateStudentTrackingTime(snap){
+  var now = Date.now();
+  if(!_stuTrackingStats.lastStatsTickTs){
+    _stuTrackingStats.lastStatsTickTs = now;
+    return;
+  }
+  var dt = Math.min(10, Math.max(0, (now - _stuTrackingStats.lastStatsTickTs) / 1000));
+  _stuTrackingStats.lastStatsTickTs = now;
+  if(dt <= 0) return;
+
+  if(snap.trackingAvailable){
+    _stuTrackingStats.trackingAvailableSec += dt;
+    if(snap.faceStatus === 'Face Detected'){
+      _stuTrackingStats.faceDetectedSec += dt;
+      if(snap.headDirection === 'Looking Forward') _stuTrackingStats.orientationDurations.forward += dt;
+      else if(snap.headDirection === 'Looking Left') _stuTrackingStats.orientationDurations.left += dt;
+      else if(snap.headDirection === 'Looking Right') _stuTrackingStats.orientationDurations.right += dt;
+      else if(snap.headDirection === 'Looking Up') _stuTrackingStats.orientationDurations.up += dt;
+      else if(snap.headDirection === 'Looking Down') _stuTrackingStats.orientationDurations.down += dt;
+      else _stuTrackingStats.orientationDurations.unavailable += dt;
+    } else {
+      _stuTrackingStats.orientationDurations.no_face += dt;
+    }
+  } else {
+    _stuTrackingStats.orientationDurations.unavailable += dt;
+  }
+}
+
+function _updateStudentTrackingPill(){
+  if(IS_TEACHER || !inCall) return;
+  var pill = document.getElementById('stuTrackingPill');
+  var dot  = document.getElementById('stuTrackDot');
+  var lbl  = document.getElementById('stuTrackLabel');
+  if(!pill || !lbl) return;
+  pill.style.display = 'inline-flex';
+
+  var snap = _getObservableStudentSnapshot();
+  var text = '';
+  var color = '#38bdf8';
+
+  if(!snap.trackingAvailable){
+    text = 'Face AI: ' + (snap.unavailableReason || 'Unavailable');
+    color = '#94a3b8';
+  } else if(!_faceCalibrated && snap.faceStatus === 'Face Detected'){
+    text = 'Face AI: Calibrating...';
+    color = '#38bdf8';
+  } else if(snap.faceStatus === 'No Face Detected'){
+    text = 'Face AI: No Face Detected';
+    color = '#f59e0b';
+  } else {
+    text = 'Face AI: ' + snap.headDirection + (snap.multipleFaces ? ' (2+)' : '');
+    color = (snap.headDirection === 'Looking Forward') ? '#10b981' : '#38bdf8';
+  }
+
+  lbl.textContent = text;
+  if(dot){
+    dot.style.background = color;
+    dot.style.boxShadow = '0 0 6px ' + color;
+  }
+}
+
+/* ── Broadcast observable student telemetry — rate-limited for 50-student scalability ── */
 var _lastBroadcastTime = 0;
 var _trailingBroadcastTimer = null;
 var _lastBroadcastState = {
-  level: null,
-  score: null,
-  camOff: null,
-  faceReason: null,
+  cameraStatus: null,
+  trackingAvailable: null,
+  unavailableReason: null,
+  faceStatus: null,
+  headDirection: null,
+  multipleFaces: null,
   tabVisible: null,
   winFocused: null
 };
@@ -8883,57 +9589,30 @@ var _lastBroadcastState = {
 function _broadcastEngagement(immediate){
   if(!inCall || IS_TEACHER) return;
 
-  var score = _computeEngagement(); // null when camera is OFF
-  var cameraOff = !camOn;
-  _engagementScore = (score === null) ? 0 : score;
-
-  var currentFaceReason = cameraOff ? 'Camera Off' : _faceReason;
-  var level;
-
-  if(cameraOff) {
-    level = 'cam_off'; // distinct state — never away or focused
-  } else if(!_tabVisible) {
-    level = 'away';
-    currentFaceReason = 'Switched Tab';
-    score = 0;
-    _engagementScore = 0;
-  } else if(!_windowFocused) {
-    level = 'away';
-    currentFaceReason = 'Window Inactive';
-    score = 15;
-    _engagementScore = 15;
-  } else if(!_lastFaceDetected || _currentAttentionState === 'NO_FACE') {
-    level = (score >= 40) ? 'partial' : 'away'; // Never focused if no face verified
-  } else if(score >= 75) {
-    level = 'focused';
-  } else if(score >= 40) {
-    level = 'partial';
-  } else {
-    level = 'away';
-  }
+  var snap = _getObservableStudentSnapshot();
+  _accumulateStudentTrackingTime(snap);
+  _updateStudentTrackingPill();
 
   var now = Date.now();
+  var isMeaningfulChange = (
+    snap.cameraStatus !== _lastBroadcastState.cameraStatus ||
+    snap.trackingAvailable !== _lastBroadcastState.trackingAvailable ||
+    snap.unavailableReason !== _lastBroadcastState.unavailableReason ||
+    snap.faceStatus !== _lastBroadcastState.faceStatus ||
+    snap.headDirection !== _lastBroadcastState.headDirection ||
+    snap.multipleFaces !== _lastBroadcastState.multipleFaces ||
+    _tabVisible !== _lastBroadcastState.tabVisible ||
+    _windowFocused !== _lastBroadcastState.winFocused
+  );
 
-  // Check if meaningful state change occurred (level shift, reason shift, score delta >= 5)
-  var levelChanged  = (level !== _lastBroadcastState.level);
-  var reasonChanged = (currentFaceReason !== _lastBroadcastState.faceReason);
-  var camChanged    = ((!camOn) !== _lastBroadcastState.camOff);
-  var visChanged    = (_tabVisible !== _lastBroadcastState.tabVisible || _windowFocused !== _lastBroadcastState.winFocused);
-  var scoreDelta    = Math.abs(score - (_lastBroadcastState.score !== null ? _lastBroadcastState.score : -99));
-
-  var isMeaningfulChange = levelChanged || reasonChanged || camChanged || visChanged || (scoreDelta >= 5);
-
-  // Rate-limiting: minimum interval between transmissions
-  // Meaningful changes or explicit immediate transmissions can send at ~2 updates/sec (min 450ms gap).
-  // Routine steady-state heartbeats send once per ~1s (min 900ms gap).
-  var minInterval = (immediate || isMeaningfulChange) ? 450 : 900;
+  // Rate-limit: 750ms on real state transitions; 3000ms steady-state heartbeat (66% lower DataChannel load)
+  var minInterval = (immediate || isMeaningfulChange) ? 750 : 2900;
   if((now - _lastBroadcastTime) < minInterval){
-    // Never drop a real change: send it as soon as the rate window reopens
     if(isMeaningfulChange && !_trailingBroadcastTimer){
       _trailingBroadcastTimer = setTimeout(function(){
         _trailingBroadcastTimer = null;
         _broadcastEngagement(true);
-      }, Math.max(30, minInterval - (now - _lastBroadcastTime)));
+      }, Math.max(40, minInterval - (now - _lastBroadcastTime)));
     }
     return;
   }
@@ -8941,10 +9620,12 @@ function _broadcastEngagement(immediate){
 
   _lastBroadcastTime = now;
   _lastBroadcastState = {
-    level: level,
-    score: score,
-    camOff: !camOn,
-    faceReason: currentFaceReason,
+    cameraStatus: snap.cameraStatus,
+    trackingAvailable: snap.trackingAvailable,
+    unavailableReason: snap.unavailableReason,
+    faceStatus: snap.faceStatus,
+    headDirection: snap.headDirection,
+    multipleFaces: snap.multipleFaces,
     tabVisible: _tabVisible,
     winFocused: _windowFocused
   };
@@ -8962,18 +9643,41 @@ function _broadcastEngagement(immediate){
     }
   }
   if(dc && dc.readyState === 'open'){
+    var legacyLevel = (snap.faceStatus === 'Face Detected' && snap.headDirection === 'Looking Forward')
+      ? 'focused'
+      : (snap.faceStatus === 'Face Detected' ? 'partial' : (snap.camOff ? 'cam_off' : 'away'));
     try {
       dc.send(JSON.stringify({
-        type       : 'attention',
-        focused    : (level === 'focused'),
-        level      : level,
-        score      : cameraOff ? null : score, // null = camera off, no score
-        camOff     : cameraOff,
-        tabVisible : _tabVisible,
-        winFocused : _windowFocused,
-        audioActive: micOn && _audioActive,
-        faceReason : currentFaceReason,
-        name       : MY_NAME
+        type                 : 'attention',
+        code                 : MY_CODE,
+        name                 : MY_NAME,
+        cameraStatus         : snap.cameraStatus,
+        camOff               : snap.camOff,
+        trackingAvailable    : snap.trackingAvailable,
+        unavailableReason    : snap.unavailableReason,
+        faceStatus           : snap.faceStatus,
+        headDirection        : snap.headDirection,
+        multipleFaces        : snap.multipleFaces,
+        tabVisible           : _tabVisible,
+        winFocused           : _windowFocused,
+        audioActive          : micOn && _audioActive,
+        trackingAvailableSec : Math.round(_stuTrackingStats.trackingAvailableSec),
+        faceDetectedSec      : Math.round(_stuTrackingStats.faceDetectedSec),
+        directionChanges     : _stuTrackingStats.directionChanges,
+        orientationDurations : {
+          forward:     Math.round(_stuTrackingStats.orientationDurations.forward),
+          left:        Math.round(_stuTrackingStats.orientationDurations.left),
+          right:       Math.round(_stuTrackingStats.orientationDurations.right),
+          up:          Math.round(_stuTrackingStats.orientationDurations.up),
+          down:        Math.round(_stuTrackingStats.orientationDurations.down),
+          no_face:     Math.round(_stuTrackingStats.orientationDurations.no_face),
+          unavailable: Math.round(_stuTrackingStats.orientationDurations.unavailable)
+        },
+        lastTrackingUpdate   : _stuTrackingStats.lastTrackingUpdate,
+        // Backwards-compatible summary keys
+        focused              : (legacyLevel === 'focused'),
+        level                : legacyLevel,
+        faceReason           : snap.headDirection !== 'Unavailable' ? snap.headDirection : (snap.unavailableReason || snap.faceStatus)
       }));
     } catch(e){}
   }
@@ -8985,37 +9689,34 @@ function startActivityDetection(){
   _tabVisible    = !document.hidden;
   _windowFocused = document.hasFocus();
   _lastInteraction = Date.now();
+  _resetStudentTrackingStats();
 
-  /* State-change handlers — debounced, send immediately on meaningful visibility transition */
+  /* Visibility & focus handlers — pause MediaPipe cleanly when tab is hidden */
   _visibilityHandler = function(){
     if(!inCall) return;
-    requestAnimationFrame(function(){
-      _tabVisible = !document.hidden;
-      clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
-    });
+    _tabVisible = !document.hidden;
+    if(document.hidden){
+      _pauseFaceDetectionForHiddenTab();
+    } else {
+      _resumeFaceDetectionFromHiddenTab();
+    }
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 120);
   };
   _blurHandler = function(){
     if(!inCall) return;
-    requestAnimationFrame(function(){
-      _windowFocused = false;
-      clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
-    });
+    _windowFocused = false;
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 120);
   };
   _focusHandler = function(){
     if(!inCall) return;
-    requestAnimationFrame(function(){
-      _windowFocused = true;
-      clearTimeout(_awayBroadcastTimer);
-      _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 100);
-    });
+    _windowFocused = true;
+    clearTimeout(_awayBroadcastTimer);
+    _awayBroadcastTimer = setTimeout(function(){ _broadcastEngagement(true); }, 120);
   };
 
-  /* Interaction handlers — reset the idle timer */
-  function _resetActivity(){
-    _lastInteraction = Date.now();
-  }
+  function _resetActivity(){ _lastInteraction = Date.now(); }
   _mousemoveHandler  = _resetActivity;
   _mousedownHandler  = _resetActivity;
   _keydownHandler    = _resetActivity;
@@ -9033,26 +9734,32 @@ function startActivityDetection(){
   document.addEventListener('scroll',     _scrollHandler, {passive: true, capture: true});
   document.addEventListener('click',      _clickHandler, {passive: true});
 
-  /* Start audio monitor & real-time face detection on student webcam */
   if(myStream) {
     _startAudioMonitor(myStream);
-    startFaceDetection();
+    if(camOn){
+      startFaceDetection();
+    } else {
+      _updateStudentTrackingPill();
+      _broadcastEngagement(true);
+    }
   }
 
-  /* Steady-state engagement heartbeat: 1 update per second (gentle on DataChannel) */
+  /* Steady-state telemetry heartbeat: once every 3s (low CPU & DataChannel overhead at 50 students) */
   if(_engagementTimer) clearInterval(_engagementTimer);
   _engagementTimer = setInterval(function(){
     if(!inCall) return;
     _broadcastEngagement(false);
-  }, 1000);
+  }, 3000);
 }
 
 var _idleInterval = null;
 function stopActivityDetection(){
   if(_idleInterval)    { clearInterval(_idleInterval);    _idleInterval    = null; }
   if(_engagementTimer) { clearInterval(_engagementTimer); _engagementTimer = null; }
+  if(_awayBroadcastTimer){ clearTimeout(_awayBroadcastTimer); _awayBroadcastTimer = null; }
+  if(_trailingBroadcastTimer){ clearTimeout(_trailingBroadcastTimer); _trailingBroadcastTimer = null; }
   _stopAudioMonitor();
-  stopFaceDetection();
+  stopFaceDetection(false);
   if(_visibilityHandler){ document.removeEventListener('visibilitychange', _visibilityHandler); _visibilityHandler = null; }
   if(_blurHandler)      { window.removeEventListener('blur',  _blurHandler);  _blurHandler  = null; }
   if(_focusHandler)     { window.removeEventListener('focus', _focusHandler); _focusHandler = null; }
@@ -9084,6 +9791,20 @@ function startConnMonitor(){
   };
   _onlineHandler  = function(){
     checkConn();
+    if(inCall && !_sessionEndHandled){
+      try {
+        if(peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+      } catch(e){}
+      if(IS_TEACHER && currentSessionId){
+        setTimeout(function(){ _teacherCallExistingStudents(currentSessionId); }, 600);
+      } else if(!IS_TEACHER && currentSessionId){
+        var hasTeacherTile = teacherPeerId && document.getElementById('tile_' + teacherPeerId);
+        if(!hasTeacherTile){
+          _isReconnectingTeacher = false;
+          _scheduleReconnectTeacher(currentSessionId, true);
+        }
+      }
+    }
   };
   window.addEventListener('offline', _offlineHandler);
   window.addEventListener('online',  _onlineHandler);
@@ -9095,13 +9816,14 @@ function startConnMonitor(){
     conn.addEventListener('change', _connChangeHandler);
   }
 
-  // Initial check after 1.5s, then responsive loop every 4s for real-time responsiveness
+  // Initial check after 2s, then adaptive loop (8s normal / 16s large class) to prevent ping storms at 50 students
   setTimeout(function(){
     checkConn();
     if(!_connInterval){
-      _connInterval = setInterval(checkConn, 4000);
+      var connDelay = (_rosterCount > 15 || Object.keys(peers).length > 15) ? 16000 : 8000;
+      _connInterval = setInterval(checkConn, connDelay);
     }
-  }, 1500);
+  }, 2000);
 }
 
 function stopConnMonitor(){
@@ -9483,16 +10205,43 @@ var _discoveryInterval     = null;
 
 function _startPeerHeartbeat(sessionId){
   clearInterval(_peerHeartbeatInterval);
+  var baseDelay = _rosterCount > 25 ? 12000 : (_rosterCount > 10 ? 8000 : 5000);
+  var jitteredDelay = baseDelay + Math.floor(Math.random() * 1400);
   _peerHeartbeatInterval = setInterval(function(){
     if(!inCall) return;
     $.post('live_handler.php', {
       action: 'peer_heartbeat',
       session_id: sessionId,
+      peer_id: MY_PEER_ID || '',
+      name: MY_NAME || '',
       is_video_on: camOn ? 1 : 0,
       is_audio_on: micOn ? 1 : 0,
       is_screen_on: (screenOn || (pptState && pptState.active)) ? 1 : 0
-    });
-  }, _webinarActive() ? 6000 : 4000); // webinar: 6s heartbeat so 50 clients do not hammer PHP
+    }, function(r){
+      if(!r || !inCall) return;
+      if(typeof r.attendee_count === 'number'){
+        _rosterCount = r.attendee_count;
+        var pcEl = document.getElementById('partCount');
+        if(pcEl && r.attendee_count > 0) pcEl.textContent = Math.max(r.attendee_count, Object.keys(peers).length + 1);
+      }
+      if(!IS_TEACHER && (r.status === 'ended' || r.status === 'none') && !_sessionEndHandled){
+        terminateStudentCall('The teacher has ended the online class.');
+        return;
+      }
+      if(!IS_TEACHER && r.teacher_peer_id && !_sessionEndHandled){
+        var hasTeacherConn = peers[r.teacher_peer_id] && document.getElementById('tile_' + r.teacher_peer_id);
+        if(!hasTeacherConn && !_isReconnectingTeacher && peer && !peer.destroyed && typeof _studentConnectToTeacherFn === 'function'){
+          teacherPeerId = r.teacher_peer_id;
+          _studentConnectToTeacherFn(r.teacher_peer_id);
+        }
+      }
+      if(r.presenter_peer_id){
+        _syncServerPresenter([{ peer_id: r.presenter_peer_id, name: r.presenter_name || 'Presenter', role: r.presenter_role || 'TEACHER', is_screen_on: 1 }]);
+      } else {
+        _syncServerPresenter([]);
+      }
+    }, 'json');
+  }, jitteredDelay);
 }
 
 /* ── Remote Peer Media State Synchronizer (DB Fallback) ── */
@@ -9526,9 +10275,10 @@ function _syncPeersMediaState(peersList){
   });
 }
 
-/* ── Server-backed Presenter Synchronization ── */
+/* ── Server-backed Presenter Synchronization (lightweight fallback; heartbeat already syncs presenter) ── */
 function _startPresenterPoll(sessionId){
   if(_presenterPollInterval) return;
+  var pollMs = (_webinarActive() || _rosterCount > 20) ? 18000 : 8000;
   _presenterPollInterval = setInterval(function(){
     if(!inCall || !sessionId){
       clearInterval(_presenterPollInterval);
@@ -9542,7 +10292,7 @@ function _startPresenterPoll(sessionId){
         _syncPeersMediaState(r.peers);
       }
     }, 'json');
-  }, (_webinarActive() || _rosterCount > 30) ? 6000 : 3500);
+  }, pollMs);
 }
 
 function _syncServerPresenter(peersList){
@@ -9735,58 +10485,70 @@ async function capBitrate(pc){
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   Estimated Engagement & Head Pose Engine (MediaPipe Face Mesh)
-   - Non-overlapping asynchronous scheduler (one inference at a time)
-   - Completely decoupled from WebRTC video pipeline (zero stream interruption)
-   - Adaptive 5–10 FPS frame pacing & busy frame skipping
-   - Auto-calibration, iris gaze tracking, and temporal smoothing
-   - Short state hysteresis and NO_FACE grace period (1.8s)
-   - Note: Provides an estimated engagement approximation based on visible head
-     pose and activity; not a definitive measurement of actual student attention.
+   Observable Head-Pose & Face Visibility Engine (MediaPipe Face Mesh)
+   - Singleton MediaPipe instance (never duplicated; cleanly released on end)
+   - Adaptive 1.6–4.2 FPS pacing (240–600ms) + complete pause on hidden tab
+   - Multi-landmark validation + 3-axis roll-compensated yaw/pitch/roll
+   - EMA angle smoothing + majority-vote temporal smoothing + hysteresis
+   - 8 observable states: Face Detected, No Face Detected, Looking Forward,
+     Looking Left, Looking Right, Looking Up, Looking Down, Tracking Unavailable
+   - Context-only observable indicator (never a punitive engagement grade)
    ══════════════════════════════════════════════════════════════════════════ */
+var _hwCores = (navigator && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : 4;
+var _isLowPowerDevice = (typeof IS_MOBILE !== 'undefined' && IS_MOBILE) || (_hwCores <= 4);
+
 var FACE_SETTINGS = {
-  minInterval: 80,           // ~12 FPS cap — stable on low-end student laptops
-  maxInterval: 250,          // 4 FPS floor
-  smoothingFrames: 7,        // Temporal smoothing sliding window length
-  yawThreshold: 0.18,        // Nose offset vs personal baseline (fraction of face width, roll-compensated)
-  pitchUpThreshold: 0.16,    // Upward head tilt vs baseline (fraction of face height)
-  pitchDownThreshold: 0.20,  // Downward head tilt vs baseline (laptop cameras sit above the face)
-  gazeXThreshold: 0.22,      // Iris offset vs baseline (fraction of eye width)
-  gazeDownThreshold: 0.18,   // Iris drop vs baseline (fraction of eye width)
-  eyesClosedRatio: 0.45,     // EAR below 45% of personal open-eye EAR = closed
-  eyesClosedMs: 1500,        // Closed longer than a blink
-  calibFrames: 15,           // Frames of the student looking at the class, used as their baseline
-  calibTimeoutMs: 10000,     // Fall back to defaults if the student never sits neutral
-  noFaceGracePeriodMs: 1800  // 1.8s grace period before classifying as NO_FACE
+  minInterval: _isLowPowerDevice ? 300 : 240, // ~3.3–4.2 FPS cap (dramatically lower CPU/GPU)
+  maxInterval: 650,                           // ~1.5 FPS floor under load
+  baseInterval: _isLowPowerDevice ? 360 : 300,
+  smoothingFrames: 5,                         // Sliding window majority vote
+  angleEmaAlpha: 0.35,                        // Exponential smoothing on yaw/pitch/roll
+  yawThreshold: 0.145,                        // Roll-compensated nose/cheek + z-depth yaw
+  yawZWeight: 0.32,                           // 3D z-differential blend weight
+  pitchUpThreshold: 0.125,                    // Upward pitch offset from baseline
+  pitchDownThreshold: 0.155,                  // Downward pitch offset (accounts for webcam above screen)
+  pitchZWeight: 0.25,                         // 3D z-differential pitch blend
+  rollMaxDeg: 35,                             // Extreme tilt returns Uncertain instead of false yaw
+  minFaceWidth: 0.055,                        // Reject tiny distant background faces
+  maxFaceWidth: 0.90,                         // Reject cropped extreme close-ups
+  calibFrames: 10,                            // Neutral frames for personal baseline
+  calibTimeoutMs: 8000,                       // Fallback timeout
+  noFaceGracePeriodMs: 2000,                  // 2.0s grace period for transient occlusion/movement
+  lowLightThreshold: 12,                      // Average luminance below this = too dark / covered
+  lowLightGraceMs: 1200                       // Sustained darkness before Tracking Unavailable
 };
 
-var FACE_DEFAULT_BASE = { x: 0.50, y: 0.52, gx: 0.50, gy: 0.0, ear: 0.28 };
+var FACE_DEFAULT_BASE = { yaw: 0.50, pitch: 0.52 };
 
-var faceMeshInstance       = null;
-var faceMeshReady          = false;
-var faceMeshLoading        = false;
-var _nativeFaceDetector    = null;
-var _faceHistory           = [];
-var _currentAttentionState = 'NO_FACE'; // NO_FACE until AI actively verifies a face
-var _pendingState          = 'NO_FACE';
-var _hysteresisCounter     = 0;
-var _noFaceStartTime       = null;
-var _faceScheduleTimer     = null;
-var _faceAdaptiveInterval  = 110;
-var _isFaceInferencing     = false;
-var _faceAspect            = 4 / 3;
-var _noFaceReasonHint      = null;
-var _eyesClosedSince       = null;
+var faceMeshInstance        = null;
+var faceMeshReady           = false;
+var faceMeshLoading         = false;
+var faceMeshInitPromise     = null;
+var _nativeFaceDetector     = null;
+var _faceDetectionActive    = false;
+var _faceHistory            = [];
+var _currentAttentionState  = 'TRACKING_UNAVAILABLE';
+var _pendingState           = 'TRACKING_UNAVAILABLE';
+var _hysteresisCounter      = 0;
+var _noFaceStartTime        = null;
+var _lowLightStartTime      = null;
+var _faceScheduleTimer      = null;
+var _faceAdaptiveInterval   = FACE_SETTINGS.baseInterval;
+var _isFaceInferencing      = false;
+var _faceAspect             = 4 / 3;
+var _unavailableReason      = 'Initializing';
+var _multipleFacesDetected  = false;
+var _emaYaw                 = null;
+var _emaPitch               = null;
+var _emaRollDeg             = 0;
+var _lastRawPose            = { yawOff: 0, pitchOff: 0, rollDeg: 0, faceCount: 0, lum: 255 };
 
-/* Per-student auto-calibration (neutral frames collected on join) */
-var _faceCalibFrames       = [];
-var _faceCalibrated        = false;
-var _faceCalibStart        = 0;
-var _baseNoseXRatio        = FACE_DEFAULT_BASE.x;
-var _baseNoseYRatio        = FACE_DEFAULT_BASE.y;
-var _baseGazeX             = FACE_DEFAULT_BASE.gx;
-var _baseGazeY             = FACE_DEFAULT_BASE.gy;
-var _baseEAR               = FACE_DEFAULT_BASE.ear;
+/* Per-student auto-calibration (neutral frames collected on start) */
+var _faceCalibFrames        = [];
+var _faceCalibrated         = false;
+var _faceCalibStart         = 0;
+var _baseNoseXRatio         = FACE_DEFAULT_BASE.yaw;
+var _baseNoseYRatio         = FACE_DEFAULT_BASE.pitch;
 
 /* Development-only Performance Diagnostics State */
 var _aiDiagnostics = {
@@ -9805,14 +10567,16 @@ var _aiDiagnostics = {
 };
 
 function initializeFaceMesh() {
-  if (faceMeshReady || faceMeshLoading) return Promise.resolve(faceMeshReady);
+  if (faceMeshReady && faceMeshInstance) return Promise.resolve(true);
+  if (faceMeshInitPromise) return faceMeshInitPromise;
   faceMeshLoading = true;
 
-  return new Promise(function(resolve) {
+  faceMeshInitPromise = new Promise(function(resolve) {
     try {
       if (typeof FaceMesh === 'undefined') {
         console.warn('[FaceMesh] Library unavailable; continuing without Face AI.');
         faceMeshLoading = false;
+        faceMeshInitPromise = null;
         resolve(false);
         return;
       }
@@ -9824,78 +10588,103 @@ function initializeFaceMesh() {
       });
 
       faceMeshInstance.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
+        maxNumFaces: 2,              // Detects multiple faces cleanly while tracking primary face
+        refineLandmarks: false,      // Disabled iris sub-mesh: ~45% faster inference, lower GPU/CPU load
+        minDetectionConfidence: 0.55,
+        minTrackingConfidence: 0.55
       });
 
       faceMeshInstance.onResults(processFaceResults);
       faceMeshReady = true;
       faceMeshLoading = false;
-      console.log('[FaceMesh] Hardware-accelerated GPU detector initialized.');
+      console.log('[FaceMesh] Singleton detector initialized (maxNumFaces=2, refineLandmarks=false).');
       resolve(true);
     } catch (e) {
       console.warn('[FaceMesh] Initialization failed:', e);
+      faceMeshInstance = null;
+      faceMeshReady = false;
       faceMeshLoading = false;
+      faceMeshInitPromise = null;
       resolve(false);
     }
   });
+  return faceMeshInitPromise;
 }
 
-/* Landmarks are normalised to the frame; scale x by the aspect ratio so angles and distances are isotropic,
-   then rotate around the eye midpoint to cancel head roll (tilting the head sideways). */
+/* Validate core facial landmarks & build roll-compensated isotropic coordinate frame */
+var FACE_REQUIRED_LM = [1, 168, 10, 152, 234, 454, 33, 133, 362, 263, 61, 291];
+
 function _faceGeometry(landmarks, aspect) {
-  var need = [1, 10, 152, 234, 454, 33, 133, 362, 263];
-  for (var n = 0; n < need.length; n++) { if (!landmarks[need[n]]) return null; }
+  if (!landmarks || landmarks.length < 468) return null;
+  for (var n = 0; n < FACE_REQUIRED_LM.length; n++) {
+    var pt = landmarks[FACE_REQUIRED_LM[n]];
+    if (!pt || !isFinite(pt.x) || !isFinite(pt.y)) return null;
+  }
   var a = aspect || 1;
   var eL = landmarks[33], eR = landmarks[263];
-  var roll = Math.atan2((eR.y - eL.y), (eR.x - eL.x) * a);
+  var dxEye = (eR.x - eL.x) * a;
+  var dyEye = (eR.y - eL.y);
+  var eyeDist = Math.hypot(dxEye, dyEye);
+  if (eyeDist < 0.015) return null;
+
+  // Normalize sign of dxEye so horizontally mirrored camera feeds compute true head tilt (not 180° roll)
+  var roll = (dxEye < 0) ? Math.atan2(-dyEye, -dxEye) : Math.atan2(dyEye, dxEye);
   var cx = ((eL.x + eR.x) / 2) * a, cy = (eL.y + eR.y) / 2;
   var cos = Math.cos(-roll), sin = Math.sin(-roll);
   var P = function(i) {
     var p = landmarks[i];
     if (!p) return null;
     var x = p.x * a - cx, y = p.y - cy;
-    return { x: x * cos - y * sin, y: x * sin + y * cos };
+    return { x: x * cos - y * sin, y: x * sin + y * cos, z: isFinite(p.z) ? p.z : 0 };
   };
-  return { P: P, roll: roll };
-}
-
-function _eyeOpenness(g) {
-  var d = function(i, j) { var p = g.P(i), q = g.P(j); return (p && q) ? Math.hypot(p.x - q.x, p.y - q.y) : 0; };
-  var lW = d(33, 133), rW = d(362, 263);
-  if (lW < 1e-4 || rW < 1e-4) return null;
-  var lE = (d(159, 145) + d(158, 153)) / (2 * lW);
-  var rE = (d(386, 374) + d(385, 380)) / (2 * rW);
-  return (lE + rE) / 2;
+  return { P: P, roll: roll, rollDeg: roll * (180 / Math.PI) };
 }
 
 function _faceMetrics(landmarks, aspect) {
-  if (!landmarks || landmarks.length < 468) return null;
   var g = _faceGeometry(landmarks, aspect);
   if (!g) return null;
-  var nose = g.P(1), fh = g.P(10), chin = g.P(152), cL = g.P(234), cR = g.P(454);
-  var faceW = cR.x - cL.x, faceH = chin.y - fh.y;
-  if (Math.abs(faceW) < 0.02 || faceH < 0.02) return null;
-  var m = {
-    faceW: Math.abs(faceW),
-    yaw: (nose.x - cL.x) / faceW,
-    pitch: (nose.y - fh.y) / faceH,
-    ear: _eyeOpenness(g),
-    gx: null,
-    gy: null
+  var nose = g.P(1), bridge = g.P(168), fh = g.P(10), chin = g.P(152), cL = g.P(234), cR = g.P(454);
+  var faceW = cR.x - cL.x;
+  var absW = Math.abs(faceW);
+  var faceH = chin.y - fh.y;
+  if (absW < FACE_SETTINGS.minFaceWidth || absW > FACE_SETTINGS.maxFaceWidth || faceH < FACE_SETTINGS.minFaceWidth || faceH > 0.98) {
+    return null;
+  }
+
+  // Mirror-invariant horizontal yaw ratio: 0 at right cheek (234), 1 at left cheek (454).
+  // Increases (>0.5) when subject turns head toward THEIR LEFT; decreases (<0.5) toward THEIR RIGHT.
+  var yaw2D = (nose.x - cL.x) / faceW;
+  var yawZ  = (cR.z - cL.z) / absW;
+  var combinedYaw = yaw2D + (yawZ * FACE_SETTINGS.yawZWeight);
+
+  // Pitch ratio using both nose tip and nose bridge relative to forehead-chin span + z-tilt
+  var noseRefY = (nose.y * 0.72) + (bridge.y * 0.28);
+  var pitch2D  = (noseRefY - fh.y) / faceH;
+  var pitchZ   = (chin.z - fh.z) / faceH;
+  var combinedPitch = pitch2D + (pitchZ * FACE_SETTINGS.pitchZWeight);
+
+  return {
+    faceW: absW,
+    faceH: faceH,
+    yaw: combinedYaw,
+    pitch: combinedPitch,
+    rollDeg: g.rollDeg
   };
-  if (landmarks.length >= 478) {
-    var e1a = g.P(33), e1b = g.P(133), e2a = g.P(362), e2b = g.P(263);
-    var i1 = g.P(468), i2 = g.P(473);
-    var w1 = e1b.x - e1a.x, w2 = e2b.x - e2a.x;
-    if (i1 && i2 && Math.abs(w1) > 1e-4 && Math.abs(w2) > 1e-4) {
-      m.gx = (((i1.x - e1a.x) / w1) + ((i2.x - e2a.x) / w2)) / 2;
-      m.gy = (((i1.y - (e1a.y + e1b.y) / 2) / Math.abs(w1)) + ((i2.y - (e2a.y + e2b.y) / 2) / Math.abs(w2))) / 2;
+}
+
+function _selectPrimaryFace(multiLandmarks) {
+  if (!multiLandmarks || multiLandmarks.length === 0) return null;
+  if (multiLandmarks.length === 1) return multiLandmarks[0];
+  var best = multiLandmarks[0];
+  var bestSpan = 0;
+  for (var i = 0; i < multiLandmarks.length; i++) {
+    var lm = multiLandmarks[i];
+    if (lm && lm[234] && lm[454]) {
+      var span = Math.abs(lm[454].x - lm[234].x);
+      if (span > bestSpan) { bestSpan = span; best = lm; }
     }
   }
-  return m;
+  return best;
 }
 
 function _median(arr) {
@@ -9905,80 +10694,79 @@ function _median(arr) {
 
 function _finishFaceCalibration() {
   var f = _faceCalibFrames;
-  if (f.length >= 5) {
+  if (f.length >= 4) {
     _baseNoseXRatio = _median(f.map(function(v){ return v.yaw; }));
     _baseNoseYRatio = _median(f.map(function(v){ return v.pitch; }));
-    var gxs = f.filter(function(v){ return v.gx !== null; });
-    if (gxs.length >= 3) {
-      _baseGazeX = _median(gxs.map(function(v){ return v.gx; }));
-      _baseGazeY = _median(gxs.map(function(v){ return v.gy; }));
-    }
-    var ears = f.filter(function(v){ return v.ear !== null; });
-    if (ears.length >= 3) _baseEAR = Math.max(0.12, _median(ears.map(function(v){ return v.ear; })));
   }
   _faceCalibrated = true;
-  console.log('[FaceMesh] Calibrated — yaw:', _baseNoseXRatio.toFixed(3), 'pitch:', _baseNoseYRatio.toFixed(3),
-              'gaze:', _baseGazeX.toFixed(3) + '/' + _baseGazeY.toFixed(3), 'EAR:', _baseEAR.toFixed(3), '(' + f.length + ' frames)');
+  _updateStudentTrackingPill();
+  console.log('[FaceMesh] Calibrated — yaw:', _baseNoseXRatio.toFixed(3), 'pitch:', _baseNoseYRatio.toFixed(3), '(' + f.length + ' frames)');
 }
 
 function calculateHeadPose(landmarks) {
   if (!landmarks || landmarks.length === 0) return 'NO_FACE';
   var m = _faceMetrics(landmarks, _faceAspect);
-  if (!m) return 'NO_FACE';
+  if (!m) return 'UNCERTAIN';
   var now = Date.now();
 
-  // ── Phase 1: Auto-calibration — classify against defaults (looser) until the personal baseline is ready ──
-  var loose = 1;
+  // Temporal EMA smoothing on yaw, pitch, and roll angles to suppress frame-to-frame jitter
+  var alpha = FACE_SETTINGS.angleEmaAlpha;
+  if (_emaYaw === null || _emaPitch === null) {
+    _emaYaw = m.yaw;
+    _emaPitch = m.pitch;
+    _emaRollDeg = m.rollDeg;
+  } else {
+    _emaYaw = _emaYaw + (m.yaw - _emaYaw) * alpha;
+    _emaPitch = _emaPitch + (m.pitch - _emaPitch) * alpha;
+    _emaRollDeg = _emaRollDeg + (m.rollDeg - _emaRollDeg) * alpha;
+  }
+
+  // Reject extreme head roll where yaw/pitch separation becomes unreliable
+  if (Math.abs(_emaRollDeg) > FACE_SETTINGS.rollMaxDeg) {
+    _lastRawPose.rollDeg = Math.round(_emaRollDeg);
+    return 'UNCERTAIN';
+  }
+
+  // Phase 1: Auto-calibration (looser threshold while gathering neutral baseline)
+  var loose = 1.0;
   if (!_faceCalibrated) {
     if (!_faceCalibStart) _faceCalibStart = now;
-    var eyesOpen = (m.ear === null) || m.ear > 0.12;
-    if (eyesOpen) {
-      _faceCalibFrames.push({ yaw: m.yaw, pitch: m.pitch, gx: m.gx, gy: m.gy, ear: m.ear });
-    }
+    _faceCalibFrames.push({ yaw: _emaYaw, pitch: _emaPitch });
     if (_faceCalibFrames.length >= FACE_SETTINGS.calibFrames || (now - _faceCalibStart) > FACE_SETTINGS.calibTimeoutMs) {
       _finishFaceCalibration();
     } else {
-      loose = 1.5;
+      loose = 1.35;
     }
   }
 
-  // ── Phase 2: Eyes closed (sustained, longer than a blink) ──
-  var eyesClosedNow = (m.ear !== null) && m.ear < _baseEAR * FACE_SETTINGS.eyesClosedRatio;
-  if (eyesClosedNow) {
-    if (!_eyesClosedSince) _eyesClosedSince = now;
-  } else {
-    _eyesClosedSince = null;
-  }
+  // Phase 2: 3-axis head orientation classification against personal baseline
+  var yawOff = _emaYaw - _baseNoseXRatio;
+  var pitchOff = _emaPitch - _baseNoseYRatio;
+  _lastRawPose.yawOff = Math.round(yawOff * 1000) / 1000;
+  _lastRawPose.pitchOff = Math.round(pitchOff * 1000) / 1000;
+  _lastRawPose.rollDeg = Math.round(_emaRollDeg);
 
-  // ── Phase 3: Head yaw / pitch vs personal baseline ──
-  var yawOff = m.yaw - _baseNoseXRatio;
-  var pitchOff = m.pitch - _baseNoseYRatio;
-  var state = 'ATTENTIVE';
-  if (Math.abs(yawOff) > FACE_SETTINGS.yawThreshold * loose) state = 'LOOKING_SIDEWAYS';
-  else if (pitchOff < -FACE_SETTINGS.pitchUpThreshold * loose) state = 'LOOKING_UP';
-  else if (pitchOff > FACE_SETTINGS.pitchDownThreshold * loose) state = 'LOOKING_DOWN';
+  var yawT = FACE_SETTINGS.yawThreshold * loose;
+  var pitchUpT = FACE_SETTINGS.pitchUpThreshold * loose;
+  var pitchDownT = FACE_SETTINGS.pitchDownThreshold * loose;
 
-  if (state === 'ATTENTIVE' && _eyesClosedSince && (now - _eyesClosedSince) >= FACE_SETTINGS.eyesClosedMs) {
-    return 'EYES_CLOSED';
-  }
+  var state = 'LOOKING_FORWARD';
+  var absYawNorm = Math.abs(yawOff) / yawT;
+  var absPitchNorm = (pitchOff < 0) ? (Math.abs(pitchOff) / pitchUpT) : (pitchOff / pitchDownT);
 
-  // ── Phase 4: Iris gaze — only while the eyes are clearly open (iris landmarks drift when lids drop) ──
-  var eyesClearlyOpen = (m.ear === null) || m.ear > _baseEAR * 0.7;
-  if (state === 'ATTENTIVE' && m.gx !== null && eyesClearlyOpen) {
-    if (Math.abs(m.gx - _baseGazeX) > FACE_SETTINGS.gazeXThreshold * loose) state = 'LOOKING_SIDEWAYS';
-    else if ((m.gy - _baseGazeY) > FACE_SETTINGS.gazeDownThreshold * loose) state = 'LOOKING_DOWN';
-  }
-
-  // ── Phase 5: Slow baseline drift so posture changes over a long class don't cause false flags ──
-  if (_faceCalibrated && state === 'ATTENTIVE' && !eyesClosedNow) {
-    var k = 0.004;
-    _baseNoseXRatio += (m.yaw - _baseNoseXRatio) * k;
-    _baseNoseYRatio += (m.pitch - _baseNoseYRatio) * k;
-    if (m.gx !== null && eyesClearlyOpen) {
-      _baseGazeX += (m.gx - _baseGazeX) * k;
-      _baseGazeY += (m.gy - _baseGazeY) * k;
+  if (absYawNorm > 1.0 || absPitchNorm > 1.0) {
+    if (absYawNorm >= absPitchNorm) {
+      state = (yawOff > 0) ? 'LOOKING_LEFT' : 'LOOKING_RIGHT';
+    } else {
+      state = (pitchOff < 0) ? 'LOOKING_UP' : 'LOOKING_DOWN';
     }
-    if (m.ear !== null && m.ear > _baseEAR * 0.8) _baseEAR += (m.ear - _baseEAR) * k;
+  }
+
+  // Phase 3: Gentle posture drift adaptation while looking forward
+  if (_faceCalibrated && state === 'LOOKING_FORWARD') {
+    var k = 0.008;
+    _baseNoseXRatio += (_emaYaw - _baseNoseXRatio) * k;
+    _baseNoseYRatio += (_emaPitch - _baseNoseYRatio) * k;
   }
 
   return state;
@@ -9988,21 +10776,21 @@ function _resetFaceBaseline() {
   _faceCalibFrames = [];
   _faceCalibrated  = false;
   _faceCalibStart  = 0;
-  _baseNoseXRatio  = FACE_DEFAULT_BASE.x;
-  _baseNoseYRatio  = FACE_DEFAULT_BASE.y;
-  _baseGazeX       = FACE_DEFAULT_BASE.gx;
-  _baseGazeY       = FACE_DEFAULT_BASE.gy;
-  _baseEAR         = FACE_DEFAULT_BASE.ear;
-  _eyesClosedSince = null;
+  _baseNoseXRatio  = FACE_DEFAULT_BASE.yaw;
+  _baseNoseYRatio  = FACE_DEFAULT_BASE.pitch;
+  _emaYaw          = null;
+  _emaPitch        = null;
+  _emaRollDeg      = 0;
 }
 
 function recalibrateFaceAI() {
   _resetFaceBaseline();
   _faceHistory = [];
   _hysteresisCounter = 0;
+  _updateStudentTrackingPill();
   console.log('[FaceMesh] Recalibration requested.');
   if (typeof showToast === 'function') {
-    showToast('Face AI recalibrated — look at the screen normally for 2 seconds.', 'blue');
+    showToast('Face tracking recalibrated — face your screen naturally for 2–3 seconds.', 'blue');
   }
 }
 window.recalibrateFaceAI = recalibrateFaceAI;
@@ -10012,106 +10800,93 @@ function smoothAttentionState(newState) {
   if (_faceHistory.length > FACE_SETTINGS.smoothingFrames) {
     _faceHistory.shift();
   }
-
   var counts = {};
   var maxCount = 0;
   var dominantState = newState;
-
-  _faceHistory.forEach(function(st) {
+  for (var i = 0; i < _faceHistory.length; i++) {
+    var st = _faceHistory[i];
     counts[st] = (counts[st] || 0) + 1;
     if (counts[st] > maxCount) {
       maxCount = counts[st];
       dominantState = st;
     }
-  });
-
+  }
   return dominantState;
 }
 
 function updateAttentionUI(state, reason) {
-  var prevDetected = _lastFaceDetected;
-  var prevReason   = _faceReason;
+  var prevState  = _currentAttentionState;
+  var prevReason = _unavailableReason;
 
-  if (state === 'ATTENTIVE') {
-    _lastFaceDetected = true;
-    _faceReason = '';
-  } else if (state === 'STATIC_PHOTO') {
-    // Landmarks are still a face. Keep tracking; only the reason changes.
-    _lastFaceDetected = true;
-    _faceReason = 'Static Photo Detected';
-  } else if (state === 'LOOKING_SIDEWAYS') {
-    _lastFaceDetected = true;
-    _faceReason = 'Looking Sideways';
-  } else if (state === 'LOOKING_UP') {
-    _lastFaceDetected = true;
-    _faceReason = 'Looking Up';
-  } else if (state === 'LOOKING_DOWN') {
-    _lastFaceDetected = true;
-    _faceReason = 'Looking Down';
-  } else if (state === 'EYES_CLOSED') {
-    _lastFaceDetected = true;
-    _faceReason = 'Eyes Closed';
-  } else {
+  if (state === 'TRACKING_UNAVAILABLE') {
     _lastFaceDetected = false;
-    _faceReason = reason || _noFaceReasonHint || 'No Face Detected';
+    _unavailableReason = reason || _unavailableReason || 'Tracking Unavailable';
+    _faceReason = _unavailableReason;
+  } else if (state === 'NO_FACE') {
+    _lastFaceDetected = false;
+    _unavailableReason = '';
+    _faceReason = 'No Face Detected';
+  } else if (state === 'UNCERTAIN') {
+    _lastFaceDetected = true;
+    _unavailableReason = '';
+    _faceReason = 'Uncertain';
+  } else {
+    _lastFaceDetected = true;
+    _unavailableReason = '';
+    var labelMap = {
+      LOOKING_FORWARD: 'Looking Forward',
+      LOOKING_LEFT:    'Looking Left',
+      LOOKING_RIGHT:   'Looking Right',
+      LOOKING_UP:      'Looking Up',
+      LOOKING_DOWN:    'Looking Down'
+    };
+    _faceReason = labelMap[state] || 'Looking Forward';
+    if (_stuTrackingStats.lastConfirmedDir && _stuTrackingStats.lastConfirmedDir !== state) {
+      _stuTrackingStats.directionChanges++;
+    }
+    _stuTrackingStats.lastConfirmedDir = state;
   }
 
-  // Only broadcast if detected state or reason changed to prevent DataChannel flooding
-  if (prevDetected !== _lastFaceDetected || prevReason !== _faceReason) {
+  _updateStudentTrackingPill();
+  if (prevState !== state || prevReason !== _unavailableReason) {
     _broadcastEngagement(true);
   }
 }
 
 function processFaceResults(results) {
+  var now = Date.now();
   var rawState = 'NO_FACE';
-  var hasLandmarks = (results && results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0);
+  var faces = (results && results.multiFaceLandmarks) ? results.multiFaceLandmarks : [];
+  _lastRawPose.faceCount = faces.length;
+  _multipleFacesDetected = (faces.length > 1);
 
-  if (hasLandmarks) {
-    var lm = results.multiFaceLandmarks[0];
-    _noFaceReasonHint = null;
-
-    // ── Liveness / Static Photo Detection (runs every frame with landmarks) ──
-    _updateLivenessDetection(lm);
-
-    // If static photo spoofing is detected, override all other pose signals
-    if (_staticPhotoDetected) {
-      rawState = 'STATIC_PHOTO';
-    } else {
-      rawState = calculateHeadPose(lm);
-    }
-    _noFaceStartTime = null; // Reset grace period on valid face detection
+  if (faces.length > 0) {
+    var primaryLm = _selectPrimaryFace(faces);
+    _noFaceStartTime = null;
+    _lowLightStartTime = null;
+    _stuTrackingStats.lastTrackingUpdate = now;
+    rawState = calculateHeadPose(primaryLm);
   } else {
-    // No face detected — reset liveness baseline
-    _prevLandmarkSample = null;
-    _eyesClosedSince = null;
-
-    // Apply grace period (1.8s) only if a face was previously actively detected
-    var now = Date.now();
-    if (!_noFaceStartTime) {
-      _noFaceStartTime = now;
-    }
+    if (!_noFaceStartTime) _noFaceStartTime = now;
     if (_lastFaceDetected && (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs)) {
-      // Retain previous state during brief occlusion/sip/blink
       rawState = _currentAttentionState;
     } else {
       rawState = 'NO_FACE';
-      _staticPhotoDetected = false;
+      _stuTrackingStats.lastTrackingUpdate = now;
     }
   }
 
   var smoothedState = smoothAttentionState(rawState);
 
-  // Short state hysteresis:
-  // Returning to ATTENTIVE requires 2 consecutive smoothed frames.
-  // Transitioning to inattentive requires 3 consecutive smoothed frames.
-  // STATIC_PHOTO transitions immediately; EYES_CLOSED is already time-gated so it needs 2.
+  // Multi-frame confirmation hysteresis to prevent rapid flickering
   if (smoothedState === _currentAttentionState) {
     _hysteresisCounter = 0;
     _pendingState = smoothedState;
+    _updateStudentTrackingPill();
   } else {
     if (smoothedState === _pendingState) {
       _hysteresisCounter++;
-      var threshold = (smoothedState === 'ATTENTIVE' || smoothedState === 'EYES_CLOSED') ? 2 : (smoothedState === 'STATIC_PHOTO' ? 1 : 3);
+      var threshold = (smoothedState === 'LOOKING_FORWARD') ? 2 : 3;
       if (_hysteresisCounter >= threshold) {
         _currentAttentionState = smoothedState;
         _hysteresisCounter = 0;
@@ -10124,15 +10899,12 @@ function processFaceResults(results) {
   }
 }
 
-/* ── Offscreen canvas for fast FaceMesh inference ─────────────────────────
-   Sending full 720p/1080p video directly to FaceMesh takes 100–180ms per frame.
-   Downscaling to ~480px (keeping the camera's aspect ratio so landmarks are not distorted)
-   keeps inference around 20–35ms while preserving iris detail. */
+/* ── Hardware-aware offscreen canvas for fast FaceMesh inference ── */
 var _faceOffscreenCanvas = null;
 var _faceOffscreenCtx    = null;
-var FACE_OFFSCREEN_MAX   = 480;
-var FACE_OFFSCREEN_W     = 480;
-var FACE_OFFSCREEN_H     = 360;
+var FACE_OFFSCREEN_MAX   = _isLowPowerDevice ? 320 : 384;
+var FACE_OFFSCREEN_W     = FACE_OFFSCREEN_MAX;
+var FACE_OFFSCREEN_H     = Math.round(FACE_OFFSCREEN_MAX * 0.75);
 var _faceLumCanvas       = null;
 var _faceLumCtx          = null;
 
@@ -10154,149 +10926,59 @@ function _getFaceOffscreen(videoEl) {
   return { canvas: _faceOffscreenCanvas, ctx: _faceOffscreenCtx };
 }
 
-/* Average brightness from a tiny 32×24 copy — cheap enough to run every frame */
+/* Average brightness from a tiny 24×18 sample for low-light / covered-lens guard */
 function _faceFrameLuminance(src) {
   if (!_faceLumCanvas) {
     _faceLumCanvas = document.createElement('canvas');
-    _faceLumCanvas.width = 32;
-    _faceLumCanvas.height = 24;
+    _faceLumCanvas.width = 24;
+    _faceLumCanvas.height = 18;
     _faceLumCtx = _faceLumCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
   }
-  _faceLumCtx.drawImage(src, 0, 0, 32, 24);
-  var d = _faceLumCtx.getImageData(0, 0, 32, 24).data;
+  _faceLumCtx.drawImage(src, 0, 0, 24, 18);
+  var d = _faceLumCtx.getImageData(0, 0, 24, 18).data;
   var total = 0;
   for (var p = 0; p < d.length; p += 4) total += d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
   return total / (d.length / 4);
 }
 
-/* ── EAR Blink & Landmark Variance for Liveness / Static Photo Detection ────
-   Real faces blink every 3–6s and show micro-movements (head and iris).
-   A static photograph shows neither over a 20s window. All conditions must hold before flagging. */
-var _earHistory           = [];
-var _landmarkVarHistory   = []; // stores face-normalised landmark variance samples over time
-var _lastBlinkTime        = Date.now();
-var _blinkCount           = 0;
-var _staticPhotoDetected  = false;
-var LIVENESS_WINDOW_MS    = 20000; // 20s window to observe blinks and micro-movements
-var EAR_BLINK_THRESHOLD   = 0.20;  // absolute fallback; personal threshold = 60% of open-eye EAR
-var VAR_STATIC_THRESHOLD  = 0.00025; // variance / faceWidth² below this = static image
-var _prevLandmarkSample   = null;
-var _livenessCheckTimer   = null;
-var _blinkArmed           = true;
-var LIVENESS_KEY_IDX      = [1, 10, 152, 234, 454, 33, 263, 61, 291, 468, 473];
-
-function _computeEAR(landmarks) {
-  if (!landmarks || landmarks.length < 400) return 1.0;
-  var g = _faceGeometry(landmarks, _faceAspect);
-  var e = g ? _eyeOpenness(g) : null;
-  return (e === null) ? 1.0 : e;
+/* ── Non-Overlapping Adaptive AI Inference Scheduler (Zero Background Loops When Tab Hidden) ── */
+function _pauseFaceDetectionForHiddenTab(){
+  if(_faceScheduleTimer){
+    clearTimeout(_faceScheduleTimer);
+    _faceScheduleTimer = null;
+  }
+  _faceHistory = [];
+  _updateStudentTrackingPill();
 }
 
-function _landmarkSample(landmarks) {
-  var a = _faceAspect || 1;
-  return LIVENESS_KEY_IDX.map(function(idx){ return landmarks[idx] ? { x: landmarks[idx].x * a, y: landmarks[idx].y } : null; });
+function _resumeFaceDetectionFromHiddenTab(){
+  if(!IS_TEACHER && inCall && camOn && _faceDetectionActive && !document.hidden){
+    _scheduleNextFaceInference(150);
+  }
+  _updateStudentTrackingPill();
 }
 
-function _computeLandmarkVariance(landmarks) {
-  if (!landmarks || landmarks.length < 20 || !_prevLandmarkSample) return 1.0;
-  var cur = _landmarkSample(landmarks);
-  var a = _faceAspect || 1;
-  var faceW = (landmarks[234] && landmarks[454]) ? Math.abs(landmarks[454].x - landmarks[234].x) * a : 0;
-  var totalVar = 0;
-  var count = 0;
-  for (var i = 0; i < cur.length; i++) {
-    if (!cur[i] || !_prevLandmarkSample[i]) continue;
-    var dx = cur[i].x - _prevLandmarkSample[i].x;
-    var dy = cur[i].y - _prevLandmarkSample[i].y;
-    totalVar += dx*dx + dy*dy;
-    count++;
-  }
-  _prevLandmarkSample = cur;
-  if (count === 0) return 1.0;
-  var v = totalVar / count;
-  return (faceW > 0.02) ? v / (faceW * faceW) : v;
-}
-
-function _updateLivenessDetection(landmarks) {
-  if (!landmarks) { _prevLandmarkSample = null; return; }
-
-  var now = Date.now();
-
-  // --- EAR Blink Detection (personal threshold with re-arm to avoid double counting) ---
-  var ear = _computeEAR(landmarks);
-  var closeT = Math.max(0.08, Math.min(EAR_BLINK_THRESHOLD, _baseEAR * 0.6));
-  var openT  = Math.max(closeT + 0.02, _baseEAR * 0.8);
-  _earHistory.push({ ear: ear, t: now });
-  _earHistory = _earHistory.filter(function(e){ return (now - e.t) < LIVENESS_WINDOW_MS; });
-  if (_blinkArmed && ear < closeT) {
-    _blinkArmed = false;
-    _blinkCount++;
-    _lastBlinkTime = now;
-    _staticPhotoDetected = false; // Real blink detected — immediately unflag static photo
-  } else if (!_blinkArmed && ear > openT) {
-    _blinkArmed = true;
-  }
-
-  // --- Landmark Variance ---
-  if (_prevLandmarkSample === null) {
-    _prevLandmarkSample = _landmarkSample(landmarks);
-    return;
-  }
-  var variance = _computeLandmarkVariance(landmarks);
-  _landmarkVarHistory.push({ v: variance, t: now });
-  _landmarkVarHistory = _landmarkVarHistory.filter(function(e){ return (now - e.t) < LIVENESS_WINDOW_MS; });
-
-  // Clear an existing flag as soon as clear movement returns (last ~2s)
-  if (_staticPhotoDetected) {
-    var recent = _landmarkVarHistory.filter(function(e){ return (now - e.t) < 2000; });
-    if (recent.length >= 5) {
-      var rv = 0;
-      for (var r = 0; r < recent.length; r++) rv += recent[r].v;
-      if ((rv / recent.length) > VAR_STATIC_THRESHOLD * 4) _staticPhotoDetected = false;
-    }
-  }
-
-  // --- Static Photo Decision: needs a full window of evidence ---
-  var span = _landmarkVarHistory.length ? (now - _landmarkVarHistory[0].t) : 0;
-  if (_landmarkVarHistory.length >= 40 && span >= LIVENESS_WINDOW_MS * 0.8) {
-    var avgVar = 0;
-    for (var j = 0; j < _landmarkVarHistory.length; j++) avgVar += _landmarkVarHistory[j].v;
-    avgVar /= _landmarkVarHistory.length;
-
-    var noRecentBlink = (now - _lastBlinkTime) > LIVENESS_WINDOW_MS;
-    var tooStatic     = avgVar < VAR_STATIC_THRESHOLD;
-
-    if (noRecentBlink && tooStatic) _staticPhotoDetected = true;
-  }
-}
-
-/* ── Non-Overlapping AI Inference Scheduler ──────────────────────────────── */
 function _scheduleNextFaceInference(delay) {
-  if (!inCall || !camOn || !faceMeshInstance) return;
+  if (!inCall || !camOn || !_faceDetectionActive || document.hidden) return;
+  if (!faceMeshInstance && typeof FaceDetector === 'undefined') return;
   if (_faceScheduleTimer) clearTimeout(_faceScheduleTimer);
-  _faceScheduleTimer = setTimeout(_runFaceInferenceTick, Math.max(10, delay));
+  _faceScheduleTimer = setTimeout(_runFaceInferenceTick, Math.max(80, delay));
 }
 
 async function _runFaceInferenceTick() {
   _faceScheduleTimer = null;
-  if (!inCall || !camOn || !faceMeshInstance) return;
+  if (!inCall || !camOn || !_faceDetectionActive || document.hidden) return;
 
-  if (!_tabVisible || !_windowFocused) {
-    _faceHistory = [];
-    _scheduleNextFaceInference(250);
-    return;
-  }
-
-  // Frame skipping: if previous inference is still running, do not overlap!
+  // Strict non-overlapping inference guard
   if (_isFaceInferencing) {
     _aiDiagnostics.skippedFrames++;
-    _scheduleNextFaceInference(40);
+    _scheduleNextFaceInference(120);
     return;
   }
 
   var activeVid = document.querySelector('#tile_local video');
   if (!activeVid || activeVid.paused || activeVid.ended || activeVid.readyState < 2 || !activeVid.videoWidth) {
-    _scheduleNextFaceInference(200);
+    _scheduleNextFaceInference(400);
     return;
   }
 
@@ -10307,40 +10989,46 @@ async function _runFaceInferenceTick() {
     var offscreen = _getFaceOffscreen(activeVid);
     offscreen.ctx.drawImage(activeVid, 0, 0, FACE_OFFSCREEN_W, FACE_OFFSCREEN_H);
 
-    // ── Real-time Dark Screen / Covered Lens Guard ──────────────────────
+    // Low-light / obstructed lens guard -> Tracking Unavailable (never punitive)
     var avgLum = 255;
     try { avgLum = _faceFrameLuminance(offscreen.canvas); } catch(eLum) {}
+    _lastRawPose.lum = Math.round(avgLum);
 
-    if (avgLum < 4) {
-      // Camera is dark or covered -> NO_FACE with the specific reason (grace + hysteresis still apply)
-      _noFaceReasonHint = 'No Face (Dark / Covered)';
-      processFaceResults({ multiFaceLandmarks: [] });
-      if (_currentAttentionState === 'NO_FACE' && _faceReason !== _noFaceReasonHint) {
-        updateAttentionUI('NO_FACE', _noFaceReasonHint);
+    if (avgLum < FACE_SETTINGS.lowLightThreshold) {
+      var nowLum = Date.now();
+      if (!_lowLightStartTime) _lowLightStartTime = nowLum;
+      if ((nowLum - _lowLightStartTime) >= FACE_SETTINGS.lowLightGraceMs) {
+        _currentAttentionState = 'TRACKING_UNAVAILABLE';
+        _faceHistory = [];
+        updateAttentionUI('TRACKING_UNAVAILABLE', 'Low Light / Obstructed');
       }
       return;
+    } else {
+      _lowLightStartTime = null;
     }
 
-    // ── Primary: MediaPipe FaceMesh GPU Inference ───────────────────────
+    // Primary: MediaPipe FaceMesh inference
     if (faceMeshInstance && faceMeshReady) {
       await faceMeshInstance.send({ image: offscreen.canvas });
     } else if (typeof FaceDetector !== 'undefined') {
-      // ── Secondary GPU Fallback: Native Browser FaceDetector ─────────────
+      // Secondary Fallback: Native Browser FaceDetector
       if (!_nativeFaceDetector) {
-        try { _nativeFaceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch(e){}
+        try { _nativeFaceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch(e){}
       }
       if (_nativeFaceDetector) {
         var detectedFaces = await _nativeFaceDetector.detect(offscreen.canvas);
+        _multipleFacesDetected = (detectedFaces && detectedFaces.length > 1);
         if (detectedFaces && detectedFaces.length > 0) {
           var box = detectedFaces[0].boundingBox;
           var faceAreaRatio = (box.width * box.height) / (FACE_OFFSCREEN_W * FACE_OFFSCREEN_H);
           var centerX = (box.x + box.width / 2) / FACE_OFFSCREEN_W;
-          if (faceAreaRatio >= 0.03 && centerX >= 0.20 && centerX <= 0.80) {
-            _currentAttentionState = 'ATTENTIVE';
-            updateAttentionUI('ATTENTIVE');
-          } else if (faceAreaRatio >= 0.03) {
-            _currentAttentionState = 'LOOKING_SIDEWAYS';
-            updateAttentionUI('LOOKING_SIDEWAYS');
+          _stuTrackingStats.lastTrackingUpdate = Date.now();
+          if (faceAreaRatio >= 0.025 && centerX >= 0.25 && centerX <= 0.75) {
+            _currentAttentionState = 'LOOKING_FORWARD';
+            updateAttentionUI('LOOKING_FORWARD');
+          } else if (faceAreaRatio >= 0.025) {
+            _currentAttentionState = (centerX > 0.5) ? 'LOOKING_LEFT' : 'LOOKING_RIGHT';
+            updateAttentionUI(_currentAttentionState);
           } else {
             _currentAttentionState = 'NO_FACE';
             updateAttentionUI('NO_FACE');
@@ -10353,11 +11041,12 @@ async function _runFaceInferenceTick() {
     }
   } catch (e) {
     console.warn('[FaceMesh inference error]', e);
+    _currentAttentionState = 'TRACKING_UNAVAILABLE';
+    updateAttentionUI('TRACKING_UNAVAILABLE', 'Inference Error');
   } finally {
     var duration = performance.now() - startTime;
     _isFaceInferencing = false;
 
-    // Record diagnostics
     if (_aiDiagnostics) {
       _aiDiagnostics.lastInferenceMs = Math.round(duration * 10) / 10;
       _aiDiagnostics.completedInferences++;
@@ -10369,48 +11058,62 @@ async function _runFaceInferenceTick() {
       _aiDiagnostics.avgInferenceMs = Math.round((sum / _aiDiagnostics.inferenceTimes.length) * 10) / 10;
     }
 
-    // Adaptive Frame Pacing (4–12 FPS)
-    if (duration > 60) {
-      _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 15);
-    } else if (duration < 35) {
-      _faceAdaptiveInterval = Math.max(FACE_SETTINGS.minInterval, _faceAdaptiveInterval - 10);
+    // Adaptive Frame Pacing (1.5–4.2 FPS; gently pace down in 25+ student sessions instead of disabling)
+    var effectiveFloor = (_rosterCount > 25) ? Math.max(FACE_SETTINGS.minInterval, 420) : FACE_SETTINGS.minInterval;
+    if (duration > 55) {
+      _faceAdaptiveInterval = Math.min(FACE_SETTINGS.maxInterval, _faceAdaptiveInterval + 40);
+    } else if (duration < 28) {
+      _faceAdaptiveInterval = Math.max(effectiveFloor, _faceAdaptiveInterval - 20);
+    } else if (_faceAdaptiveInterval < effectiveFloor) {
+      _faceAdaptiveInterval = effectiveFloor;
     }
 
-    var remainingDelay = Math.max(15, Math.round(_faceAdaptiveInterval - duration));
+    var remainingDelay = Math.max(120, Math.round(_faceAdaptiveInterval - duration));
     _scheduleNextFaceInference(remainingDelay);
   }
 }
 
 async function startFaceDetection(videoEl) {
-  if (IS_TEACHER) return;
-  if (_webinarActive() && _rosterCount > 25) return;
-  stopFaceDetection();
+  if (IS_TEACHER || !inCall) return;
+  if (!camOn) {
+    _updateStudentTrackingPill();
+    _broadcastEngagement(true);
+    return;
+  }
+  // Prevent duplicate start loops if already actively running
+  if (_faceDetectionActive && (_faceScheduleTimer || _isFaceInferencing)) return;
 
-  _lastFaceDetected = false;
+  stopFaceDetection(false);
+  _faceDetectionActive   = true;
+  _lastFaceDetected      = false;
   _currentAttentionState = 'NO_FACE';
-  _faceReason = 'Scanning for Face...';
-  _broadcastEngagement(true);
+  _unavailableReason     = '';
+  _faceReason            = 'Calibrating...';
+  _updateStudentTrackingPill();
 
   var ready = await initializeFaceMesh();
+  if (!inCall || !camOn || !_faceDetectionActive) return;
+
   if (!ready && typeof FaceDetector === 'undefined') {
-    // Both primary (MediaPipe) and fallback (native FaceDetector) are unavailable.
-    // Show a one-time notice so the teacher knows this student's engagement won't be AI-tracked.
-    _faceReason = 'Face AI Unavailable';
-    _broadcastEngagement(true);
-    // Show student-side notice (once per session)
+    _faceDetectionActive   = false;
+    _currentAttentionState = 'TRACKING_UNAVAILABLE';
+    _unavailableReason     = 'Face AI Library Unavailable';
+    updateAttentionUI('TRACKING_UNAVAILABLE', _unavailableReason);
     if (!window._faceAiUnavailableNotified) {
       window._faceAiUnavailableNotified = true;
-      showToast('📷 Face AI unavailable — engagement tracking inactive for this session.', 'blue');
+      showToast('📷 Face tracking unavailable in this browser; class continues normally.', 'blue');
     }
-    console.warn('[FaceMesh] Face AI unavailable; call continuing normally.');
     return;
   }
 
-  _faceAdaptiveInterval = 110; // Start at ~9 FPS
-  _scheduleNextFaceInference(60);
+  _faceAdaptiveInterval = (_rosterCount > 25) ? 450 : FACE_SETTINGS.baseInterval;
+  if (!document.hidden) {
+    _scheduleNextFaceInference(150);
+  }
 }
 
-function stopFaceDetection() {
+function stopFaceDetection(releaseResources) {
+  _faceDetectionActive = false;
   if (_faceScheduleTimer) {
     clearTimeout(_faceScheduleTimer);
     _faceScheduleTimer = null;
@@ -10419,27 +11122,35 @@ function stopFaceDetection() {
   _faceHistory           = [];
   _resetFaceBaseline();
   _noFaceStartTime       = null;
-  _noFaceReasonHint      = null;
+  _lowLightStartTime     = null;
+  _multipleFacesDetected = false;
   _hysteresisCounter     = 0;
-  _currentAttentionState = 'NO_FACE';
-  _pendingState          = 'NO_FACE';
+  _currentAttentionState = 'TRACKING_UNAVAILABLE';
+  _pendingState          = 'TRACKING_UNAVAILABLE';
   _lastFaceDetected      = false;
-  _faceReason            = 'No Face Detected';
-  // Reset liveness / static photo detection state
-  _earHistory           = [];
-  _landmarkVarHistory   = [];
-  _lastBlinkTime        = Date.now();
-  _blinkCount           = 0;
-  _blinkArmed           = true;
-  _staticPhotoDetected  = false;
-  _prevLandmarkSample   = null;
+  _unavailableReason     = camOn ? 'Paused' : 'Camera Off';
+  _faceReason            = _unavailableReason;
+
+  // Release MediaPipe WebGL/WASM and offscreen canvas buffers when session ends
+  if (releaseResources) {
+    if (faceMeshInstance) {
+      try { if (typeof faceMeshInstance.close === 'function') faceMeshInstance.close(); } catch(e){}
+      faceMeshInstance = null;
+    }
+    faceMeshReady       = false;
+    faceMeshLoading     = false;
+    faceMeshInitPromise = null;
+    _nativeFaceDetector = null;
+    if (_faceOffscreenCanvas) { _faceOffscreenCanvas.width = 0; _faceOffscreenCanvas.height = 0; _faceOffscreenCanvas = null; _faceOffscreenCtx = null; }
+    if (_faceLumCanvas)       { _faceLumCanvas.width = 0; _faceLumCanvas.height = 0; _faceLumCanvas = null; _faceLumCtx = null; }
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    Development-Only Performance Diagnostics (HUD)
-   - Real-time AI Inference Latency, FPS, and Skipped Frames
+   - Real-time AI Inference Latency, FPS, Pose Angles, and Skipped Frames
    - Participant count, active PeerJS connections, and WebRTC ICE states
-   - Engagement broadcast transmission frequency
+   - Telemetry broadcast transmission frequency
    - Toggleable via Shift+D or window.toggleDevDiagnostics()
    ══════════════════════════════════════════════════════════════════════════ */
 var _diagInterval = null;
@@ -10465,17 +11176,14 @@ function toggleDevDiagnostics(forceState) {
 }
 window.toggleDevDiagnostics = toggleDevDiagnostics;
 
-// Toggle shortcut: Shift + D
 window.addEventListener('keydown', function(e) {
   if (e.shiftKey && (e.key === 'D' || e.key === 'd')) {
-    // Only toggle if not actively typing in an input or textarea
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     e.preventDefault();
     toggleDevDiagnostics();
   }
 });
 
-// Auto-open if ?diag=1 or ?dev=1 is in URL
 if (window.location.search.indexOf('diag=1') !== -1 || window.location.search.indexOf('dev=1') !== -1) {
   setTimeout(function(){ toggleDevDiagnostics(true); }, 500);
 }
@@ -10487,7 +11195,6 @@ function _updateDevDiagnostics() {
   var now = Date.now();
   var secDelta = Math.max(1, (now - _aiDiagnostics.lastBroadcastCheck) / 1000);
 
-  // Calculate actual FPS and broadcast rate
   _aiDiagnostics.fps = Math.round((_aiDiagnostics.completedSinceLastTick / secDelta) * 10) / 10;
   _aiDiagnostics.completedSinceLastTick = 0;
 
@@ -10496,14 +11203,12 @@ function _updateDevDiagnostics() {
   _aiDiagnostics.lastBroadcastCountSnapshot = _aiDiagnostics.broadcastCount;
   _aiDiagnostics.lastBroadcastCheck = now;
 
-  // Active peers & WebRTC connection states
   var peerKeys = Object.keys(peers);
   var peerDetails = [];
   peerKeys.forEach(function(pid) {
     var c = peers[pid];
     var pc = c ? c.peerConnection : null;
     var iceState = pc ? pc.iceConnectionState : 'closed';
-    var sigState = pc ? pc.signalingState : 'closed';
     peerDetails.push(pid.substring(0, 8) + ' (' + iceState + ')');
   });
 
@@ -10511,15 +11216,15 @@ function _updateDevDiagnostics() {
     return dataChannels[k] && dataChannels[k].readyState === 'open';
   }).length;
 
-  var latClass = _aiDiagnostics.avgInferenceMs < 50 ? 'good' : (_aiDiagnostics.avgInferenceMs < 90 ? 'warn' : 'bad');
-  var fpsClass = _aiDiagnostics.fps >= 6 ? 'good' : (_aiDiagnostics.fps >= 4 ? 'warn' : 'bad');
+  var latClass = _aiDiagnostics.avgInferenceMs < 55 ? 'good' : (_aiDiagnostics.avgInferenceMs < 95 ? 'warn' : 'bad');
+  var fpsClass = _aiDiagnostics.fps >= 1.5 ? 'good' : (_aiDiagnostics.fps > 0 ? 'warn' : 'bad');
   var skipClass = _aiDiagnostics.skippedFrames === 0 ? 'good' : 'warn';
 
   var aiStatus = IS_TEACHER
     ? '<span class="diag-val">N/A (Teacher)</span>'
-    : (camOn && inCall
-        ? '<span class="diag-val good">Active (' + (1000 / _faceAdaptiveInterval).toFixed(0) + ' FPS target)</span>'
-        : '<span class="diag-val warn">Paused (' + (!inCall ? 'Not in call' : 'Cam Off') + ')</span>');
+    : (camOn && inCall && _faceDetectionActive && !document.hidden
+        ? '<span class="diag-val good">Active (' + (1000 / _faceAdaptiveInterval).toFixed(1) + ' FPS target)</span>'
+        : '<span class="diag-val warn">Paused (' + (!inCall ? 'Not in call' : (!camOn ? 'Cam Off' : (document.hidden ? 'Tab Hidden' : 'Idle'))) + ')</span>');
 
   var calibStatus = _faceCalibrated
     ? '<span class="diag-val good">Yes (' + _baseNoseXRatio.toFixed(2) + ', ' + _baseNoseYRatio.toFixed(2) + ')</span>'
@@ -10528,37 +11233,30 @@ function _updateDevDiagnostics() {
   var graceActive = (_noFaceStartTime && (now - _noFaceStartTime < FACE_SETTINGS.noFaceGracePeriodMs));
 
   var html = '';
-  // Section 1: AI Engine
   html += '<div class="diag-sec-title">Face AI Engine (MediaPipe)</div>';
   html += '<div class="diag-row"><span class="diag-lbl">Status:</span>' + aiStatus + '</div>';
   if (!IS_TEACHER) {
     html += '<div class="diag-row"><span class="diag-lbl">Inference Latency:</span><span class="diag-val ' + latClass + '">' + _aiDiagnostics.lastInferenceMs + ' ms (avg ' + _aiDiagnostics.avgInferenceMs + ' ms)</span></div>';
-    html += '<div class="diag-row"><span class="diag-lbl">Inference FPS:</span><span class="diag-val ' + fpsClass + '">' + _aiDiagnostics.fps + ' FPS</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Inference Rate:</span><span class="diag-val ' + fpsClass + '">' + _aiDiagnostics.fps + ' FPS (' + FACE_OFFSCREEN_W + 'x' + FACE_OFFSCREEN_H + ')</span></div>';
     html += '<div class="diag-row"><span class="diag-lbl">Skipped Frames:</span><span class="diag-val ' + skipClass + '">' + _aiDiagnostics.skippedFrames + '</span></div>';
     html += '<div class="diag-row"><span class="diag-lbl">Calibrated Baseline:</span>' + calibStatus + '</div>';
-    html += '<div class="diag-row"><span class="diag-lbl">Attention State:</span><span class="diag-val">' + escHtml(_currentAttentionState) + (graceActive ? ' <em style="color:#f59e0b;">(Grace)</em>' : '') + '</span></div>';
-    if (_faceReason) {
-      html += '<div class="diag-row"><span class="diag-lbl">State Reason:</span><span class="diag-val warn">' + escHtml(_faceReason) + '</span></div>';
-    }
+    html += '<div class="diag-row"><span class="diag-lbl">Pose (Y/P/R):</span><span class="diag-val">' + _lastRawPose.yawOff + ' / ' + _lastRawPose.pitchOff + ' / ' + _lastRawPose.rollDeg + '° (L:' + _lastRawPose.lum + ')</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Observable State:</span><span class="diag-val">' + escHtml(_currentAttentionState) + (graceActive ? ' <em style="color:#f59e0b;">(Grace)</em>' : '') + (_multipleFacesDetected ? ' <em style="color:#c084fc;">(2+ Faces)</em>' : '') + '</span></div>';
   }
 
   html += '<div class="diag-sep"></div>';
-
-  // Section 2: Engagement & DataChannel
-  html += '<div class="diag-sec-title">Engagement DataChannel</div>';
-  html += '<div class="diag-row"><span class="diag-lbl">Broadcast Rate:</span><span class="diag-val ' + (_aiDiagnostics.broadcastRate <= 2 ? 'good' : 'warn') + '">' + _aiDiagnostics.broadcastRate + ' msgs/sec</span></div>';
+  html += '<div class="diag-sec-title">Monitoring Telemetry</div>';
+  html += '<div class="diag-row"><span class="diag-lbl">Broadcast Rate:</span><span class="diag-val ' + (_aiDiagnostics.broadcastRate <= 1.5 ? 'good' : 'warn') + '">' + _aiDiagnostics.broadcastRate + ' msgs/sec</span></div>';
   html += '<div class="diag-row"><span class="diag-lbl">Total Broadcasts:</span><span class="diag-val">' + _aiDiagnostics.broadcastCount + '</span></div>';
   if (!IS_TEACHER) {
-    html += '<div class="diag-row"><span class="diag-lbl">Est. Score (Local):</span><span class="diag-val ' + (_engagementScore >= 75 ? 'good' : (_engagementScore >= 40 ? 'warn' : 'bad')) + '">' + _engagementScore + '% (' + (_lastBroadcastState.level || 'focused') + ')</span></div>';
+    html += '<div class="diag-row"><span class="diag-lbl">Tracking Avail:</span><span class="diag-val">' + Math.round(_stuTrackingStats.trackingAvailableSec) + 's (' + _stuTrackingStats.directionChanges + ' changes)</span></div>';
   } else {
-    var trackedCount = Object.keys(_studentInteractions).length;
-    html += '<div class="diag-row"><span class="diag-lbl">Tracked Students:</span><span class="diag-val">' + trackedCount + '</span></div>';
+    var trackedCount = Object.keys(_studentMonitorByCode).filter(function(k){ return _studentMonitorByCode[k].connectionStatus === 'connected'; }).length;
+    html += '<div class="diag-row"><span class="diag-lbl">Connected Students:</span><span class="diag-val">' + trackedCount + ' / ' + Object.keys(_studentMonitorByCode).length + '</span></div>';
   }
 
   html += '<div class="diag-sep"></div>';
-
-  // Section 3: WebRTC & Topology
-  html += '<div class="diag-sec-title">WebRTC &amp; Mesh Status</div>';
+  html += '<div class="diag-sec-title">WebRTC &amp; Topology (' + LIVE_MODE + ')</div>';
   html += '<div class="diag-row"><span class="diag-lbl">Local Peer ID:</span><span class="diag-val" style="font-size:9.5px;">' + escHtml((MY_PEER_ID || (peer ? peer.id : 'None')).substring(0, 16)) + '</span></div>';
   html += '<div class="diag-row"><span class="diag-lbl">Active Peers:</span><span class="diag-val">' + peerKeys.length + ' connected</span></div>';
   html += '<div class="diag-row"><span class="diag-lbl">Open DataChannels:</span><span class="diag-val ' + (openDataChannels > 0 ? 'good' : 'warn') + '">' + openDataChannels + '</span></div>';

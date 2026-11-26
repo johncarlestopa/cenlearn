@@ -57,10 +57,50 @@ $classesQ = $conn->query("
 $classes = [];
 if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
 
-// Active selected class
-$selected_class_id = intval($_GET['class_id'] ?? ($classes[0]['id'] ?? 0));
-$active_term = $_GET['term'] ?? 'midterm';
-if(!in_array($active_term, ['midterm','final'])) $active_term = 'midterm';
+// Active selected class (remembered per teacher so saving or revisiting Attendance stays on the chosen class)
+$attUserKey     = strtoupper(trim($user['user_code'] ?? ''));
+$attClassCookie = 'cenlearn_att_cls_' . substr(md5($attUserKey), 0, 12);
+$attTermCookie  = 'cenlearn_att_trm_' . substr(md5($attUserKey), 0, 12);
+$validClassIds  = [];
+foreach($classes as $c){
+    $validClassIds[(int)$c['id']] = true;
+}
+
+$requestedClassId = isset($_GET['class_id']) ? intval($_GET['class_id']) : 0;
+$sessionClassId   = intval($_SESSION['cenlearn_att_last_class'][$attUserKey] ?? 0);
+$cookieClassId    = intval($_COOKIE[$attClassCookie] ?? 0);
+
+if ($requestedClassId > 0 && isset($validClassIds[$requestedClassId])) {
+    $selected_class_id = $requestedClassId;
+} elseif ($sessionClassId > 0 && isset($validClassIds[$sessionClassId])) {
+    $selected_class_id = $sessionClassId;
+} elseif ($cookieClassId > 0 && isset($validClassIds[$cookieClassId])) {
+    $selected_class_id = $cookieClassId;
+} else {
+    $selected_class_id = intval($classes[0]['id'] ?? 0);
+}
+
+$requestedTerm = isset($_GET['term']) ? trim((string)$_GET['term']) : '';
+if (in_array($requestedTerm, ['midterm', 'final'], true)) {
+    $active_term = $requestedTerm;
+    if (function_exists('cenlearn_set_class_term') && $selected_class_id > 0) {
+        cenlearn_set_class_term($conn, $selected_class_id, $active_term, $attUserKey);
+    }
+} else {
+    $active_term = (function_exists('cenlearn_get_class_term') && $selected_class_id > 0)
+        ? cenlearn_get_class_term($conn, $selected_class_id)
+        : 'midterm';
+}
+
+if ($selected_class_id > 0 && $attUserKey !== '') {
+    $_SESSION['cenlearn_att_last_class'][$attUserKey] = $selected_class_id;
+    $_SESSION['cenlearn_att_last_term'][$attUserKey]  = $active_term;
+    if (!headers_sent()) {
+        $attCookieOpts = ['expires' => time() + (86400 * 30), 'path' => '/', 'samesite' => 'Lax'];
+        @setcookie($attClassCookie, (string)$selected_class_id, $attCookieOpts);
+        @setcookie($attTermCookie, $active_term, $attCookieOpts);
+    }
+}
 
 $currentClass = null;
 foreach($classes as $c){
@@ -273,6 +313,9 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .page-hero-inner { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
     .page-hero h2 { font-size: 16px; font-weight: 800; color: #fff; margin: 0 0 2px; }
     .page-hero p { font-size: 11px; color: rgba(255,255,255,.8); margin: 0; }
+    .page-hero .ph-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .page-hero .ph-meta-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.3; }
+    .page-hero .ph-meta-pill i { opacity: .88; font-size: 11px; }
 
     /* Formal Executive Class Banner (Compact & Auto-fit) */
     .formal-class-banner {
@@ -290,7 +333,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     }
     .fcb-main-info {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
       flex: 1 1 280px;
       min-width: 0;
@@ -354,6 +397,11 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       align-items: center;
       gap: 5px;
       flex-wrap: wrap;
+    }
+    .fcb-action-row {
+      margin-top: 7px;
+      display: flex;
+      align-items: center;
     }
     .fcb-tag {
       display: inline-flex;
@@ -529,6 +577,18 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
       .calendar-card { padding: 10px !important; border-radius: 10px !important; }
       .cal-day-cell { min-height: 52px !important; padding: 4px !important; }
       .cal-day-num { font-size: 11px !important; }
+    }
+
+    /* Slightly larger controls for dual phone, tablet, laptop, and desktop (mobile <= 540px untouched) */
+    @media(min-width: 541px) {
+      .fcb-controls-group { gap: 8px !important; }
+      .fcb-controls-group .fcb-term-toggle { height: 38px !important; padding: 3px 6px !important; border-radius: 9px !important; gap: 7px !important; }
+      .fcb-controls-group .fcb-term-lbl { font-size: 12.5px !important; padding-left: 4px !important; gap: 5px !important; }
+      .fcb-controls-group .term-toggle-pills { height: 30px !important; padding: 2px !important; border-radius: 7px !important; }
+      .fcb-controls-group .term-pill-btn { height: 100% !important; padding: 0 12px !important; font-size: 12.5px !important; border-radius: 5px !important; display: inline-flex; align-items: center; justify-content: center; }
+      .fcb-controls-group .view-switcher { height: 38px !important; padding: 3px !important; border-radius: 9px !important; gap: 3px !important; }
+      .fcb-controls-group .view-tab-btn { padding: 0 13px !important; font-size: 12.5px !important; border-radius: 6px !important; gap: 6px !important; }
+      .fcb-controls-group .btn-outline { height: 38px !important; padding: 0 14px !important; font-size: 12.5px !important; border-radius: 9px !important; gap: 6px !important; }
     }
 
     /* Calendar Grid Component */
@@ -712,10 +772,11 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     .status-radio-item { 
       display: inline-flex; 
       align-items: center; 
+      justify-content: center;
       gap: 5px; 
-      padding: 4px 10px; 
+      padding: 5px 10px; 
       border-radius: 7px; 
-      font-size: 11px; 
+      font-size: 13px; 
       font-weight: 700; 
       cursor: pointer; 
       user-select: none; 
@@ -729,12 +790,16 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
     
     .status-radio-item.opt-present { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
     .status-radio-item.opt-present input[type=radio] { accent-color: #166534; }
+    .status-radio-item.opt-present:has(input:checked) { background: #dcfce7; border-color: #16a34a; box-shadow: 0 0 0 1px rgba(22,163,74,.25); }
     .status-radio-item.opt-late { color: #b45309; border-color: #fde68a; background: #fffbeb; }
     .status-radio-item.opt-late input[type=radio] { accent-color: #b45309; }
+    .status-radio-item.opt-late:has(input:checked) { background: #fef3c7; border-color: #d97706; box-shadow: 0 0 0 1px rgba(217,119,6,.25); }
     .status-radio-item.opt-absent { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
     .status-radio-item.opt-absent input[type=radio] { accent-color: #b91c1c; }
+    .status-radio-item.opt-absent:has(input:checked) { background: #fee2e2; border-color: #dc2626; box-shadow: 0 0 0 1px rgba(220,38,38,.25); }
     .status-radio-item.opt-excused { color: #0369a1; border-color: #bae6fd; background: #f0f9ff; }
     .status-radio-item.opt-excused input[type=radio] { accent-color: #0369a1; }
+    .status-radio-item.opt-excused:has(input:checked) { background: #e0f2fe; border-color: #0284c7; box-shadow: 0 0 0 1px rgba(2,132,199,.25); }
     
     .status-radio-item:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
 
@@ -818,11 +883,69 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
   <div class="td-content">
 
     <!-- Page Hero -->
+    <?php
+      $heroTitle    = $currentClass ? trim((string)($currentClass['class_name'] ?? '')) : '';
+      $heroSubjCode = $currentClass ? cenlearn_get_exact_subject_code($currentClass) : '';
+      $heroCourse   = $currentClass ? trim((string)($currentClass['program_code'] ?? '')) : '';
+      $heroYr       = $currentClass ? trim((string)($currentClass['year_level'] ?? '')) : '';
+      $heroSec      = $currentClass ? trim((string)($currentClass['section'] ?? '')) : '';
+      $heroYrSec    = ($heroYr !== '' ? ('Year ' . $heroYr) : '') . ($heroSec !== '' ? (' - Sec ' . $heroSec) : '');
+      $heroRoom     = $currentClass ? trim((string)($currentClass['schedule_room'] ?? '')) : '';
+      $heroSchedStr = '';
+      if ($currentClass) {
+          $schedData = json_decode((string)($currentClass['schedule_json'] ?? ''), true);
+          if (is_array($schedData)) {
+              $slotParts = [];
+              foreach ($schedData as $slot) {
+                  if (is_array($slot) && (!empty($slot['day']) || !empty($slot['start']))) {
+                      $dStr = trim((string)($slot['day'] ?? ''));
+                      $tStart = trim((string)($slot['start'] ?? ''));
+                      $tEnd   = trim((string)($slot['end'] ?? ''));
+                      $tRange = ($tStart !== '' && $tEnd !== '') ? ($tStart . '-' . $tEnd) : ($tStart ?: $tEnd);
+                      $slotParts[] = trim($dStr . ' ' . $tRange);
+                  }
+              }
+              if (!empty($slotParts)) {
+                  $heroSchedStr = implode(' / ', $slotParts);
+              } else {
+                  $ayVal  = trim((string)($schedData['academic_year'] ?? ($currentClass['school_year'] ?? '')));
+                  $semMap = ['1' => 'First Semester', '2' => 'Second Semester', '3' => 'Summer'];
+                  $semVal = $semMap[(string)($schedData['semester'] ?? '')] ?? '';
+                  $termBits = [];
+                  if ($ayVal !== '')  $termBits[] = 'A.Y. ' . $ayVal;
+                  if ($semVal !== '') $termBits[] = $semVal;
+                  $heroSchedStr = implode(' • ', $termBits);
+              }
+          } elseif (!empty($currentClass['school_year'])) {
+              $heroSchedStr = 'A.Y. ' . trim((string)$currentClass['school_year']);
+          }
+          if ($heroRoom !== '') {
+              $heroSchedStr = ($heroSchedStr !== '' ? ($heroSchedStr . ' • ') : '') . 'Room ' . $heroRoom;
+          }
+      }
+    ?>
     <div class="page-hero">
       <div class="page-hero-inner">
         <div>
-          <h2><i class="fa fa-calendar-check-o" style="margin-right:8px;opacity:.9;"></i>Class Attendance Tracking & Calendar</h2>
-          <p>Click on any date in the calendar below to set the date and record or view class attendance.</p>
+          <h2><i class="fa fa-calendar-check-o" style="margin-right:8px;opacity:.9;"></i><?php echo htmlspecialchars($heroTitle !== '' ? $heroTitle : 'Class Attendance Tracking & Calendar'); ?></h2>
+          <?php if ($currentClass): ?>
+            <div class="ph-meta-row">
+              <?php if ($heroSchedStr !== ''): ?>
+                <span class="ph-meta-pill"><i class="fa fa-calendar"></i> Schedule: <?php echo htmlspecialchars($heroSchedStr); ?></span>
+              <?php endif; ?>
+              <?php if ($heroSubjCode !== ''): ?>
+                <span class="ph-meta-pill"><i class="fa fa-tag"></i> <?php echo htmlspecialchars($heroSubjCode); ?></span>
+              <?php endif; ?>
+              <?php if ($heroCourse !== ''): ?>
+                <span class="ph-meta-pill"><i class="fa fa-graduation-cap"></i> Course: <?php echo htmlspecialchars($heroCourse); ?></span>
+              <?php endif; ?>
+              <?php if ($heroYrSec !== ''): ?>
+                <span class="ph-meta-pill"><i class="fa fa-users"></i> <?php echo htmlspecialchars($heroYrSec); ?></span>
+              <?php endif; ?>
+            </div>
+          <?php else: ?>
+            <p>Select a class below to view its schedule, course, year &amp; section, and record attendance.</p>
+          <?php endif; ?>
         </div>
       </div>
     </div>
@@ -836,13 +959,10 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
         <div class="fcb-text-wrap">
           <div class="fcb-title-row">
             <h3 class="fcb-class-title"><?php echo htmlspecialchars($currentClass['class_name'] ?? 'Select Class'); ?></h3>
-            <button type="button" class="fcb-change-btn" onclick="openClassPickerModal()" title="Choose another class">
-              <i class="fa fa-exchange"></i> Select / Change Class
-            </button>
           </div>
           <div class="fcb-meta-tags">
             <?php if($currentClass): ?>
-              <span class="fcb-tag fcb-tag-code" title="Subject Code"><i class="fa fa-barcode"></i> <?php echo htmlspecialchars(cenlearn_get_exact_subject_code($currentClass)); ?></span>
+              <span class="fcb-tag fcb-tag-code" title="Subject Code" style="display:none;"><i class="fa fa-barcode"></i> <?php echo htmlspecialchars(cenlearn_get_exact_subject_code($currentClass)); ?></span>
               <?php if(!empty($currentClass['program_code'])): ?>
                 <span class="fcb-tag fcb-tag-prog" title="Program"><i class="fa fa-graduation-cap"></i> <?php echo htmlspecialchars($currentClass['program_code']); ?></span>
               <?php endif; ?>
@@ -857,6 +977,11 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
             <?php else: ?>
               <span class="fcb-tag fcb-tag-muted">No active class selected</span>
             <?php endif; ?>
+          </div>
+          <div class="fcb-action-row">
+            <button type="button" class="fcb-change-btn" onclick="openClassPickerModal()" title="Choose another class">
+              <i class="fa fa-exchange"></i> Select / Change Class
+            </button>
           </div>
         </div>
       </div>
@@ -1116,21 +1241,21 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
                 </td>
                 <td style="text-align:center;">
                   <div class="status-radio-group">
-                    <label class="status-radio-item opt-present">
+                    <label class="status-radio-item opt-present" title="Present (2 pts)" aria-label="Present (2 pts)">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="present">
-                      <span>Present (2 pts)</span>
+                      <i class="fa fa-check" aria-hidden="true"></i>
                     </label>
-                    <label class="status-radio-item opt-late">
+                    <label class="status-radio-item opt-late" title="Late (1 pt)" aria-label="Late (1 pt)">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="late">
-                      <span>Late (1 pt)</span>
+                      <i class="fa fa-clock-o" aria-hidden="true"></i>
                     </label>
-                    <label class="status-radio-item opt-absent">
+                    <label class="status-radio-item opt-absent" title="Absent (0 pts)" aria-label="Absent (0 pts)">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="absent">
-                      <span>Absent (0 pts)</span>
+                      <i class="fa fa-times" aria-hidden="true"></i>
                     </label>
-                    <label class="status-radio-item opt-excused">
+                    <label class="status-radio-item opt-excused" title="Excused (2 pts)" aria-label="Excused (2 pts)">
                       <input type="radio" name="roster_status_<?php echo $st['user_code']; ?>" value="excused">
-                      <span>Excused (2 pts)</span>
+                      <i class="fa fa-shield" aria-hidden="true"></i>
                     </label>
                   </div>
                 </td>
@@ -1274,11 +1399,30 @@ function escapeHtml(text) {
 }
 
 function switchTerm(term) {
-  window.location.href = '?class_id=' + CLASS_ID + '&term=' + term;
+  if (term === ACTIVE_TERM) return;
+  var targetUrl = '?class_id=' + CLASS_ID + '&term=' + term;
+  var isFinal = (term === 'final');
+  var title = isFinal ? 'Proceed to Final Term?' : 'Back to Midterm Term?';
+  var msg = isFinal
+    ? 'Do you want to proceed to the Final Term for this class?\n\nClass Record, Attendance, Online Class, Quizzes, and Assignments for this class will follow the Final Term.'
+    : 'Do you want to go back to the Midterm Term for this class?\n\nClass Record, Attendance, Online Class, Quizzes, and Assignments for this class will return to Midterm Term.';
+  if (window.CenDialog && typeof window.CenDialog.confirm === 'function') {
+    window.CenDialog.confirm(msg, function() {
+      window.location.href = targetUrl;
+    }, null, {
+      title: title,
+      type: isFinal ? 'info' : 'warning',
+      confirmText: isFinal ? 'Yes, Proceed to Final' : 'Yes, Back to Midterm',
+      cancelText: 'Cancel',
+      confirmIcon: isFinal ? 'fa-arrow-right' : 'fa-undo'
+    });
+  } else if (window.confirm(msg)) {
+    window.location.href = targetUrl;
+  }
 }
 
 function selectClassAndReload(cid) {
-  window.location.href = '?class_id=' + cid + '&term=' + ACTIVE_TERM;
+  window.location.href = '?class_id=' + cid;
 }
 
 function openClassPickerModal() {
@@ -1693,7 +1837,7 @@ function submitAttendanceSession(){
     document.getElementById('btnSubmitAttendance').disabled = false;
     if(r.success){
       closeModal('takeAttModal');
-      location.reload();
+      window.location.replace('?class_id=' + CLASS_ID + '&term=' + encodeURIComponent(term || ACTIVE_TERM));
     } else {
       document.getElementById('attModalAlert').textContent = r.msg || 'Failed to save attendance.';
       document.getElementById('attModalAlert').style.display = 'block';
@@ -1808,7 +1952,7 @@ function deleteSession(sessionId) {
     class_id: CLASS_ID,
     session_id: sessionId
   }, function(r){
-    if(r.success) location.reload();
+    if(r.success) window.location.replace('?class_id=' + CLASS_ID + '&term=' + encodeURIComponent(ACTIVE_TERM));
     else alert(r.msg || 'Failed to delete session');
   }, 'json').fail(function(){
     alert('Network or server error while deleting session.');

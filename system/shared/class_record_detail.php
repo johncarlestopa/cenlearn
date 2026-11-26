@@ -258,8 +258,22 @@ if ($casList) {
     }
 }
 
-$term = $_GET['term'] ?? 'midterm';
-if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
+$reqTerm = isset($_GET['term']) ? trim((string)$_GET['term']) : '';
+if (in_array($reqTerm, ['midterm', 'final'], true)) {
+    $term = $reqTerm;
+    if (!$isReadOnly && function_exists('cenlearn_set_class_term')) {
+        cenlearn_set_class_term($conn, $class_id, $term, (string)($user['user_code'] ?? ''));
+    }
+} elseif ($reqTerm === 'general') {
+    $term = 'general';
+} else {
+    $term = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $class_id)
+        : 'midterm';
+}
+$syncedWorkingTerm = ($term === 'general')
+    ? (function_exists('cenlearn_get_class_term') ? cenlearn_get_class_term($conn, $class_id) : 'midterm')
+    : $term;
 
 if ($term === 'general') {
     $pubCountQ = $conn->query("SELECT COUNT(*) AS c FROM published_grades WHERE class_id=$class_id");
@@ -1014,7 +1028,7 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div style="min-width:0;">
         <h3><?php echo htmlspecialchars($class['class_name']); ?> &mdash; <?php echo ($term === 'general' ? 'Student Grades' : 'Class Record'); ?><?php if($isReadOnly): ?> <span style="font-size:12px;font-weight:600;color:#64748b;">(Read-Only)</span><?php endif; ?></h3>
         <?php $cleanSubj = trim(preg_replace('/\s+/', ' ', (string)($class['subject'] ?? ''))); ?>
-        <p><?php echo htmlspecialchars($cleanSubj ?: ($class['class_code'] ?? '')); ?><?php if($class['section']): ?> &bull; Sec <?php echo htmlspecialchars($class['section']); ?><?php endif; ?> &bull; <?php echo count($studentRows); ?> students</p>
+        <p style="display:none;"><?php echo htmlspecialchars($cleanSubj ?: ($class['class_code'] ?? '')); ?><?php if($class['section']): ?> &bull; Sec <?php echo htmlspecialchars($class['section']); ?><?php endif; ?> &bull; <?php echo count($studentRows); ?> students</p>
       </div>
     </div>
     <div class="cr-topbar-actions" style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -1041,8 +1055,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <!-- Term Toggle Row -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
         <div style="display:flex;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:4px;">
-          <a href="?id=<?php echo $class_id; ?>&term=midterm<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
-          <a href="?id=<?php echo $class_id; ?>&term=final<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
+          <a href="?id=<?php echo $class_id; ?>&term=midterm<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" onclick="return confirmSwitchClassTerm(event, 'midterm', this.href)" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
+          <a href="?id=<?php echo $class_id; ?>&term=final<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" onclick="return confirmSwitchClassTerm(event, 'final', this.href)" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
           <a href="?id=<?php echo $class_id; ?>&term=general<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='general'?'active':''; ?>" style="<?php echo $term==='general'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-graduation-cap"></i> General Grades</a>
         </div>
         <div style="font-size:12px;color:#64748b;font-weight:600;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;">
@@ -2141,8 +2155,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <div style="margin-bottom: 14px;">
         <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">Term</label>
         <select id="addF2FTerm" class="form-control" style="border-radius:8px;font-size:13px;">
-          <option value="midterm" <?php echo $term==='midterm'?'selected':''; ?>>Midterm</option>
-          <option value="final" <?php echo $term==='final'?'selected':''; ?>>Final Term</option>
+          <option value="midterm" <?php echo $syncedWorkingTerm==='midterm'?'selected':''; ?>>Midterm</option>
+          <option value="final" <?php echo $syncedWorkingTerm==='final'?'selected':''; ?>>Final Term</option>
         </select>
       </div>
       <div style="margin-bottom: 14px;">
@@ -3183,7 +3197,37 @@ function exportCSV(tableId, filename) {
 }
 
 var ACTIVE_TERM = '<?php echo $term; ?>';
+var SAVED_WORKING_TERM = '<?php echo $syncedWorkingTerm; ?>';
+var IS_READONLY_VIEW = <?php echo $isReadOnly ? 'true' : 'false'; ?>;
 var IS_PUBLISHED = <?php echo $isGradesPublished ? 'true' : 'false'; ?>;
+
+function confirmSwitchClassTerm(e, targetTerm, targetUrl) {
+  if (ACTIVE_TERM === targetTerm) {
+    if (e) e.preventDefault();
+    return false;
+  }
+  if (IS_READONLY_VIEW || SAVED_WORKING_TERM === targetTerm) {
+    return true;
+  }
+  if (e) e.preventDefault();
+  var isFinal = (targetTerm === 'final');
+  showModernConfirm({
+    type: isFinal ? 'publish' : 'hide',
+    icon: isFinal ? 'fa-arrow-circle-right' : 'fa-undo',
+    title: isFinal ? 'Proceed to Final Term?' : 'Back to Midterm Term?',
+    desc: isFinal
+      ? 'Do you want to proceed to the <strong>Final Term</strong> for this class? Attendance, Online Class, Quizzes, and Assignments for this class will follow the Final Term.'
+      : 'Do you want to go back to the <strong>Midterm Term</strong> for this class? Attendance, Online Class, Quizzes, and Assignments for this class will return to Midterm Term.',
+    confirmText: isFinal ? 'Yes, Proceed to Final' : 'Yes, Back to Midterm',
+    cancelText: 'Cancel',
+    confirmClass: isFinal ? 'dialog-btn-confirm-publish' : 'dialog-btn-confirm-hide',
+    confirmIcon: isFinal ? 'fa-check' : 'fa-undo',
+    onConfirm: function() {
+      window.location.href = targetUrl;
+    }
+  });
+  return false;
+}
 
 var _dialogCallback = null;
 

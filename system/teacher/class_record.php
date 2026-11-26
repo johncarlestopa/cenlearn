@@ -1055,12 +1055,12 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
           <span class="badge-num"><?php echo $totalDeptClasses; ?></span>
         </button>
         <?php endif; ?>
-        <button class="tab-btn-modern" onclick="switchTab('tab-archived', this)">
+        <button class="tab-btn-modern" onclick="switchTab('tab-archived', this)" style="display:none;">
           <i class="fa fa-history"></i> <?php echo $isDeptHead ? 'My Past Records' : 'Past Records History'; ?>
           <span class="badge-num"><?php echo count($myArchivedRows); ?></span>
         </button>
         <?php if($isDeptHead): ?>
-        <button class="tab-btn-modern" onclick="switchTab('tab-dept-archived', this)">
+        <button class="tab-btn-modern" onclick="switchTab('tab-dept-archived', this)" style="display:none;">
           <i class="fa fa-history"></i> Dept Past Records History
           <span class="badge-num"><?php echo count($deptArchivedRows); ?></span>
         </button>
@@ -1167,6 +1167,15 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
                         <i class="fa fa-check-circle"></i> <?php echo $colCount; ?> graded column<?php echo $colCount!==1?'s':''; ?>
                       </span>
                       <?php endif; ?>
+
+                      <?php
+                        $savedClassTerm = function_exists('cenlearn_get_class_term') ? cenlearn_get_class_term($conn, $cid) : 'midterm';
+                        $isFinalTerm = ($savedClassTerm === 'final');
+                      ?>
+                      <span class="meta-v-divider"></span>
+                      <span style="background:<?php echo $isFinalTerm ? '#fef3c7' : '#ecfdf5'; ?>;color:<?php echo $isFinalTerm ? '#92400e' : '#047857'; ?>;border:1px solid <?php echo $isFinalTerm ? '#fde68a' : '#a7f3d0'; ?>;font-size:12px;font-weight:700;padding:5px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
+                        <i class="fa fa-clock-o"></i> <?php echo ucfirst($savedClassTerm); ?> Term
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1321,6 +1330,15 @@ $deptArchivedByYear = $isDeptHead ? cenlearn_group_classes_by_year($deptArchived
                         <i class="fa fa-check-circle"></i> <?php echo $colCount; ?> graded column<?php echo $colCount!==1?'s':''; ?>
                       </span>
                       <?php endif; ?>
+
+                      <?php
+                        $savedClassTerm = function_exists('cenlearn_get_class_term') ? cenlearn_get_class_term($conn, $cid) : 'midterm';
+                        $isFinalTerm = ($savedClassTerm === 'final');
+                      ?>
+                      <span class="meta-v-divider"></span>
+                      <span style="background:<?php echo $isFinalTerm ? '#fef3c7' : '#ecfdf5'; ?>;color:<?php echo $isFinalTerm ? '#92400e' : '#047857'; ?>;border:1px solid <?php echo $isFinalTerm ? '#fde68a' : '#a7f3d0'; ?>;font-size:12px;font-weight:700;padding:5px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
+                        <i class="fa fa-clock-o"></i> <?php echo ucfirst($savedClassTerm); ?> Term
+                      </span>
                     </div>
                   </div>
                 </div>

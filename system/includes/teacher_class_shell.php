@@ -17,8 +17,8 @@ if ($isReadOnlyMode) {
         'materials'   => ['class_view?id=' . $class_id . '&tab=materials',   'fa-book',          'Materials'],
         'classwork'   => ['class_view?id=' . $class_id . '&tab=classwork',   'fa-file-text-o',   'Classwork'],
         'online'      => ['class_view?id=' . $class_id . '&tab=online',      'fa-video-camera',  'Online Class'],
-        'performance' => ['class_view?id=' . $class_id . '&tab=performance', 'fa-line-chart',    'Performance &amp; Analytics'],
         'record'      => ['class_record_detail?id=' . $class_id,             'fa-table',         'Subject Class Record'],
+        'performance' => ['class_view?id=' . $class_id . '&tab=performance', 'fa-line-chart',    'Performance &amp; Analytics'],
     ];
 }
 ?>
@@ -81,6 +81,8 @@ if ($isReadOnlyMode) {
         <?php if (!empty($class['year_level'])): ?><span class="cv-meta-pill"><i class="fa fa-calendar"></i>Year <?php echo htmlspecialchars($class['year_level']); ?></span><?php endif; ?>
         <?php if (!empty($class['program_code'])): ?><span class="cv-meta-pill"><i class="fa fa-university"></i><?php echo htmlspecialchars($class['program_code']); ?></span><?php endif; ?>
         <?php if ($tchTeacher !== ''): ?><span class="cv-meta-pill"><i class="fa fa-user"></i><?php echo htmlspecialchars($tchTeacher); ?></span><?php endif; ?>
+        <?php $tchSavedTerm = (isset($conn) && function_exists('cenlearn_get_class_term')) ? cenlearn_get_class_term($conn, (int)$class_id) : 'midterm'; ?>
+        <span class="cv-meta-pill"><i class="fa fa-clock-o"></i><?php echo ucfirst($tchSavedTerm); ?> Term</span>
       </div>
     </div>
   </div>

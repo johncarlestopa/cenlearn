@@ -43,6 +43,9 @@ if($classesQ){
 // Filters
 $classFilter  = intval($_GET['class_id'] ?? 0);
 $termFilter   = trim($_GET['term'] ?? '');
+$activeSyncTerm = function_exists('cenlearn_get_active_term')
+    ? cenlearn_get_active_term($conn, (string)($user['user_code'] ?? ''))
+    : 'midterm';
 $statusFilter = isset($_GET['status']) && $_GET['status'] !== '' ? intval($_GET['status']) : -1;
 
 if($isDeptHead && $deptEsc !== ''){
@@ -774,11 +777,11 @@ $overallAvgPct = $assignmentsWithSubmissions > 0 ? round($sumAvgPct / $assignmen
               <input type="number" class="form-control-custom" id="asPoints" value="100" min="1" required style="font-weight:700; color:#0f172a;">
             </div>
 
-            <div class="form-group mb-3">
+            <div class="form-group mb-3" style="display:none;">
               <label style="font-weight:700; font-size:12px; color:#1e293b;">Grading Term <span class="text-danger">*</span></label>
               <select class="form-control-custom" id="asTerm" required>
-                <option value="midterm">Midterm Term</option>
-                <option value="final">Final Term</option>
+                <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>Midterm Term</option>
+                <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>Final Term</option>
                 <option value="none">Practice (No Gradebook)</option>
               </select>
             </div>

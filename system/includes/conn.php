@@ -168,6 +168,18 @@ if (!isset($conn)) {
     @$conn->query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
 }
 
+// Enforce Super Admin feature maintenance toggles for direct PHP endpoint access
+if (php_sapi_name() !== 'cli' && isset($conn) && $conn && !empty($_SESSION['user']['user_group'])) {
+    $_maintScript = strtolower(basename($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    if (
+        in_array($_maintScript, ['live_class.php', 'live_handler.php', 'quizzes.php', 'quiz_creator.php', 'quiz_handler.php', 'meeting_room.php'], true)
+        || ($_maintScript === 'class_view.php' && strtolower(trim((string)($_GET['tab'] ?? ''))) === 'online')
+    ) {
+        require_once __DIR__ . '/maintenance.php';
+        cenlearn_enforce_route_maintenance($conn, pathinfo($_maintScript, PATHINFO_FILENAME), strtoupper($_SESSION['user']['user_group']));
+    }
+}
+
 // ── Global Helper for dynamic base URL resolution across web & clean routing ──
 if (!function_exists('cenlearn_base_url')) {
     function cenlearn_base_url() {

@@ -877,7 +877,7 @@ $iconInfo = $fileIcons[$ext] ?? [
         }
         .pptx-outline-img-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
             gap: 16px;
             margin-top: 20px;
         }

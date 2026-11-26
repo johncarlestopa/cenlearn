@@ -86,6 +86,9 @@ $programs  = $qPrograms->fetch_assoc()['c'];
       <li class="nav-item active">
         <a href="students"><i class="fa fa-graduation-cap"></i> Student Management</a>
       </li>
+      <li class="nav-item">
+        <a href="maintenance"><i class="fa fa-wrench"></i> Maintenance</a>
+      </li>
     </ul>
   </nav>
   <div class="sb-footer">

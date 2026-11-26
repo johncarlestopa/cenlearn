@@ -471,9 +471,14 @@ if (isset($_GET['api'])) {
         $code = $conn->real_escape_string(trim($_GET['meeting_code'] ?? ''));
         $where = "";
         if ($code) {
+            $chkUserAtt = $conn->query("SELECT 1 FROM teacher_meeting_attendance WHERE meeting_code = '$code' AND UPPER(TRIM(user_code)) = UPPER(TRIM('$tc')) LIMIT 1");
+            if (!$chkUserAtt || $chkUserAtt->num_rows === 0) {
+                echo json_encode(['success' => false, 'msg' => 'You can only view attendance records for meetings you attended.', 'attendance' => []]);
+                exit;
+            }
             $where = "WHERE a.meeting_code = '$code'";
-        } elseif (!$isDeptHead && $userRole !== 'SUPERADMIN' && $userRole !== 'ADMIN') {
-            $where = "WHERE (a.user_code = '$tc' OR m.host_teacher_code = '$tc')";
+        } else {
+            $where = "WHERE EXISTS (SELECT 1 FROM teacher_meeting_attendance ua WHERE ua.meeting_code = a.meeting_code AND UPPER(TRIM(ua.user_code)) = UPPER(TRIM('$tc')))";
         }
 
         $res = $conn->query("
@@ -649,7 +654,16 @@ $pastQ = $conn->query("SELECT * FROM teacher_meetings WHERE status='ended' ORDER
 if ($pastQ) while ($m = $pastQ->fetch_assoc()) $recentMeetings[] = $m;
 
 // ── Query Meeting Attendance Records Summary for Lobby Hub ──
+$myAttendedCodes = [];
+$myAttQ = $conn->query("SELECT DISTINCT meeting_code FROM teacher_meeting_attendance WHERE UPPER(TRIM(user_code)) = UPPER(TRIM('$tc'))");
+if ($myAttQ) {
+    while ($ar = $myAttQ->fetch_assoc()) {
+        $myAttendedCodes[$ar['meeting_code']] = true;
+    }
+}
+
 $meetingAttendanceSummary = [];
+$meetingSummaryWhere = "WHERE EXISTS (SELECT 1 FROM teacher_meeting_attendance ua WHERE ua.meeting_code = m.meeting_code AND UPPER(TRIM(ua.user_code)) = UPPER(TRIM('$tc')))";
 $meetingSummaryQ = $conn->query("
     SELECT m.meeting_code, 
            COALESCE(NULLIF(m.title, ''), CONCAT('Meeting ', m.meeting_code)) AS title,
@@ -658,6 +672,7 @@ $meetingSummaryQ = $conn->query("
            GROUP_CONCAT(DISTINCT a.name ORDER BY a.joined_at SEPARATOR ', ') AS attendee_names
     FROM teacher_meetings m
     LEFT JOIN teacher_meeting_attendance a ON m.meeting_code = a.meeting_code
+    $meetingSummaryWhere
     GROUP BY m.id
     ORDER BY m.created_at DESC
     LIMIT 30
@@ -4717,10 +4732,6 @@ if ($meetingSummaryQ) {
       <p><?php echo $isStudent ? 'Start an instant video meeting with classmates, practice presentations, hold study groups, or join scheduled sessions with zero AI surveillance.' : 'Host instant video meetings with fellow educators, hold department planning sessions, or collaborate on curriculum without student interruptions.'; ?></p>
       
       <div class="fm-hero-actions">
-        <button type="button" class="btn-fm-primary" onclick="startInstantMeeting()">
-          <i class="fa fa-bolt"></i> Start Instant Meeting
-        </button>
-
         <?php if($hasMyScheduled): ?>
         <button type="button" class="btn-fm-outline" onclick="alertAlreadyScheduled()" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;" title="You already have an active scheduled meeting. You must delete or end it before scheduling a new one.">
           <i class="fa fa-calendar-check-o"></i> You Have a Scheduled Meeting
@@ -4748,7 +4759,7 @@ if ($meetingSummaryQ) {
       <div class="fm-empty">
         <i class="fa fa-video-camera"></i>
         <h4>No Active Faculty Meetings Right Now</h4>
-        <p>Click "Start Instant Meeting" above to start an instant collaboration session with your colleagues.</p>
+        <p>Click "Instant Meeting" in the top bar or "Schedule Faculty Meeting" above to start a collaboration session with your colleagues.</p>
       </div>
     <?php else: ?>
       <div class="fm-card-grid">
@@ -4786,9 +4797,11 @@ if ($meetingSummaryQ) {
             <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
               <i class="fa fa-link"></i>
             </button>
+            <?php if($isDeptHead || !empty($myAttendedCodes[$lm['meeting_code']])): ?>
             <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($lm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($lm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
               <i class="fa fa-list-alt"></i>
             </button>
+            <?php endif; ?>
             <button class="btn-end-room" onclick="endThisMeeting('<?php echo htmlspecialchars($lm['meeting_code']); ?>')" title="End meeting for all participants">
               <i class="fa fa-stop-circle"></i> End
             </button>
@@ -4796,9 +4809,11 @@ if ($meetingSummaryQ) {
             <button type="button" class="btn-join-room" onclick="openJoinCodeModal('<?php echo htmlspecialchars(addslashes($lm['title'])); ?>', '<?php echo htmlspecialchars(addslashes($lm['host_name'])); ?>', '<?php echo htmlspecialchars($lm['meeting_code']); ?>')">
               <i class="fa fa-key"></i> Enter Code to Join
             </button>
+            <?php if(!empty($myAttendedCodes[$lm['meeting_code']])): ?>
             <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($lm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($lm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
               <i class="fa fa-list-alt"></i>
             </button>
+            <?php endif; ?>
             <?php endif; ?>
           </div>
         </div>
@@ -4863,9 +4878,11 @@ if ($meetingSummaryQ) {
               <button type="button" class="btn btn-default btn-sm" onclick="copyMeetingLink('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Copy Link" style="padding:7px 11px;">
                 <i class="fa fa-link"></i>
               </button>
+              <?php if($isDeptHead || !empty($myAttendedCodes[$sm['meeting_code']])): ?>
               <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($sm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($sm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
                 <i class="fa fa-list-alt"></i>
               </button>
+              <?php endif; ?>
               <button class="btn btn-default btn-sm text-danger" onclick="deleteThisMeeting('<?php echo htmlspecialchars($sm['meeting_code']); ?>')" title="Cancel / Delete" style="padding:7px 11px;">
                 <i class="fa fa-trash"></i>
               </button>
@@ -4879,9 +4896,11 @@ if ($meetingSummaryQ) {
                 <i class="fa fa-key"></i> Enter Code to Join
               </button>
               <?php endif; ?>
+              <?php if(!empty($myAttendedCodes[$sm['meeting_code']])): ?>
               <button type="button" class="btn btn-default btn-sm" onclick="viewMeetingAttendance('<?php echo htmlspecialchars($sm['meeting_code']); ?>', '<?php echo htmlspecialchars(addslashes($sm['title'])); ?>')" title="Attendance Records" style="padding:7px 11px;color:#059669;">
                 <i class="fa fa-list-alt"></i>
               </button>
+              <?php endif; ?>
             <?php endif; ?>
           </div>
         </div>
@@ -4889,6 +4908,7 @@ if ($meetingSummaryQ) {
       </div>
     <?php endif; ?>
 
+    <?php if($isDeptHead || !empty($meetingAttendanceSummary)): ?>
     <!-- ══════════════════════════════════════════════════════════════════════
          MEETING ATTENDANCE RECORDS SECTION
     ══════════════════════════════════════════════════════════════════════ -->
@@ -4975,6 +4995,7 @@ if ($meetingSummaryQ) {
         </table>
       </div>
     <?php endif; ?>
+    <?php endif; ?>
 
   </div>
 </div>
@@ -5035,7 +5056,7 @@ if ($meetingSummaryQ) {
             <small style="font-size:11px;color:#64748b;margin-top:4px;display:block;">Must be exactly 6 digits (numbers only). If another meeting is currently using this code, it cannot be used, but once that meeting ends it becomes available again.</small>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+          <div class="cl-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
             <div class="form-group" style="margin-bottom:0;">
               <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:700;margin-bottom:6px;">
                 <i class="fa fa-calendar" style="color:#10b981;"></i> Date <span style="color:#ef4444;">*</span>
@@ -5098,7 +5119,7 @@ if ($meetingSummaryQ) {
               <i class="fa fa-calendar-check-o"></i> Save Schedule
             </button>
             <?php if($isDeptHead): ?>
-            <button type="button" class="btn" id="btnStartFacultyNow" onclick="submitFacultySchedule(true)" style="background:#059669;color:#fff;border-radius:8px;font-size:12.5px;font-weight:700;padding:8px 16px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="btn" id="btnStartFacultyNow" onclick="submitFacultySchedule(true)" style="background:#059669;color:#fff;border-radius:8px;font-size:12.5px;font-weight:700;padding:8px 16px;border:none;cursor:pointer;display:none;align-items:center;gap:6px;">
               <i class="fa fa-play"></i> Start Meeting Now
             </button>
             <?php endif; ?>
@@ -5420,7 +5441,7 @@ function viewMeetingAttendance(code, title){
     }
 
     $('#btnExportModalMeetingAtt').prop('disabled', false).css('opacity', '1');
-    var html = '<table class="table table-bordered table-striped" style="margin:0;font-size:12px;">';
+    var html = '<div class="table-responsive"><table class="table table-bordered table-striped" style="margin:0;font-size:12px;">';
     html += '<thead><tr style="background:#f1f5f9;color:#475569;"><th>#</th><th>Attendee</th><th>User Code</th><th>Department</th><th>Role</th><th>Joined At</th><th>Left At</th><th>Duration</th></tr></thead><tbody>';
 
     list.forEach(function(a, idx){
@@ -5443,7 +5464,7 @@ function viewMeetingAttendance(code, title){
       html += '</tr>';
     });
 
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     $('#mAttModalBody').html(html);
   }, 'json').fail(function(){
     $('#mAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Network error loading meeting attendance.</p></div>');

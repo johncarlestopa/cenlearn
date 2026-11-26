@@ -136,6 +136,16 @@ if (isset($rootRoutes[$cleanPath])) {
 $user = $_SESSION['user'] ?? null;
 $role = strtoupper($user['user_group'] ?? '');
 
+// Enforce Super Admin feature maintenance toggles (Online Class, Quiz, Meeting Room)
+if ($role !== '' && $role !== 'SUPERADMIN' && (
+    in_array($cleanPath, ['live_class', 'live_handler', 'quizzes', 'quiz_creator', 'quiz_handler', 'meeting_room', 'teacher_meeting'], true)
+    || ($cleanPath === 'class_view' && strtolower(trim((string)($_GET['tab'] ?? ''))) === 'online')
+)) {
+    require_once __DIR__ . '/system/includes/conn.php';
+    require_once __DIR__ . '/system/includes/maintenance.php';
+    cenlearn_enforce_route_maintenance($conn, $cleanPath, $role);
+}
+
 // ── Shared Portal Views & API Handlers ──
 $sharedRoutes = [
     'class_view'              => 'system/shared/class_view.php',
@@ -193,7 +203,9 @@ $superadminRoutes = [
     'refresh_student'                 => 'system/superadmin/refresh_student.php',
     'superadmin/refresh_student'      => 'system/superadmin/refresh_student.php',
     'refresh_all_students'            => 'system/superadmin/refresh_all_students.php',
-    'superadmin/refresh_all_students' => 'system/superadmin/refresh_all_students.php'
+    'superadmin/refresh_all_students' => 'system/superadmin/refresh_all_students.php',
+    'maintenance'                     => 'system/superadmin/maintenance.php',
+    'superadmin/maintenance'          => 'system/superadmin/maintenance.php'
 ];
 
 if (isset($superadminRoutes[$cleanPath])) {

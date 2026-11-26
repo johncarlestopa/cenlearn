@@ -192,7 +192,7 @@ if ($isKicked || $isExplicitLogout) {
     }
     .vision-mission-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 40px;
     }
     .vm-card {
@@ -233,7 +233,7 @@ if ($isKicked || $isExplicitLogout) {
       max-width: 1000px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 40px;
     }
     .footer-col {
@@ -295,7 +295,8 @@ if ($isKicked || $isExplicitLogout) {
       border-radius: 24px;
       box-shadow: 0 25px 70px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.2);
       width: 100%; max-width: 480px;
-      overflow: hidden;
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
       transform: translateY(20px) scale(.97);
       transition: transform .35s cubic-bezier(.4,0,.2,1);
       position: relative;
@@ -383,6 +384,7 @@ if ($isKicked || $isExplicitLogout) {
       .footer-container { grid-template-columns: 1fr; gap: 30px; }
     }
     @media(max-width:480px){
+      #loginModal { padding: 12px; }
       .landing-nav { padding: 12px 16px; }
       .nav-logo-text { font-size: 16px; }
       .nav-logo-img { width: 38px; height: 38px; }

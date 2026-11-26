@@ -65,6 +65,9 @@ if($modulesQ) while($mr = $modulesQ->fetch_assoc()) $teacherModules[] = $mr;
 // Filters
 $classFilter  = intval($_GET['class_id'] ?? 0);
 $termFilter   = trim($_GET['term'] ?? '');
+$activeSyncTerm = function_exists('cenlearn_get_active_term')
+    ? cenlearn_get_active_term($conn, (string)($user['user_code'] ?? ''))
+    : 'midterm';
 $statusFilter = isset($_GET['status']) && $_GET['status'] !== '' ? intval($_GET['status']) : -1;
 
 $whereConds = ["(q.teacher_code = '$tc' OR c.teacher_code = '$tc')", "(c.is_archived = 0 OR c.is_archived IS NULL)"];
@@ -1271,7 +1274,7 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
 
       <!-- Compact Responsive Config Strip -->
       <div style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 18px 8px;">
-        <div style="display: grid; grid-template-columns: 1.6fr 0.7fr 0.8fr; gap: 10px 14px; align-items: end;">
+        <div style="display: grid; grid-template-columns: 1.6fr 0.7fr; gap: 10px 14px; align-items: end;">
           <div>
             <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;">Quiz Title <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="cqQuizTitle" placeholder="e.g. Chapter 1 Quiz" style="height: 32px; font-size: 12px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 10px; background:#ffffff; color:#0f172a;" required>
@@ -1280,11 +1283,11 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
             <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-clock-o" style="color:#0e8a5f;"></i> Time Limit (min)</label>
             <input type="number" class="form-control" id="cqQuizTimeLimit" placeholder="0" min="0" style="height: 32px; font-size: 12px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 10px; background:#ffffff; color:#0f172a;">
           </div>
-          <div>
+          <div style="display:none;">
             <label style="font-size: 11px; font-weight: 700; color: #0f172a; margin-bottom: 3px; display: block; white-space: nowrap;"><i class="fa fa-graduation-cap" style="color:#0e8a5f;"></i> Term</label>
             <select class="form-control" id="cqQuizTerm" style="height: 32px; font-size: 11.5px; border-radius: 6px; border: 1px solid #e2e8f0; padding: 4px 8px; color: #0f172a; background:#ffffff;">
-              <option value="midterm">Midterm</option>
-              <option value="final">Final</option>
+              <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>Midterm</option>
+              <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>Final</option>
               <option value="midterm_exam">Midterm Exam</option>
               <option value="final_exam">Final Exam</option>
               <option value="none">Practice</option>
@@ -1322,12 +1325,15 @@ $overallAvgPct = $quizzesWithSubmissions > 0 ? round($sumAvgPct / $quizzesWithSu
           <!-- Left Column -->
           <div class="col-lg-6 col-md-12 cq-left-pane">
             <!-- Mode Switcher Tabs -->
-            <div class="cq-tabs" style="display:flex; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+            <div class="cq-tabs" style="display:flex; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px; flex-wrap:wrap;">
               <button type="button" class="cq-tab-btn active" id="cqTabBtnPaste" onclick="switchCqTab('paste')">
                 <i class="fa fa-keyboard-o"></i> Manual / Paste Editor
               </button>
               <button type="button" class="cq-tab-btn" id="cqTabBtnAi" onclick="switchCqTab('ai')">
                 <i class="fa fa-magic"></i> Generate Quiz
+              </button>
+              <button type="button" class="cq-tab-btn" id="cqTabBtnQuestionBank" onclick="openCqQuestionBankModal()">
+                <i class="fa fa-cubes"></i> Question Bank
               </button>
             </div>
 
@@ -5016,7 +5022,7 @@ function viewStudentAnswers(quizId, studentCode) {
                   <strong style="color:#0f172a;font-size:12.5px;"><i class="fa fa-sliders" style="color:#7c3aed;"></i> Teacher Grade & Feedback Override</strong>
                   ${hasOverride ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:4px;font-size:10.5px;font-weight:700;"><i class="fa fa-check"></i> Teacher Overridden</span>' : '<span style="color:#64748b;font-size:11px;">(100% Teacher Authority)</span>'}
                 </div>
-                <div style="display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;">
+                <div class="cl-override-grid" style="display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;">
                   <div>
                     <label style="font-size:11px;color:#64748b;font-weight:700;display:block;margin-bottom:2px;">Final Score</label>
                     <input type="number" step="0.5" min="0" max="${q.points}" id="overrideScore_${q.id}" value="${tScore}" class="form-control input-sm" style="font-weight:800;font-size:13px;border-radius:6px;">

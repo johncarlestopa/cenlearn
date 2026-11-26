@@ -308,23 +308,24 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
     <div class="settings-card">
       <h4><i class="fa fa-cog" style="color:var(--primary);"></i> Quiz Configuration</h4>
       <div class="row">
-        <div class="col-md-4 form-group">
+        <div class="col-md-4 form-group" style="display:none;">
           <label>Grading Term <span class="text-danger">*</span></label>
+          <?php $activeSyncTerm = function_exists('cenlearn_get_active_term') ? cenlearn_get_active_term($conn, (string)($user['user_code'] ?? '')) : 'midterm'; ?>
           <select class="form-control-custom" id="quizTerm" required>
-            <option value="midterm">Midterm</option>
-            <option value="final">Final</option>
+            <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>Midterm</option>
+            <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>Final</option>
             <option value="midterm_exam">Midterm Exam</option>
             <option value="final_exam">Final Exam</option>
             <option value="none">None (Practice)</option>
           </select>
         </div>
 
-        <div class="col-md-4 form-group">
+        <div class="col-md-6 form-group">
           <label>Time Limit (minutes)</label>
           <input type="number" class="form-control-custom" id="quizTimeLimit" placeholder="0 = Unlimited" min="0">
         </div>
 
-        <div class="col-md-4 form-group" style="padding-top:26px;">
+        <div class="col-md-6 form-group" style="padding-top:26px;">
           <label class="mr-3"><input type="checkbox" id="shuffleQ" checked> Shuffle Questions</label>
           <label><input type="checkbox" id="shuffleA" checked> Shuffle Choices</label>
         </div>
@@ -481,6 +482,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-info" style="font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Question</code> | <code>Col B: Option A</code> | <code>Col C: Option B</code> | <code>Col D: Option C</code> | <code>Col E: Option D</code> | <code>Col F: Correct Answer (A/B/C/D)</code>
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -511,6 +513,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- 2. True or False -->
@@ -518,6 +521,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-success" style="font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Statement</code> | <code>Col B: True</code> | <code>Col C: False</code> | <code>Col F: Correct Answer (True / False)</code> (or Type <code>true_false</code>)
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -545,6 +549,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- 3. Modified True or False -->
@@ -552,6 +557,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-warning" style="font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Statement</code> | <code>Col B: True</code> | <code>Col C: False (Correction Term)</code> | <code>Col F: Correct Answer or Correct Term</code>
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -579,6 +585,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- 4. Identification -->
@@ -586,6 +593,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-purple" style="background:#f3e8ff;color:#6b21a8;font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Question / Prompt</code> | <code>Col B: Correct Answer (Exact match)</code> | <code>Col F: identification</code>
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -610,6 +618,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- 5. Enumeration -->
@@ -617,6 +626,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-primary" style="font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Question / Prompt</code> | <code>Col B: Items separated by commas (e.g. Item 1, Item 2, Item 3)</code> | <code>Col F: enumeration</code>
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -641,6 +651,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
 
           <!-- 6. Essay -->
@@ -648,6 +659,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
             <div class="alert alert-secondary" style="font-size:12px;margin-bottom:12px;">
               <strong>Format:</strong> <code>Col A: Essay Question / Prompt</code> | <code>Col B: Sample Answer or Rubric (Optional)</code> | <code>Col F: essay</code>
             </div>
+            <div class="table-responsive">
             <table class="table table-sm table-bordered table-striped" style="font-size:12px;">
               <thead>
                 <tr style="background:#f1f5f9;">
@@ -666,6 +678,7 @@ if($classesQ) while($r = $classesQ->fetch_assoc()) $classes[] = $r;
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
         </div>
 

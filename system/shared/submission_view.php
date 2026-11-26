@@ -561,7 +561,81 @@ $badge = $badgeConfig[$ext] ?? ['icon' => 'fa-file-o', 'color' => '#0284c7', 'la
       padding: 36px 40px;
       text-align: center;
       max-width: 480px;
+      width: 100%;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    @media (max-width: 768px) {
+      .hdr {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .hdr-left {
+        flex: 1 1 100%;
+        gap: 8px;
+      }
+      .hdr-title {
+        max-width: 100%;
+        font-size: 13px;
+      }
+      .hdr-mid {
+        flex: 1 1 auto;
+        justify-content: center;
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .hdr-right {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+      .grade-bar {
+        flex-wrap: nowrap;
+      }
+      .doc-stage {
+        padding: 14px 10px 36px;
+      }
+      .docx-card {
+        padding: 22px 18px;
+        min-height: auto;
+        font-size: 13.5px;
+      }
+      .code-card {
+        padding: 14px;
+      }
+      .fallback-box {
+        padding: 24px 18px;
+      }
+      .image-stage {
+        padding: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .btn-back {
+        padding: 6px 9px;
+        font-size: 11.5px;
+      }
+      .hdr-icon {
+        width: 28px;
+        height: 28px;
+        font-size: 13px;
+      }
+      .tool-btn {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .grade-input {
+        width: 50px;
+      }
+      .btn-action {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .docx-card {
+        padding: 16px 12px;
+      }
     }
   </style>
 </head>
@@ -702,10 +776,10 @@ $badge = $badgeConfig[$ext] ?? ['icon' => 'fa-file-o', 'color' => '#0284c7', 'la
             Your browser does not support HTML5 video.
           </video>
         <?php else: ?>
-          <div style="background:#1e293b;padding:30px 40px;border-radius:12px;text-align:center;margin:auto;">
+          <div style="background:#1e293b;padding:24px 18px;border-radius:12px;text-align:center;margin:auto;width:100%;max-width:420px;">
             <i class="fa fa-music fa-3x" style="color:#f59e0b;margin-bottom:16px;"></i>
             <br>
-            <audio controls style="width:360px;">
+            <audio controls style="width:100%;max-width:360px;">
               <source src="<?php echo $rawUrl; ?>" type="<?php echo $mime; ?>">
               Your browser does not support HTML5 audio.
             </audio>

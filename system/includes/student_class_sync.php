@@ -315,6 +315,41 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         }
 
         $tcEsc = $conn->real_escape_string($teacher);
+        // Preserve and enroll regular block students into sibling classes reconstructed from TechnoPal dedup
+        if (!empty($confirmedBlockKeys)) {
+            $ayEsc  = $conn->real_escape_string($ay);
+            $semEsc = $conn->real_escape_string($sem);
+            foreach (array_keys($confirmedBlockKeys) as $cbKey) {
+                $parts = explode('||', $cbKey);
+                if (count($parts) !== 4) continue;
+                [$bSecCode, $bCourse, $bYear, $bSecName] = $parts;
+                $bSecCodeEsc = $conn->real_escape_string($bSecCode);
+                $bCourseEsc  = $conn->real_escape_string($bCourse);
+                $bSecNameEsc = $conn->real_escape_string($bSecName);
+                $bYearInt    = (int)$bYear;
+                $recQ = $conn->query("
+                    SELECT id FROM classes
+                    WHERE UPPER(teacher_code) = UPPER('$tcEsc')
+                      AND (is_archived = 0 OR is_archived IS NULL)
+                      AND (is_subject_only = 0 OR is_subject_only IS NULL)
+                      AND school_year = '$ayEsc'
+                      AND schedule_json LIKE '%\"dedup_reconstructed\":true%'
+                      AND JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.semester')) = '$semEsc'
+                      AND JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.section_code')) = '$bSecCodeEsc'
+                      AND UPPER(TRIM(program_code)) = UPPER('$bCourseEsc')
+                      AND year_level = $bYearInt
+                      AND UPPER(TRIM(section)) = UPPER('$bSecNameEsc')
+                ");
+                while ($recQ && ($recRow = $recQ->fetch_assoc())) {
+                    $recId = (int)$recRow['id'];
+                    $keepClassIds[$recId] = true;
+                    $insRec = $conn->query("INSERT IGNORE INTO class_members (class_id, user_code) VALUES ($recId, '$ucEsc')");
+                    if ($insRec && $conn->affected_rows > 0) {
+                        $result['enrolled']++;
+                    }
+                }
+            }
+        }
         if (!empty($keepClassIds)) {
             $keepList = implode(',', array_map('intval', array_keys($keepClassIds)));
             $conn->query("

@@ -142,6 +142,8 @@ $_SESSION['user'] = $user;
 $displayName = $user['display_name'];
 $initials    = $user['initials'];
 
+require_once __DIR__ . '/term_sync.php';
+
 // ── 3. High-Concurrency Performance & Network Adaptation ────────────────────
 // Release session lock for GET requests so concurrent requests & asset loads never serialize/block
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
@@ -149,18 +151,32 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && session_status() === PHP_
 }
 
 // Automatic Adaptive Performance & Network Injection for all authenticated portal views
+$maintBannerHtml = '';
+if (php_sapi_name() !== 'cli' && !headers_sent() && isset($conn) && $conn && !empty($user['user_group'])) {
+    require_once __DIR__ . '/maintenance.php';
+    $maintBannerHtml = cenlearn_maintenance_banner_html($conn, (string)$user['user_group']);
+}
+
 if (php_sapi_name() !== 'cli' && !headers_sent()) {
-    ob_start(function($buffer) {
+    ob_start(function($buffer) use ($maintBannerHtml) {
         // Only inject into full HTML documents (avoid modifying JSON, XML, or file streams)
         if (stripos($buffer, '</head>') !== false && stripos($buffer, 'cenlearn-responsive.css') === false) {
-            $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.5';
+            $cssHref = cenlearn_base_url() . '/dist/css/cenlearn-responsive.css?v=1.6';
             $buffer = preg_replace('~</head>~i', '<link rel="stylesheet" href="' . $cssHref . '">' . "\n</head>", $buffer, 1);
         }
-        if (stripos($buffer, '</body>') !== false && stripos($buffer, 'cenlearn-network.js') === false) {
-            $prefix = cenlearn_base_url() . '/';
-            $injection = "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
-                '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.6" defer></script>' . "\n";
-            return str_ireplace('</body>', $injection . '</body>', $buffer);
+        if (stripos($buffer, '</body>') !== false) {
+            $extra = '';
+            if ($maintBannerHtml !== '' && stripos($buffer, 'cl-maint-toast') === false) {
+                $extra .= $maintBannerHtml;
+            }
+            if (stripos($buffer, 'cenlearn-network.js') === false) {
+                $prefix = cenlearn_base_url() . '/';
+                $extra .= "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
+                    '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.6" defer></script>' . "\n";
+            }
+            if ($extra !== '') {
+                return str_ireplace('</body>', $extra . '</body>', $buffer);
+            }
         }
         return $buffer;
     });

@@ -69,6 +69,9 @@ if($action === 'add_column'){
     if($max_score <= 0) $max_score = 100; // Bug 8 fix: prevent division-by-zero in grade calculation
     $term      = $conn->real_escape_string($_POST['term'] ?? 'midterm');
     if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+    if (function_exists('cenlearn_set_class_term')) {
+        cenlearn_set_class_term($conn, $class_id, $term, (string)($user['user_code'] ?? ''));
+    }
     if(!$title){ echo json_encode(['success'=>false,'msg'=>'Title required']); exit; }
     $conn->query("INSERT INTO class_record_columns (class_id,component,title,max_score,term) VALUES ($class_id,'$comp','$title',$max_score,'$term')");
     echo json_encode(['success'=>true,'id'=>$conn->insert_id]);
@@ -81,6 +84,9 @@ if($action === 'add_f2f_column'){
     $term      = $conn->real_escape_string($_POST['term'] ?? 'midterm');
     $date      = $conn->real_escape_string($_POST['date'] ?? date('Y-m-d'));
     if(!in_array($term, ['midterm', 'final'])) $term = 'midterm';
+    if (function_exists('cenlearn_set_class_term')) {
+        cenlearn_set_class_term($conn, $class_id, $term, (string)($user['user_code'] ?? ''));
+    }
     if(!$title){ echo json_encode(['success'=>false,'msg'=>'Title required']); exit; }
     
     $created_at = $date . ' ' . date('H:i:s');

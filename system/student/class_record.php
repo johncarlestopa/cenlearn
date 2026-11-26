@@ -22,8 +22,14 @@ if($cq->num_rows === 0){ die('Class not found.'); }
 $class = $cq->fetch_assoc();
 $teacherName = trim($class['tf'].' '.$class['tl']);
 
-$term = $_GET['term'] ?? 'midterm';
-if(!in_array($term, ['midterm', 'final', 'general'])) $term = 'midterm';
+$reqTerm = isset($_GET['term']) ? trim((string)$_GET['term']) : '';
+if (in_array($reqTerm, ['midterm', 'final', 'general'], true)) {
+    $term = $reqTerm;
+} else {
+    $term = function_exists('cenlearn_get_class_term')
+        ? cenlearn_get_class_term($conn, $class_id)
+        : 'midterm';
+}
 
 // Load weights
 $wq = $conn->query("SELECT * FROM class_record_weights WHERE class_id=$class_id");

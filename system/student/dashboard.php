@@ -637,9 +637,9 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
         <span style="font-size:11px;font-weight:700;color:#64748b;">Live &amp; Scheduled Meetings</span>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr));gap:10px;">
         <?php foreach($liveSessionsList as $ls): ?>
-        <div style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1.5px solid #fca5a5;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(239,68,68,0.15);">
+        <div style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1.5px solid #fca5a5;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 2px 8px rgba(239,68,68,0.15);">
           <div>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
               <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,0.7);animation:live-pulse 1.5s infinite;"></span>
@@ -924,7 +924,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
 
     <!-- Quiz & Assignment Dashboard Overview Hub -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:14px;margin-bottom:24px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr));gap:14px;margin-bottom:24px;">
       <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.02);">
         <div>
           <div style="font-size:11px;font-weight:700;color:#8b5cf6;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;"><i class="fa fa-question-circle"></i> Open Quizzes</div>
@@ -1594,7 +1594,7 @@ function openExtraStudyGuide(topic, type, title, className, quizTitle, recIdx) {
              + '<div style="font-size:12.5px;color:#334155;line-height:1.6;margin-bottom:14px;">'
              + '  This supplementary study guide synthesizes key principles from <strong>' + $('<div>').text(className || 'your course').html() + '</strong> to reinforce your conceptual foundation before retaking the assessment.'
              + '</div>'
-             + '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:12px;margin-bottom:16px;">'
+             + '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr));gap:12px;margin-bottom:16px;">'
              + '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">'
              + '    <div style="font-size:11px;font-weight:800;color:#4f46e5;text-transform:uppercase;">1. Core Definitions</div>'
              + '    <div style="font-size:12px;color:#334155;margin-top:4px;line-height:1.45;">'

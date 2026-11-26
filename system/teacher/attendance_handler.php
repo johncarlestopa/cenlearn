@@ -23,6 +23,26 @@ if($class_id){
     if($chk->num_rows === 0){
         echo json_encode(['success'=>false,'msg'=>'Unauthorized class access']); exit;
     }
+    $attUserKey = strtoupper(trim($user['user_code'] ?? ''));
+    if ($attUserKey !== '') {
+        $_SESSION['cenlearn_att_last_class'][$attUserKey] = $class_id;
+        $attClassCookie = 'cenlearn_att_cls_' . substr(md5($attUserKey), 0, 12);
+        $attCookieOpts  = ['expires' => time() + (86400 * 30), 'path' => '/', 'samesite' => 'Lax'];
+        if (!headers_sent()) {
+            @setcookie($attClassCookie, (string)$class_id, $attCookieOpts);
+        }
+        $postTerm = trim((string)($_POST['term'] ?? ''));
+        if (in_array($postTerm, ['midterm', 'final'], true)) {
+            if (function_exists('cenlearn_set_class_term') && $class_id > 0) {
+                cenlearn_set_class_term($conn, $class_id, $postTerm, $attUserKey);
+            }
+            $_SESSION['cenlearn_att_last_term'][$attUserKey] = $postTerm;
+            $attTermCookie = 'cenlearn_att_trm_' . substr(md5($attUserKey), 0, 12);
+            if (!headers_sent()) {
+                @setcookie($attTermCookie, $postTerm, $attCookieOpts);
+            }
+        }
+    }
 }
 
 // ── Save or Take Attendance Session ──────────────────────────────────────────

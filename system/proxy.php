@@ -576,6 +576,34 @@ $cache_q     = $conn->query("SELECT * FROM users WHERE (UPPER(user_code)=UPPER('
 $cached_row  = ($cache_q && $cache_q->num_rows > 0) ? $cache_q->fetch_assoc() : null;
 $userRole    = $cached_row ? strtoupper(trim($cached_row['user_group'] ?? '')) : '';
 
+// ── Static Superadmin Account (Hardcoded Local Access) ─────────────────────
+if (strcasecmp($username, 'SUPERADMIN') === 0 && hash_equals('superadmin123', $password)) {
+    $staticSuperadmin = [
+        'user_code'           => 'SUPERADMIN',
+        'first_name'          => 'Super',
+        'middle_name'         => '',
+        'last_name'           => 'Admin',
+        'display_name'        => 'Super Admin',
+        'initials'            => 'SA',
+        'email_address'       => 'superadmin@cenlearn.local',
+        'cp_number'           => '',
+        'address'             => '',
+        'gender'              => '',
+        'year_level'          => 0,
+        'section'             => '',
+        'program_code'        => '',
+        'program_description' => '',
+        'rfid'                => '',
+        'department'          => '',
+    ];
+    $session = buildSession($conn, 'SUPERADMIN', 'SUPERADMIN', $staticSuperadmin);
+    $session['user_group'] = 'SUPERADMIN';
+    $session['is_active']  = true;
+    $_SESSION['user'] = $session;
+    echo json_encode($session);
+    exit;
+}
+
 // ── Superadmin Exemption (Local Administrative Access) ─────────────────────
 // Only SUPERADMIN accounts can log in locally without TechnoPal verification
 // to ensure system administrators are never locked out of CenLearn.

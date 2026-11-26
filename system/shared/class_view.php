@@ -37,6 +37,9 @@ if(!$cq || $cq->num_rows === 0){
 }
 $class     = $cq->fetch_assoc();
 $isTeacher = (in_array($role, ['TEACHER', 'ADMIN', 'SUPERADMIN']) || strcasecmp($class['teacher_code'] ?? '', $user['user_code'] ?? '') === 0);
+$activeSyncTerm = function_exists('cenlearn_get_class_term')
+    ? cenlearn_get_class_term($conn, $class_id)
+    : 'midterm';
 if (!$isTeacher && $tab === 'performance') {
     $tab = 'materials';
 }
@@ -2509,17 +2512,17 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     <div class="cv-modal-body">
       <div class="cv-field"><label>Title <span class="req">*</span></label><input type="text" id="aTitle" class="cv-fc" placeholder="e.g. Lab Exercise 1"></div>
       <div class="cv-field"><label>Instructions</label><textarea id="aInstructions" class="cv-fc" placeholder="Describe what students need to do..."></textarea></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+      <div class="cl-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
         <div class="cv-field"><label>Points</label><input type="number" id="aPoints" class="cv-fc" value="100" min="1"></div>
         <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="aDueDate" class="cv-fc"></div>
-        <div class="cv-field">
+        <div class="cv-field" style="display:none;">
           <label style="display:flex;align-items:center;gap:5px;">
             <i class="fa fa-book" style="color:#f59e0b;font-size:11px;"></i>
             Class Record Term
           </label>
           <select id="aTerm" class="cv-fc" style="cursor:pointer;">
-            <option value="midterm">&#128337; Midterm</option>
-            <option value="final">&#128338; Final</option>
+            <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>&#128337; Midterm</option>
+            <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>&#128338; Final</option>
             <option value="none">&#8212; None (no record)</option>
           </select>
         </div>
@@ -2543,14 +2546,14 @@ $dashLink  = cenlearn_base_url() . '/dashboard';
     </div>
     <div class="cv-modal-body">
       <div class="cv-field"><label>Title <span class="req">*</span></label><input type="text" id="qTitle" class="cv-fc" placeholder="e.g. Chapter 1 Quiz"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+      <div class="cl-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
         <div class="cv-field"><label>Time Limit (min)</label><input type="number" id="qTimeLimit" class="cv-fc" min="0" placeholder="0"></div>
         <div class="cv-field"><label>Due Date</label><input type="datetime-local" id="qDueDate" class="cv-fc"></div>
-        <div class="cv-field">
+        <div class="cv-field" style="display:none;">
           <label>Class Record Term</label>
           <select id="qTerm" class="cv-fc">
-            <option value="midterm">Midterm</option>
-            <option value="final">Final</option>
+            <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?>>Midterm</option>
+            <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?>>Final</option>
             <option value="none">Practice</option>
           </select>
         </div>
@@ -3135,14 +3138,14 @@ Essay: (teacher grades)</pre>
       </div>
 
       <!-- Class Record Term -->
-      <div class="cv-field" style="margin-bottom:0;">
+      <div class="cv-field" style="display:none;margin-bottom:0;">
         <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#94a3b8;font-weight:600;margin-bottom:7px;">
           <i class="fa fa-book" style="color:#10b981;font-size:12px;"></i> Class Record Term
         </label>
         <div style="position:relative;">
           <select id="newSessTerm" style="width:100%;box-sizing:border-box;padding:11px 14px;background:#131c2d;border:1.5px solid #233044;border-radius:10px;font-size:13.5px;color:#f8fafc;font-weight:600;cursor:pointer;outline:none;height:44px;min-height:44px;line-height:1.5;appearance:none;-webkit-appearance:none;transition:border-color .2s;" onfocus="this.style.borderColor='#10b981';" onblur="this.style.borderColor='#233044';">
-            <option value="midterm" style="background:#131c2d;color:#f8fafc;">&#9201; Midterm Term</option>
-            <option value="final" style="background:#131c2d;color:#f8fafc;">&#9201; Final Term</option>
+            <option value="midterm" <?php echo $activeSyncTerm === 'midterm' ? 'selected' : ''; ?> style="background:#131c2d;color:#f8fafc;">&#9201; Midterm Term</option>
+            <option value="final" <?php echo $activeSyncTerm === 'final' ? 'selected' : ''; ?> style="background:#131c2d;color:#f8fafc;">&#9201; Final Term</option>
           </select>
           <i class="fa fa-chevron-down" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#64748b;font-size:11px;pointer-events:none;"></i>
         </div>
@@ -4016,7 +4019,7 @@ function viewQuizResults(quizId, title){
     });
     var avgPct = total_students > 0 ? (sumPct / total_students).toFixed(1) : 0;
 
-    var html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;">'
+    var html = '<div class="cl-grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;">'
       + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.03);">'
       + '<strong style="font-size:22px;color:#0f172a;display:block;">' + total_students + '</strong>'
       + '<span style="font-size:11.5px;color:#64748b;font-weight:600;display:block;margin-top:2px;">Attempts</span>'
@@ -4055,7 +4058,7 @@ function viewQuizResults(quizId, title){
 
     html += releaseBanner;
 
-    html += '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
+    html += '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
       + '<thead><tr style="background:#0f2d4a;color:#fff;">'
       + '<th style="padding:12px 14px;font-size:12px;font-weight:700;text-align:left;">Student</th>'
       + '<th style="padding:12px 10px;font-size:12px;font-weight:700;text-align:left;">Student Code</th>'
@@ -5773,7 +5776,7 @@ function takeQuiz(id){
         +'<i class="fa fa-check" style="color:#fff;font-size:36px;"></i></div>'
         +'<h3 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 6px;">Quiz Already Completed</h3>'
         +'<p style="font-size:13.5px;color:#64748b;margin:0 0 28px;">Your submission has been recorded in the class record.</p>'
-        +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:28px;">'
+        +'<div class="cl-grid-3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:28px;">'
         +'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:18px 12px;box-shadow:0 2px 8px rgba(0,0,0,.03);">'
         +'<div style="font-size:26px;font-weight:800;color:#0f172a;">'+earnedScore+'<span style="font-size:14px;color:#94a3b8;font-weight:400;"> / '+totalPts+'</span></div>'
         +'<div style="font-size:11.5px;color:#64748b;font-weight:600;margin-top:4px;text-transform:uppercase;letter-spacing:.5px;">Score</div></div>'
@@ -6443,7 +6446,7 @@ function openNewOnlineSessionModal(){
     timeEl.value = hh + ':' + min;
   }
   $('#newSessTitle').val('');
-  $('#newSessTerm').val('midterm');
+  $('#newSessTerm').val(<?php echo json_encode($activeSyncTerm); ?>);
   $('#newSessPresentThresh').val(70);
   $('#newSessLateThresh').val(30);
   updateNewThreshPreview();
@@ -6662,7 +6665,7 @@ function viewOnlineAttendance(sessionId, title){
       return;
     }
     $('#btnExportOnlineAtt').prop('disabled', false).css('opacity', '1');
-    var html = '<table class="table table-bordered table-striped" style="margin:0;font-size:12.5px;">';
+    var html = '<div class="table-responsive"><table class="table table-bordered table-striped" style="margin:0;font-size:12.5px;">';
     html += '<thead><tr style="background:#f1f5f9;color:#475569;"><th>Student</th><th>Joined At</th><th>Left At</th><th>Duration</th><th>Joined %</th></tr></thead><tbody>';
     list.forEach(function(a){
       var pct = parseFloat(a.participation_percent);
@@ -6682,7 +6685,7 @@ function viewOnlineAttendance(sessionId, title){
       html += '<td><span style="background:' + pctBg + ';color:' + pctColor + ';padding:3px 8px;border-radius:99px;font-weight:800;font-size:12px;">' + pct.toFixed(0) + '%</span></td>';
       html += '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     $('#onlineAttModalBody').html(html);
   }, 'json').fail(function(){
     $('#onlineAttModalBody').html('<div style="text-align:center;padding:24px;color:#ef4444;"><i class="fa fa-exclamation-triangle fa-2x"></i><p style="margin-top:8px;">Network error loading attendance.</p></div>');

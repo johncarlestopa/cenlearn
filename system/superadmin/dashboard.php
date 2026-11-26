@@ -84,6 +84,9 @@ foreach($userRows as $u){
       <li class="nav-item">
         <a href="students"><i class="fa fa-graduation-cap"></i> Student Management</a>
       </li>
+      <li class="nav-item">
+        <a href="maintenance"><i class="fa fa-wrench"></i> Maintenance</a>
+      </li>
     </ul>
   </nav>
   <div class="sb-footer">
@@ -114,9 +117,6 @@ foreach($userRows as $u){
       <span class="topbar-badge" style="background:#fee2e2;color:#991b1b;">
         <i class="fa fa-shield"></i> Super Admin
       </span>
-      <button class="btn-cl btn-red sm" onclick="document.getElementById('createAdminModal').classList.add('open')">
-        <i class="fa fa-plus"></i> Create Admin
-      </button>
     </div>
   </header>
 
@@ -131,12 +131,9 @@ foreach($userRows as $u){
         </div>
         <div>
           <strong style="font-weight:700; color:#92400e; display:block; font-size:14px; margin-bottom:2px;">Recommendation: Insert Admin Account</strong>
-          <span style="font-size:13px; color:#b45309;">There are currently <strong>0 Admin accounts</strong> in the database. Please insert/create an Admin account to manage department courses (IS, CRIM, EDUC, ART), teachers, and classes.</span>
+          <span style="font-size:13px; color:#b45309;">There are currently <strong>0 Admin accounts</strong> in the database. Please promote a teacher to an Admin account to manage department courses (IS, CRIM, EDUC, ART), teachers, and classes.</span>
         </div>
       </div>
-      <button class="btn-cl btn-amber sm" onclick="document.getElementById('createAdminModal').classList.add('open')" style="min-height:36px; padding:6px 16px; font-size:12px; margin:0; border-radius:8px;">
-        <i class="fa fa-plus"></i> Create Admin Now
-      </button>
     </div>
     <?php else: ?>
     <div class="cl-alert alert-info" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-radius:12px; padding:16px 24px; box-shadow: 0 4px 12px rgba(37,99,235,.08);">
@@ -146,14 +143,9 @@ foreach($userRows as $u){
         </div>
         <div>
           <strong style="font-weight:700; color:#1e40af; display:block; font-size:14px; margin-bottom:2px;">Department Admins Active</strong>
-          <span style="font-size:13px; color:#1e40af;">You have configured <strong><?php echo $counts['ADMIN']; ?></strong> of 4 maximum department admin accounts. You can insert more admins for remaining departments.</span>
+          <span style="font-size:13px; color:#1e40af;">You have configured <strong><?php echo $counts['ADMIN']; ?></strong> of 4 maximum department admin accounts.</span>
         </div>
       </div>
-      <?php if($counts['ADMIN'] < 4): ?>
-      <button class="btn-cl btn-blue sm" onclick="document.getElementById('createAdminModal').classList.add('open')" style="min-height:36px; padding:6px 16px; font-size:12px; margin:0; border-radius:8px;">
-        <i class="fa fa-plus"></i> Insert Admin Account
-      </button>
-      <?php endif; ?>
     </div>
     <?php endif; ?>
 
@@ -298,72 +290,6 @@ foreach($userRows as $u){
   <footer class="cl-footer">CenLearn</footer>
 </div>
 
-<!-- Create Admin Modal -->
-<div class="cl-modal-overlay" id="createAdminModal">
-  <div class="cl-modal" style="max-width:520px;">
-    <div class="cl-modal-header" style="background:linear-gradient(135deg,#ef4444,#dc2626);">
-      <h4 style="color:#fff;"><i class="fa fa-user-plus"></i> Create Admin Account</h4>
-      <button class="cl-modal-close" style="color:#fff;background:rgba(255,255,255,.2);" onclick="document.getElementById('createAdminModal').classList.remove('open')">&times;</button>
-    </div>
-    <div class="cl-modal-body">
-
-      <!-- Department selector -->
-      <div class="fg">
-        <label>Department <span class="req">*</span></label>
-        <select id="adm_dept" class="fc" onchange="onDeptChange()">
-          <option value="">— Select Department —</option>
-          <?php foreach($DEPARTMENTS as $deptCode => $dept): ?>
-            <?php $taken = in_array($deptCode, $takenDepts); ?>
-            <option value="<?php echo $deptCode; ?>"
-              <?php echo $taken ? 'disabled style="color:#94a3b8;"' : ''; ?>>
-              <?php echo htmlspecialchars($deptCode.' — '.$dept['label']); ?>
-              <?php echo $taken ? ' (already has admin)' : ''; ?>
-            </option>
-          <?php endforeach; ?>
-        </select>
-        <span style="font-size:11px;color:#94a3b8;display:block;margin-top:4px;">
-          Each department can only have <strong>1 admin</strong>. Max 4 admin accounts total.
-        </span>
-      </div>
-
-      <!-- Courses (auto-populated, checkboxes) -->
-      <div class="fg" id="coursesWrap" style="display:none;">
-        <label>Courses Handled <span class="req">*</span></label>
-        <div id="courseCheckboxes" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1.5px solid #e2e8f0;border-radius:10px;background:#f8fafc;"></div>
-        <span style="font-size:11px;color:#94a3b8;display:block;margin-top:4px;">All courses are pre-selected. Uncheck to exclude.</span>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-        <div class="fg">
-          <label>First Name <span class="req">*</span></label>
-          <input type="text" id="adm_first" class="fc" placeholder="First name">
-        </div>
-        <div class="fg">
-          <label>Last Name <span class="req">*</span></label>
-          <input type="text" id="adm_last" class="fc" placeholder="Last name">
-        </div>
-      </div>
-      <div class="fg">
-        <label>Username / Employee ID <span class="req">*</span></label>
-        <input type="text" id="adm_code" class="fc" placeholder="e.g. ADMIN-IS-001">
-      </div>
-      <div class="fg">
-        <label>Password <span class="req">*</span></label>
-        <input type="password" id="adm_pass" class="fc" placeholder="Minimum 6 characters">
-      </div>
-      <div class="fg" style="margin-bottom:0;">
-        <label>Email Address</label>
-        <input type="email" id="adm_email" class="fc" placeholder="admin@bcc.edu.ph">
-      </div>
-      <div id="createAdminAlert" style="display:none;margin-top:12px;"></div>
-    </div>
-    <div class="cl-modal-footer">
-      <button class="btn-cl btn-ghost" onclick="document.getElementById('createAdminModal').classList.remove('open')">Cancel</button>
-      <button class="btn-cl btn-red" id="btnCreateAdmin"><i class="fa fa-save"></i> Create Admin</button>
-    </div>
-  </div>
-</div>
-
 <!-- Confirm Modal -->
 <div class="cl-modal-overlay" id="confirmModal">
   <div class="cl-modal" style="max-width:400px;">
@@ -427,93 +353,6 @@ $('#btnConfirm').on('click', function(){
 });
 
 document.getElementById('confirmModal').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('open'); });
-
-// ── Department → Courses map (mirrors PHP) ────────────────────────────────
-var DEPT_COURSES = {
-  'IS':   ['IS'],
-  'CRIM': ['CRIM'],
-  'EDUC': ['BSED-FILIPINO','BSED-MATHEMATICS','BSED-SOCIAL STUDIES','BPED','BEED'],
-  'ART':  ['BSOA','AB HISTORY','AB ENGLISH']
-};
-
-function onDeptChange(){
-  var dept = $('#adm_dept').val();
-  var wrap = document.getElementById('coursesWrap');
-  var box  = document.getElementById('courseCheckboxes');
-  box.innerHTML = '';
-  if(!dept){ wrap.style.display='none'; return; }
-  var courses = DEPT_COURSES[dept] || [];
-  courses.forEach(function(c){
-    var id = 'chk_'+c.replace(/[^a-z0-9]/gi,'_');
-    box.innerHTML += '<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:4px 8px;background:#fff;border:1.5px solid #e2e8f0;border-radius:8px;">'
-      +'<input type="checkbox" id="'+id+'" value="'+c+'" checked style="accent-color:#ef4444;width:15px;height:15px;"> '+c+'</label>';
-  });
-  wrap.style.display = 'block';
-}
-
-// ── Create Admin ───────────────────────────────────────────────────────────
-$('#btnCreateAdmin').on('click', function(){
-  var dept     = $('#adm_dept').val().trim();
-  var first    = $('#adm_first').val().trim();
-  var last     = $('#adm_last').val().trim();
-  var code     = $('#adm_code').val().trim();
-  var pass     = $('#adm_pass').val().trim();
-  var email    = $('#adm_email').val().trim();
-
-  if(!dept){
-    showAdminAlert('danger','Please select a department.');
-    return;
-  }
-  if(!first || !last || !code || !pass){
-    showAdminAlert('danger','First name, last name, username and password are required.');
-    return;
-  }
-  if(pass.length < 6){
-    showAdminAlert('danger','Password must be at least 6 characters.');
-    return;
-  }
-
-  // Collect checked courses
-  var checked = [];
-  $('#courseCheckboxes input[type=checkbox]:checked').each(function(){ checked.push($(this).val()); });
-  if(checked.length === 0){
-    showAdminAlert('danger','Please select at least one course for this admin.');
-    return;
-  }
-
-  $(this).prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Creating...');
-  var btn = this;
-  $.ajax({
-    url: 'manage_user.php', method: 'POST', dataType: 'json',
-    data: { action:'create_admin', first_name:first, last_name:last,
-            user_code:code, password:pass, email:email,
-            department:dept, programs:checked.join(',') },
-    success: function(res){
-      $(btn).prop('disabled',false).html('<i class="fa fa-save"></i> Create Admin');
-      if(res.success){
-        showAdminAlert('success', res.msg);
-        setTimeout(function(){ location.reload(); }, 1200);
-      } else {
-        showAdminAlert('danger', res.msg);
-      }
-    },
-    error: function(){
-      $(btn).prop('disabled',false).html('<i class="fa fa-save"></i> Create Admin');
-      showAdminAlert('danger','Request failed. Please try again.');
-    }
-  });
-});
-
-function showAdminAlert(type, msg){
-  var el = document.getElementById('createAdminAlert');
-  var cls = type==='success' ? 'cl-alert alert-success' : 'cl-alert alert-danger';
-  var ico = type==='success' ? 'check-circle' : 'times-circle';
-  el.className = cls;
-  el.innerHTML = '<i class="fa fa-'+ico+'"></i> '+msg;
-  el.style.display = 'flex';
-}
-
-document.getElementById('createAdminModal').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('open'); });
 
 function refreshAllStudents(){
   if(!confirm('Refresh ALL student year levels, sections, and programs from TechnoPal? This may take a while.')) return;

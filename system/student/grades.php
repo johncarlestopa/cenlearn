@@ -815,7 +815,7 @@ $recentAssignments = $conn->query("
     <?php endif; ?>
 
     <!-- Recent Graded Work Section (Quizzes & Assignments) -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:20px;margin-top:30px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr));gap:20px;margin-top:30px;">
       
       <!-- Recent Quizzes -->
       <div class="class-grade-card" style="margin-bottom:0;">

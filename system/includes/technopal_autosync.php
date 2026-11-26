@@ -13,6 +13,16 @@
 
 if (!defined('CENLEARN_TP_AUTOSYNC_INTERVAL')) define('CENLEARN_TP_AUTOSYNC_INTERVAL', 1800); // 30 minutes
 
+if (!function_exists('cenlearn_tp_tmp_dir')) {
+    function cenlearn_tp_tmp_dir() {
+        $dir = __DIR__ . '/../uploads/temp';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        return (is_dir($dir) && is_writable($dir)) ? $dir : sys_get_temp_dir();
+    }
+}
+
 if (!function_exists('cenlearn_tp_current_ay')) {
     function cenlearn_tp_current_ay() {
         $y = (int)date('Y');
@@ -63,7 +73,7 @@ if (!function_exists('cenlearn_tp_detect_school_term')) {
         if (!empty($GLOBALS['_cenlearn_tp_school_term'][$ay])) {
             return $GLOBALS['_cenlearn_tp_school_term'][$ay];
         }
-        $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tp_school_term_' . md5($ay) . '.json';
+        $cacheFile = cenlearn_tp_tmp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tp_school_term_' . md5($ay) . '.json';
         if (@is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < 600) {
             $cached = json_decode((string)@file_get_contents($cacheFile), true);
             if (is_array($cached) && !empty($cached['sem'])) {
@@ -119,7 +129,7 @@ if (!function_exists('cenlearn_tp_detect_term')) {
                 'sem_name' => $sem2['semester_name'] ?? 'Second Semester',
             ];
             $GLOBALS['_cenlearn_tp_school_term'][$ay] = $term;
-            $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tp_school_term_' . md5($ay) . '.json';
+            $cacheFile = cenlearn_tp_tmp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tp_school_term_' . md5($ay) . '.json';
             @file_put_contents($cacheFile, json_encode($term));
             return $term;
         }
@@ -231,7 +241,7 @@ if (!function_exists('cenlearn_tp_autosync_teacher')) {
         if ($teacher_code === '') return ['success' => false, 'msg' => 'Missing teacher code'];
 
         // Per-teacher lock so two syncs never run at the same time
-        $lockFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tpsync_' . md5(strtoupper($teacher_code)) . '.lock';
+        $lockFile = cenlearn_tp_tmp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tpsync_' . md5(strtoupper($teacher_code)) . '.lock';
         $lock = @fopen($lockFile, 'c');
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
             return ['success' => false, 'msg' => 'Sync already running'];
@@ -292,11 +302,43 @@ if (!function_exists('cenlearn_tp_autosync_trigger')) {
         }
 
         if ($worker && $php && function_exists('popen')) {
-            $arg = escapeshellarg($teacher_code);
+            // Trigger a throttled all-faculty background sync if stale-semester classes exist
+            // OR if the global faculty roster refresh is older than 60 minutes (keeps live enrollments fresh).
+            $runAll = false;
+            $schoolTerm = cenlearn_tp_detect_school_term();
+            if (is_array($schoolTerm) && !empty($schoolTerm['ay']) && !empty($schoolTerm['sem'])) {
+                $allStampFile = cenlearn_tp_tmp_dir() . DIRECTORY_SEPARATOR . 'cenlearn_tpsync_all_' . md5($schoolTerm['ay'] . '_' . $schoolTerm['sem']) . '.ts';
+                $stampAge = @is_file($allStampFile) ? (time() - (int)@filemtime($allStampFile)) : PHP_INT_MAX;
+                $needsPeriodic = ($stampAge >= 3600);
+
+                $hasStaleSem = false;
+                if (!$needsPeriodic && $stampAge >= CENLEARN_TP_AUTOSYNC_INTERVAL) {
+                    $ayEsc  = $conn->real_escape_string($schoolTerm['ay']);
+                    $semEsc = $conn->real_escape_string($schoolTerm['sem']);
+                    $staleSemQ = $conn->query("
+                        SELECT 1 FROM classes
+                        WHERE (is_archived = 0 OR is_archived IS NULL)
+                          AND (is_subject_only = 0 OR is_subject_only IS NULL)
+                          AND school_year = '$ayEsc'
+                          AND schedule_json LIKE '%technopal_schedule_codes%'
+                          AND (JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.semester')) IS NULL
+                               OR JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.semester')) != '$semEsc')
+                        LIMIT 1
+                    ");
+                    $hasStaleSem = ($staleSemQ && $staleSemQ->num_rows > 0);
+                }
+
+                if ($needsPeriodic || $hasStaleSem) {
+                    @file_put_contents($allStampFile, (string)time());
+                    $runAll = true;
+                }
+            }
+
+            $arg = $runAll ? '' : (' ' . escapeshellarg($teacher_code));
             if (stripos(PHP_OS, 'WIN') === 0) {
-                @pclose(@popen('start "" /B "' . $php . '" "' . $worker . '" ' . $arg . ' > NUL 2>&1', 'r'));
+                @pclose(@popen('start "" /B "' . $php . '" "' . $worker . '"' . $arg . ' > NUL 2>&1', 'r'));
             } else {
-                @exec(escapeshellarg($php) . ' ' . escapeshellarg($worker) . ' ' . $arg . ' > /dev/null 2>&1 &');
+                @exec(escapeshellarg($php) . ' ' . escapeshellarg($worker) . $arg . ' > /dev/null 2>&1 &');
             }
             return;
         }
