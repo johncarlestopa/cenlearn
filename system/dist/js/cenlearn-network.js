@@ -37,9 +37,35 @@
     _tierVotes: { tier: null, count: 0 },
     _connListenerBound: false,
     _probeTimer: null,
+    _probeInFlight: false,
+    _offlinePollTimer: null,
+    _offlineStateActive: false,
+    _pendingTransferUrl: null,
+    _reloadTimer: null,
+    _hideTimer: null,
+    _lastRttMs: 0,
+
+    getAdaptiveTimings: function () {
+      if (this.tier === 'slow') {
+        return { overlayDelay: 35, barTick: 65, hideFade: 105, onlineDismiss: 500, reloadDelay: 420, loaderLimit: 12000, retryPoll: 2500, probeTimeout: 3200 };
+      }
+      if (this.tier === 'moderate') {
+        return { overlayDelay: 80, barTick: 50, hideFade: 85, onlineDismiss: 340, reloadDelay: 280, loaderLimit: 7500, retryPoll: 1800, probeTimeout: 2000 };
+      }
+      return { overlayDelay: 110, barTick: 35, hideFade: 65, onlineDismiss: 220, reloadDelay: 160, loaderLimit: 4500, retryPoll: 1200, probeTimeout: 1200 };
+    },
+
+    isReloadProtectedPage: function () {
+      var p = (window.location.pathname || '').toLowerCase();
+      return p.indexOf('live_class') !== -1 ||
+             p.indexOf('meeting_room') !== -1 ||
+             p.indexOf('take_quiz') !== -1 ||
+             p.indexOf('quiz_take') !== -1;
+    },
 
     init: function () {
       this.resolveAssetPath();
+      try { var preloadImg = new Image(); preloadImg.src = this.logoPath; } catch (e) {}
       this.ensureResponsiveStyles();
       this.assessConnection();
       this.applyAdaptiveStyling();
@@ -152,8 +178,8 @@
     },
 
     tierFromRtt: function (ms) {
-      if (ms > 900) return 'slow';
-      if (ms > 350) return 'moderate';
+      if (ms > 600) return 'slow';
+      if (ms > 220) return 'moderate';
       return 'fast';
     },
 
@@ -171,8 +197,9 @@
 
     addRttSample: function (ms) {
       if (!(ms > 0) || !isFinite(ms)) return;
+      this._lastRttMs = Math.round(ms);
       this.rttSamples.push(Math.min(ms, 10000));
-      if (this.rttSamples.length > 6) this.rttSamples.shift();
+      if (this.rttSamples.length > 5) this.rttSamples.shift();
     },
 
     medianRtt: function () {
@@ -180,6 +207,60 @@
       if (!s.length) return 0;
       var m = Math.floor(s.length / 2);
       return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    },
+
+    // Real server connectivity probe with AbortController (fast, accurate RTT without fake delays)
+    verifyConnectivity: function (callback, customTimeout) {
+      var self = this;
+      if (!window.fetch) {
+        var onlineFallback = typeof navigator.onLine === 'undefined' ? true : !!navigator.onLine;
+        if (typeof callback === 'function') callback(onlineFallback, onlineFallback ? 80 : null);
+        return;
+      }
+
+      var timings = this.getAdaptiveTimings();
+      var timeoutMs = customTimeout || timings.probeTimeout || 1800;
+      var start = (window.performance && performance.now) ? performance.now() : Date.now();
+      var done = false;
+      var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+
+      var finish = function (ok) {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        var now = (window.performance && performance.now) ? performance.now() : Date.now();
+        var rtt = Math.max(1, Math.round(now - start));
+        if (ok) {
+          self.isOnline = true;
+          self.addRttSample(rtt);
+          self.evaluateMeasuredTier(true);
+        }
+        if (typeof callback === 'function') callback(ok, ok ? rtt : null);
+      };
+
+      var guard = setTimeout(function () {
+        if (controller) {
+          try { controller.abort(); } catch (e) {}
+        }
+        finish(false);
+      }, timeoutMs);
+
+      try {
+        var fetchOpts = {
+          method: 'HEAD',
+          cache: 'no-store',
+          credentials: 'same-origin'
+        };
+        if (controller) fetchOpts.signal = controller.signal;
+        fetch(this.logoPath + (this.logoPath.indexOf('?') === -1 ? '?' : '&') + '_clp=' + Date.now(), fetchOpts)
+          .then(function (resp) {
+            finish(!!(resp && (resp.ok || resp.status < 500)));
+          }, function () {
+            finish(false);
+          });
+      } catch (err) {
+        finish(false);
+      }
     },
 
     // Static-file timings reflect network latency without server processing time
@@ -202,48 +283,31 @@
     },
 
     probeLatency: function () {
-      if (!window.fetch || !navigator.onLine) return;
+      if (!window.fetch || !navigator.onLine || this._probeInFlight) return;
       if (document.visibilityState && document.visibilityState === 'hidden') return;
       var self = this;
-      var start = (window.performance && performance.now) ? performance.now() : Date.now();
-      var done = false;
-      var finish = function (failed) {
-        if (done) return;
-        done = true;
-        var now = (window.performance && performance.now) ? performance.now() : Date.now();
-        self.addRttSample(failed ? 5000 : (now - start));
-        self.evaluateMeasuredTier();
-      };
-      var guard = setTimeout(function () { finish(true); }, 6000);
-      try {
-        fetch(this.logoPath + (this.logoPath.indexOf('?') === -1 ? '?' : '&') + '_clp=' + Date.now(), {
-          method: 'HEAD',
-          cache: 'no-store',
-          credentials: 'same-origin'
-        }).then(function () {
-          clearTimeout(guard);
-          finish(false);
-        }, function () {
-          clearTimeout(guard);
-          if (navigator.onLine) finish(true);
-          else done = true;
-        });
-      } catch (err) {
-        clearTimeout(guard);
-      }
+      this._probeInFlight = true;
+      this.verifyConnectivity(function (ok) {
+        self._probeInFlight = false;
+        if (!ok && navigator.onLine) {
+          self.addRttSample(3500);
+          self.evaluateMeasuredTier(false);
+        }
+      }, 2500);
     },
 
-    // Slower tier needs 2 agreeing checks; faster tier needs 3 and moves one step
-    evaluateMeasuredTier: function () {
-      if (this.rttSamples.length < 2) return;
-      var target = this.tierFromRtt(this.medianRtt());
-      if (this.bwSamples.length) {
-        // Best observed throughput: parallel downloads share the line, so the max is closest to capacity
+    // Accurate & responsive tier evaluation: adapts within 1-2 probes instead of waiting minutes
+    evaluateMeasuredTier: function (immediate) {
+      if (this.rttSamples.length < 1) return;
+      var rtt = immediate && this._lastRttMs > 0 ? this._lastRttMs : this.medianRtt();
+      var target = this.tierFromRtt(rtt);
+      if (!immediate && this.bwSamples.length) {
         target = this.combineTiers(target, this.tierFromKbps(Math.max.apply(null, this.bwSamples)));
       }
 
-      if (this.measuredTier === null) {
+      if (this.measuredTier === null || immediate) {
         this.measuredTier = target;
+        this._tierVotes = { tier: null, count: 0 };
       } else {
         var current = this.measuredTier;
         if (target === current) {
@@ -253,15 +317,12 @@
         if (this._tierVotes.tier === target) this._tierVotes.count++;
         else this._tierVotes = { tier: target, count: 1 };
 
-        var worse = this._tierRank[target] > this._tierRank[current];
-        if (worse && this._tierVotes.count >= 2) {
+        if (this._tierVotes.count >= 2) {
           this.measuredTier = target;
-        } else if (!worse && this._tierVotes.count >= 3) {
-          this.measuredTier = this._tierRank[current] === 2 ? 'moderate' : 'fast';
+          this._tierVotes = { tier: null, count: 0 };
         } else {
           return;
         }
-        this._tierVotes = { tier: null, count: 0 };
       }
 
       var before = this.tier;
@@ -283,7 +344,7 @@
     startAutoSpeedMode: function () {
       var self = this;
       this.harvestResourceTimings();
-      this.evaluateMeasuredTier();
+      this.evaluateMeasuredTier(false);
       try {
         if (window.PerformanceObserver) {
           new PerformanceObserver(function (list) {
@@ -291,10 +352,10 @@
           }).observe({ type: 'resource', buffered: false });
         }
       } catch (err) {}
-      setTimeout(function () { self.probeLatency(); }, 1500);
-      setTimeout(function () { self.probeLatency(); }, 4000);
+      setTimeout(function () { self.probeLatency(); }, 150);
+      setTimeout(function () { self.probeLatency(); }, 900);
       clearInterval(this._probeTimer);
-      this._probeTimer = setInterval(function () { self.probeLatency(); }, 45000);
+      this._probeTimer = setInterval(function () { self.probeLatency(); }, 20000);
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') self.probeLatency();
       });
@@ -349,6 +410,36 @@
           '  /* Keep critical live indicators visible with static glow */',
           '  opacity: 1 !important;',
           '  box-shadow: 0 0 6px rgba(255,255,255,0.8);',
+          '}',
+          '/* Fast, connectivity-adaptive overlay logo motion (never frozen on slow connections) */',
+          '#cenlearn-universal-overlay.cl-fs-loader {',
+          '  transition: opacity 0.08s cubic-bezier(0.16, 1, 0.3, 1) !important;',
+          '}',
+          '.cl-net-fast #cenlearn-universal-overlay .cl-loader-spinner-ring {',
+          '  animation: clSpin 0.55s linear infinite !important;',
+          '}',
+          '.cl-net-moderate #cenlearn-universal-overlay .cl-loader-spinner-ring {',
+          '  animation: clSpin 0.72s linear infinite !important;',
+          '}',
+          '.cl-net-slow #cenlearn-universal-overlay .cl-loader-spinner-ring {',
+          '  animation: clSpin 0.92s linear infinite !important;',
+          '}',
+          '.cl-low-bandwidth #cenlearn-universal-overlay .cl-loader-spinner-ring {',
+          '  animation-duration: 0.92s !important;',
+          '  animation-iteration-count: infinite !important;',
+          '}',
+          '.cl-low-bandwidth #cenlearn-universal-overlay .cl-loader-logo {',
+          '  animation-duration: 1.5s !important;',
+          '  animation-iteration-count: infinite !important;',
+          '}',
+          '#cl-overlay-sub {',
+          '  margin-top: 4px;',
+          '  font-size: 11px;',
+          '  font-weight: 600;',
+          '  color: rgba(226, 232, 240, 0.92);',
+          '  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);',
+          '  letter-spacing: 0.2px;',
+          '  user-select: none;',
           '}',
           '/* Connection Badge */',
           '#cl-network-badge {',
@@ -517,35 +608,46 @@
 
       clearInterval(this._transferTimer);
       clearTimeout(this._transferLoaderTimeout);
+      this._pendingTransferUrl = targetUrl || null;
 
-      this._transferProgress = 18;
+      if (!navigator.onLine || !this.isOnline) {
+        this.showOffline('No Internet Connection');
+        return;
+      }
+
+      var timings = this.getAdaptiveTimings();
+      var stepFast = this.tier === 'fast' ? 24 : (this.tier === 'moderate' ? 16 : 10);
+
+      this._transferProgress = 25;
       bar.style.opacity = '1';
-      bar.style.transform = 'scaleX(0.18)';
+      bar.style.transform = 'scaleX(0.25)';
       bar.classList.add('cl-animating');
 
       var self = this;
       this._transferTimer = setInterval(function () {
-        if (self._transferProgress < 75) {
-          self._transferProgress += 16;
-        } else if (self._transferProgress < 88) {
-          self._transferProgress += 2.5;
-        } else if (self._transferProgress < 95) {
-          self._transferProgress += 0.8;
+        if (self._transferProgress < 78) {
+          self._transferProgress += stepFast;
+        } else if (self._transferProgress < 90) {
+          self._transferProgress += 3;
+        } else if (self._transferProgress < 96) {
+          self._transferProgress += 0.9;
         }
         var scale = Math.min(self._transferProgress / 100, 0.98);
         bar.style.transform = 'scaleX(' + scale + ')';
-      }, 65);
+      }, timings.barTick);
 
-      // If the destination page or server processing takes > 160ms, show smooth floating loader
+      // Connectivity-adaptive overlay appearance (shorter delay on slow data, crisp on fast Wi-Fi)
       this._transferLoaderTimeout = setTimeout(function () {
-        self.showLoader('Loading', 9000);
-      }, 160);
+        self.showLoader('Loading', timings.loaderLimit);
+      }, timings.overlayDelay);
     },
 
     finishTransfer: function () {
       clearInterval(this._transferTimer);
       clearTimeout(this._transferLoaderTimeout);
+      this._pendingTransferUrl = null;
 
+      var timings = this.getAdaptiveTimings();
       var bar = this._transferBarEl || document.getElementById('cl-transfer-bar');
       if (bar) {
         bar.style.transform = 'scaleX(1)';
@@ -554,8 +656,8 @@
           setTimeout(function () {
             bar.style.transform = 'scaleX(0)';
             bar.classList.remove('cl-animating');
-          }, 140);
-        }, 60);
+          }, timings.hideFade);
+        }, 25);
       }
       this.hideLoader();
     },
@@ -671,11 +773,12 @@
         '  </div>',
         '  <div class="cl-loader-spinner-wrap">',
         '    <div id="cl-overlay-ring" class="cl-loader-spinner-ring"></div>',
-        '    <img id="cl-overlay-logo" src="' + this.logoPath + '" alt="Bago City College" class="cl-loader-logo">',
+        '    <img id="cl-overlay-logo" src="' + this.logoPath + '" alt="Bago City College" class="cl-loader-logo" decoding="sync" fetchpriority="high">',
         '  </div>',
         '  <div id="cl-overlay-text" class="cl-loader-text">',
         '    <span id="cl-overlay-label">Loading</span><span id="cl-overlay-dots" class="loading-dots"></span>',
         '  </div>',
+        '  <div id="cl-overlay-sub" style="display:none;"></div>',
         '  <button id="cl-overlay-retry-btn" class="cl-loader-retry-btn" style="display:none;" type="button">',
         '    <i class="fa fa-refresh"></i> Retry Connection',
         '  </button>',
@@ -686,54 +789,125 @@
 
       var self = this;
       $(document).on('click', '#cl-overlay-close-btn', function () {
+        self.stopOfflineReconnectLoop();
         self.hideLoader();
       });
 
       $(document).on('click', '#cl-overlay-retry-btn', function () {
         var $btn = $(this);
         $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Checking...');
-        setTimeout(function () {
-          if (navigator.onLine) {
-            self.showOnline('Connection Restored!');
+        // Real, immediate server reachability check (no artificial 500ms delay)
+        self.verifyConnectivity(function (ok, rttMs) {
+          if (ok) {
+            self.handleRestoredConnection(rttMs, true);
           } else {
             $btn.prop('disabled', false).html('<i class="fa fa-refresh"></i> Retry Connection');
+            $('#cl-overlay-sub').text('Still offline — waiting for signal...').show();
           }
-        }, 500);
+        });
       });
     },
 
-    // ── 8. Public Loader Controls with Safe Auto-Dismiss ─────────────────────
+    stopOfflineReconnectLoop: function () {
+      if (this._offlinePollTimer) {
+        clearTimeout(this._offlinePollTimer);
+        this._offlinePollTimer = null;
+      }
+      if (this._reloadTimer) {
+        clearTimeout(this._reloadTimer);
+        this._reloadTimer = null;
+      }
+    },
+
+    scheduleOfflineReconnectLoop: function () {
+      var self = this;
+      this.stopOfflineReconnectLoop();
+      var attempt = 0;
+
+      function pollOnce() {
+        if (!self._offlineStateActive) return;
+        attempt++;
+        var timings = self.getAdaptiveTimings();
+        var nextDelay = Math.min(3500, timings.retryPoll + (attempt > 4 ? 800 : 0));
+
+        if (!navigator.onLine) {
+          self._offlinePollTimer = setTimeout(pollOnce, nextDelay);
+          return;
+        }
+        self.verifyConnectivity(function (ok, rttMs) {
+          if (!self._offlineStateActive) return;
+          if (ok) {
+            self.handleRestoredConnection(rttMs, false);
+          } else {
+            self._offlinePollTimer = setTimeout(pollOnce, nextDelay);
+          }
+        });
+      }
+
+      this._offlinePollTimer = setTimeout(pollOnce, this.getAdaptiveTimings().retryPoll);
+    },
+
+    handleRestoredConnection: function (rttMs, triggeredByManualRetry) {
+      var self = this;
+      var wasOffline = this._offlineStateActive || !this.isOnline;
+      this._offlineStateActive = false;
+      this.isOnline = true;
+      this.stopOfflineReconnectLoop();
+      this.assessConnection();
+      this.applyAdaptiveStyling();
+      this.setupAdaptiveAjax();
+
+      var timings = this.getAdaptiveTimings();
+      var speedTag = this.tier === 'fast' ? 'Fast' : (this.tier === 'moderate' ? 'Moderate' : 'Slow');
+      var subText = rttMs ? (speedTag + ' connection (' + rttMs + ' ms)') : (speedTag + ' connection');
+      var pendingUrl = this._pendingTransferUrl;
+      var shouldReload = !!(triggeredByManualRetry && !this.isReloadProtectedPage());
+
+      this.showOnline(pendingUrl || shouldReload ? 'Connection Restored — Reloading...' : 'Connection Restored!', subText);
+      $(document).trigger('cenlearn:online');
+
+      if (pendingUrl) {
+        this._pendingTransferUrl = null;
+        this._reloadTimer = setTimeout(function () {
+          window.location.href = pendingUrl;
+        }, timings.reloadDelay);
+      } else if (shouldReload) {
+        this._reloadTimer = setTimeout(function () {
+          window.location.reload();
+        }, timings.reloadDelay);
+      }
+    },
+
+    // ── 8. Public Loader Controls with Fast Adaptive Dismiss ─────────────────
     showLoader: function (message, maxDuration) {
       this.createUniversalOverlay();
       var self = this;
+      var timings = this.getAdaptiveTimings();
       var $overlay = $('#cenlearn-universal-overlay');
       var $ring = $('#cl-overlay-ring');
       var $label = $('#cl-overlay-label');
       var $dots = $('#cl-overlay-dots');
+      var $sub = $('#cl-overlay-sub');
       var $retry = $('#cl-overlay-retry-btn');
       var $close = $('#cl-overlay-close-btn');
 
       clearTimeout(this.autoHideTimeout);
+      clearTimeout(this._hideTimer);
 
       $ring.removeClass('offline success');
       $label.text(message || 'Loading');
       $dots.show();
+      if (this.tier === 'slow') {
+        $sub.text('Slow connection detected — optimizing load').show();
+      } else {
+        $sub.hide().text('');
+      }
       $retry.hide();
       $close.show();
 
-      $overlay.css('display', 'flex');
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function () {
-          $overlay.addClass('active');
-        });
-      } else {
-        setTimeout(function () {
-          $overlay.addClass('active');
-        }, 5);
-      }
+      $overlay.css('display', 'flex').addClass('active');
 
-      // Adaptive safety timeout: auto-hide if never explicitly dismissed
-      var limit = maxDuration || (this.tier === 'slow' ? 10000 : 6000);
+      var limit = maxDuration || timings.loaderLimit;
       this.autoHideTimeout = setTimeout(function () {
         self.hideLoader();
       }, limit);
@@ -743,78 +917,67 @@
       var $overlay = $('#cenlearn-universal-overlay');
       if (!$overlay.length) return;
       clearTimeout(this.autoHideTimeout);
+      clearTimeout(this._hideTimer);
+      var fadeMs = this.getAdaptiveTimings().hideFade;
       $overlay.removeClass('active');
-      setTimeout(function () {
+      this._hideTimer = setTimeout(function () {
         if (!$overlay.hasClass('active')) {
           $overlay.hide();
         }
-      }, 140);
+      }, fadeMs);
     },
 
     showOffline: function (message) {
       this.createUniversalOverlay();
-      var self = this;
+      this._offlineStateActive = true;
       var $overlay = $('#cenlearn-universal-overlay');
       var $ring = $('#cl-overlay-ring');
       var $label = $('#cl-overlay-label');
       var $dots = $('#cl-overlay-dots');
+      var $sub = $('#cl-overlay-sub');
       var $retry = $('#cl-overlay-retry-btn');
       var $close = $('#cl-overlay-close-btn');
 
       clearTimeout(this.autoHideTimeout);
+      clearTimeout(this._hideTimer);
 
       $ring.removeClass('success').addClass('offline');
       $label.text(message || 'No Internet Connection');
       $dots.hide();
+      $sub.text('Auto-checking connection...').show();
       $retry.show().prop('disabled', false).html('<i class="fa fa-refresh"></i> Retry Connection');
       $close.show();
 
-      $overlay.css('display', 'flex');
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function () {
-          $overlay.addClass('active');
-        });
-      } else {
-        setTimeout(function () {
-          $overlay.addClass('active');
-        }, 5);
-      }
-
-      this.autoHideTimeout = setTimeout(function () {
-        self.hideLoader();
-      }, 5000);
+      $overlay.css('display', 'flex').addClass('active');
+      this.scheduleOfflineReconnectLoop();
     },
 
-    showOnline: function (message) {
+    showOnline: function (message, subText) {
       this.createUniversalOverlay();
       var self = this;
+      var timings = this.getAdaptiveTimings();
       var $overlay = $('#cenlearn-universal-overlay');
       var $ring = $('#cl-overlay-ring');
       var $label = $('#cl-overlay-label');
       var $dots = $('#cl-overlay-dots');
+      var $sub = $('#cl-overlay-sub');
       var $retry = $('#cl-overlay-retry-btn');
 
       clearTimeout(this.autoHideTimeout);
+      clearTimeout(this._hideTimer);
 
       $ring.removeClass('offline').addClass('success');
       $label.text(message || 'Connection Restored!');
       $dots.hide();
+      if (subText) $sub.text(subText).show();
+      else $sub.hide().text('');
       $retry.hide();
 
-      $overlay.css('display', 'flex');
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function () {
-          $overlay.addClass('active');
-        });
-      } else {
-        setTimeout(function () {
-          $overlay.addClass('active');
-        }, 5);
-      }
+      $overlay.css('display', 'flex').addClass('active');
 
       this.autoHideTimeout = setTimeout(function () {
         self.hideLoader();
-      }, 900);
+      }, timings.onlineDismiss);
     },
 
     // ── 9. Online / Offline System Listeners ──────────────────────────────────
@@ -822,13 +985,14 @@
       var self = this;
 
       window.addEventListener('online', function () {
-        self.isOnline = true;
-        self.assessConnection();
-        self.applyAdaptiveStyling();
-        self.setupAdaptiveAjax();
-        self.probeLatency();
-        self.showOnline('Connection Restored!');
-        $(document).trigger('cenlearn:online');
+        // Verify real server reachability before showing restored / reloading
+        self.verifyConnectivity(function (ok, rttMs) {
+          if (ok) {
+            self.handleRestoredConnection(rttMs, false);
+          } else {
+            self.showOffline('Reconnecting to Server...');
+          }
+        });
       });
 
       window.addEventListener('offline', function () {

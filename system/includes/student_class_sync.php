@@ -182,7 +182,8 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         $keepClassIds = [];
         $syncedTeacherOnce = false;
         $resolvedGroups = [];
-        $confirmedBlockKeys = [];
+        $blockAggRegCount = [];
+        $studentHomeBlockAggs = [];
 
         foreach ($data['groups'] as $group) {
             $raw_subj_code = trim($group['subject_code'] ?? '');
@@ -206,10 +207,13 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
 
             $students = $group['students'] ?? [];
             $inGroup = false;
+            $validStudentCount = 0;
             foreach ($students as $st) {
-                if (strcasecmp(trim($st['user_code'] ?? ''), $student_code) === 0) {
+                $stCode = trim($st['user_code'] ?? '');
+                if ($stCode === '') continue;
+                $validStudentCount++;
+                if (strcasecmp($stCode, $student_code) === 0) {
                     $inGroup = true;
-                    break;
                 }
             }
 
@@ -243,19 +247,25 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             }
             $effectiveSchedCodes = !empty($filteredSchedCodes) ? $filteredSchedCodes : $sched_codes;
 
+            $aggKey = strtoupper($norm_subj_code . '||' . $norm_subj_name . '||' . (int)$resolvedYear . '||' . $resolvedCourse . '||' . $resolvedSecName . '||' . $resolvedSecCode);
             $bKey = ($resolvedSecCode !== '' && $resolvedCourse !== '' && $resolvedSecName !== '' && $resolvedYear > 0)
                 ? strtoupper($resolvedSecCode . '||' . $resolvedCourse . '||' . $resolvedYear . '||' . $resolvedSecName)
                 : '';
 
-            if ($inGroup && $bKey !== ''
+            $isHomeMatch = ($bKey !== ''
                 && strcasecmp($course_code, $resolvedCourse) === 0
                 && strcasecmp($sec_name, $resolvedSecName) === 0
-                && $year_lvl === (int)$resolvedYear) {
-                $confirmedBlockKeys[$bKey] = true;
+                && $year_lvl === (int)$resolvedYear);
+            if ($isHomeMatch) {
+                $blockAggRegCount[$bKey][$aggKey] = ($blockAggRegCount[$bKey][$aggKey] ?? 0) + $validStudentCount;
+                if ($inGroup) {
+                    $studentHomeBlockAggs[$bKey][$aggKey] = true;
+                }
             }
 
             $resolvedGroups[] = [
                 'inGroup'         => $inGroup,
+                'aggKey'          => $aggKey,
                 'bKey'            => $bKey,
                 'norm_subj_code'  => $norm_subj_code,
                 'norm_subj_name'  => $norm_subj_name,
@@ -267,8 +277,28 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             ];
         }
 
+        // Mirror sync_subjects.php strictly ONE-WAY: only students in the primary (largest regular-roster)
+        // offering of a section block are propagated to secondary deduplicated sibling offerings / reconstructed classes.
+        $primaryBlockAgg = [];
+        $confirmedBlockKeys = [];
+        foreach ($blockAggRegCount as $bk => $aggCounts) {
+            arsort($aggCounts);
+            $topAgg = (string)key($aggCounts);
+            $topCnt = (int)current($aggCounts);
+            if ($topAgg !== '' && $topCnt >= 5) {
+                $primaryBlockAgg[$bk] = $topAgg;
+                if (!empty($studentHomeBlockAggs[$bk][$topAgg])) {
+                    $confirmedBlockKeys[$bk] = true;
+                }
+            }
+        }
+
         foreach ($resolvedGroups as $rg) {
-            if (!$rg['inGroup'] && ($rg['bKey'] === '' || empty($confirmedBlockKeys[$rg['bKey']]))) {
+            $isDedupSibling = ($rg['bKey'] !== ''
+                && !empty($confirmedBlockKeys[$rg['bKey']])
+                && isset($primaryBlockAgg[$rg['bKey']])
+                && $rg['aggKey'] !== $primaryBlockAgg[$rg['bKey']]);
+            if (!$rg['inGroup'] && !$isDedupSibling) {
                 continue;
             }
 

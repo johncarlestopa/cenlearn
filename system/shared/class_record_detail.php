@@ -229,7 +229,7 @@ if ($casList) {
         $castitle = $conn->real_escape_string($dateStr);
         
         // Ensure column exists in class_record_columns
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND (attendance_session_id=$cas_id OR (is_f2f=1 AND session_id=$cas_id) OR (is_f2f=1 AND created_at LIKE '$cas_date%')) LIMIT 1");
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND component='attendance' AND (attendance_session_id=$cas_id OR (is_f2f=1 AND session_id=$cas_id) OR (is_f2f=1 AND term='$cas_term' AND created_at LIKE '$cas_date%')) LIMIT 1");
         if (!$colCheck || $colCheck->num_rows === 0) {
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, attendance_session_id, is_f2f, created_at)
                           VALUES ($class_id, 'attendance', '$castitle', 2.00, 0, '$cas_term', $cas_id, $cas_id, 1, '$cas_created')");
@@ -259,20 +259,34 @@ if ($casList) {
 }
 
 $reqTerm = isset($_GET['term']) ? trim((string)$_GET['term']) : '';
+$isTermConfirmed = (isset($_GET['confirm_term']) && $_GET['confirm_term'] === '1');
+$isPrefetchReq = stripos((string)($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? ''), 'prefetch') !== false;
 if (in_array($reqTerm, ['midterm', 'final'], true)) {
-    $term = $reqTerm;
-    if (!$isReadOnly && function_exists('cenlearn_set_class_term')) {
+    if (!$isReadOnly && !$isPrefetchReq && $isTermConfirmed && function_exists('cenlearn_set_class_term')) {
+        $term = $reqTerm;
         cenlearn_set_class_term($conn, $class_id, $term, (string)($user['user_code'] ?? ''));
+        // Redirect cleanly without ?term= so refreshes/Back navigation stay synced with Attendance
+        if (!headers_sent()) {
+            header('Location: ?id=' . $class_id);
+            exit;
+        }
+    } elseif ($isReadOnly) {
+        $term = $reqTerm;
+    } else {
+        // Never auto-save unconfirmed or prefetched ?term= requests; always respect saved term
+        $term = function_exists('cenlearn_get_class_term')
+            ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? ''))
+            : 'midterm';
     }
 } elseif ($reqTerm === 'general') {
     $term = 'general';
 } else {
     $term = function_exists('cenlearn_get_class_term')
-        ? cenlearn_get_class_term($conn, $class_id)
+        ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? ''))
         : 'midterm';
 }
 $syncedWorkingTerm = ($term === 'general')
-    ? (function_exists('cenlearn_get_class_term') ? cenlearn_get_class_term($conn, $class_id) : 'midterm')
+    ? (function_exists('cenlearn_get_class_term') ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? '')) : 'midterm')
     : $term;
 
 if ($term === 'general') {
@@ -1055,8 +1069,8 @@ $avgAssignPct = count($assignAvgPcts) ? round(array_sum($assignAvgPcts)/count($a
       <!-- Term Toggle Row -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
         <div style="display:flex;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:4px;">
-          <a href="?id=<?php echo $class_id; ?>&term=midterm<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" onclick="return confirmSwitchClassTerm(event, 'midterm', this.href)" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</a>
-          <a href="?id=<?php echo $class_id; ?>&term=final<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" onclick="return confirmSwitchClassTerm(event, 'final', this.href)" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</a>
+          <button type="button" onclick="return confirmSwitchClassTerm(event, 'midterm')" class="tab-btn <?php echo $term==='midterm'?'active':''; ?>" style="border:none;cursor:pointer;<?php echo $term==='midterm'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':'background:transparent;'; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Midterm Term</button>
+          <button type="button" onclick="return confirmSwitchClassTerm(event, 'final')" class="tab-btn <?php echo $term==='final'?'active':''; ?>" style="border:none;cursor:pointer;<?php echo $term==='final'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':'background:transparent;'; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-clock-o"></i> Final Term</button>
           <a href="?id=<?php echo $class_id; ?>&term=general<?php echo $isReadOnly ? '&view=readonly' : ''; ?>" class="tab-btn <?php echo $term==='general'?'active':''; ?>" style="<?php echo $term==='general'?'background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 6px rgba(16,185,129,.3);':''; ?>padding:6px 14px;font-size:12px;font-weight:700;border-radius:8px;text-decoration:none;"><i class="fa fa-graduation-cap"></i> General Grades</a>
         </div>
         <div style="font-size:12px;color:#64748b;font-weight:600;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;">
@@ -3200,16 +3214,38 @@ var ACTIVE_TERM = '<?php echo $term; ?>';
 var SAVED_WORKING_TERM = '<?php echo $syncedWorkingTerm; ?>';
 var IS_READONLY_VIEW = <?php echo $isReadOnly ? 'true' : 'false'; ?>;
 var IS_PUBLISHED = <?php echo $isGradesPublished ? 'true' : 'false'; ?>;
+var TERM_SYNC_STORAGE_KEY = 'cenlearn_term_sync_' + <?php echo json_encode(strtoupper(trim((string)($class['teacher_code'] ?? ($user['user_code'] ?? ''))))); ?>;
+if (!IS_READONLY_VIEW) {
+  try {
+    if (SAVED_WORKING_TERM === 'midterm' || SAVED_WORKING_TERM === 'final') {
+      localStorage.setItem(TERM_SYNC_STORAGE_KEY, SAVED_WORKING_TERM);
+    }
+  } catch (e) {}
+  window.addEventListener('storage', function(ev) {
+    if (ev.key === TERM_SYNC_STORAGE_KEY && (ev.newValue === 'midterm' || ev.newValue === 'final') && ev.newValue !== SAVED_WORKING_TERM) {
+      if (ACTIVE_TERM !== 'general') {
+        window.location.replace('?id=<?php echo $class_id; ?>');
+      } else {
+        SAVED_WORKING_TERM = ev.newValue;
+      }
+    }
+  });
+}
 
-function confirmSwitchClassTerm(e, targetTerm, targetUrl) {
+function confirmSwitchClassTerm(e, targetTerm) {
+  if (e) e.preventDefault();
   if (ACTIVE_TERM === targetTerm) {
-    if (e) e.preventDefault();
     return false;
   }
-  if (IS_READONLY_VIEW || SAVED_WORKING_TERM === targetTerm) {
-    return true;
+  if (IS_READONLY_VIEW) {
+    window.location.href = '?id=<?php echo $class_id; ?>&term=' + encodeURIComponent(targetTerm) + '&view=readonly';
+    return false;
   }
-  if (e) e.preventDefault();
+  if (SAVED_WORKING_TERM === targetTerm) {
+    window.location.href = '?id=<?php echo $class_id; ?>';
+    return false;
+  }
+  var confirmedUrl = '?id=<?php echo $class_id; ?>&term=' + encodeURIComponent(targetTerm) + '&confirm_term=1';
   var isFinal = (targetTerm === 'final');
   showModernConfirm({
     type: isFinal ? 'publish' : 'hide',
@@ -3223,7 +3259,7 @@ function confirmSwitchClassTerm(e, targetTerm, targetUrl) {
     confirmClass: isFinal ? 'dialog-btn-confirm-publish' : 'dialog-btn-confirm-hide',
     confirmIcon: isFinal ? 'fa-check' : 'fa-undo',
     onConfirm: function() {
-      window.location.href = targetUrl;
+      window.location.href = confirmedUrl;
     }
   });
   return false;

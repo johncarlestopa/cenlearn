@@ -172,7 +172,7 @@ if (php_sapi_name() !== 'cli' && !headers_sent()) {
             if (stripos($buffer, 'cenlearn-network.js') === false) {
                 $prefix = cenlearn_base_url() . '/';
                 $extra .= "\n<!-- CenLearn Adaptive Connection & Network Optimizer -->\n" .
-                    '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.6" defer></script>' . "\n";
+                    '<script src="' . $prefix . 'dist/js/cenlearn-network.js?v=3.7" defer></script>' . "\n";
             }
             if ($extra !== '') {
                 return str_ireplace('</body>', $extra . '</body>', $buffer);

@@ -50,7 +50,13 @@ if($action === 'save_attendance'){
     $session_id  = intval($_POST['session_id'] ?? 0);
     $title       = $conn->real_escape_string(trim($_POST['title'] ?? ''));
     $date        = $conn->real_escape_string($_POST['date'] ?? date('Y-m-d'));
-    $term        = $conn->real_escape_string($_POST['term'] ?? 'midterm');
+    $rawTerm     = trim((string)($_POST['term'] ?? ''));
+    if (!in_array($rawTerm, ['midterm', 'final'], true)) {
+        $rawTerm = (function_exists('cenlearn_get_class_term') && $class_id > 0)
+            ? cenlearn_get_class_term($conn, $class_id, (string)($user['user_code'] ?? ''))
+            : 'midterm';
+    }
+    $term        = $conn->real_escape_string($rawTerm);
     $remarks     = $conn->real_escape_string(trim($_POST['remarks'] ?? ''));
     $recordsRaw  = $_POST['records'] ?? '[]';
     $records     = is_array($recordsRaw) ? $recordsRaw : json_decode($recordsRaw, true);
@@ -80,7 +86,7 @@ if($action === 'save_attendance'){
     try {
         $created_at = $date . ' ' . date('H:i:s');
         $displayTitle = date('M d', strtotime($date));
-        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND (attendance_session_id=$session_id OR (is_f2f=1 AND session_id=$session_id) OR (is_f2f=1 AND created_at LIKE '$date%')) LIMIT 1");
+        $colCheck = $conn->query("SELECT id FROM class_record_columns WHERE class_id=$class_id AND component='attendance' AND (attendance_session_id=$session_id OR (is_f2f=1 AND session_id=$session_id) OR (is_f2f=1 AND term='$term' AND created_at LIKE '$date%')) LIMIT 1");
         if(!$colCheck || $colCheck->num_rows === 0){
             $isF2FVal = ($liveSid > 0) ? 0 : 1;
             $conn->query("INSERT INTO class_record_columns (class_id, component, title, max_score, sort_order, term, session_id, attendance_session_id, is_f2f, created_at)

@@ -85,11 +85,27 @@ if (in_array($requestedTerm, ['midterm', 'final'], true)) {
     $active_term = $requestedTerm;
     if (function_exists('cenlearn_set_class_term') && $selected_class_id > 0) {
         cenlearn_set_class_term($conn, $selected_class_id, $active_term, $attUserKey);
+    } elseif (function_exists('cenlearn_set_active_term') && $attUserKey !== '') {
+        cenlearn_set_active_term($conn, $attUserKey, $active_term);
+    }
+    if ($selected_class_id > 0 && $attUserKey !== '') {
+        $_SESSION['cenlearn_att_last_class'][$attUserKey] = $selected_class_id;
+        $_SESSION['cenlearn_att_last_term'][$attUserKey]  = $active_term;
+        if (!headers_sent()) {
+            $attCookieOpts = ['expires' => time() + (86400 * 30), 'path' => '/', 'samesite' => 'Lax'];
+            @setcookie($attClassCookie, (string)$selected_class_id, $attCookieOpts);
+            @setcookie($attTermCookie, $active_term, $attCookieOpts);
+        }
+    }
+    // Redirect cleanly without ?term= so refreshes/Back navigation always stay synced with Class Record
+    if (!headers_sent()) {
+        header('Location: ' . ($selected_class_id > 0 ? ('?class_id=' . $selected_class_id) : 'attendance'));
+        exit;
     }
 } else {
     $active_term = (function_exists('cenlearn_get_class_term') && $selected_class_id > 0)
-        ? cenlearn_get_class_term($conn, $selected_class_id)
-        : 'midterm';
+        ? cenlearn_get_class_term($conn, $selected_class_id, $attUserKey)
+        : (function_exists('cenlearn_get_active_term') ? cenlearn_get_active_term($conn, $attUserKey) : 'midterm');
 }
 
 if ($selected_class_id > 0 && $attUserKey !== '') {
@@ -1004,7 +1020,7 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
 
         <!-- Quick Actions -->
         <?php if($selected_class_id): ?>
-          <a href="class_record_detail?id=<?php echo $selected_class_id; ?>&term=<?php echo $active_term; ?>" class="btn-outline">
+          <a href="class_record_detail?id=<?php echo $selected_class_id; ?>" class="btn-outline">
             <i class="fa fa-file-text-o" style="color:#10b981;"></i> Class Record
           </a>
         <?php endif; ?>
@@ -1382,6 +1398,17 @@ $absentPctTotal  = $totalMarksPossible > 0 ? round(($absentCountTotal / $totalMa
 <script>
 var CLASS_ID = <?php echo $selected_class_id; ?>;
 var ACTIVE_TERM = <?php echo json_encode($active_term); ?>;
+var TERM_SYNC_STORAGE_KEY = 'cenlearn_term_sync_' + <?php echo json_encode($attUserKey); ?>;
+try {
+  if (ACTIVE_TERM === 'midterm' || ACTIVE_TERM === 'final') {
+    localStorage.setItem(TERM_SYNC_STORAGE_KEY, ACTIVE_TERM);
+  }
+} catch (e) {}
+window.addEventListener('storage', function(ev) {
+  if (ev.key === TERM_SYNC_STORAGE_KEY && (ev.newValue === 'midterm' || ev.newValue === 'final') && ev.newValue !== ACTIVE_TERM) {
+    window.location.replace(CLASS_ID ? ('?class_id=' + CLASS_ID) : 'attendance');
+  }
+});
 var STUDENTS = <?php echo json_encode(array_column($studentRows, 'user_code')); ?>;
 var SESSIONS_LIST = <?php echo json_encode($sessions); ?>;
 var ATT_MAP = <?php echo json_encode($attMap); ?>;
@@ -1837,7 +1864,7 @@ function submitAttendanceSession(){
     document.getElementById('btnSubmitAttendance').disabled = false;
     if(r.success){
       closeModal('takeAttModal');
-      window.location.replace('?class_id=' + CLASS_ID + '&term=' + encodeURIComponent(term || ACTIVE_TERM));
+      window.location.replace('?class_id=' + CLASS_ID);
     } else {
       document.getElementById('attModalAlert').textContent = r.msg || 'Failed to save attendance.';
       document.getElementById('attModalAlert').style.display = 'block';
@@ -1952,7 +1979,7 @@ function deleteSession(sessionId) {
     class_id: CLASS_ID,
     session_id: sessionId
   }, function(r){
-    if(r.success) window.location.replace('?class_id=' + CLASS_ID + '&term=' + encodeURIComponent(ACTIVE_TERM));
+    if(r.success) window.location.replace('?class_id=' + CLASS_ID);
     else alert(r.msg || 'Failed to delete session');
   }, 'json').fail(function(){
     alert('Network or server error while deleting session.');

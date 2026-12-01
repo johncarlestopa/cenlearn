@@ -1459,7 +1459,7 @@ $fullName  = trim($user['first_name'].' '.($user['middle_name']?$user['middle_na
 
 <script src="bower_components/jquery/dist/jquery.min.js"></script>
 <script src="bower_components/bootstrap/dist/js/bootstrap.min.js"></script>
-<script src="dist/js/cenlearn-network.js?v=3.4"></script>
+<script src="dist/js/cenlearn-network.js?v=3.7"></script>
 <script>
 var TOPIC_ANALYTICS_HANDLER_URL = ('<?php echo cenlearn_base_url(); ?>' || '') + '/system/shared/topic_analytics_handler.php';
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('active'); }

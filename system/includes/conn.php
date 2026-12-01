@@ -347,3 +347,5 @@ if (!function_exists('cenlearn_get_live_ice_servers')) {
     }
 }
 
+require_once __DIR__ . '/term_sync.php';
+

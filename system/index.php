@@ -62,7 +62,7 @@ if ($isKicked || $isExplicitLogout) {
   <link rel="stylesheet" href="dist/css/cenlearn.css?v=2.6">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="bower_components/jquery/dist/jquery.min.js"></script>
-  <script src="dist/js/cenlearn-network.js?v=3.4"></script>
+  <script src="dist/js/cenlearn-network.js?v=3.7"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { font-family: 'Inter', sans-serif; overflow-x: hidden; }

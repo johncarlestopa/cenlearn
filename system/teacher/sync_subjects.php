@@ -433,10 +433,15 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
 
-    // TechnoPal splits regular block students across sibling subjects when the same teacher teaches
-    // multiple subjects to the same section block (same section_code + course_code + year_level + section_name).
-    // Reconstruct the full regular block roster per section block without copying cross-enrolled irregular students.
+    // TechnoPal's teacher_schedule_students API deduplicates each student_code across all groups of a teacher.
+    // When the same teacher teaches multiple subjects to the same section block, TechnoPal emits the full
+    // regular roster under one primary subject and leaves only non-overlapping/cross-enrolled students under
+    // the secondary subject(s). Identify ONLY the primary offering's regular block roster and copy it ONE-WAY
+    // into secondary (deduplicated) sibling subjects — never copy secondary-only leftover students back into
+    // the primary offering, because their absence from the primary group proves they are not enrolled in it.
     $blockRoster = [];
+    $primaryBlockAgg = [];
+    $blockAggRegulars = [];
     foreach ($aggregated as $aggKey => $agg) {
         $secCode = trim((string)($agg['section_code'] ?? ''));
         $course  = trim((string)($agg['course_code'] ?? ''));
@@ -450,12 +455,28 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
         if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
         $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
+        $regStudents = [];
         foreach ($agg['students'] as $stCode => $st) {
             if (strcasecmp(trim((string)($st['home_course'] ?? '')), $course) === 0
                 && strcasecmp(trim((string)($st['home_section'] ?? '')), $secName) === 0
                 && (int)($st['home_year_level'] ?? 0) === $aggYear) {
-                $blockRoster[$bKey][$stCode] = $st;
+                $regStudents[$stCode] = $st;
             }
+        }
+        $blockAggRegulars[$bKey][$aggKey] = $regStudents;
+    }
+    foreach ($blockAggRegulars as $bKey => $byAgg) {
+        $bestAggKey = '';
+        $bestReg = [];
+        foreach ($byAgg as $aggKey => $regStudents) {
+            if (count($regStudents) > count($bestReg)) {
+                $bestReg = $regStudents;
+                $bestAggKey = $aggKey;
+            }
+        }
+        if ($bestAggKey !== '' && count($bestReg) >= 5) {
+            $primaryBlockAgg[$bKey] = $bestAggKey;
+            $blockRoster[$bKey] = $bestReg;
         }
     }
     foreach ($aggregated as $aggKey => &$aggRef) {
@@ -471,7 +492,10 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
         if ($secCode === '' || $course === '' || $secName === '' || $aggYear <= 0) continue;
         $bKey = strtoupper($secCode . '||' . $course . '||' . $aggYear . '||' . $secName);
-        if (!empty($blockRoster[$bKey]) && count($blockRoster[$bKey]) >= 5) {
+        if (!empty($blockRoster[$bKey])
+            && isset($primaryBlockAgg[$bKey])
+            && $aggKey !== $primaryBlockAgg[$bKey]
+            && count($blockAggRegulars[$bKey][$aggKey] ?? []) < count($blockRoster[$bKey])) {
             foreach ($blockRoster[$bKey] as $stCode => $st) {
                 if (!isset($aggRef['students'][$stCode])) {
                     $aggRef['students'][$stCode] = $st;

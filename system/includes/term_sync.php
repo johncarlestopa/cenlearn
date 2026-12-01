@@ -167,22 +167,61 @@ if (!function_exists('cenlearn_set_class_term')) {
         $term = cenlearn_normalize_term($rawTerm);
         if ($term === '') return '';
 
+        // Identify the teacher who owns this class so all of that teacher's classes stay synced to the same term
+        $ownerTeacher = '';
+        if ($classId > 0 && $conn) {
+            $cq = @$conn->query("SELECT teacher_code FROM `classes` WHERE id = $classId LIMIT 1");
+            if ($cq && ($crow = $cq->fetch_assoc())) {
+                $ownerTeacher = trim((string)($crow['teacher_code'] ?? ''));
+            }
+        }
+        if ($ownerTeacher === '' && $userCode !== '') {
+            $ownerTeacher = trim($userCode);
+        }
+
         if ($classId > 0) {
-            $GLOBALS['cenlearn_synced_class_term'][$classId] = $term;
+            $targetClassIds = [$classId => $classId];
+            if ($conn && $ownerTeacher !== '') {
+                $ownerEsc = $conn->real_escape_string(strtoupper($ownerTeacher));
+                $allQ = @$conn->query("SELECT id FROM `classes` WHERE UPPER(TRIM(teacher_code)) = '$ownerEsc'");
+                if ($allQ) {
+                    while ($r = $allQ->fetch_assoc()) {
+                        $cid = intval($r['id'] ?? 0);
+                        if ($cid > 0) {
+                            $targetClassIds[$cid] = $cid;
+                        }
+                    }
+                }
+            }
+
+            foreach ($targetClassIds as $cid) {
+                $GLOBALS['cenlearn_synced_class_term'][$cid] = $term;
+                $_COOKIE['cenlearn_cls_trm_' . $cid] = $term;
+            }
+
             $cName = 'cenlearn_cls_trm_' . $classId;
             if (!headers_sent()) {
                 $opts = ['expires' => time() + (86400 * 30), 'path' => '/', 'samesite' => 'Lax'];
                 @setcookie($cName, $term, $opts);
             }
-            $_COOKIE[$cName] = $term;
 
             if ($conn) {
                 cenlearn_ensure_term_meta_table($conn);
-                $mKey = $conn->real_escape_string(cenlearn_class_term_meta_key($classId));
                 $mVal = $conn->real_escape_string($term);
-                @$conn->query("INSERT INTO `system_meta` (`meta_key`, `meta_value`, `updated_at`)
-                    VALUES ('$mKey', '$mVal', NOW())
-                    ON DUPLICATE KEY UPDATE `meta_value` = '$mVal', `updated_at` = NOW()");
+                $valuesSql = [];
+                foreach ($targetClassIds as $cid) {
+                    $mKey = $conn->real_escape_string(cenlearn_class_term_meta_key($cid));
+                    $valuesSql[] = "('$mKey', '$mVal', NOW())";
+                }
+                if (!empty($valuesSql)) {
+                    @$conn->query("INSERT INTO `system_meta` (`meta_key`, `meta_value`, `updated_at`)
+                        VALUES " . implode(', ', $valuesSql) . "
+                        ON DUPLICATE KEY UPDATE `meta_value` = VALUES(`meta_value`), `updated_at` = NOW()");
+                }
+            }
+
+            if ($ownerTeacher !== '') {
+                cenlearn_set_active_term($conn, $ownerTeacher, $term);
             }
         } elseif ($userCode !== '') {
             cenlearn_set_active_term($conn, $userCode, $term);
@@ -215,6 +254,20 @@ if (!function_exists('cenlearn_get_class_term')) {
         if ($resolved === '') {
             $cName = 'cenlearn_cls_trm_' . $classId;
             $resolved = cenlearn_normalize_term($_COOKIE[$cName] ?? '');
+        }
+
+        if ($resolved === '' && $conn) {
+            $ownerTeacher = '';
+            $cq = @$conn->query("SELECT teacher_code FROM `classes` WHERE id = $classId LIMIT 1");
+            if ($cq && ($crow = $cq->fetch_assoc())) {
+                $ownerTeacher = trim((string)($crow['teacher_code'] ?? ''));
+            }
+            if ($ownerTeacher === '' && $fallbackUserCode !== '') {
+                $ownerTeacher = trim($fallbackUserCode);
+            }
+            if ($ownerTeacher !== '') {
+                $resolved = cenlearn_get_active_term($conn, $ownerTeacher);
+            }
         }
 
         if ($resolved === '') {
