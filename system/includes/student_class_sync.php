@@ -157,7 +157,16 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             $result['semester_name'] = $data['semester_name'];
         }
 
-        foreach ($data['groups'] as $g) {
+        $normPayload = function_exists('cenlearn_tp_normalize_groups')
+            ? cenlearn_tp_normalize_groups($data['groups'])
+            : ['groups' => $data['groups'], 'is_v2' => false, 'valid_count' => count($data['groups'])];
+        $normGroups = $normPayload['groups'];
+        $isV2Nested = !empty($normPayload['is_v2']);
+        if (empty($normGroups) || (int)($normPayload['valid_count'] ?? 0) === 0) {
+            continue;
+        }
+
+        foreach ($normGroups as $g) {
             $sc = trim($g['section_code'] ?? '');
             $sn = trim($g['section_name'] ?? '');
             $ylg = (int)($g['year_level'] ?? 0);
@@ -177,7 +186,7 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         }
 
         $scheduleHosts = function_exists('cenlearn_tp_build_schedule_hosts')
-            ? cenlearn_tp_build_schedule_hosts($data['groups'])
+            ? cenlearn_tp_build_schedule_hosts($normGroups)
             : [];
         $keepClassIds = [];
         $syncedTeacherOnce = false;
@@ -185,7 +194,7 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
         $blockAggRegCount = [];
         $studentHomeBlockAggs = [];
 
-        foreach ($data['groups'] as $group) {
+        foreach ($normGroups as $group) {
             $raw_subj_code = trim($group['subject_code'] ?? '');
             $raw_subj_name = trim($group['subject_description'] ?? '');
             if ($raw_subj_name === '' && $raw_subj_code === '') {
@@ -277,24 +286,27 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
             ];
         }
 
-        // Mirror sync_subjects.php strictly ONE-WAY: only students in the primary (largest regular-roster)
-        // offering of a section block are propagated to secondary deduplicated sibling offerings / reconstructed classes.
+        // Mirror sync_subjects.php: V2 nested API is already non-deduplicated; only apply one-way
+        // primary-block dedup propagation for legacy V1 flat API responses.
         $primaryBlockAgg = [];
         $confirmedBlockKeys = [];
-        foreach ($blockAggRegCount as $bk => $aggCounts) {
-            arsort($aggCounts);
-            $topAgg = (string)key($aggCounts);
-            $topCnt = (int)current($aggCounts);
-            if ($topAgg !== '' && $topCnt >= 5) {
-                $primaryBlockAgg[$bk] = $topAgg;
-                if (!empty($studentHomeBlockAggs[$bk][$topAgg])) {
-                    $confirmedBlockKeys[$bk] = true;
+        if (!$isV2Nested) {
+            foreach ($blockAggRegCount as $bk => $aggCounts) {
+                arsort($aggCounts);
+                $topAgg = (string)key($aggCounts);
+                $topCnt = (int)current($aggCounts);
+                if ($topAgg !== '' && $topCnt >= 5) {
+                    $primaryBlockAgg[$bk] = $topAgg;
+                    if (!empty($studentHomeBlockAggs[$bk][$topAgg])) {
+                        $confirmedBlockKeys[$bk] = true;
+                    }
                 }
             }
         }
 
         foreach ($resolvedGroups as $rg) {
-            $isDedupSibling = ($rg['bKey'] !== ''
+            $isDedupSibling = (!$isV2Nested
+                && $rg['bKey'] !== ''
                 && !empty($confirmedBlockKeys[$rg['bKey']])
                 && isset($primaryBlockAgg[$rg['bKey']])
                 && $rg['aggKey'] !== $primaryBlockAgg[$rg['bKey']]);
@@ -314,7 +326,7 @@ function cenlearn_refresh_student_classes_from_technopal(mysqli $conn, string $s
                 $rg['sched_codes'],
                 $ay
             );
-            if ($classId <= 0 && !$syncedTeacherOnce && function_exists('cenlearn_sync_single_teacher')) {
+            if ($classId <= 0 && !$isV2Nested && !$syncedTeacherOnce && function_exists('cenlearn_sync_single_teacher')) {
                 $syncedTeacherOnce = true;
                 if ($sem === '2' && function_exists('cenlearn_tp_archive_first_semester')) {
                     cenlearn_tp_archive_first_semester($conn, $teacher, $ay);

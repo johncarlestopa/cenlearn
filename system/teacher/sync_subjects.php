@@ -99,6 +99,72 @@ if (!function_exists('cenlearn_tp_norm_sched_code')) {
     }
 }
 
+if (!function_exists('cenlearn_tp_normalize_groups')) {
+    /**
+     * Normalize TechnoPal teacher_schedule_students `groups` across both schemas:
+     *  - V2 nested schema: groups[] -> {subject_code, subject_description, schedules: [{schedule_code, sections: [{section_code, section_name, course_code, year_level, students}]}]}
+     *  - V1 flat schema:   groups[] -> {subject_code, subject_description, course_code, year_level, section_code, section_name, schedule_codes, students}
+     *
+     * Returns ['groups' => array, 'is_v2' => bool, 'valid_count' => int].
+     */
+    function cenlearn_tp_normalize_groups(array $rawGroups) {
+        $flat = [];
+        $isV2 = false;
+        $validCount = 0;
+
+        foreach ($rawGroups as $g) {
+            if (!is_array($g)) continue;
+            if (isset($g['schedules']) && is_array($g['schedules'])) {
+                $isV2 = true;
+                $subjCode = trim((string)($g['subject_code'] ?? ''));
+                $subjDesc = trim((string)($g['subject_description'] ?? ''));
+                foreach ($g['schedules'] as $sch) {
+                    if (!is_array($sch)) continue;
+                    $schedCode = trim((string)($sch['schedule_code'] ?? ''));
+                    $sections = $sch['sections'] ?? [];
+                    if (!is_array($sections)) continue;
+                    foreach ($sections as $sec) {
+                        if (!is_array($sec)) continue;
+                        $secCode = trim((string)($sec['section_code'] ?? ''));
+                        $secName = trim((string)($sec['section_name'] ?? ''));
+                        $course  = trim((string)($sec['course_code'] ?? ''));
+                        $yl      = (int)($sec['year_level'] ?? 0);
+                        $sts     = (isset($sec['students']) && is_array($sec['students'])) ? $sec['students'] : [];
+                        if ($schedCode !== '' || ($course !== '' && $secName !== '')) {
+                            $validCount++;
+                        }
+                        $flat[] = [
+                            'subject_code'        => $subjCode,
+                            'subject_description' => $subjDesc,
+                            'course_code'         => $course,
+                            'course_name'         => trim((string)($sec['course_name'] ?? '')),
+                            'year_level'          => $yl,
+                            'section_code'        => $secCode,
+                            'section_name'        => $secName,
+                            'schedule_codes'      => $schedCode !== '' ? [$schedCode] : [],
+                            'students'            => $sts,
+                        ];
+                    }
+                }
+            } else {
+                $hasMeta = !empty($g['schedule_codes'])
+                    || (trim((string)($g['course_code'] ?? '')) !== '' && trim((string)($g['section_name'] ?? '')) !== '')
+                    || !empty($g['students']);
+                if ($hasMeta) {
+                    $validCount++;
+                }
+                $flat[] = $g;
+            }
+        }
+
+        return [
+            'groups'      => $flat,
+            'is_v2'       => $isV2,
+            'valid_count' => $validCount,
+        ];
+    }
+}
+
 if (!function_exists('cenlearn_tp_build_schedule_hosts')) {
     /**
      * A TechnoPal schedule code is the real class: 3-digit term + 3-digit host section code + subject.
@@ -203,8 +269,8 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         return ['success' => false, 'msg' => "TechnoPal error: $err"];
     }
 
-    $groups = $data['groups'] ?? [];
-    if (empty($groups)) {
+    $rawGroups = $data['groups'] ?? [];
+    if (empty($rawGroups)) {
         return [
             'success'         => true,
             'msg'             => "No assigned subjects or student schedules found for teacher ($teacher_code) in $ay (Semester $sem).",
@@ -213,6 +279,16 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             'archived_classes'=> 0,
             'total_enrolled'  => 0,
             'details'         => [],
+        ];
+    }
+
+    $normPayload = cenlearn_tp_normalize_groups($rawGroups);
+    $groups      = $normPayload['groups'];
+    $isV2Nested  = !empty($normPayload['is_v2']);
+    if (empty($groups) || (int)($normPayload['valid_count'] ?? 0) === 0) {
+        return [
+            'success' => false,
+            'msg'     => "TechnoPal API returned an unrecognized or empty schedule structure for teacher ($teacher_code); skipped sync to protect existing classes.",
         ];
     }
 
@@ -433,12 +509,110 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
         }
     }
 
-    // TechnoPal's teacher_schedule_students API deduplicates each student_code across all groups of a teacher.
-    // When the same teacher teaches multiple subjects to the same section block, TechnoPal emits the full
-    // regular roster under one primary subject and leaves only non-overlapping/cross-enrolled students under
-    // the secondary subject(s). Identify ONLY the primary offering's regular block roster and copy it ONE-WAY
-    // into secondary (deduplicated) sibling subjects — never copy secondary-only leftover students back into
-    // the primary offering, because their absence from the primary group proves they are not enrolled in it.
+    // V2 Nested API Guard:
+    // The V2 nested API returns complete non-deduplicated student rosters per schedule_code,
+    // so V1 dedup reconstruction is unnecessary. However, if the API server leaks college-wide
+    // schedules across teachers sharing the same subject_code, protect existing teacher ownership
+    // so other teachers' schedules are never duplicated or stolen.
+    if ($isV2Nested && !$asHistory) {
+        $semEsc = $conn->real_escape_string($sem);
+        $myOwnedScheds = [];
+        $myOwnedBySubj = [];
+        $myOwnedSecCodes = [];
+        $otherOwnedScheds = [];
+
+        $ownQ = $conn->query("
+            SELECT UPPER(TRIM(teacher_code)) AS tc_up, UPPER(TRIM(subject)) AS subj_up, schedule_json
+            FROM classes
+            WHERE (is_archived = 0 OR is_archived IS NULL)
+              AND (is_subject_only = 0 OR is_subject_only IS NULL)
+              AND school_year = '$ay_esc'
+              AND program_code != '' AND section != ''
+              AND schedule_json LIKE '%technopal_schedule_codes%'
+              AND (JSON_UNQUOTE(JSON_EXTRACT(schedule_json, '$.semester')) = '$semEsc' OR schedule_json NOT LIKE '%\"semester\"%')
+        ");
+        while ($ownQ && ($ownR = $ownQ->fetch_assoc())) {
+            $sj = json_decode($ownR['schedule_json'] ?? '', true);
+            if (!is_array($sj)) continue;
+            $codes = $sj['technopal_schedule_codes'] ?? [];
+            if (!is_array($codes)) continue;
+            $isMine = (strcasecmp($ownR['tc_up'], $teacher_code) === 0);
+            $secC = trim((string)($sj['section_code'] ?? ''));
+            $subjNorm = strtoupper(preg_replace('/\s+/', ' ', (string)($ownR['subj_up'] ?? '')));
+            foreach ($codes as $scRaw) {
+                $scNorm = cenlearn_tp_norm_sched_code($scRaw);
+                if ($scNorm === '') continue;
+                if ($isMine) {
+                    $myOwnedScheds[$scNorm] = true;
+                    if ($subjNorm !== '') $myOwnedBySubj[$subjNorm][$scNorm] = true;
+                    if ($secC !== '') $myOwnedSecCodes[$secC] = true;
+                } else {
+                    $otherOwnedScheds[$scNorm] = true;
+                }
+            }
+        }
+
+        // Analyze per-subject leak indicators on this teacher's V2 response
+        $v2SubjStats = [];
+        foreach ($aggregated as $aggKey => $agg) {
+            $sKey = strtoupper(preg_replace('/\s+/', ' ', trim((string)($agg['subject_code'] ?? ''))));
+            if (!isset($v2SubjStats[$sKey])) {
+                $v2SubjStats[$sKey] = ['total' => 0, 'in_mine' => 0, 'in_other' => 0, 'outside_my_secs' => 0];
+            }
+            $v2SubjStats[$sKey]['total']++;
+            $inMine = false; $inOther = false;
+            foreach (($agg['schedule_codes'] ?? []) as $scRaw) {
+                $scNorm = cenlearn_tp_norm_sched_code($scRaw);
+                if (isset($myOwnedScheds[$scNorm])) $inMine = true;
+                if (isset($otherOwnedScheds[$scNorm]) && !isset($myOwnedScheds[$scNorm])) $inOther = true;
+            }
+            if ($inMine) $v2SubjStats[$sKey]['in_mine']++;
+            if ($inOther) $v2SubjStats[$sKey]['in_other']++;
+            $aggSecC = trim((string)($agg['section_code'] ?? ''));
+            if (!empty($myOwnedSecCodes) && $aggSecC !== '' && !isset($myOwnedSecCodes[$aggSecC])) {
+                $v2SubjStats[$sKey]['outside_my_secs']++;
+            }
+        }
+
+        $filteredAgg = [];
+        foreach ($aggregated as $aggKey => $agg) {
+            $sKey = strtoupper(preg_replace('/\s+/', ' ', trim((string)($agg['subject_code'] ?? ''))));
+            $stInfo = $v2SubjStats[$sKey] ?? ['total' => 0, 'in_mine' => 0, 'in_other' => 0, 'outside_my_secs' => 0];
+            $inMine = false; $inOther = false;
+            foreach (($agg['schedule_codes'] ?? []) as $scRaw) {
+                $scNorm = cenlearn_tp_norm_sched_code($scRaw);
+                if (isset($myOwnedScheds[$scNorm])) $inMine = true;
+                if (isset($otherOwnedScheds[$scNorm]) && !isset($myOwnedScheds[$scNorm])) $inOther = true;
+            }
+
+            // Always block stealing a schedule_code owned by another active teacher
+            if ($inOther && !$inMine) {
+                continue;
+            }
+
+            // If this teacher already owns verified Sem schedules in DB and this subject group shows a
+            // college-wide leak (overlaps another teacher, expands >=3 schedules beyond owned, or spans
+            // unowned sections on a subject the teacher does not teach), keep only owned schedules.
+            if (!empty($myOwnedScheds)) {
+                $ownedForSubj = count($myOwnedBySubj[$sKey] ?? []);
+                $subjIsLeaking = ($stInfo['in_other'] > 0)
+                    || ($ownedForSubj > 0 && $stInfo['total'] >= $ownedForSubj + 3)
+                    || ($ownedForSubj === 0 && $stInfo['outside_my_secs'] > 0);
+                if ($subjIsLeaking && !$inMine) {
+                    continue;
+                }
+            }
+
+            $filteredAgg[$aggKey] = $agg;
+        }
+        if (!empty($filteredAgg)) {
+            $aggregated = $filteredAgg;
+        }
+    }
+
+    // Legacy V1 only: TechnoPal's old flat teacher_schedule_students API deduplicated each student_code
+    // across all groups of a teacher. V2 nested responses are already complete and non-deduplicated.
+    if (!$isV2Nested) {
     $blockRoster = [];
     $primaryBlockAgg = [];
     $blockAggRegulars = [];
@@ -638,6 +812,7 @@ function cenlearn_sync_single_teacher($conn, $teacher_code, $ay, $sem, $archiveO
             }
         }
     }
+    } // end legacy V1 dedup recovery
 
     foreach ($aggregated as $aggKey => $agg) {
         $subj_code   = $agg['subject_code'];
